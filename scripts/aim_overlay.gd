@@ -70,15 +70,18 @@ func _draw_aim_preview() -> void:
 	var col := Color(base.r, base.g, base.b, 0.55)
 	var tip := Color(base.r, base.g, base.b, 0.9)
 	var origin := dir * 18.0
-	var wid := str(weapon.get("id", ""))
+	var wid := str(player.get("weapon_id"))
+	if wid == "":
+		wid = str(weapon.get("id", ""))
 	var kind := str(weapon.get("kind", "projectile"))
 	var pellets: int = int(weapon.get("pellets", 1))
 	var spread: float = float(weapon.get("spread", 0.0))
 
 	if wid == "sniper":
-		# 저격은 처음부터 직선 화살표 궤적
 		_draw_arrow(origin, dir, reach, tip)
 		var charge: float = clampf(float(player.get("sniper_charge")), 0.0, 1.0)
+		var cone_spread := lerpf(0.38, 0.05, charge)
+		_draw_cone(origin, dir, reach, cone_spread, Color(col.r, col.g, col.b, 0.3), Color(tip.r, tip.g, tip.b, 0.55))
 		if charge > 0.02:
 			var tick := origin + dir * (reach * charge)
 			draw_circle(tick, 4.0, Color(tip.r, tip.g, tip.b, 0.95))

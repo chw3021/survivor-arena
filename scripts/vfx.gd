@@ -76,6 +76,21 @@ func hit_spark(at: Vector2, color: Color) -> void:
 	ring(at, color, 10.0, 0.1)
 
 
+func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
+	# denser blast: core flash + debris + expanding ring
+	burst(at, color, 16, radius * 2.4, 0.28)
+	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 8, radius * 1.4, 0.18)
+	ring(at, color, radius * 0.55, 0.16)
+	ring(at, Color(color.r, color.g, color.b, 0.85), radius, 0.28)
+	var parent := _scene()
+	if parent == null:
+		return
+	var core := _make_poly(Color(1, 1, 1, 0.95).lerp(color, 0.25), maxf(6.0, radius * 0.18), 1.0)
+	parent.add_child(core)
+	core.global_position = at
+	_fade_scale(core, 1.8, 0.12)
+
+
 func projectile_visual(dtype: int, kind: String = "bullet") -> Node2D:
 	var root := Node2D.new()
 	var color: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.9, 0.9, 0.95))

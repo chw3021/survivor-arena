@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const TURRET_SCENE := preload("res://scenes/turret.tscn")
+
 signal stats_changed
 signal died
 signal leveled_up(level: int)
@@ -13,6 +15,8 @@ signal passive_choice_offered(options: Array, title: String)
 
 var hp: float = 100.0
 var weapon_id: String = "pistol"
+var weapon_rank: int = 1
+var awakened_weapon_id: String = ""
 var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
@@ -38,6 +42,7 @@ var active_id: String = "ground_blast"
 var passives: Dictionary = {} # support id -> rank
 var augments: Dictionary = {} # augment id -> rank
 var stats_ranks: Dictionary = {} # stat id -> rank
+var awakened_augments: Dictionary = {} # awakened id -> rank
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
@@ -78,6 +83,7 @@ var _overwatch_cd: float = 0.0
 
 var ammo_label: Label
 var aim_overlay: Node2D
+var weapon_visual: Sprite2D
 
 
 func _ready() -> void:
@@ -87,6 +93,7 @@ func _ready() -> void:
 	attack_shape.disabled = true
 	_setup_ammo_label()
 	_setup_aim_overlay()
+	_setup_weapon_visual()
 	_reset_ammo()
 	_update_visual()
 	_refresh_ammo_label()
@@ -103,6 +110,16 @@ func _setup_aim_overlay() -> void:
 	aim_overlay.set_script(script)
 	aim_overlay.set("player", self)
 	add_child(aim_overlay)
+
+
+func _setup_weapon_visual() -> void:
+	weapon_visual = Sprite2D.new()
+	weapon_visual.centered = true
+	weapon_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	weapon_visual.scale = Vector2(1.7, 1.7)
+	weapon_visual.z_index = 19
+	add_child(weapon_visual)
+	_refresh_weapon_visual()
 
 
 func _setup_ammo_label() -> void:
@@ -140,6 +157,7 @@ func _physics_process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_actions(delta)
 	move_and_slide()
+	_update_weapon_visual()
 	_resolve_enemy_touch(delta)
 	_tick_shield_contact(delta)
 
@@ -174,9 +192,6 @@ func _tick_timers(delta: float) -> void:
 
 func _handle_movement(_delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if input_dir != Vector2.ZERO:
-		facing = input_dir.normalized()
-
 	if dash_left > 0.0:
 		velocity = facing * dash_speed
 		return
@@ -186,6 +201,57 @@ func _handle_movement(_delta: float) -> void:
 		var mag := maxi(1, int(_base_weapon().get("ammo", 1)))
 		ms *= 1.0 + (1.0 - float(ammo_left) / float(mag)) * 0.35
 	velocity = input_dir * move_speed * ms
+
+
+func _weapon_display_id() -> String:
+	if awakened_weapon_id != "":
+		match awakened_weapon_id:
+			"aw_pierce_pistol":
+				return "pierce_pistol"
+			"aw_shotgun":
+				return "shotgun"
+			"aw_assault_rifle":
+				return "assault_rifle"
+			"aw_flamethrower":
+				return "flamethrower"
+			"aw_taser":
+				return "taser"
+			"aw_grenade_launcher":
+				return "grenade_launcher"
+			"aw_sniper":
+				return "sniper"
+			"aw_machine_gun":
+				return "machine_gun"
+			"aw_emp_launcher":
+				return "emp_launcher"
+	return weapon_id
+
+
+func _refresh_weapon_visual() -> void:
+	if weapon_visual == null:
+		return
+	var icon_id := _weapon_display_id()
+	var path := "res://assets/icons/%s.png" % icon_id
+	weapon_visual.texture = load(path) if ResourceLoader.exists(path) else null
+
+
+func _update_weapon_visual() -> void:
+	if weapon_visual == null:
+		return
+	var dir := get_aim_dir()
+	if dir == Vector2.ZERO:
+		dir = facing
+	weapon_visual.position = dir * 16.0 + Vector2(0, -4)
+	weapon_visual.rotation = dir.angle()
+	weapon_visual.flip_v = absf(dir.angle()) > PI * 0.5
+
+
+func _deploy_turret(rank: int) -> void:
+	var turret := TURRET_SCENE.instantiate()
+	get_parent().add_child(turret)
+	turret.global_position = global_position + facing * 54.0
+	if turret.has_method("setup"):
+		turret.setup(self, rank, DamageTypes.Type.PIERCE)
 
 
 func _handle_actions(delta: float) -> void:
@@ -415,15 +481,71 @@ func _active_magnet_storm(dmg: float, dtype: int) -> void:
 
 
 func has_aug(id: String) -> bool:
-	return augments.has(id)
+	if augments.has(id):
+		return true
+	# awakened recipes keep both material effects while freeing a slot
+	for recipe in AugmentCatalog.AUGMENT_AWAKENINGS:
+		if not awakened_augments.has(str(recipe["result"])):
+			continue
+		if str(recipe["parts"][0]) == id or str(recipe["parts"][1]) == id:
+			return true
+	return false
 
 
 func _stat_rank(id: String) -> int:
 	return int(stats_ranks.get(id, 0))
 
 
+func _slot_item_count() -> int:
+	return stats_ranks.size() + passives.size() + augments.size() + awakened_augments.size()
+
+
+func _has_slot_item(id: String) -> bool:
+	return stats_ranks.has(id) or passives.has(id) or augments.has(id) or awakened_augments.has(id)
+
+
+func _slot_rank(id: String) -> int:
+	if stats_ranks.has(id):
+		return int(stats_ranks[id])
+	if passives.has(id):
+		return int(passives[id])
+	if augments.has(id):
+		return int(augments[id])
+	if awakened_augments.has(id):
+		return int(awakened_augments[id])
+	return 0
+
+
+func _slot_is_full() -> bool:
+	return _slot_item_count() >= AugmentCatalog.SLOT_LIMIT
+
+
+func _all_slot_items() -> Array[String]:
+	var out: Array[String] = []
+	for id in stats_ranks.keys():
+		out.append(str(id))
+	for id in passives.keys():
+		if not out.has(str(id)):
+			out.append(str(id))
+	for id in augments.keys():
+		if not out.has(str(id)):
+			out.append(str(id))
+	for id in awakened_augments.keys():
+		if not out.has(str(id)):
+			out.append(str(id))
+	return out
+
+
+func _can_gain_new_slot_item(id: String) -> bool:
+	if not AugmentCatalog.is_slot_choice(id):
+		return true
+	if _has_slot_item(id):
+		return true
+	return not _slot_is_full()
+
+
 func _stat_pct_table(rank: int) -> float:
-	match clampi(rank, 0, 4):
+	match clampi(rank, 0, 5):
 		1:
 			return 0.04
 		2:
@@ -432,6 +554,8 @@ func _stat_pct_table(rank: int) -> float:
 			return 0.12
 		4:
 			return 0.20
+		5:
+			return 0.28
 		_:
 			return 0.0
 
@@ -942,11 +1066,9 @@ func _tick_passives(delta: float) -> void:
 			_delayed_snipe(e, 22.0 + 9.0 * rank3, 0.55)
 
 	if passives.has("auto_turret") and _turret_cd <= 0.0:
-		_turret_cd = maxf(0.35, 0.7 - 0.05 * float(passives["auto_turret"]))
-		var nearest := _nearest_enemy(180.0)
-		if nearest:
-			_deal_to(nearest, 6.0 + 3.0 * float(passives["auto_turret"]), DamageTypes.Type.PIERCE, false, 8.0)
-			Vfx.burst(nearest.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 3, 40.0, 0.12)
+		var rank_t := int(passives["auto_turret"])
+		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t))
+		_deploy_turret(rank_t)
 
 	if passives.has("orbit_laser") and _orbit_cd <= 0.0:
 		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(passives["orbit_laser"]))
@@ -1000,8 +1122,7 @@ func _delayed_snipe(enemy: Node2D, dmg: float, delay: float) -> void:
 
 
 func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: float, is_emp: bool) -> void:
-	Vfx.burst(pos, DamageTypes.TYPE_COLORS[dtype], 12, radius * 1.2, 0.3)
-	Vfx.ring(pos, DamageTypes.TYPE_COLORS[dtype], radius, 0.22)
+	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius)
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -1115,6 +1236,74 @@ func add_xp(amount: int = 1) -> void:
 	_offer_passive_choice_if_needed()
 
 
+func _roll_owned_slot_choices(count: int = 3) -> Array[String]:
+	var pool: Array[String] = []
+	for id in _all_slot_items():
+		if _slot_rank(id) < AugmentCatalog.rank_cap(id):
+			pool.append(id)
+	if weapon_picked and weapon_rank < 5:
+		pool.append("weapon_rank:%s" % weapon_id)
+	pool.shuffle()
+	var out: Array[String] = []
+	for id in pool:
+		if out.size() >= count:
+			break
+		out.append(id)
+	return out
+
+
+func _roll_general_choices(count: int = 3) -> Array[String]:
+	var out: Array[String] = []
+	if weapon_picked and weapon_rank < 5:
+		out.append("weapon_rank:%s" % weapon_id)
+	var pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
+	for id in pool:
+		if out.size() >= count:
+			break
+		if not _can_gain_new_slot_item(id):
+			continue
+		if not out.has(id):
+			out.append(id)
+	if out.size() < count:
+		for id in _roll_owned_slot_choices(count):
+			if out.size() >= count:
+				break
+			if not out.has(id):
+				out.append(id)
+	return out
+
+
+func _try_awaken_slot_items() -> bool:
+	var recipe := AugmentCatalog.augment_awakening_for(augments)
+	if recipe.is_empty():
+		return false
+	var a := str(recipe["parts"][0])
+	var b := str(recipe["parts"][1])
+	augments.erase(a)
+	augments.erase(b)
+	awakened_augments[str(recipe["result"])] = 1
+	return true
+
+
+func _try_awaken_weapon() -> bool:
+	var rule := AugmentCatalog.weapon_awakening_for(weapon_id)
+	if rule.is_empty() or weapon_rank < 5:
+		return false
+	var req := str(rule.get("require", ""))
+	if _slot_rank(req) < AugmentCatalog.rank_cap(req):
+		return false
+	if stats_ranks.has(req):
+		stats_ranks.erase(req)
+	elif passives.has(req):
+		passives.erase(req)
+	elif augments.has(req):
+		augments.erase(req)
+	elif awakened_augments.has(req):
+		awakened_augments.erase(req)
+	awakened_weapon_id = str(rule["result"])
+	return true
+
+
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
@@ -1128,10 +1317,20 @@ func _offer_passive_choice_if_needed() -> void:
 		title = "무기 선택"
 	elif reward_level % 5 == 0 and weapon_picked:
 		var tier := AugmentCatalog.milestone_tier(reward_level)
-		options = AugmentCatalog.roll_tier_augments(weapon_id, tier, augments, 3)
+		options = AugmentCatalog.roll_tier_augments(weapon_id, tier, augments, 12)
+		options = options.filter(func(id: String) -> bool:
+			return _can_gain_new_slot_item(id)
+		)
+		options = options.slice(0, mini(3, options.size()))
+		if options.size() < 3:
+			for id in _roll_owned_slot_choices(3):
+				if options.size() >= 3:
+					break
+				if not options.has(id):
+					options.append(id)
 		title = "%s 성흔" % AugmentCatalog.tier_label(tier)
 	else:
-		options = AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 3)
+		options = _roll_general_choices(3)
 		title = "능력 / 지원 성흔"
 	if options.is_empty():
 		_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
@@ -1155,16 +1354,22 @@ func apply_passive(id: String) -> void:
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
 			weapon_picked = true
+		"weapon_rank":
+			weapon_rank = mini(5, weapon_rank + 1)
 		"stat":
 			stats_ranks[id] = int(stats_ranks.get(id, 0)) + 1
 		"augment":
 			augments[id] = int(augments.get(id, 0)) + 1
 			_on_augment_gained(id)
+		"awakened":
+			awakened_augments[id] = mini(AugmentCatalog.rank_cap(id), int(awakened_augments.get(id, 0)) + 1)
 		_:
 			if passives.has(id):
 				passives[id] = int(passives[id]) + 1
 			else:
 				passives[id] = 1
+	_try_awaken_slot_items()
+	_try_awaken_weapon()
 	Sfx.play("pickup", 1.15)
 	Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
 	_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
@@ -1182,6 +1387,8 @@ func _equip_run_weapon(id: String) -> void:
 	if WeaponCatalog.get_by_id(id).is_empty():
 		return
 	weapon_id = id
+	weapon_rank = 1
+	awakened_weapon_id = ""
 	protocol_timer = 0.0
 	overheat_stacks = 0
 	precision_stacks = 0
@@ -1189,6 +1396,7 @@ func _equip_run_weapon(id: String) -> void:
 	magazine_count = 0
 	sniper_charge = 0.0
 	laser_charge = 0.0
+	_refresh_weapon_visual()
 	_reset_ammo()
 
 
@@ -1243,6 +1451,10 @@ func _reset_ammo() -> void:
 
 
 func _base_weapon() -> Dictionary:
+	if awakened_weapon_id != "":
+		var awakened := WeaponCatalog.get_by_id(awakened_weapon_id)
+		if not awakened.is_empty():
+			return awakened
 	var w := WeaponCatalog.get_by_id(weapon_id)
 	if w.is_empty():
 		return WeaponCatalog.get_by_id("pistol")
@@ -1255,10 +1467,11 @@ func _current_weapon_id() -> String:
 
 func _current_weapon() -> Dictionary:
 	var w := _base_weapon().duplicate(true)
-	var dmg_mul := 1.0 + _stat_pct_table(_stat_rank("stat_damage"))
-	var as_mul := 1.0 + _stat_pct_table(_stat_rank("stat_aspeed"))
-	var range_mul := 1.0 + 0.08 * float(_stat_rank("stat_range"))
-	var ammo_add := 2 * _stat_rank("stat_ammo")
+	var weapon_level_mul := 1.0 + float(maxi(0, weapon_rank - 1)) * 0.16
+	var dmg_mul := (1.0 + _stat_pct_table(_stat_rank("stat_damage"))) * weapon_level_mul
+	var as_mul := 1.0 + _stat_pct_table(_stat_rank("stat_aspeed")) + float(maxi(0, weapon_rank - 1)) * 0.04
+	var range_mul := 1.0 + 0.08 * float(_stat_rank("stat_range")) + float(maxi(0, weapon_rank - 1)) * 0.03
+	var ammo_add := 2 * _stat_rank("stat_ammo") + maxi(0, weapon_rank - 1)
 
 	if has_aug("pp_magnum"):
 		dmg_mul *= 2.1
@@ -1374,7 +1587,8 @@ func take_damage(amount: float, from_self: bool = false) -> void:
 func get_weapon_name() -> String:
 	var w := _current_weapon()
 	var tname: String = DamageTypes.TYPE_NAMES[int(w["dmg_type"])]
-	return "%s(%s)" % [str(w["name"]), tname]
+	var tag := " 각성" if awakened_weapon_id != "" else " Lv%d" % weapon_rank
+	return "%s%s(%s)" % [str(w["name"]), tag, tname]
 
 
 func get_active_name() -> String:
@@ -1403,12 +1617,18 @@ func get_ammo_text() -> String:
 
 func get_passive_summary() -> String:
 	var parts: PackedStringArray = []
+	parts.append("무기Lv%d" % weapon_rank)
+	if awakened_weapon_id != "":
+		parts.append("각성무기")
 	for id in stats_ranks.keys():
 		var def := AugmentCatalog.get_by_id(str(id))
 		parts.append("%s%d" % [str(def.get("name", id)), int(stats_ranks[id])])
 	for id in augments.keys():
 		var def2 := AugmentCatalog.get_by_id(str(id))
-		parts.append(str(def2.get("name", id)))
+		parts.append("%s%d" % [str(def2.get("name", id)), int(augments[id])])
+	for id in awakened_augments.keys():
+		var def_aw := AugmentCatalog.get_by_id(str(id))
+		parts.append("%s%d" % [str(def_aw.get("name", id)), int(awakened_augments[id])])
 	for id in passives.keys():
 		var def3 := AugmentCatalog.get_by_id(str(id))
 		parts.append("%s%d" % [str(def3.get("name", id)), int(passives[id])])

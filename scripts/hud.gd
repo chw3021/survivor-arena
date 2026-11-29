@@ -17,11 +17,18 @@ extends CanvasLayer
 @onready var top_left: PanelContainer = $Root/TopLeft
 @onready var top_right: PanelContainer = $Root/TopRight
 @onready var status_panel: PanelContainer = $Root/StatusPanel
+@onready var root: Control = $Root
 
 var player: Node
 var _offer_ids: Array[String] = []
 var _card_roots: Array[Control] = []
 var _ui_font: Font
+var _pause_layer: ColorRect
+var _pause_panel: PanelContainer
+var _pause_summary: Label
+var _pause_grid: GridContainer
+var _pause_help: Label
+var _pause_open: bool = false
 
 
 func setup(p: Node) -> void:
@@ -42,13 +49,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_style_panels()
 	_apply_ui_font()
-	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | E 액티브 | 초록 젬=경험치 | Esc 메뉴"
+	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | E 액티브 | 초록 젬=경험치 | Esc 일시정지"
+	top_left.visible = false
+	status_panel.visible = false
 	overlay.visible = false
 	passive_select.visible = false
 	passive_select.color = Color(0.05, 0.02, 0.03, 0.86)
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 28, Color(0.94, 0.88, 0.8), "semibold")
 	_ensure_card_buttons()
+	_build_pause_modal()
 
 
 func _style_panels() -> void:
@@ -222,6 +232,133 @@ func _refresh(_arg: Variant = null) -> void:
 		ss,
 		player.get_passive_summary(),
 	]
+	_refresh_pause_modal()
+
+
+func _build_pause_modal() -> void:
+	_pause_layer = ColorRect.new()
+	_pause_layer.visible = false
+	_pause_layer.z_index = 28
+	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_layer.color = Color(0.04, 0.02, 0.03, 0.88)
+	root.add_child(_pause_layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.add_child(center)
+
+	_pause_panel = PanelContainer.new()
+	_pause_panel.custom_minimum_size = Vector2(940, 560)
+	_pause_panel.add_theme_stylebox_override("panel", UiTheme.panel_style())
+	center.add_child(_pause_panel)
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 14)
+	_pause_panel.add_child(outer)
+
+	var title := Label.new()
+	title.text = "전투 기록"
+	UiTheme.apply_font(title, 30, Color(0.94, 0.88, 0.8), "semibold")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(title)
+
+	_pause_summary = Label.new()
+	_pause_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(_pause_summary, 15, UiTheme.C_MUTED, "medium")
+	outer.add_child(_pause_summary)
+
+	_pause_grid = GridContainer.new()
+	_pause_grid.columns = 3
+	_pause_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pause_grid.add_theme_constant_override("h_separation", 10)
+	_pause_grid.add_theme_constant_override("v_separation", 10)
+	outer.add_child(_pause_grid)
+
+	_pause_help = Label.new()
+	_pause_help.text = "Esc - 복귀    1/2/3 - 성흔 선택"
+	UiTheme.apply_font(_pause_help, 14, Color(0.8, 0.68, 0.62), "medium")
+	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(_pause_help)
+
+
+func _refresh_pause_modal() -> void:
+	if _pause_summary == null or player == null or not is_instance_valid(player):
+		return
+	var t := int(Game.elapsed)
+	_pause_summary.text = "Lv %d  |  처치 %d  |  Wave %d  |  시간 %02d:%02d\n현재 무기: %s" % [
+		int(player.level), Game.kills, Game.wave, t / 60, t % 60, player.get_weapon_name()
+	]
+	for c in _pause_grid.get_children():
+		c.queue_free()
+	var pause_weapon_id := str(player.weapon_id)
+	if str(player.awakened_weapon_id) != "":
+		pause_weapon_id = str(player.awakened_weapon_id)
+	_pause_grid.add_child(_make_pause_slot("무기", "weapon_rank:%s" % pause_weapon_id, int(player.weapon_rank)))
+	for id in player.stats_ranks.keys():
+		_pause_grid.add_child(_make_pause_slot("능력", str(id), int(player.stats_ranks[id])))
+	for id in player.passives.keys():
+		_pause_grid.add_child(_make_pause_slot("지원", str(id), int(player.passives[id])))
+	for id in player.augments.keys():
+		_pause_grid.add_child(_make_pause_slot("증강", str(id), int(player.augments[id])))
+	for id in player.awakened_augments.keys():
+		_pause_grid.add_child(_make_pause_slot("각성", str(id), int(player.awakened_augments[id])))
+
+
+func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(280, 96)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.12, 0.08, 0.08, 0.96)
+	sb.border_color = Color(0.42, 0.18, 0.18, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", sb)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(48, 48)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var path := AugmentCatalog.icon_path(id)
+	if path != "" and ResourceLoader.exists(path):
+		icon.texture = load(path)
+	row.add_child(icon)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+
+	var def := AugmentCatalog.get_by_id(id)
+	var title := Label.new()
+	title.text = "%s - %s" % [kind_text, str(def.get("name", id))]
+	UiTheme.apply_font(title, 15, UiTheme.C_TEXT, "semibold")
+	col.add_child(title)
+
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = "Lv %d / %d\n%s" % [rank, AugmentCatalog.rank_cap(id), str(def.get("desc", ""))]
+	UiTheme.apply_font(desc, 12, UiTheme.C_MUTED, "medium")
+	col.add_child(desc)
+	return panel
+
+
+func _toggle_pause_modal() -> void:
+	if overlay.visible or passive_select.visible:
+		return
+	_pause_open = not _pause_open
+	_pause_layer.visible = _pause_open
+	Game.running = not _pause_open
+	if _pause_open:
+		_refresh_pause_modal()
 
 
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
@@ -347,7 +484,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_go_menu()
+		if overlay.visible:
+			_go_menu()
+		else:
+			_toggle_pause_modal()
 		get_viewport().set_input_as_handled()
 		return
 

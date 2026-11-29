@@ -7,12 +7,12 @@ extends Object
 
 const CHOICES := [
 	# --- 스탯 (비-5배수 풀) ---
-	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 +4%/8%/12%/20%", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 +4%/8%/12%/20%", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_ammo", "kind": "stat", "tier": "basic", "name": "장탄수 증가", "desc": "탄창 +2 (최대 4회)", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_reload", "kind": "stat", "tier": "basic", "name": "장전속도 상승", "desc": "재장전 -8% (최대 4회)", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리 +8% (최대 4회)", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 +15% (최대 4회)", "max_rank": 4, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_ammo", "kind": "stat", "tier": "basic", "name": "장탄수 증가", "desc": "탄창 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_reload", "kind": "stat", "tier": "basic", "name": "장전속도 상승", "desc": "재장전 시간 감소", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
 
 	# --- 공통 지원 (비-5배수 풀에 섞임) ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -151,6 +151,87 @@ const CHOICES := [
 	{"id": "em_overcharge", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "과충전", "desc": "마지막 탄 EMP 피해 3배", "dmg_type": DamageTypes.Type.ELECTRIC},
 ]
 
+const SLOT_LIMIT := 5
+const SLOT_WEAPON_LIMIT := 1
+
+const AUGMENT_AWAKENINGS := [
+	{
+		"result": "awaken_deadeye_rite",
+		"name": "사도 탄환 의식",
+		"desc": "정밀장전과 비장의 한발이 합쳐져 마지막 성탄이 성유 폭발을 일으킴",
+		"parts": ["pp_precise_load", "pp_last_round"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+	},
+	{
+		"result": "awaken_scatter_mass",
+		"name": "산개 학살 의식",
+		"desc": "자동 샷건과 분리탄이 결합해 산탄이 연쇄 분열함",
+		"parts": ["sg_auto", "sg_split"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+	},
+	{
+		"result": "awaken_black_rail",
+		"name": "흑광 철도",
+		"desc": "고출력 레이저와 플라즈마 폭발이 합쳐져 충전선 전체가 폭발함",
+		"parts": ["lz_high", "lz_plasma"],
+		"dmg_type": DamageTypes.Type.ELECTRIC,
+	},
+	{
+		"result": "awaken_blast_liturgy",
+		"name": "성화 융단 의식",
+		"desc": "네이팜 유탄과 융단 폭격 프로토콜이 결합해 폭격 경로에 화염이 남음",
+		"parts": ["gl_napalm", "gl_barrage"],
+		"dmg_type": DamageTypes.Type.EXPLOSION,
+	},
+	{
+		"result": "awaken_hell_furnace",
+		"name": "심연 화구",
+		"desc": "지옥의 심장과 아마겟돈이 결합해 플레이어 주변에 불의 성역을 만듦",
+		"parts": ["ft_heart", "ft_armageddon"],
+		"dmg_type": DamageTypes.Type.EXPLOSION,
+	},
+	{
+		"result": "awaken_war_psalm",
+		"name": "전쟁 찬가",
+		"desc": "불릿타임과 폭주 기관차가 결합해 이동 중 시간 왜곡을 유지함",
+		"parts": ["ar_bullettime", "ar_momentum"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+	},
+	{
+		"result": "awaken_final_watch",
+		"name": "최후 감시",
+		"desc": "오버워치와 충격파 탄두가 결합해 자동 저격이 폭발탄이 됨",
+		"parts": ["sn_overwatch", "sn_shockwave"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+	},
+	{
+		"result": "awaken_bullet_hymn",
+		"name": "탄막 성가",
+		"desc": "개틀링 전환과 탄막 폭풍이 결합해 지속 탄막을 형성함",
+		"parts": ["mg_gatling", "mg_storm"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+	},
+	{
+		"result": "awaken_storm_ark",
+		"name": "전도 방주",
+		"desc": "연쇄 EMP와 이온 폭풍이 결합해 전격 잔류지대를 생성함",
+		"parts": ["em_chain", "em_storm"],
+		"dmg_type": DamageTypes.Type.ELECTRIC,
+	},
+]
+
+const WEAPON_AWAKENINGS := {
+	"pierce_pistol": {"result": "aw_pierce_pistol", "name": "판결자", "require": "stat_crit_dmg", "desc": "치명타 세례를 퍼붓는 각성 권총"},
+	"shotgun": {"result": "aw_shotgun", "name": "성역 분쇄자", "require": "stat_range", "desc": "초근접 성역 폭발을 일으키는 각성 샷건"},
+	"assault_rifle": {"result": "aw_assault_rifle", "name": "집행 경전", "require": "stat_aspeed", "desc": "점사를 잃고 의식용 탄막을 퍼붓는 각성 자동화기"},
+	"flamethrower": {"result": "aw_flamethrower", "name": "성화 제단", "require": "stat_damage", "desc": "불꽃의 제단을 남기는 각성 화염방사기"},
+	"taser": {"result": "aw_taser", "name": "심문 광선", "require": "stat_reload", "desc": "충전선 전체를 태우는 각성 레이저 소총"},
+	"grenade_launcher": {"result": "aw_grenade_launcher", "name": "재림 포격기", "require": "stat_ammo", "desc": "자탄과 화염을 쏟는 각성 유탄발사기"},
+	"sniper": {"result": "aw_sniper", "name": "사형 선고자", "require": "stat_crit_dmg", "desc": "원거리에서 처형 표식을 박는 각성 저격총"},
+	"machine_gun": {"result": "aw_machine_gun", "name": "철혈 성가대", "require": "stat_aspeed", "desc": "장전 없이 탄막 기도를 읊는 각성 기관총"},
+	"emp_launcher": {"result": "aw_emp_launcher", "name": "단죄 회로", "require": "stat_range", "desc": "EMP 성역을 뿌리는 각성 발사기"},
+}
+
 
 static func get_by_id(id: String) -> Dictionary:
 	if id.begins_with("weapon:"):
@@ -167,9 +248,51 @@ static func get_by_id(id: String) -> Dictionary:
 			"dmg_type": int(w["dmg_type"]),
 			"weapon_id": wid,
 		}
+	if id.begins_with("weapon_rank:"):
+		var wid2 := id.substr(12)
+		var w2 := WeaponCatalog.get_by_id(wid2)
+		if w2.is_empty():
+			return {}
+		return {
+			"id": id,
+			"kind": "weapon_rank",
+			"tier": "weapon",
+			"name": "%s 강화" % str(w2["name"]),
+			"desc": "무기 레벨을 올립니다. Lv5와 지정 패시브 Lv5로 각성 가능",
+			"dmg_type": int(w2["dmg_type"]),
+			"weapon_id": wid2,
+			"max_rank": 5,
+		}
 	for c in CHOICES:
 		if str(c["id"]) == id:
 			return c
+	for a in AUGMENT_AWAKENINGS:
+		if str(a["result"]) == id:
+			return {
+				"id": id,
+				"kind": "awakened",
+				"tier": "awakened",
+				"name": str(a["name"]),
+				"desc": str(a["desc"]),
+				"dmg_type": int(a["dmg_type"]),
+				"max_rank": 5,
+				"is_awakened": true,
+			}
+	for wid3 in WEAPON_AWAKENINGS.keys():
+		var aw := WEAPON_AWAKENINGS[wid3]
+		if str(aw["result"]) == id:
+			var base := WeaponCatalog.get_by_id(wid3)
+			return {
+				"id": id,
+				"kind": "weapon",
+				"tier": "awakened",
+				"name": str(aw["name"]),
+				"desc": str(aw["desc"]),
+				"dmg_type": int(base.get("dmg_type", DamageTypes.Type.NONE)),
+				"weapon_id": wid3,
+				"is_awakened": true,
+				"max_rank": 5,
+			}
 	# 구 PassiveCatalog 호환
 	for p in PassiveCatalog.PASSIVES:
 		if str(p["id"]) == id:
@@ -193,6 +316,8 @@ static func display_color(def: Dictionary) -> Color:
 			return Color(1.0, 0.84, 0.28)
 		"prism":
 			return Color(0.55, 0.75, 1.0)
+		"awakened":
+			return Color(0.92, 0.32, 0.38)
 		"weapon":
 			return DamageTypes.TYPE_COLORS.get(int(def.get("dmg_type", 0)), Color.WHITE)
 		"support":
@@ -202,11 +327,22 @@ static func display_color(def: Dictionary) -> Color:
 
 
 static func icon_path(id: String) -> String:
+	var wid := ""
 	if id.begins_with("weapon:"):
-		var wid := id.substr(7)
+		wid = id.substr(7)
+	elif id.begins_with("weapon_rank:"):
+		wid = id.substr(12)
+	elif id.begins_with("aw_"):
+		wid = id
+	if wid != "":
 		var png := "res://assets/icons/%s.png" % wid
 		if ResourceLoader.exists(png):
 			return png
+		# awakened weapons reuse base icon (aw_shotgun -> shotgun)
+		if wid.begins_with("aw_"):
+			var base_png := "res://assets/icons/%s.png" % wid.substr(3)
+			if ResourceLoader.exists(base_png):
+				return base_png
 		var svg := "res://assets/icons/%s.svg" % wid
 		if ResourceLoader.exists(svg):
 			return svg
@@ -214,6 +350,14 @@ static func icon_path(id: String) -> String:
 	var aug := "res://assets/icons/augments/%s.png" % id
 	if ResourceLoader.exists(aug):
 		return aug
+	# awakening results fall back to first material icon
+	for recipe in AUGMENT_AWAKENINGS:
+		if str(recipe["result"]) != id:
+			continue
+		var part := str(recipe["parts"][0])
+		var part_path := "res://assets/icons/augments/%s.png" % part
+		if ResourceLoader.exists(part_path):
+			return part_path
 	return ""
 
 
@@ -229,8 +373,38 @@ static func tier_label(tier: String) -> String:
 			return "골드 특성"
 		"prism":
 			return "프리즘 특성"
+		"awakened":
+			return "각성"
 		_:
 			return "특성"
+
+
+static func rank_cap(id: String) -> int:
+	var def := get_by_id(id)
+	if def.is_empty():
+		return 5
+	return int(def.get("max_rank", 5))
+
+
+static func is_slot_choice(id: String) -> bool:
+	var def := get_by_id(id)
+	if def.is_empty():
+		return false
+	var kind := str(def.get("kind", ""))
+	return kind in ["stat", "support", "augment", "awakened"]
+
+
+static func weapon_awakening_for(weapon_id: String) -> Dictionary:
+	return WEAPON_AWAKENINGS.get(weapon_id, {})
+
+
+static func augment_awakening_for(owned: Dictionary) -> Dictionary:
+	for recipe in AUGMENT_AWAKENINGS:
+		var a := str(recipe["parts"][0])
+		var b := str(recipe["parts"][1])
+		if int(owned.get(a, 0)) >= rank_cap(a) and int(owned.get(b, 0)) >= rank_cap(b):
+			return recipe
+	return {}
 
 
 static func milestone_tier(level: int) -> String:
@@ -280,7 +454,7 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 		if g != "" and mutexes.has(g) and not owned.has(id):
 			continue
 		if owned.has(id):
-			var max_rank := int(c.get("max_rank", 1))
+			var max_rank := int(c.get("max_rank", 5))
 			if int(owned[id]) >= max_rank:
 				continue
 			owned_ids.append(id)
@@ -326,7 +500,7 @@ static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dict
 			continue
 		var id := str(c["id"])
 		var bag := owned_stats if kind == "stat" else owned_passives
-		var max_rank := int(c.get("max_rank", 99 if kind == "support" else 4))
+		var max_rank := int(c.get("max_rank", 5))
 		if bag.has(id):
 			if int(bag[id]) >= max_rank:
 				continue
