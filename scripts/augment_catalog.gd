@@ -236,30 +236,30 @@ const WEAPON_AWAKENINGS := {
 static func get_by_id(id: String) -> Dictionary:
 	if id.begins_with("weapon:"):
 		var wid := id.substr(7)
-		var w := WeaponCatalog.get_by_id(wid)
+		var w: Dictionary = WeaponCatalog.get_by_id(wid)
 		if w.is_empty():
 			return {}
 		return {
 			"id": id,
 			"kind": "weapon",
 			"tier": "weapon",
-			"name": str(w["name"]),
+			"name": str(w.get("name", wid)),
 			"desc": str(w.get("note", "")),
-			"dmg_type": int(w["dmg_type"]),
+			"dmg_type": int(w.get("dmg_type", DamageTypes.Type.NONE)),
 			"weapon_id": wid,
 		}
 	if id.begins_with("weapon_rank:"):
 		var wid2 := id.substr(12)
-		var w2 := WeaponCatalog.get_by_id(wid2)
+		var w2: Dictionary = WeaponCatalog.get_by_id(wid2)
 		if w2.is_empty():
 			return {}
 		return {
 			"id": id,
 			"kind": "weapon_rank",
 			"tier": "weapon",
-			"name": "%s 강화" % str(w2["name"]),
+			"name": str(w2.get("name", wid2)) + " 강화",
 			"desc": "무기 레벨을 올립니다. Lv5와 지정 패시브 Lv5로 각성 가능",
-			"dmg_type": int(w2["dmg_type"]),
+			"dmg_type": int(w2.get("dmg_type", DamageTypes.Type.NONE)),
 			"weapon_id": wid2,
 			"max_rank": 5,
 		}
@@ -279,17 +279,17 @@ static func get_by_id(id: String) -> Dictionary:
 				"is_awakened": true,
 			}
 	for wid3 in WEAPON_AWAKENINGS.keys():
-		var aw := WEAPON_AWAKENINGS[wid3]
-		if str(aw["result"]) == id:
-			var base := WeaponCatalog.get_by_id(wid3)
+		var aw: Dictionary = WEAPON_AWAKENINGS[wid3]
+		if str(aw.get("result", "")) == id:
+			var base: Dictionary = WeaponCatalog.get_by_id(str(wid3))
 			return {
 				"id": id,
 				"kind": "weapon",
 				"tier": "awakened",
-				"name": str(aw["name"]),
-				"desc": str(aw["desc"]),
+				"name": str(aw.get("name", id)),
+				"desc": str(aw.get("desc", "")),
 				"dmg_type": int(base.get("dmg_type", DamageTypes.Type.NONE)),
-				"weapon_id": wid3,
+				"weapon_id": str(wid3),
 				"is_awakened": true,
 				"max_rank": 5,
 			}
@@ -499,7 +499,7 @@ static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dict
 		if kind != "stat" and kind != "support":
 			continue
 		var id := str(c["id"])
-		var bag := owned_stats if kind == "stat" else owned_passives
+		var bag: Dictionary = owned_stats if kind == "stat" else owned_passives
 		var max_rank := int(c.get("max_rank", 5))
 		if bag.has(id):
 			if int(bag[id]) >= max_rank:
