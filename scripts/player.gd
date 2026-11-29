@@ -1253,7 +1253,7 @@ func add_xp(amount: int = 1) -> void:
 		_pending_passive_picks += 1
 		hp = minf(max_hp, hp + 8.0)
 		stats_changed.emit()
-	_offer_passive_choice_if_needed()
+	call_deferred("_offer_passive_choice_if_needed")
 
 
 func _roll_owned_slot_choices(count: int = 3) -> Array[String]:

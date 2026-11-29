@@ -23,6 +23,7 @@ var player: Node
 var _offer_ids: Array[String] = []
 var _card_roots: Array[Control] = []
 var _ui_font: Font
+var _active_icon_tex: TextureRect
 var _pause_layer: ColorRect
 var _pause_panel: PanelContainer
 var _pause_summary: Label
@@ -50,7 +51,7 @@ func _ready() -> void:
 	_style_panels()
 	_apply_ui_font()
 	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | E 액티브 | 초록 젬=경험치 | Esc 일시정지"
-	top_left.visible = false
+	top_left.visible = true
 	status_panel.visible = false
 	overlay.visible = false
 	passive_select.visible = false
@@ -58,6 +59,7 @@ func _ready() -> void:
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 28, Color(0.94, 0.88, 0.8), "semibold")
 	_ensure_card_buttons()
+	_setup_active_icon()
 	_build_pause_modal()
 
 
@@ -94,6 +96,18 @@ func _ensure_card_buttons() -> void:
 		var root := _make_augment_card(i)
 		card_row.add_child(root)
 		_card_roots.append(root)
+
+
+func _setup_active_icon() -> void:
+	if _active_icon_tex != null:
+		return
+	_active_icon_tex = TextureRect.new()
+	_active_icon_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_active_icon_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_active_icon_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_active_icon_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_active_icon_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	active_icon.add_child(_active_icon_tex)
 
 
 func _make_augment_card(index: int) -> Control:
@@ -209,6 +223,9 @@ func _refresh(_arg: Variant = null) -> void:
 	var def := ActiveCatalog.get_by_id(str(player.active_id))
 	var dtype: int = int(def["dmg_type"])
 	active_icon.color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.8, 0.8, 0.85))
+	if _active_icon_tex != null:
+		var active_icon_path := ActiveCatalog.icon_path(str(player.active_id))
+		_active_icon_tex.texture = load(active_icon_path) if active_icon_path != "" else null
 	active_name.text = str(def["name"])
 	var ready := float(player.get_active_ready_ratio())
 	if ready >= 0.999:

@@ -106,3 +106,21 @@ static func get_by_id(id: String) -> Dictionary:
 
 static func random_id() -> String:
 	return str(ACTIVES[randi() % ACTIVES.size()]["id"])
+
+
+static func icon_path(id: String) -> String:
+	var map := {
+		"mega_bomb": "bomb_support",
+		"mine_breach": "auto_mine",
+		"ground_blast": "explosive_rounds",
+		"mystery_gunman": "sniper_support",
+		"heli_support": "orbit_laser",
+		"precision_shot": "sniper_support",
+		"magnet_storm": "tesla_coil",
+		"shock_shield": "emp_shockwave",
+		"combat_awaken": "stat_aspeed",
+		"combat_heal": "sg_lifesteal",
+	}
+	var icon_id := str(map.get(id, "stat_damage"))
+	var path := "res://assets/icons/augments/%s.png" % icon_id
+	return path if ResourceLoader.exists(path) else ""
