@@ -30,6 +30,7 @@ var _pause_summary: Label
 var _pause_grid: GridContainer
 var _pause_help: Label
 var _pause_open: bool = false
+var _settings_layer: ColorRect
 
 
 func setup(p: Node) -> void:
@@ -44,6 +45,8 @@ func setup(p: Node) -> void:
 	Game.time_changed.connect(_refresh)
 	Game.wave_changed.connect(_refresh)
 	_refresh()
+	# setup 직후 누락된 오퍼 복구
+	call_deferred("_recover_pending_offer")
 
 
 func _ready() -> void:
@@ -55,12 +58,31 @@ func _ready() -> void:
 	status_panel.visible = false
 	overlay.visible = false
 	passive_select.visible = false
+	passive_select.z_index = 40
 	passive_select.color = Color(0.05, 0.02, 0.03, 0.86)
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 28, Color(0.94, 0.88, 0.8), "semibold")
 	_ensure_card_buttons()
 	_setup_active_icon()
 	_build_pause_modal()
+	_build_settings_modal()
+
+
+func _process(_delta: float) -> void:
+	_recover_pending_offer()
+
+
+func _recover_pending_offer() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if overlay.visible or passive_select.visible:
+		return
+	if bool(player.get("choosing_passive")) and player.has_method("has_pending_offer") and player.has_pending_offer():
+		_on_passive_choice_offered(player.peek_offer_options(), player.peek_offer_title())
+		return
+	if int(player.get("_pending_passive_picks")) > 0 and not bool(player.get("choosing_passive")):
+		if player.has_method("_offer_passive_choice_if_needed"):
+			player.call("_offer_passive_choice_if_needed")
 
 
 func _style_panels() -> void:
@@ -292,11 +314,118 @@ func _build_pause_modal() -> void:
 	_pause_grid.add_theme_constant_override("v_separation", 10)
 	outer.add_child(_pause_grid)
 
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	outer.add_child(btn_row)
+
+	var resume_btn := Button.new()
+	resume_btn.text = "계속하기"
+	resume_btn.custom_minimum_size = Vector2(140, 42)
+	UiTheme.style_button(resume_btn, true)
+	resume_btn.pressed.connect(func() -> void:
+		if _pause_open:
+			_toggle_pause_modal()
+	)
+	btn_row.add_child(resume_btn)
+
+	var settings_btn := Button.new()
+	settings_btn.text = "설정"
+	settings_btn.custom_minimum_size = Vector2(140, 42)
+	UiTheme.style_button(settings_btn, false)
+	settings_btn.pressed.connect(_open_settings_modal)
+	btn_row.add_child(settings_btn)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "메인 메뉴"
+	menu_btn.custom_minimum_size = Vector2(140, 42)
+	UiTheme.style_button(menu_btn, false)
+	menu_btn.pressed.connect(_go_menu)
+	btn_row.add_child(menu_btn)
+
 	_pause_help = Label.new()
 	_pause_help.text = "Esc - 복귀    1/2/3 - 성흔 선택"
 	UiTheme.apply_font(_pause_help, 14, Color(0.8, 0.68, 0.62), "medium")
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	outer.add_child(_pause_help)
+
+
+func _build_settings_modal() -> void:
+	_settings_layer = ColorRect.new()
+	_settings_layer.visible = false
+	_settings_layer.z_index = 35
+	_settings_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_settings_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_settings_layer.color = Color(0.04, 0.02, 0.03, 0.9)
+	root.add_child(_settings_layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_settings_layer.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 360)
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style())
+	center.add_child(panel)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+
+	var title := Label.new()
+	title.text = "설정"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(title, 24, Color(0.94, 0.88, 0.8), "semibold")
+	v.add_child(title)
+
+	v.add_child(_pause_volume_row("마스터", "master", Sfx.volume_master))
+	v.add_child(_pause_volume_row("BGM", "bgm", Sfx.volume_bgm))
+	v.add_child(_pause_volume_row("효과음", "sfx", Sfx.volume_sfx))
+
+	var close := Button.new()
+	close.text = "닫기"
+	close.custom_minimum_size = Vector2(120, 42)
+	UiTheme.style_button(close, true)
+	close.pressed.connect(func() -> void:
+		_settings_layer.visible = false
+		Loadout.save_settings()
+	)
+	v.add_child(close)
+
+
+func _pause_volume_row(label_text: String, key: String, value: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var lab := Label.new()
+	lab.text = label_text
+	lab.custom_minimum_size = Vector2(90, 0)
+	UiTheme.apply_font(lab, 16, UiTheme.C_TEXT, "medium")
+	row.add_child(lab)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.01
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(v: float) -> void:
+		match key:
+			"master":
+				Sfx.volume_master = v
+			"bgm":
+				Sfx.volume_bgm = v
+			"sfx":
+				Sfx.volume_sfx = v
+		Sfx.apply_volumes()
+		Sfx.ensure_web_unlocked()
+	)
+	slider.set_value_no_signal(value)
+	row.add_child(slider)
+	return row
+
+
+func _open_settings_modal() -> void:
+	if _settings_layer == null:
+		_build_settings_modal()
+	_settings_layer.visible = true
+	Sfx.ensure_web_unlocked()
 
 
 func _refresh_pause_modal() -> void:
@@ -372,11 +501,17 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 func _toggle_pause_modal() -> void:
 	if overlay.visible or passive_select.visible:
 		return
+	if _settings_layer != null and _settings_layer.visible:
+		_settings_layer.visible = false
+		Loadout.save_settings()
+		return
 	_pause_open = not _pause_open
 	_pause_layer.visible = _pause_open
 	Game.running = not _pause_open
 	if _pause_open:
 		_refresh_pause_modal()
+	elif _settings_layer != null:
+		_settings_layer.visible = false
 
 
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
@@ -431,7 +566,7 @@ func _fill_card(index: int, id: String) -> void:
 	var title_l: Label = root.find_child("TitleLabel", true, false)
 	title_l.text = str(def.get("name", id))
 	var meta_l: Label = root.find_child("MetaLabel", true, false)
-	meta_l.text = "%s  /  %s" % [type_name, tier_name]
+	meta_l.text = type_name + "  /  " + tier_name
 	var desc_l: Label = root.find_child("DescLabel", true, false)
 	desc_l.text = str(def.get("desc", ""))
 
@@ -449,7 +584,7 @@ func _fill_card(index: int, id: String) -> void:
 	elif owned_rank <= 0:
 		rank_l.text = "신규 각인"
 	else:
-		rank_l.text = "강화 Lv%d → Lv%d" % [owned_rank, owned_rank + 1]
+		rank_l.text = "강화 Lv" + str(owned_rank) + " -> Lv" + str(owned_rank + 1)
 
 
 func _on_card_pressed(index: int) -> void:

@@ -390,9 +390,12 @@ static func index_of(id: String) -> int:
 static func pickable_ids() -> Array[String]:
 	var out: Array[String] = []
 	for w in WEAPONS:
+		var wid := str(w["id"])
 		if bool(w.get("starter", false)):
 			continue
-		out.append(str(w["id"]))
+		if wid.begins_with("aw_"):
+			continue
+		out.append(wid)
 	return out
 
 

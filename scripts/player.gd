@@ -47,6 +47,9 @@ var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
 var weapon_picked: bool = false
+var _offer_options: Array[String] = []
+var _offer_title: String = ""
+var dash_dir: Vector2 = Vector2.RIGHT
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
@@ -98,10 +101,9 @@ func _ready() -> void:
 	_update_visual()
 	_refresh_ammo_label()
 	stats_changed.emit()
-	# 1레벨 보상: 무기 선택
+	# 1레벨 보상: 무기 선택 (HUD 연결 후 Main에서 트리거)
 	_pending_levels.append(1)
 	_pending_passive_picks += 1
-	call_deferred("_offer_passive_choice_if_needed")
 
 
 func _setup_aim_overlay() -> void:
@@ -116,7 +118,7 @@ func _setup_weapon_visual() -> void:
 	weapon_visual = Sprite2D.new()
 	weapon_visual.centered = true
 	weapon_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	weapon_visual.scale = Vector2(1.7, 1.7)
+	weapon_visual.scale = Vector2(2.2, 2.2)
 	weapon_visual.z_index = 19
 	add_child(weapon_visual)
 	_refresh_weapon_visual()
@@ -195,7 +197,7 @@ func _tick_timers(delta: float) -> void:
 func _handle_movement(_delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if dash_left > 0.0:
-		velocity = facing * dash_speed
+		velocity = dash_dir * dash_speed
 		return
 
 	var ms := move_speed_mul
@@ -257,7 +259,7 @@ func _update_weapon_visual() -> void:
 	var dir := get_aim_dir()
 	if dir == Vector2.ZERO:
 		dir = facing
-	weapon_visual.position = dir * 16.0 + Vector2(0, -4)
+	weapon_visual.position = dir * 20.0 + Vector2(0, -2)
 	weapon_visual.rotation = dir.angle()
 	weapon_visual.flip_v = absf(dir.angle()) > PI * 0.5
 
@@ -343,6 +345,13 @@ func _tick_weapon_idle(delta: float) -> void:
 func _try_dash() -> void:
 	if dash_cd_left > 0.0 or dash_left > 0.0:
 		return
+	var move_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if move_dir.length() > 0.05:
+		dash_dir = move_dir.normalized()
+	elif facing != Vector2.ZERO:
+		dash_dir = facing.normalized()
+	else:
+		dash_dir = Vector2.RIGHT
 	var cd := dash_cooldown
 	if has_aug("pp_tactical_reload"):
 		cd *= 0.75
@@ -355,7 +364,7 @@ func _try_dash() -> void:
 	if has_aug("pp_tactical_reload") or has_aug("ar_mac10"):
 		_reset_ammo()
 	if has_aug("pp_dodge_shot"):
-		_spawn_bullet(facing, _current_weapon())
+		_spawn_bullet(dash_dir, _current_weapon())
 	if has_aug("pp_style"):
 		next_shot_guaranteed_crit = true
 	if has_aug("ar_adrenaline") or has_aug("mg_anchor"):
@@ -1320,6 +1329,44 @@ func _try_awaken_weapon() -> bool:
 	return true
 
 
+func has_pending_offer() -> bool:
+	return choosing_passive and not _offer_options.is_empty()
+
+
+func peek_offer_options() -> Array[String]:
+	return _offer_options.duplicate()
+
+
+func peek_offer_title() -> String:
+	return _offer_title
+
+
+func _hard_fallback_options() -> Array[String]:
+	var out: Array[String] = []
+	if not weapon_picked:
+		for wid in ["pierce_pistol", "shotgun", "assault_rifle", "flamethrower", "taser", "grenade_launcher", "sniper", "machine_gun", "emp_launcher"]:
+			if out.size() >= 3:
+				break
+			out.append("weapon:%s" % wid)
+		return out
+	for id in ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]:
+		if out.size() >= 3:
+			break
+		if _slot_rank(id) < AugmentCatalog.rank_cap(id) and _can_gain_new_slot_item(id):
+			out.append(id)
+	if out.size() < 3:
+		for id in _roll_owned_slot_choices(3):
+			if out.size() >= 3:
+				break
+			if not out.has(id):
+				out.append(id)
+	if out.is_empty() and weapon_picked and weapon_rank < 5:
+		out.append("weapon_rank:%s" % weapon_id)
+	while out.size() < 3 and not out.is_empty():
+		out.append(out[0])
+	return out
+
+
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
@@ -1344,11 +1391,14 @@ func _offer_passive_choice_if_needed() -> void:
 					break
 				if not options.has(id):
 					options.append(id)
-		title = "%s 성흔" % AugmentCatalog.tier_label(tier)
+		title = AugmentCatalog.tier_label(tier) + " 성흔"
 	else:
 		options = _roll_general_choices(3)
 		title = "능력 / 지원 성흔"
 	if options.is_empty():
+		options = _hard_fallback_options()
+	if options.is_empty():
+		# true dead-end: consume and continue
 		_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
 		if not _pending_levels.is_empty():
 			_pending_levels.remove_at(0)
@@ -1357,6 +1407,8 @@ func _offer_passive_choice_if_needed() -> void:
 		else:
 			Game.running = true
 		return
+	_offer_options = options.duplicate()
+	_offer_title = title
 	choosing_passive = true
 	Game.running = false
 	passive_choice_offered.emit(options, title)
@@ -1392,9 +1444,11 @@ func apply_passive(id: String) -> void:
 	if not _pending_levels.is_empty():
 		_pending_levels.remove_at(0)
 	choosing_passive = false
+	_offer_options.clear()
+	_offer_title = ""
 	stats_changed.emit()
 	if _pending_passive_picks > 0:
-		_offer_passive_choice_if_needed()
+		call_deferred("_offer_passive_choice_if_needed")
 	else:
 		Game.running = true
 

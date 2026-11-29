@@ -17,6 +17,9 @@ func _ready() -> void:
 	hud.setup(player)
 	camera.make_current()
 	_keep_floor_under_player()
+	# HUD 신호 연결 이후에 1레벨 무기 선택 강제 오픈
+	if player.has_method("_offer_passive_choice_if_needed"):
+		player.call_deferred("_offer_passive_choice_if_needed")
 
 
 func _process(_delta: float) -> void:
