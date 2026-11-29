@@ -36,13 +36,21 @@ jobs:
       - name: Assemble site hub and docs
         run: |
           # Godot entry becomes /play.html; hub + docs sit beside it.
+          BUILD_ID=$(git rev-parse --short HEAD)
           mv build/web/index.html build/web/play.html
+          # Bust browser cache for engine assets (common Pages stale-.pck issue)
+          sed -i "s/index\\.js/index.js?v=${BUILD_ID}/g; s/index\\.wasm/index.wasm?v=${BUILD_ID}/g; s/index\\.pck/index.pck?v=${BUILD_ID}/g" build/web/play.html
+          if ! grep -q 'cache-control' build/web/play.html; then
+            sed -i "s#<head>#<head>\\n<meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\" />\\n<meta http-equiv=\"Pragma\" content=\"no-cache\" />#" build/web/play.html
+          fi
           cp site/index.html build/web/index.html
+          sed -i "s#\\./play\\.html#./play.html?v=${BUILD_ID}#g" build/web/index.html
           mkdir -p build/web/docs
           cp -r site/docs/. build/web/docs/
           # HTML5 BGM outside PCK (see CompanyDefense godot-web-audio.md)
           mkdir -p build/web/bgm
           cp -f assets/bgm/*.wav build/web/bgm/
+          echo "cache-bust=${BUILD_ID}" > build/web/BUILD_ID.txt
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

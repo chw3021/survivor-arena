@@ -220,17 +220,18 @@ const AUGMENT_AWAKENINGS := [
 	},
 ]
 
-const WEAPON_AWAKENINGS := {
-	"pierce_pistol": {"result": "aw_pierce_pistol", "name": "판결자", "require": "stat_crit_dmg", "desc": "치명타 세례를 퍼붓는 각성 권총"},
-	"shotgun": {"result": "aw_shotgun", "name": "성역 분쇄자", "require": "stat_range", "desc": "초근접 성역 폭발을 일으키는 각성 샷건"},
-	"assault_rifle": {"result": "aw_assault_rifle", "name": "집행 경전", "require": "stat_aspeed", "desc": "점사를 잃고 의식용 탄막을 퍼붓는 각성 자동화기"},
-	"flamethrower": {"result": "aw_flamethrower", "name": "성화 제단", "require": "stat_damage", "desc": "불꽃의 제단을 남기는 각성 화염방사기"},
-	"taser": {"result": "aw_taser", "name": "심문 광선", "require": "stat_reload", "desc": "충전선 전체를 태우는 각성 레이저 소총"},
-	"grenade_launcher": {"result": "aw_grenade_launcher", "name": "재림 포격기", "require": "stat_ammo", "desc": "자탄과 화염을 쏟는 각성 유탄발사기"},
-	"sniper": {"result": "aw_sniper", "name": "사형 선고자", "require": "stat_crit_dmg", "desc": "원거리에서 처형 표식을 박는 각성 저격총"},
-	"machine_gun": {"result": "aw_machine_gun", "name": "철혈 성가대", "require": "stat_aspeed", "desc": "장전 없이 탄막 기도를 읊는 각성 기관총"},
-	"emp_launcher": {"result": "aw_emp_launcher", "name": "단죄 회로", "require": "stat_range", "desc": "EMP 성역을 뿌리는 각성 발사기"},
-}
+# Array form avoids Godot 4.7 typed-Dictionary inference failures on nested consts.
+const WEAPON_AWAKENING_LIST := [
+	{"base": "pierce_pistol", "result": "aw_pierce_pistol", "name": "판결자", "require": "stat_crit_dmg", "desc": "치명타 세례를 퍼붓는 각성 권총"},
+	{"base": "shotgun", "result": "aw_shotgun", "name": "성역 분쇄자", "require": "stat_range", "desc": "초근접 성역 폭발을 일으키는 각성 샷건"},
+	{"base": "assault_rifle", "result": "aw_assault_rifle", "name": "집행 경전", "require": "stat_aspeed", "desc": "점사를 잃고 의식용 탄막을 퍼붓는 각성 자동화기"},
+	{"base": "flamethrower", "result": "aw_flamethrower", "name": "성화 제단", "require": "stat_damage", "desc": "불꽃의 제단을 남기는 각성 화염방사기"},
+	{"base": "taser", "result": "aw_taser", "name": "심문 광선", "require": "stat_reload", "desc": "충전선 전체를 태우는 각성 레이저 소총"},
+	{"base": "grenade_launcher", "result": "aw_grenade_launcher", "name": "재림 포격기", "require": "stat_ammo", "desc": "자탄과 화염을 쏟는 각성 유탄발사기"},
+	{"base": "sniper", "result": "aw_sniper", "name": "사형 선고자", "require": "stat_crit_dmg", "desc": "원거리에서 처형 표식을 박는 각성 저격총"},
+	{"base": "machine_gun", "result": "aw_machine_gun", "name": "철혈 성가대", "require": "stat_aspeed", "desc": "장전 없이 탄막 기도를 읊는 각성 기관총"},
+	{"base": "emp_launcher", "result": "aw_emp_launcher", "name": "단죄 회로", "require": "stat_range", "desc": "EMP 성역을 뿌리는 각성 발사기"},
+]
 
 
 static func get_by_id(id: String) -> Dictionary:
@@ -278,21 +279,25 @@ static func get_by_id(id: String) -> Dictionary:
 				"max_rank": 5,
 				"is_awakened": true,
 			}
-	for wid3 in WEAPON_AWAKENINGS.keys():
-		var aw: Dictionary = WEAPON_AWAKENINGS[wid3]
-		if str(aw.get("result", "")) == id:
-			var base: Dictionary = WeaponCatalog.get_by_id(str(wid3))
-			return {
-				"id": id,
-				"kind": "weapon",
-				"tier": "awakened",
-				"name": str(aw.get("name", id)),
-				"desc": str(aw.get("desc", "")),
-				"dmg_type": int(base.get("dmg_type", DamageTypes.Type.NONE)),
-				"weapon_id": str(wid3),
-				"is_awakened": true,
-				"max_rank": 5,
-			}
+	for raw_entry in WEAPON_AWAKENING_LIST:
+		if typeof(raw_entry) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = raw_entry as Dictionary
+		if str(entry.get("result", "")) != id:
+			continue
+		var base_id := str(entry.get("base", ""))
+		var base_w: Dictionary = WeaponCatalog.get_by_id(base_id)
+		return {
+			"id": id,
+			"kind": "weapon",
+			"tier": "awakened",
+			"name": str(entry.get("name", id)),
+			"desc": str(entry.get("desc", "")),
+			"dmg_type": int(base_w.get("dmg_type", DamageTypes.Type.NONE)),
+			"weapon_id": base_id,
+			"is_awakened": true,
+			"max_rank": 5,
+		}
 	# 구 PassiveCatalog 호환
 	for p in PassiveCatalog.PASSIVES:
 		if str(p["id"]) == id:
@@ -395,7 +400,18 @@ static func is_slot_choice(id: String) -> bool:
 
 
 static func weapon_awakening_for(weapon_id: String) -> Dictionary:
-	return WEAPON_AWAKENINGS.get(weapon_id, {})
+	for raw_entry in WEAPON_AWAKENING_LIST:
+		if typeof(raw_entry) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = raw_entry as Dictionary
+		if str(entry.get("base", "")) == weapon_id:
+			return {
+				"result": str(entry.get("result", "")),
+				"name": str(entry.get("name", "")),
+				"require": str(entry.get("require", "")),
+				"desc": str(entry.get("desc", "")),
+			}
+	return {}
 
 
 static func augment_awakening_for(owned: Dictionary) -> Dictionary:

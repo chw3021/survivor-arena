@@ -9,96 +9,99 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #120c0e;
-      --panel: #1c1214;
-      --line: #4a2a2c;
-      --text: #f0e6da;
-      --muted: #b8a498;
-      --accent: #c43a3f;
-      --accent-2: #d4894a;
+      --bg: #0c0809;
+      --text: #f3e9df;
+      --muted: #b79f93;
+      --accent: #d24545;
+      --line: rgba(212, 137, 110, 0.28);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: "IBM Plex Sans KR", system-ui, sans-serif;
       color: var(--text);
+      font-family: "IBM Plex Sans KR", system-ui, sans-serif;
       background:
-        radial-gradient(900px 500px at 10% -10%, #2a1418 0%, transparent 60%),
-        radial-gradient(700px 400px at 100% 0%, #1a1014 0%, transparent 55%),
-        var(--bg);
+        radial-gradient(900px 520px at 12% -10%, #3a171b 0%, transparent 55%),
+        radial-gradient(700px 420px at 90% 10%, #241018 0%, transparent 50%),
+        linear-gradient(180deg, #140c0e, var(--bg));
+      display: grid;
+      place-items: center;
+      padding: 2rem;
     }
     main {
-      width: min(720px, calc(100% - 2rem));
-      margin: 0 auto;
-      padding: 4.5rem 0 3rem;
+      width: min(720px, 100%);
+    }
+    .eyebrow {
+      color: var(--accent);
+      letter-spacing: 0.14em;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin: 0 0 0.8rem;
     }
     .brand {
       font-family: Syne, sans-serif;
       font-weight: 800;
-      font-size: clamp(2.4rem, 8vw, 3.6rem);
-      letter-spacing: -0.03em;
-      line-height: 1;
-      margin: 0 0 0.75rem;
+      font-size: clamp(2.8rem, 9vw, 4.4rem);
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+      margin: 0 0 1rem;
     }
     .lead {
       margin: 0 0 2rem;
       color: var(--muted);
       font-size: 1.05rem;
-      line-height: 1.6;
+      line-height: 1.65;
+      max-width: 34rem;
     }
-    .actions {
-      display: grid;
-      gap: 0.9rem;
-    }
-    a.card {
-      display: block;
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      padding: 0.95rem 1.4rem;
+      border-radius: 4px;
       text-decoration: none;
-      color: inherit;
-      background: linear-gradient(180deg, #1b232c, var(--panel));
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 1.15rem 1.25rem;
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      color: #fff;
+      background: linear-gradient(180deg, #d24b4b, #9e2d31);
+      border: 1px solid #f0a0a0;
+      font-weight: 700;
+      font-size: 1.05rem;
+      box-shadow: 0 10px 30px rgba(180, 40, 40, 0.28);
     }
-    a.card:hover {
-      border-color: #456074;
-      transform: translateY(-1px);
+    .cta:hover { filter: brightness(1.06); }
+    .links {
+      margin-top: 1.2rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
     }
-    a.card strong {
-      display: block;
-      font-size: 1.15rem;
-      margin-bottom: 0.25rem;
-    }
-    a.card span {
+    .links a {
       color: var(--muted);
-      font-size: 0.95rem;
-      line-height: 1.45;
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
     }
-    a.card.play strong { color: var(--accent); }
-    a.card.docs strong { color: var(--accent-2); }
+    .links a:hover {
+      color: var(--text);
+      border-bottom-color: var(--line);
+    }
     footer {
-      margin-top: 2.5rem;
+      margin-top: 2.8rem;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
   </style>
 </head>
 <body>
   <main>
-    <h1 class="brand">Survivor Arena</h1>
-    <p class="lead">사이비 광신도에게 빼앗긴 고양이를 되찾는 뱀서라이크입니다. 성소에서 출격하세요.</p>
-    <div class="actions">
-      <a class="card play" href="./play.html">
-        <strong>성소에서 출격</strong>
-        <span>WASD 이동, 마우스 조준/공격, Space 대시, E 액티브</span>
-      </a>
-      <a class="card docs" href="./docs/">
-        <strong>설계 레퍼런스</strong>
-        <span>뱀파이어 서바이벌 · 아이작 · 하데스 몹 패턴과 VFX 자료 모음</span>
-      </a>
+    <p class="eyebrow">CULT RITUAL SURVIVAL</p>
+    <h1 class="brand">Survivor<br>Arena</h1>
+    <p class="lead">사이비 광신도에게 빼앗긴 고양이를 되찾는 뱀서라이크. 성소에서 출격하고, 전투 중 성흔으로 무장을 각성하세요.</p>
+    <a class="cta" href="./play.html">성소에서 출격</a>
+    <div class="links">
+      <a href="./docs/">설계 레퍼런스</a>
     </div>
-    <footer>Godot 4 · Steam 타깃 · GitHub Pages 테스트 빌드</footer>
+    <footer>Godot 4.7 · GitHub Pages 테스트 빌드</footer>
   </main>
 </body>
 </html>

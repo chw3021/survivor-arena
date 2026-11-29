@@ -1,25 +1,19 @@
 extends Control
 
-## PC형 메인 메뉴: 출격/적특성 + 테마 설정.
-## 사이비 광신도 성소 톤. 무기는 인게임 1레벨에서 선택.
-
-enum Tab { PLAY, CODEX, NONE }
+## 풀블리드 히어로 메인 메뉴. 사이비 성소 톤.
+## 무기는 인게임 1레벨에서 선택.
 
 const ICON_DIR := "res://assets/icons/"
 
-var _tab: int = Tab.PLAY
 var _detail_id: String = ""
-var _nav_btns: Array[Button] = []
+var _diff_id: String = "normal"
+var _hero: Control
+var _codex_overlay: ColorRect
+var _diff_btns: Dictionary = {}
 
 @onready var bg: TextureRect = $Root/Bg
 @onready var bg_dim: ColorRect = $Root/BgDim
-@onready var side_bar: PanelContainer = $Root/Layout/SideBar
-@onready var brand: Label = $Root/Layout/SideBar/SideVBox/Brand
-@onready var tagline: Label = $Root/Layout/SideBar/SideVBox/Tagline
-@onready var play_btn: Button = $Root/Layout/SideBar/SideVBox/NavBox/PlayBtn
-@onready var equip_btn: Button = $Root/Layout/SideBar/SideVBox/NavBox/EquipBtn
-@onready var codex_btn: Button = $Root/Layout/SideBar/SideVBox/NavBox/CodexBtn
-@onready var sound_btn: Button = $Root/Layout/SideBar/SideVBox/SoundBtn
+@onready var legacy_layout: Control = $Root/Layout
 @onready var play_page: Control = $Root/Layout/MainPane/PlayPage
 @onready var equip_page: Control = $Root/Layout/MainPane/EquipPage
 @onready var codex_page: Control = $Root/Layout/MainPane/CodexPage
@@ -31,12 +25,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not UiTheme.theme_changed.is_connected(_on_theme_changed):
 		UiTheme.theme_changed.connect(_on_theme_changed)
-	_nav_btns = [play_btn, codex_btn]
-	if equip_btn:
-		equip_btn.visible = false
-	play_btn.pressed.connect(func() -> void: _toggle_tab(Tab.PLAY))
-	codex_btn.pressed.connect(func() -> void: _toggle_tab(Tab.CODEX))
-	sound_btn.pressed.connect(_open_settings)
+	if legacy_layout:
+		legacy_layout.visible = false
 	_rebuild_ui()
 	settings_modal.visible = false
 	detail_modal.visible = false
@@ -45,10 +35,8 @@ func _ready() -> void:
 
 
 func _on_theme_changed(id: String) -> void:
-	var keep := _tab
 	var settings_open := settings_modal.visible
 	_rebuild_ui()
-	_show_tab(keep)
 	if settings_open:
 		_build_settings_modal()
 		settings_modal.visible = true
@@ -57,12 +45,10 @@ func _on_theme_changed(id: String) -> void:
 
 func _rebuild_ui() -> void:
 	_setup_background()
-	_style_chrome()
-	_build_play_page()
-	_build_codex_page()
+	_build_hero()
+	_build_codex_overlay()
 	if equip_page:
 		equip_page.visible = false
-	_show_tab(_tab)
 
 
 func _setup_background() -> void:
@@ -72,16 +58,159 @@ func _setup_background() -> void:
 	else:
 		bg.texture = null
 		bg.modulate = Color(0.08, 0.1, 0.14)
-	bg_dim.color = UiTheme.C_DIM
+	# darker cinematic veil for hero readability
+	bg_dim.color = Color(0.05, 0.02, 0.03, 0.58)
 
 
-func _style_chrome() -> void:
-	UiTheme.apply_panel(side_bar)
-	UiTheme.apply_font(brand, 28, UiTheme.C_TEXT, "semibold")
-	UiTheme.apply_font(tagline, 13, UiTheme.C_MUTED, "medium")
-	for b in _nav_btns:
-		UiTheme.style_button(b, false)
-	UiTheme.style_button(sound_btn, false)
+func _build_hero() -> void:
+	if _hero != null and is_instance_valid(_hero):
+		_hero.queue_free()
+	_hero = Control.new()
+	_hero.name = "Hero"
+	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Root.add_child(_hero)
+	# keep modals above hero
+	if settings_modal.get_parent() == $Root:
+		$Root.move_child(settings_modal, -1)
+	if detail_modal.get_parent() == $Root:
+		$Root.move_child(detail_modal, -1)
+
+	var top := HBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 36.0
+	top.offset_right = -36.0
+	top.offset_top = 28.0
+	top.offset_bottom = 84.0
+	top.mouse_filter = Control.MOUSE_FILTER_STOP
+	top.add_theme_constant_override("separation", 12)
+	_hero.add_child(top)
+
+	var brand_small := Label.new()
+	brand_small.text = "SURVIVOR ARENA"
+	brand_small.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.apply_font(brand_small, 18, Color(0.92, 0.84, 0.76), "semibold")
+	top.add_child(brand_small)
+
+	var codex_btn := _make_btn("이단 도감", Vector2(140, 42))
+	codex_btn.pressed.connect(_open_codex)
+	top.add_child(codex_btn)
+	var settings_btn := _make_btn("설정", Vector2(110, 42))
+	settings_btn.pressed.connect(_open_settings)
+	top.add_child(settings_btn)
+
+	var stack := VBoxContainer.new()
+	stack.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	stack.offset_left = 48.0
+	stack.offset_right = 720.0
+	stack.offset_top = -360.0
+	stack.offset_bottom = -48.0
+	stack.mouse_filter = Control.MOUSE_FILTER_STOP
+	stack.add_theme_constant_override("separation", 14)
+	_hero.add_child(stack)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "CULT RITUAL SURVIVAL"
+	UiTheme.apply_font(eyebrow, 14, Color(0.78, 0.42, 0.38), "medium")
+	stack.add_child(eyebrow)
+
+	var title := Label.new()
+	title.text = "성소를 깨고\n고양이를 되찾아라"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(title, 46, Color(0.96, 0.9, 0.84), "semibold")
+	stack.add_child(title)
+
+	var lead := Label.new()
+	lead.text = "사이비 광신도의 납치 의식에 맞서 싸운다.\n낡은 권총으로 시작해, 첫 성흔에서 본 무기를 고른다."
+	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(lead, 16, Color(0.78, 0.68, 0.62), "medium")
+	stack.add_child(lead)
+
+	var diff_row := HBoxContainer.new()
+	diff_row.add_theme_constant_override("separation", 10)
+	stack.add_child(diff_row)
+	_diff_btns.clear()
+	for id in ["easy", "normal", "hard"]:
+		var db := _make_btn(str(Loadout.DIFFICULTY_NAMES[id]), Vector2(120, 44))
+		var captured := str(id)
+		db.pressed.connect(func() -> void: _set_difficulty(captured))
+		diff_row.add_child(db)
+		_diff_btns[captured] = db
+	_set_difficulty(_diff_id)
+
+	var cta := _make_btn("의식 돌입", Vector2(240, 64))
+	UiTheme.style_cta_button(cta)
+	cta.pressed.connect(func() -> void: _start_run(_diff_id))
+	stack.add_child(cta)
+
+	var tip := Label.new()
+	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기  /  E 액티브"
+	UiTheme.apply_font(tip, 13, Color(0.7, 0.6, 0.55), "medium")
+	stack.add_child(tip)
+
+
+func _set_difficulty(id: String) -> void:
+	_diff_id = id
+	Loadout.set_difficulty(id)
+	for key in _diff_btns.keys():
+		var b: Button = _diff_btns[key]
+		UiTheme.style_button(b, str(key) == id)
+
+
+func _open_codex() -> void:
+	if _codex_overlay != null:
+		_codex_overlay.visible = true
+		Sfx.ensure_web_unlocked()
+
+
+func _build_codex_overlay() -> void:
+	if _codex_overlay != null and is_instance_valid(_codex_overlay):
+		_codex_overlay.queue_free()
+	_codex_overlay = ColorRect.new()
+	_codex_overlay.visible = false
+	_codex_overlay.z_index = 20
+	_codex_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_codex_overlay.color = Color(0.04, 0.02, 0.03, 0.9)
+	_codex_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	$Root.add_child(_codex_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_codex_overlay.add_child(center)
+	var panel := _mount_skinned_panel(center, false, Vector2(860, 560))
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 12)
+	panel.add_child(outer)
+
+	var head := HBoxContainer.new()
+	outer.add_child(head)
+	var title := Label.new()
+	title.text = "이단 도감"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.apply_font(title, 24, UiTheme.C_TEXT, "semibold")
+	head.add_child(title)
+	var close := _make_btn("닫기", Vector2(100, 40))
+	close.pressed.connect(func() -> void: _codex_overlay.visible = false)
+	head.add_child(close)
+
+	# reuse existing codex builder into a temp host then move children
+	var host := Control.new()
+	host.visible = false
+	add_child(host)
+	# build into scroll directly
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 14)
+	scroll.add_child(v)
+	v.add_child(_muted_label(
+		"사이비 광신도는 세 가지 유형으로 등장합니다.\n맞는 속성 무기로 공격하면 피해 x1.75, 안 맞으면 x0.65입니다.\n일반 속성은 항상 x1.0입니다."
+	))
+	_fill_codex_body(v)
+	host.queue_free()
 
 
 ## PanelContainer 위에 코너 장식을 올리려면 Control 셸이 필요하다.
@@ -103,33 +232,6 @@ func _mount_skinned_panel(parent: Control, full_rect: bool = true, min_size: Vec
 	shell.add_child(panel)
 	UiTheme.decorate_panel(shell)
 	return panel
-
-
-func _toggle_tab(tab: int) -> void:
-	if _tab == tab:
-		_show_tab(Tab.NONE)
-	else:
-		_show_tab(tab)
-
-
-func _show_tab(tab: int) -> void:
-	_tab = tab
-	play_page.visible = tab == Tab.PLAY
-	if equip_page:
-		equip_page.visible = false
-	codex_page.visible = tab == Tab.CODEX
-	var active: Button = null
-	match tab:
-		Tab.PLAY:
-			active = play_btn
-		Tab.CODEX:
-			active = codex_btn
-		_:
-			active = null
-	for b in _nav_btns:
-		UiTheme.style_button(b, b == active)
-	if tab == Tab.PLAY:
-		_refresh_play_tip()
 
 
 func _make_btn(text: String, min_size: Vector2 = Vector2(120, 42)) -> Button:
@@ -258,24 +360,8 @@ func _build_equip_page() -> void:
 	scroll.add_child(grid)
 
 
-func _build_codex_page() -> void:
-	for c in codex_page.get_children():
-		c.queue_free()
-	var panel := _mount_skinned_panel(codex_page, true)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 14)
-	scroll.add_child(v)
-
-	v.add_child(_section_title("이단 유형 / 상성"))
-	v.add_child(_muted_label(
-		"사이비 광신도는 세 가지 유형으로 등장합니다.\n맞는 속성 무기로 공격하면 피해 x1.75, 안 맞으면 x0.65입니다.\n일반 속성은 항상 x1.0입니다."
-	))
-
+func _fill_codex_body(v: VBoxContainer) -> void:
+	v.add_child(_section_title("이단 유형 / 상성", 20))
 	var entries := [
 		{
 			"armor": DamageTypes.Armor.LIGHT,
@@ -299,7 +385,6 @@ func _build_codex_page() -> void:
 			"tip": "추천: 레이저 소총, EMP발사기",
 		},
 	]
-
 	for e in entries:
 		v.add_child(_codex_card(e))
 
@@ -503,9 +588,7 @@ func _slot_card(title: String, weapon_id: String, _slot_key: String) -> PanelCon
 
 
 func _refresh_play_tip() -> void:
-	var tip := play_page.find_child("LoadoutTip", true, false)
-	if tip is Label:
-		tip.text = "시작 무기: 낡은 권총 / 첫 특성에서 본 무기 선택"
+	pass
 
 
 func _build_settings_modal() -> void:
