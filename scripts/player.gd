@@ -251,6 +251,14 @@ func _refresh_weapon_visual() -> void:
 		return
 	var path := _held_weapon_texture_path()
 	weapon_visual.texture = load(path) if path != "" else null
+	# Keep handgun silhouette compact; long guns stay larger.
+	match _weapon_display_id():
+		"pistol", "pierce_pistol":
+			weapon_visual.scale = Vector2(1.55, 1.55)
+		"shotgun", "flamethrower", "grenade_launcher", "emp_launcher":
+			weapon_visual.scale = Vector2(2.05, 2.05)
+		_:
+			weapon_visual.scale = Vector2(2.15, 2.15)
 
 
 func _update_weapon_visual() -> void:
@@ -756,9 +764,14 @@ func _projectile_attack(dir: Vector2, weapon: Dictionary, damage_override: float
 
 
 func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1.0, split_child: bool = false) -> void:
+	_spawn_bullet_at(global_position + dir * 24.0, dir, weapon, damage_override, split_child)
+
+
+func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_override: float = -1.0, split_child: bool = false) -> void:
 	var dtype: int = int(weapon["dmg_type"])
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
-	Vfx.muzzle_flash(global_position + dir * 22.0, dir, color)
+	if not split_child:
+		Vfx.muzzle_flash(origin, dir, color)
 
 	var bolt := Area2D.new()
 	bolt.collision_layer = 0
@@ -772,7 +785,7 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 	bolt.add_child(Vfx.projectile_visual(dtype, "bullet"))
 
 	get_parent().add_child(bolt)
-	bolt.global_position = global_position + dir * 24.0
+	bolt.global_position = origin
 	bolt.rotation = dir.angle()
 	var trail_w := 8.0
 	match dtype:
@@ -796,14 +809,16 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 	var pierce_left: int = int(weapon["pierce"])
 	if has_aug("sn_pierce_all"):
 		pierce_left = 99
+	var ricochet_left: int = 0 if split_child else (3 if has_aug("pp_ricochet") else 0)
 	var traveled := 0.0
 	var hit_ids: Dictionary = {}
 	var streak_acc := 0.0
 	var homing := has_aug("pp_golden") or has_aug("sn_ghost")
 	var move_dir := dir
+	var alive_bolt := true
 
 	bolt.body_entered.connect(func(body: Node) -> void:
-		if not is_instance_valid(bolt):
+		if not alive_bolt or not is_instance_valid(bolt):
 			return
 		if not body.is_in_group("enemies"):
 			return
@@ -811,22 +826,31 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 		if hit_ids.has(id):
 			return
 		hit_ids[id] = true
-		var dealt := _deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
-		Vfx.hit_spark(body.global_position, color)
-		if has_aug("pp_ricochet") and not split_child:
-			var next := _nearest_enemy_excluding(body as Node2D, 220.0, hit_ids)
-			if next != null:
-				_spawn_bullet((next.global_position - bolt.global_position).normalized(), weapon, dealt * 0.7, true)
+		_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
+		Vfx.hit_spark((body as Node2D).global_position, color)
 		if has_aug("sg_split") and not split_child:
-			_spawn_bullet(move_dir.rotated(0.35), weapon, damage * 0.5, true)
-			_spawn_bullet(move_dir.rotated(-0.35), weapon, damage * 0.5, true)
+			var split_at := bolt.global_position
+			_spawn_bullet_at(split_at, move_dir.rotated(0.35), weapon, damage * 0.5, true)
+			_spawn_bullet_at(split_at, move_dir.rotated(-0.35), weapon, damage * 0.5, true)
+		# 도비탄: 같은 탄환을 다음 적으로 꺾는다 (플레이어에서 재발사 금지)
 		if pierce_left <= 0:
-			bolt.queue_free()
+			if ricochet_left > 0:
+				var next := _nearest_enemy_excluding(body as Node2D, 260.0, hit_ids)
+				if next != null:
+					ricochet_left -= 1
+					damage *= 0.72
+					move_dir = (next.global_position - bolt.global_position).normalized()
+					bolt.rotation = move_dir.angle()
+					traveled = maxf(0.0, traveled - 90.0)
+					return
+			alive_bolt = false
+			bolt.set_deferred("monitoring", false)
+			bolt.call_deferred("queue_free")
 		else:
 			pierce_left -= 1
 	)
 
-	while is_instance_valid(bolt) and traveled < reach:
+	while alive_bolt and is_instance_valid(bolt) and traveled < reach:
 		if homing:
 			var target := _homing_target(bolt.global_position, 260.0)
 			if target != null:
@@ -842,7 +866,8 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 		await get_tree().physics_frame
 
 	if is_instance_valid(bolt):
-		bolt.queue_free()
+		bolt.set_deferred("monitoring", false)
+		bolt.call_deferred("queue_free")
 
 
 func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
@@ -982,7 +1007,8 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 			return
 		exploded = true
 		var pos := orb.global_position
-		orb.queue_free()
+		orb.set_deferred("monitoring", false)
+		orb.call_deferred("queue_free")
 		if has_aug("gl_gravity"):
 			for body in get_tree().get_nodes_in_group("enemies"):
 				if not is_instance_valid(body):
@@ -1039,7 +1065,8 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 			return
 		exploded = true
 		var pos := orb.global_position
-		orb.queue_free()
+		orb.set_deferred("monitoring", false)
+		orb.call_deferred("queue_free")
 		_explode_at(pos, aoe, damage, dtype, 40.0, true)
 		Sfx.play("electric", 0.9, -2.0, 80)
 

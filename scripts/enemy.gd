@@ -108,7 +108,8 @@ func take_damage(
 		Game.add_kill()
 		_drop_xp()
 		Vfx.burst(global_position, base_color, 10, 100.0, 0.28)
-		queue_free()
+		# Avoid physics flush errors when dying inside Area2D callbacks.
+		call_deferred("queue_free")
 
 
 func _drop_xp() -> void:

@@ -58,7 +58,7 @@ const WEAPONS := [
 		"reload": 1.1,
 		"speed": 0.0,
 		"sfx_shot": "shot_flame",
-		"sfx_reload": "reload_rifle",
+		"sfx_reload": "reload_flame",
 		"note": "폭발 광역 화염",
 	},
 	{
@@ -264,7 +264,7 @@ const WEAPONS := [
 		"reload": 0.85,
 		"speed": 0.0,
 		"sfx_shot": "shot_flame",
-		"sfx_reload": "reload_rifle",
+		"sfx_reload": "reload_flame",
 		"note": "각성 화염방사기",
 	},
 	{
