@@ -149,6 +149,8 @@ func _refresh_ammo_label() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if alive and not choosing_passive and _pending_passive_picks > 0:
+		_offer_passive_choice_if_needed()
 	if not alive or choosing_passive or not Game.running:
 		return
 
@@ -229,21 +231,15 @@ func _weapon_display_id() -> String:
 
 func _held_weapon_texture_path() -> String:
 	var icon_id := _weapon_display_id()
-	var dot_map := {
-		"pistol": "res://assets/icons/dot32/deagle_32.png",
-		"pierce_pistol": "res://assets/icons/dot32/deagle_32.png",
-		"shotgun": "res://assets/icons/dot32/shotgun_32.png",
-		"assault_rifle": "res://assets/icons/dot32/ak47_32.png",
-		"flamethrower": "res://assets/icons/dot32/flamethrower_32.png",
-		"taser": "res://assets/icons/dot32/m4_32.png",
-		"grenade_launcher": "res://assets/icons/dot32/rpg_32.png",
-		"sniper": "res://assets/icons/dot32/sniper_32.png",
-		"machine_gun": "res://assets/icons/dot32/lmg_32.png",
-		"emp_launcher": "res://assets/icons/dot32/m4_32.png",
-	}
-	var dot_path := str(dot_map.get(icon_id, ""))
-	if dot_path != "" and ResourceLoader.exists(dot_path):
-		return dot_path
+	var held_svg := "res://assets/icons/held/%s.svg" % icon_id
+	if ResourceLoader.exists(held_svg):
+		return held_svg
+	var held_png := "res://assets/icons/held/%s.png" % icon_id
+	if ResourceLoader.exists(held_png):
+		return held_png
+	var svg_fallback := "res://assets/icons/%s.svg" % icon_id
+	if ResourceLoader.exists(svg_fallback):
+		return svg_fallback
 	var fallback := "res://assets/icons/%s.png" % icon_id
 	return fallback if ResourceLoader.exists(fallback) else ""
 
