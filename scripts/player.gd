@@ -3,7 +3,7 @@ extends CharacterBody2D
 signal stats_changed
 signal died
 signal leveled_up(level: int)
-signal passive_choice_offered(options: Array)
+signal passive_choice_offered(options: Array, title: String)
 
 @export var move_speed: float = 220.0
 @export var dash_speed: float = 520.0
@@ -12,7 +12,7 @@ signal passive_choice_offered(options: Array)
 @export var max_hp: float = 100.0
 
 var hp: float = 100.0
-var weapon_slot: int = 0 # 0=primary, 1=secondary
+var weapon_id: String = "pistol"
 var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
@@ -25,22 +25,41 @@ var ammo_left: int = 12
 var reload_left: float = 0.0
 var reload_total: float = 0.0
 var sniper_charge: float = 0.0
+var laser_charge: float = 0.0
 const SNIPER_CHARGE_TIME := 0.85
 var attack_count: int = 0
+var magazine_count: int = 0
 
 var xp: int = 0
 var level: int = 1
 var xp_to_next: int = 5
 
 var active_id: String = "ground_blast"
-var passives: Dictionary = {} # id -> rank
+var passives: Dictionary = {} # support id -> rank
+var augments: Dictionary = {} # augment id -> rank
+var stats_ranks: Dictionary = {} # stat id -> rank
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
+var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
+var weapon_picked: bool = false
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
 var attack_speed_mul: float = 1.0
 var move_speed_mul: float = 1.0
+var buff_as_left: float = 0.0
+var buff_ms_left: float = 0.0
+var next_shot_guaranteed_crit: bool = false
+var focus_target_id: int = 0
+var focus_stacks: int = 0
+var precision_stacks: int = 0
+var overheat_stacks: int = 0
+var momentum_stacks: int = 0
+var melt_stacks: Dictionary = {} # enemy id -> stacks
+var resonance_marks: Dictionary = {} # enemy id -> last damage
+var bullet_time_left: float = 0.0
+var protocol_timer: float = 0.0
+var auto_reload_idle: float = 0.0
 
 # 패시브 타이머
 var _bomb_support_cd: float = 0.0
@@ -50,6 +69,7 @@ var _turret_cd: float = 0.0
 var _orbit_cd: float = 0.0
 var _drone_cd: float = 0.0
 var _tesla_cd: float = 0.0
+var _overwatch_cd: float = 0.0
 
 @onready var body_visual: Polygon2D = $BodyVisual
 @onready var hitbox: Area2D = $Hurtbox
@@ -62,6 +82,7 @@ var aim_overlay: Node2D
 
 func _ready() -> void:
 	hp = max_hp
+	weapon_id = "pistol"
 	attack_area.monitoring = false
 	attack_shape.disabled = true
 	_setup_ammo_label()
@@ -70,6 +91,10 @@ func _ready() -> void:
 	_update_visual()
 	_refresh_ammo_label()
 	stats_changed.emit()
+	# 1레벨 보상: 무기 선택
+	_pending_levels.append(1)
+	_pending_passive_picks += 1
+	call_deferred("_offer_passive_choice_if_needed")
 
 
 func _setup_aim_overlay() -> void:
@@ -128,8 +153,11 @@ func _tick_timers(delta: float) -> void:
 	awaken_left = maxf(0.0, awaken_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
 
-	if awaken_left <= 0.0:
+	buff_as_left = maxf(0.0, buff_as_left - delta)
+	buff_ms_left = maxf(0.0, buff_ms_left - delta)
+	if awaken_left <= 0.0 and buff_as_left <= 0.0:
 		attack_speed_mul = 1.0
+	if awaken_left <= 0.0 and buff_ms_left <= 0.0:
 		move_speed_mul = 1.0
 
 	if dash_left > 0.0:
@@ -153,50 +181,113 @@ func _handle_movement(_delta: float) -> void:
 		velocity = facing * dash_speed
 		return
 
-	velocity = input_dir * move_speed * move_speed_mul
+	var ms := move_speed_mul
+	if has_aug("ar_light"):
+		var mag := maxi(1, int(_base_weapon().get("ammo", 1)))
+		ms *= 1.0 + (1.0 - float(ammo_left) / float(mag)) * 0.35
+	velocity = input_dir * move_speed * ms
 
 
 func _handle_actions(delta: float) -> void:
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
-	if Input.is_action_just_pressed("weapon_next"):
-		weapon_slot = 1 - weapon_slot
-		sniper_charge = 0.0
-		_reset_ammo()
-		Sfx.play("weapon_switch", 1.0 + weapon_slot * 0.05)
-		stats_changed.emit()
 	if Input.is_action_just_pressed("active_item"):
 		_try_active()
 
-	var attack_dir := Input.get_vector("attack_left", "attack_right", "attack_up", "attack_down")
-	if attack_dir != Vector2.ZERO:
-		facing = attack_dir.normalized()
+	_tick_weapon_idle(delta)
+
+	var aim := get_aim_dir()
+	facing = aim
+	var firing := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if firing:
+		auto_reload_idle = 0.0
 		if reload_left > 0.0 or attack_cooldown_left > 0.0:
 			return
-		if _is_sniper_equipped():
-			sniper_charge = minf(1.0, sniper_charge + delta / SNIPER_CHARGE_TIME)
-			if sniper_charge >= 1.0:
-				_attack(facing)
-				sniper_charge = 0.0
+		if _is_charge_weapon():
+			var need := _charge_time()
+			if has_aug("lz_repeater"):
+				_attack(facing, false)
+			else:
+				laser_charge = minf(1.0, laser_charge + delta / need) if weapon_id == "taser" else laser_charge
+				sniper_charge = minf(1.0, sniper_charge + delta / need) if weapon_id == "sniper" else sniper_charge
+				var charged := (weapon_id == "sniper" and sniper_charge >= 1.0) or (weapon_id == "taser" and laser_charge >= 1.0)
+				if charged:
+					_attack(facing, true)
+					sniper_charge = 0.0
+					laser_charge = 0.0
 		else:
 			sniper_charge = 0.0
-			_attack(facing)
+			laser_charge = 0.0
+			_attack(facing, false)
 	else:
-		if _is_sniper_equipped() and sniper_charge > 0.0:
+		if weapon_id == "sniper" and sniper_charge > 0.0:
 			sniper_charge = maxf(0.0, sniper_charge - delta * 1.6)
+		elif weapon_id == "taser" and laser_charge > 0.0 and not has_aug("lz_repeater"):
+			laser_charge = maxf(0.0, laser_charge - delta * 1.6)
 		else:
 			sniper_charge = 0.0
+			laser_charge = 0.0
+
+
+func _tick_weapon_idle(delta: float) -> void:
+	if has_aug("sg_auto_reload") and reload_left <= 0.0 and ammo_left < int(_current_weapon()["ammo"]):
+		auto_reload_idle += delta
+		if auto_reload_idle >= 0.55:
+			auto_reload_idle = 0.0
+			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
+			_refresh_ammo_label()
+	if has_aug("gl_belt") and reload_left <= 0.0 and ammo_left < int(_current_weapon()["ammo"]):
+		if randf() < delta * 0.35:
+			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
+			_refresh_ammo_label()
+	if has_aug("ft_reserve") and weapon_id == "flamethrower" and reload_left <= 0.0:
+		if randf() < delta * 0.5:
+			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
+			_refresh_ammo_label()
+	if has_aug("ar_momentum"):
+		if velocity.length() > 40.0:
+			momentum_stacks = mini(30, momentum_stacks + 1)
+		else:
+			momentum_stacks = maxi(0, momentum_stacks - 2)
+	if has_aug("ft_protocol"):
+		protocol_timer += delta
+	if bullet_time_left > 0.0:
+		bullet_time_left = maxf(0.0, bullet_time_left - delta)
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(body) and body.has_method("apply_stun"):
+				body.apply_stun(0.05)
 
 
 func _try_dash() -> void:
 	if dash_cd_left > 0.0 or dash_left > 0.0:
 		return
+	var cd := dash_cooldown
+	if has_aug("pp_tactical_reload"):
+		cd *= 0.75
 	dash_left = dash_duration
-	dash_cd_left = dash_cooldown
+	dash_cd_left = cd
 	invincible_left = dash_duration
 	Sfx.play("dash", randf_range(0.95, 1.08))
 	Vfx.burst(global_position, Color(0.55, 0.95, 1.0), 8, 180.0, 0.25)
 	_update_visual()
+	if has_aug("pp_tactical_reload") or has_aug("ar_mac10"):
+		_reset_ammo()
+	if has_aug("pp_dodge_shot"):
+		_spawn_bullet(facing, _current_weapon())
+	if has_aug("pp_style"):
+		next_shot_guaranteed_crit = true
+	if has_aug("ar_adrenaline") or has_aug("mg_anchor"):
+		buff_as_left = 2.0
+		buff_ms_left = 2.0
+		attack_speed_mul = maxf(attack_speed_mul, 1.35)
+		move_speed_mul = maxf(move_speed_mul, 1.25)
+	if has_aug("ar_bullettime") and randf() < 0.35:
+		bullet_time_left = 1.4
+	if has_aug("ar_opening"):
+		buff_as_left = maxf(buff_as_left, 2.0)
+		buff_ms_left = maxf(buff_ms_left, 2.0)
+		attack_speed_mul = maxf(attack_speed_mul, 1.3)
+		move_speed_mul = maxf(move_speed_mul, 1.25)
 
 
 func equip_active(id: String) -> void:
@@ -323,44 +414,132 @@ func _active_magnet_storm(dmg: float, dtype: int) -> void:
 	Sfx.play("electric")
 
 
-func _attack(dir: Vector2) -> void:
+func has_aug(id: String) -> bool:
+	return augments.has(id)
+
+
+func _stat_rank(id: String) -> int:
+	return int(stats_ranks.get(id, 0))
+
+
+func _stat_pct_table(rank: int) -> float:
+	match clampi(rank, 0, 4):
+		1:
+			return 0.04
+		2:
+			return 0.08
+		3:
+			return 0.12
+		4:
+			return 0.20
+		_:
+			return 0.0
+
+
+func _is_charge_weapon() -> bool:
+	if weapon_id == "sniper":
+		return true
+	if weapon_id == "taser" and not has_aug("lz_repeater"):
+		return true
+	return false
+
+
+func _charge_time() -> float:
+	var t := SNIPER_CHARGE_TIME
+	if weapon_id == "taser":
+		t = float(_base_weapon().get("charge_time", 0.7))
+		if has_aug("lz_cool"):
+			t *= 0.7
+		if has_aug("lz_high"):
+			t *= 1.45
+		if has_aug("lz_repeater"):
+			t *= 0.35
+	elif weapon_id == "sniper":
+		if has_aug("sn_steady"):
+			t *= 0.75
+		if has_aug("sn_semi"):
+			t *= 0.55
+		if has_aug("sn_antimater"):
+			t *= 1.2
+	return maxf(0.15, t)
+
+
+func _attack(dir: Vector2, charged: bool = false) -> void:
 	facing = dir
 	var weapon: Dictionary = _current_weapon()
 	if ammo_left <= 0:
 		_start_reload(float(weapon["reload"]))
 		return
 
-	ammo_left -= 1
-	attack_cooldown_left = float(weapon["cooldown"]) / attack_speed_mul
+	var ammo_cost := 1
+	if has_aug("ft_efficient") and weapon_id == "flamethrower" and randf() < 0.35:
+		ammo_cost = 0
+	if has_aug("ft_super") and weapon_id == "flamethrower":
+		ammo_cost = 2
+	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
+		ammo_cost = 0
+		next_shot_guaranteed_crit = true
+	ammo_left = maxi(0, ammo_left - ammo_cost)
+
+	var cd := float(weapon["cooldown"]) / maxf(0.2, attack_speed_mul)
+	if has_aug("ar_p90"):
+		overheat_stacks = mini(20, overheat_stacks + 1)
+		cd /= 1.0 + float(overheat_stacks) * 0.03
+	if has_aug("mg_gatling"):
+		overheat_stacks = mini(25, overheat_stacks + 1)
+		cd /= 1.0 + float(overheat_stacks) * 0.04
+		move_speed_mul = minf(move_speed_mul, 0.85)
+	attack_cooldown_left = cd
 	attack_count += 1
 	_on_attack_fired(weapon)
 
 	var damage := float(weapon["damage"])
+	if charged:
+		if has_aug("lz_high"):
+			damage *= 2.2
+		elif weapon_id == "taser":
+			damage *= 1.55
+	if has_aug("ar_lucky7") and magazine_count > 0 and magazine_count % 7 == 0:
+		damage *= 7.0
+	if has_aug("ft_protocol") and protocol_timer >= 8.0:
+		damage *= 2.0
 	var dtype: int = int(weapon["dmg_type"])
 	var reach := float(weapon["range"])
+
+	if has_aug("sg_recoil"):
+		global_position -= dir * 28.0
+	if has_aug("gl_barrage") or has_aug("pp_revolver"):
+		# 탄 빌 때까지 공속 보정은 cooldown에 이미 반영
+		pass
 
 	match str(weapon["kind"]):
 		"cone":
 			_cone_attack(dir, damage, reach, float(weapon["spread"]), dtype)
 		"beam":
-			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)))
+			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)), charged)
 		"emp_orb":
 			_emp_orb_attack(dir, damage, reach, float(weapon["speed"]), float(weapon.get("aoe", 70.0)), dtype)
+		"grenade":
+			_grenade_attack(dir, weapon, damage)
 		_:
-			_projectile_attack(dir, weapon)
+			var bursts := maxi(1, int(weapon.get("burst", 1)))
+			for b in range(bursts):
+				_projectile_attack(dir, weapon, damage)
+				if b + 1 < bursts:
+					await get_tree().create_timer(0.05).timeout
 
-	if ammo_left <= 0 or str(weapon.get("id", "")) == "sniper":
+	if ammo_left <= 0 or (weapon_id == "sniper" and not has_aug("sn_semi")):
+		if has_aug("ft_overload") and weapon_id == "flamethrower":
+			_explode_at(global_position + dir * 40.0, 90.0, damage * 3.0, DamageTypes.Type.EXPLOSION, 50.0, false)
+		if has_aug("mg_overheat") and weapon_id == "machine_gun":
+			_explode_at(global_position + dir * 50.0, 70.0, damage * 4.0, DamageTypes.Type.EXPLOSION, 40.0, false)
 		_start_reload(float(weapon["reload"]))
 
 
-func _is_sniper_equipped() -> bool:
-	return str(_current_weapon().get("id", "")) == "sniper"
-
-
 func get_aim_dir() -> Vector2:
-	var attack_dir := Input.get_vector("attack_left", "attack_right", "attack_up", "attack_down")
-	if attack_dir != Vector2.ZERO:
-		return attack_dir.normalized()
+	var to_mouse := get_global_mouse_position() - global_position
+	if to_mouse.length_squared() > 4.0:
+		return to_mouse.normalized()
 	return facing.normalized() if facing != Vector2.ZERO else Vector2.RIGHT
 
 
@@ -389,10 +568,13 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			pitch = randf_range(0.88, 1.05)
 			vol_db = 0.0
 			gap = 60
-		"taser", "emp_launcher":
+		"taser", "emp_launcher", "grenade_launcher":
 			pitch = randf_range(0.95, 1.12)
 			vol_db = -3.0
 			gap = 40
+		"pierce_pistol":
+			vol_db = -2.0
+			gap = 32
 	Sfx.play(shot_key, pitch, vol_db, gap)
 
 	# 폭발탄약 / EMP충격파
@@ -408,20 +590,23 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			Sfx.play("electric", 0.9)
 
 
-func _projectile_attack(dir: Vector2, weapon: Dictionary) -> void:
+func _projectile_attack(dir: Vector2, weapon: Dictionary, damage_override: float = -1.0) -> void:
 	var pellets: int = int(weapon["pellets"])
 	var spread: float = float(weapon["spread"])
+	if has_aug("mg_storm"):
+		pellets += 2
+		spread = maxf(spread, 0.18)
 	for i in range(pellets):
 		var angle := 0.0
 		if pellets > 1:
-			angle = lerpf(-spread, spread, float(i) / float(pellets - 1))
+			angle = lerpf(-spread, spread, float(i) / float(maxi(1, pellets - 1)))
 		elif spread > 0.0:
 			angle = randf_range(-spread, spread)
 		var shot_dir := dir.rotated(angle)
-		_spawn_bullet(shot_dir, weapon)
+		_spawn_bullet(shot_dir, weapon, damage_override, false)
 
 
-func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
+func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1.0, split_child: bool = false) -> void:
 	var dtype: int = int(weapon["dmg_type"])
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
 	Vfx.muzzle_flash(global_position + dir * 22.0, dir, color)
@@ -432,7 +617,7 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
 	bolt.monitoring = true
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 7.0
+	circle.radius = 9.0 if has_aug("sg_heavy") else 7.0
 	shape.shape = circle
 	bolt.add_child(shape)
 	bolt.add_child(Vfx.projectile_visual(dtype, "bullet"))
@@ -452,13 +637,21 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
 			trail_w = 8.0
 	Vfx.attach_trail(bolt, color, trail_w, 12)
 
-	var damage := float(weapon["damage"])
+	var damage := damage_override if damage_override > 0.0 else float(weapon["damage"])
+	if split_child:
+		damage *= 0.55
 	var reach := float(weapon["range"])
 	var speed := float(weapon["speed"])
+	if has_aug("sg_heavy"):
+		speed *= 0.75
 	var pierce_left: int = int(weapon["pierce"])
+	if has_aug("sn_pierce_all"):
+		pierce_left = 99
 	var traveled := 0.0
 	var hit_ids: Dictionary = {}
 	var streak_acc := 0.0
+	var homing := has_aug("pp_golden") or has_aug("sn_ghost")
+	var move_dir := dir
 
 	bolt.body_entered.connect(func(body: Node) -> void:
 		if not is_instance_valid(bolt):
@@ -469,8 +662,15 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
 		if hit_ids.has(id):
 			return
 		hit_ids[id] = true
-		_deal_to(body, damage, dtype, false, 28.0)
+		var dealt := _deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
 		Vfx.hit_spark(body.global_position, color)
+		if has_aug("pp_ricochet") and not split_child:
+			var next := _nearest_enemy_excluding(body as Node2D, 220.0, hit_ids)
+			if next != null:
+				_spawn_bullet((next.global_position - bolt.global_position).normalized(), weapon, dealt * 0.7, true)
+		if has_aug("sg_split") and not split_child:
+			_spawn_bullet(move_dir.rotated(0.35), weapon, damage * 0.5, true)
+			_spawn_bullet(move_dir.rotated(-0.35), weapon, damage * 0.5, true)
 		if pierce_left <= 0:
 			bolt.queue_free()
 		else:
@@ -478,13 +678,18 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
 	)
 
 	while is_instance_valid(bolt) and traveled < reach:
+		if homing:
+			var target := _homing_target(bolt.global_position, 260.0)
+			if target != null:
+				move_dir = move_dir.lerp((target.global_position - bolt.global_position).normalized(), 0.12).normalized()
+				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
-		bolt.global_position += dir * step
+		bolt.global_position += move_dir * step
 		traveled += step
 		streak_acc += step
 		if streak_acc >= 22.0:
 			streak_acc = 0.0
-			Vfx.trail_streak(bolt.global_position, dir, color, 16.0)
+			Vfx.trail_streak(bolt.global_position, move_dir, color, 16.0)
 		await get_tree().physics_frame
 
 	if is_instance_valid(bolt):
@@ -493,9 +698,17 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary) -> void:
 
 func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
+	if has_aug("ft_jet"):
+		spread *= 0.35
+		reach *= 1.45
+		damage *= 1.35
 	Vfx.muzzle_flash(global_position + dir * 20.0, dir, color)
 	Vfx.burst(global_position + dir * 40.0, color, 12, 110.0, 0.22)
 	Vfx.ring(global_position + dir * 50.0, color, 28.0, 0.12)
+	if has_aug("ft_heart"):
+		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
+	if has_aug("ft_armageddon"):
+		_explode_at(global_position + dir * (reach * 0.6), 40.0, damage * 0.5, dtype, 10.0, false)
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -505,11 +718,20 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 			continue
 		if absf(dir.angle_to(to.normalized())) > spread:
 			continue
-		_deal_to(e, damage, dtype, false, 18.0)
+		if has_aug("ft_vacuum"):
+			e.global_position = e.global_position.lerp(global_position + dir * 40.0, 0.12)
+		var knock := 18.0
+		if has_aug("ft_blast"):
+			knock = 42.0
+		_deal_weapon_hit(e, damage, dtype, false, knock, _current_weapon())
 
 
-func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float) -> void:
+func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
+	var beam_spread := 0.35
+	if has_aug("lz_focus"):
+		beam_spread = 0.18
+		damage *= 1.4
 	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
 	Vfx.trail_streak(global_position + dir * (reach * 0.55), dir, color, reach * 0.9)
 	for i in range(3):
@@ -520,6 +742,18 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 			reach * 0.2
 		)
 	Vfx.burst(global_position + dir * (reach * 0.5), color, 8, 70.0, 0.18)
+	if charged and has_aug("lz_plasma"):
+		_explode_at(global_position + dir * reach, 70.0, damage * 1.6, dtype, 35.0, false)
+	if charged and has_aug("lz_trail"):
+		for i in range(5):
+			_explode_at(global_position + dir * (reach * (0.2 + i * 0.15)), 22.0, damage * 0.25, dtype, 5.0, false)
+	if has_aug("lz_afterimage"):
+		_explode_at(global_position + dir * (reach * 0.5), 24.0, damage * 0.4, dtype, 5.0, false)
+	if has_aug("lz_homing"):
+		var n := _nearest_enemy(reach)
+		if n != null:
+			_deal_weapon_hit(n, damage * 0.55, dtype, false, 8.0, _current_weapon())
+			Vfx.trail_streak(n.global_position, dir, color, 40.0)
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -527,11 +761,109 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		var to := e.global_position - global_position
 		if to.length() > reach:
 			continue
-		if absf(dir.angle_to(to.normalized())) > 0.35:
+		if absf(dir.angle_to(to.normalized())) > beam_spread:
 			continue
-		_deal_to(e, damage, dtype, false, 12.0)
+		if charged and has_aug("lz_gravity"):
+			e.global_position = e.global_position.lerp(global_position + dir * mini(to.length(), reach * 0.7), 0.2)
+		var knock := 12.0
+		if charged and has_aug("lz_push"):
+			knock = 55.0
+		var dealt := _deal_weapon_hit(e, damage, dtype, false, knock, _current_weapon())
+		if has_aug("lz_mark"):
+			var eid := e.get_instance_id()
+			if resonance_marks.has(eid):
+				_explode_at(e.global_position, 40.0, float(resonance_marks[eid]), dtype, 15.0, false)
+			resonance_marks[eid] = dealt
+		if has_aug("lz_split"):
+			for other in get_tree().get_nodes_in_group("enemies"):
+				if other == e or not is_instance_valid(other):
+					continue
+				if (other as Node2D).global_position.distance_to(e.global_position) < 70.0:
+					_deal_to(other, damage * 0.35, dtype, false, 6.0)
 		if e.has_method("apply_stun"):
 			e.apply_stun(stun)
+
+
+func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float) -> void:
+	var dtype: int = int(weapon["dmg_type"])
+	var aoe := float(weapon.get("aoe", 78.0))
+	var speed := float(weapon["speed"])
+	var reach := float(weapon["range"])
+	var delay := 0.05
+	if has_aug("gl_impact") or has_aug("gl_ap"):
+		delay = 0.0
+		speed *= 1.6 if has_aug("gl_impact") else 1.35
+	if has_aug("gl_delay"):
+		delay = 0.55
+		damage *= 1.35
+	if has_aug("gl_cluster_small"):
+		aoe *= 0.7
+	if has_aug("gl_ap"):
+		aoe *= 0.55
+		damage *= 1.45
+	if has_aug("gl_thermobaric"):
+		damage *= 1.25
+	if has_aug("gl_spread"):
+		_spawn_grenade(dir.rotated(0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay)
+		_spawn_grenade(dir.rotated(-0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay)
+	_spawn_grenade(dir, weapon, damage, aoe, speed, reach, delay)
+
+
+func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, speed: float, reach: float, fuse: float) -> void:
+	var dtype: int = int(weapon["dmg_type"])
+	var orb := Area2D.new()
+	orb.collision_layer = 0
+	orb.collision_mask = 2
+	orb.monitoring = true
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 9.0
+	shape.shape = circle
+	orb.add_child(shape)
+	orb.add_child(Vfx.projectile_visual(dtype, "orb"))
+	get_parent().add_child(orb)
+	orb.global_position = global_position + dir * 22.0
+	Vfx.muzzle_flash(orb.global_position, dir, DamageTypes.TYPE_COLORS[dtype])
+	Vfx.attach_trail(orb, DamageTypes.TYPE_COLORS[dtype], 12.0, 12)
+
+	var traveled := 0.0
+	var exploded := false
+	var do_explode := func() -> void:
+		if exploded or not is_instance_valid(orb):
+			return
+		exploded = true
+		var pos := orb.global_position
+		orb.queue_free()
+		if has_aug("gl_gravity"):
+			for body in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(body):
+					continue
+				var e := body as Node2D
+				if e.global_position.distance_to(pos) < aoe * 1.3:
+					e.global_position = e.global_position.lerp(pos, 0.4)
+		var knock := 40.0
+		if has_aug("gl_thermobaric"):
+			knock = 70.0
+		_explode_at(pos, aoe, damage, dtype, knock, false)
+		if has_aug("gl_napalm"):
+			_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false)
+		Sfx.play("explosion", 1.0, -2.0, 80)
+
+	orb.body_entered.connect(func(body: Node) -> void:
+		if body.is_in_group("enemies") and (has_aug("gl_impact") or has_aug("gl_ap") or fuse <= 0.05):
+			do_explode.call()
+	)
+
+	while is_instance_valid(orb) and traveled < reach and not exploded:
+		var step: float = speed / float(Engine.physics_ticks_per_second)
+		orb.global_position += dir * step
+		traveled += step
+		await get_tree().physics_frame
+
+	if not exploded:
+		if fuse > 0.05:
+			await get_tree().create_timer(fuse).timeout
+		do_explode.call()
 
 
 func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int) -> void:
@@ -633,6 +965,14 @@ func _tick_passives(delta: float) -> void:
 		_explode_at(global_position, 75.0 + 8.0 * float(passives["tesla_coil"]), 7.0 + 3.0 * float(passives["tesla_coil"]), DamageTypes.Type.ELECTRIC, 10.0, false)
 		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0, 0.15)
 
+	_overwatch_cd = maxf(0.0, _overwatch_cd - delta)
+	if has_aug("sn_overwatch") and _overwatch_cd <= 0.0 and attack_cooldown_left > 0.2:
+		_overwatch_cd = 2.8
+		var t := _strongest_enemy()
+		if t != null:
+			_deal_to(t, 18.0 + float(level), DamageTypes.Type.PIERCE, false, 12.0)
+			Vfx.burst(t.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 6, 70.0, 0.2)
+
 
 func _fire_orbit_laser(rank: int) -> void:
 	var origin := global_position + Vector2(0, -40)
@@ -672,9 +1012,93 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 
 
 func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float) -> void:
-	if body.has_method("take_damage"):
-		body.take_damage(amount, global_position, dtype, is_emp, knock)
-		Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
+	_deal_weapon_hit(body, amount, dtype, is_emp, knock, {})
+
+
+func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
+	if not body.has_method("take_damage"):
+		return 0.0
+	var dmg := amount
+	var crit_chance := float(weapon.get("crit_chance", 0.05)) if not weapon.is_empty() else 0.05
+	if has_aug("mg_tracer"):
+		crit_chance += 0.02 * float(mini(10, focus_stacks))
+	if has_aug("ar_mp5"):
+		dmg *= 1.0 + 0.02 * float(precision_stacks)
+	if has_aug("ar_momentum"):
+		dmg *= 1.0 + 0.01 * float(momentum_stacks)
+	if has_aug("pp_focus_fire"):
+		var eid := body.get_instance_id()
+		if eid == focus_target_id:
+			focus_stacks = mini(8, focus_stacks + 1)
+		else:
+			focus_target_id = eid
+			focus_stacks = 1
+		dmg *= 1.0 + 0.08 * float(focus_stacks)
+	if has_aug("ft_melt"):
+		var mid := body.get_instance_id()
+		melt_stacks[mid] = int(melt_stacks.get(mid, 0)) + 1
+		dmg *= 1.0 + 0.12 * float(mini(8, int(melt_stacks[mid])))
+	if has_aug("sg_riot") and global_position.distance_to((body as Node2D).global_position) < 110.0:
+		dmg *= 1.35
+	if has_aug("em_overcharge") and ammo_left <= 0 and weapon_id == "emp_launcher":
+		dmg *= 3.0
+	var is_crit := next_shot_guaranteed_crit or randf() < crit_chance
+	if has_aug("pp_precise_load") and attack_count == 1:
+		is_crit = true
+	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
+		is_crit = true
+	next_shot_guaranteed_crit = false
+	if is_crit:
+		var crit_mul := 1.75 + 0.15 * float(_stat_rank("stat_crit_dmg"))
+		dmg *= crit_mul
+	if has_aug("sn_execute") and "hp" in body and "max_hp" in body:
+		if float(body.hp) / maxf(1.0, float(body.max_hp)) <= 0.25:
+			dmg *= 3.0
+	if has_aug("sg_frag") and body.has_method("apply_vuln"):
+		body.apply_vuln(3.0)
+	elif has_aug("sg_frag") and "vuln_left" in body:
+		body.vuln_left = 3.0
+
+	var before_hp := float(body.hp) if "hp" in body else 0.0
+	body.take_damage(dmg, global_position, dtype, is_emp, knock)
+	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
+
+	if has_aug("pp_dual") or has_aug("sg_explosive") or has_aug("pp_incendiary"):
+		_explode_at((body as Node2D).global_position, 28.0, dmg * 0.35, DamageTypes.Type.EXPLOSION if has_aug("pp_incendiary") else dtype, 12.0, false)
+	if has_aug("pp_last_round") and ammo_left <= 0 and is_crit:
+		_explode_at((body as Node2D).global_position, 48.0, dmg * 1.2, dtype, 25.0, false)
+	if has_aug("sg_dragon") and ammo_left <= 0:
+		_explode_at((body as Node2D).global_position, 55.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 30.0, false)
+	if has_aug("sn_shockwave"):
+		_explode_at((body as Node2D).global_position, 45.0, dmg * 0.4, dtype, 20.0, false)
+	if has_aug("mg_incendiary") or (has_aug("ar_p90") and overheat_stacks >= 15):
+		_explode_at((body as Node2D).global_position, 20.0, dmg * 0.2, DamageTypes.Type.EXPLOSION, 5.0, false)
+	if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
+		_explode_at((body as Node2D).global_position, 50.0, dmg * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
+		focus_stacks = 0
+	if has_aug("sg_lifesteal"):
+		hp = minf(max_hp, hp + dmg * 0.01)
+	if has_aug("mg_suppress") and body.has_method("apply_stun"):
+		body.apply_stun(0.15)
+
+	var after_hp := float(body.hp) if is_instance_valid(body) and "hp" in body else 0.0
+	var killed := is_instance_valid(body) == false or after_hp <= 0.0 or (before_hp > 0.0 and after_hp <= 0.0)
+	if not is_instance_valid(body) or ("hp" in body and float(body.hp) <= 0.0):
+		killed = true
+	if killed:
+		if has_aug("ar_mp5"):
+			precision_stacks = mini(50, precision_stacks + 1)
+		if has_aug("ft_chain") or has_aug("gl_chain"):
+			var pos := (body as Node2D).global_position if is_instance_valid(body) else global_position + facing * 40.0
+			_explode_at(pos, 55.0, dmg * 0.8, DamageTypes.Type.EXPLOSION, 25.0, false)
+		if has_aug("mg_lead"):
+			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 3)
+		if has_aug("em_feedback"):
+			reload_left = maxf(0.0, reload_left - 0.35)
+	else:
+		if has_aug("ar_mp5") and randf() < 0.08:
+			precision_stacks = 0
+	return dmg
 
 
 func add_xp(amount: int = 1) -> void:
@@ -684,8 +1108,8 @@ func add_xp(amount: int = 1) -> void:
 		level += 1
 		xp_to_next = 4 + level * 2
 		leveled_up.emit(level)
-		if level % 5 == 0:
-			_pending_passive_picks += 1
+		_pending_levels.append(level)
+		_pending_passive_picks += 1
 		hp = minf(max_hp, hp + 8.0)
 		stats_changed.emit()
 	_offer_passive_choice_if_needed()
@@ -694,23 +1118,58 @@ func add_xp(amount: int = 1) -> void:
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
-	var options: Array[String] = PassiveCatalog.roll_choices(passives, 3)
+	var reward_level := 1
+	if not _pending_levels.is_empty():
+		reward_level = int(_pending_levels[0])
+	var options: Array[String] = []
+	var title := "특성 선택"
+	if reward_level == 1 and not weapon_picked:
+		options = AugmentCatalog.roll_weapon_picks(3)
+		title = "무기 선택"
+	elif reward_level % 5 == 0 and weapon_picked:
+		var tier := AugmentCatalog.milestone_tier(reward_level)
+		options = AugmentCatalog.roll_tier_augments(weapon_id, tier, augments, 3)
+		title = "%s 성흔" % AugmentCatalog.tier_label(tier)
+	else:
+		options = AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 3)
+		title = "능력 / 지원 성흔"
 	if options.is_empty():
-		_pending_passive_picks = 0
+		_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
+		if not _pending_levels.is_empty():
+			_pending_levels.remove_at(0)
+		if _pending_passive_picks > 0:
+			_offer_passive_choice_if_needed()
+		else:
+			Game.running = true
 		return
 	choosing_passive = true
 	Game.running = false
-	passive_choice_offered.emit(options)
+	passive_choice_offered.emit(options, title)
 
 
 func apply_passive(id: String) -> void:
-	if passives.has(id):
-		passives[id] = int(passives[id]) + 1
-	else:
-		passives[id] = 1
+	var def := AugmentCatalog.get_by_id(id)
+	var kind := str(def.get("kind", "support"))
+	match kind:
+		"weapon":
+			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
+			_equip_run_weapon(wid)
+			weapon_picked = true
+		"stat":
+			stats_ranks[id] = int(stats_ranks.get(id, 0)) + 1
+		"augment":
+			augments[id] = int(augments.get(id, 0)) + 1
+			_on_augment_gained(id)
+		_:
+			if passives.has(id):
+				passives[id] = int(passives[id]) + 1
+			else:
+				passives[id] = 1
 	Sfx.play("pickup", 1.15)
 	Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
 	_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
+	if not _pending_levels.is_empty():
+		_pending_levels.remove_at(0)
 	choosing_passive = false
 	stats_changed.emit()
 	if _pending_passive_picks > 0:
@@ -719,13 +1178,43 @@ func apply_passive(id: String) -> void:
 		Game.running = true
 
 
+func _equip_run_weapon(id: String) -> void:
+	if WeaponCatalog.get_by_id(id).is_empty():
+		return
+	weapon_id = id
+	protocol_timer = 0.0
+	overheat_stacks = 0
+	precision_stacks = 0
+	momentum_stacks = 0
+	magazine_count = 0
+	sniper_charge = 0.0
+	laser_charge = 0.0
+	_reset_ammo()
+
+
+func _on_augment_gained(id: String) -> void:
+	# 즉시 탄창/상태 반영이 필요한 골드폼
+	match id:
+		"pp_magnum", "sg_double", "sg_slug", "sg_auto", "sg_riot", "ar_ak", "ar_mp5", "ar_p90", "ar_mac10", "gl_cluster_small", "sn_semi", "sn_antimater", "mg_belt", "em_cell":
+			_reset_ammo()
+		_:
+			pass
+
+
 func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
-	reload_total = maxf(0.05, duration)
+	var mul := 1.0 - 0.08 * float(_stat_rank("stat_reload"))
+	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
+		mul *= 0.8
+	if has_aug("ar_momentum"):
+		mul *= 1.0 - 0.01 * float(momentum_stacks)
+	reload_total = maxf(0.05, duration * mul)
 	reload_left = reload_total
 	ammo_left = 0
 	sniper_charge = 0.0
+	laser_charge = 0.0
+	overheat_stacks = 0
 	var w := _current_weapon()
 	var reload_key := WeaponCatalog.reload_sfx(w)
 	var pitch := randf_range(0.96, 1.05)
@@ -739,21 +1228,112 @@ func _start_reload(duration: float) -> void:
 
 func _reset_ammo() -> void:
 	var weapon := _current_weapon()
-	ammo_left = int(weapon["ammo"])
+	var ammo := int(weapon["ammo"])
+	if has_aug("ar_roulette"):
+		ammo = randi_range(maxi(4, ammo / 2), ammo + 8)
+	ammo_left = ammo
 	reload_left = 0.0
 	reload_total = 0.0
 	sniper_charge = 0.0
+	laser_charge = 0.0
+	magazine_count += 1
+	if has_aug("pp_precise_load"):
+		attack_count = 0
 	_refresh_ammo_label()
 
 
+func _base_weapon() -> Dictionary:
+	var w := WeaponCatalog.get_by_id(weapon_id)
+	if w.is_empty():
+		return WeaponCatalog.get_by_id("pistol")
+	return w
+
+
 func _current_weapon_id() -> String:
-	return Loadout.secondary_id if weapon_slot == 1 else Loadout.primary_id
+	return weapon_id
 
 
 func _current_weapon() -> Dictionary:
-	var w := WeaponCatalog.get_by_id(_current_weapon_id())
-	if w.is_empty():
-		return WeaponCatalog.get_weapon(0)
+	var w := _base_weapon().duplicate(true)
+	var dmg_mul := 1.0 + _stat_pct_table(_stat_rank("stat_damage"))
+	var as_mul := 1.0 + _stat_pct_table(_stat_rank("stat_aspeed"))
+	var range_mul := 1.0 + 0.08 * float(_stat_rank("stat_range"))
+	var ammo_add := 2 * _stat_rank("stat_ammo")
+
+	if has_aug("pp_magnum"):
+		dmg_mul *= 2.1
+		ammo_add -= 6
+	if has_aug("pp_revolver"):
+		as_mul *= 1.45
+	if has_aug("pp_dual"):
+		pass
+	if has_aug("sg_heavy"):
+		dmg_mul *= 1.4
+		w["pellets"] = maxi(2, int(w["pellets"]) - 2)
+	if has_aug("sg_double"):
+		w["pellets"] = 2
+		dmg_mul *= 2.0
+		w["ammo"] = 2
+	if has_aug("sg_slug"):
+		w["pellets"] = 1
+		dmg_mul *= 2.4
+		range_mul *= 1.35
+		w["spread"] = 0.0
+		w["pierce"] = maxi(int(w.get("pierce", 0)), 2)
+	if has_aug("sg_auto"):
+		as_mul *= 1.55
+		ammo_add += 10
+	if has_aug("sg_riot"):
+		w["spread"] = 0.7
+		range_mul *= 0.7
+		dmg_mul *= 1.15
+	if has_aug("sg_recoil"):
+		dmg_mul *= 1.7
+	if has_aug("ar_ak"):
+		w["burst"] = 3
+	if has_aug("ar_mac10"):
+		as_mul *= 1.8
+	if has_aug("ar_p90"):
+		ammo_add += 20
+	if has_aug("gl_fast"):
+		as_mul *= 1.25
+	if has_aug("gl_cluster_small"):
+		ammo_add += 20
+	if has_aug("gl_barrage"):
+		as_mul *= 1.7
+	if has_aug("sn_antimater"):
+		dmg_mul *= 1.8
+		w["reload"] = float(w["reload"]) * 1.35
+	if has_aug("sn_semi"):
+		w["ammo"] = 3
+		dmg_mul *= 0.85
+	if has_aug("sn_ap"):
+		w["pierce"] = int(w.get("pierce", 0)) + 2
+	if has_aug("mg_belt"):
+		ammo_add += 20
+	if has_aug("mg_ap"):
+		w["pierce"] = int(w.get("pierce", 0)) + 2
+		as_mul *= 0.9
+	if has_aug("mg_brace") and velocity.length() < 20.0:
+		dmg_mul *= 1.25
+	if has_aug("em_fast"):
+		as_mul *= 1.25
+	if has_aug("em_wide"):
+		w["aoe"] = float(w.get("aoe", 70.0)) * 1.35
+	if has_aug("em_cell"):
+		ammo_add += 3
+	if has_aug("em_focus"):
+		w["aoe"] = float(w.get("aoe", 70.0)) * 0.7
+		dmg_mul *= 1.45
+	if has_aug("ft_super"):
+		dmg_mul *= 1.7
+
+	w["damage"] = float(w["damage"]) * dmg_mul
+	w["cooldown"] = float(w["cooldown"]) / as_mul
+	w["range"] = float(w["range"]) * range_mul
+	w["ammo"] = maxi(1, int(w["ammo"]) + ammo_add)
+	if has_aug("pp_revolver") or has_aug("sg_auto") or has_aug("gl_barrage"):
+		w["cooldown"] = float(w["cooldown"]) * 0.85
 	return w
 
 
@@ -794,8 +1374,7 @@ func take_damage(amount: float, from_self: bool = false) -> void:
 func get_weapon_name() -> String:
 	var w := _current_weapon()
 	var tname: String = DamageTypes.TYPE_NAMES[int(w["dmg_type"])]
-	var slot_name := "주" if weapon_slot == 0 else "부"
-	return "%s/%s(%s)" % [slot_name, str(w["name"]), tname]
+	return "%s(%s)" % [str(w["name"]), tname]
 
 
 func get_active_name() -> String:
@@ -823,13 +1402,56 @@ func get_ammo_text() -> String:
 
 
 func get_passive_summary() -> String:
-	if passives.is_empty():
-		return "없음"
 	var parts: PackedStringArray = []
+	for id in stats_ranks.keys():
+		var def := AugmentCatalog.get_by_id(str(id))
+		parts.append("%s%d" % [str(def.get("name", id)), int(stats_ranks[id])])
+	for id in augments.keys():
+		var def2 := AugmentCatalog.get_by_id(str(id))
+		parts.append(str(def2.get("name", id)))
 	for id in passives.keys():
-		var def := PassiveCatalog.get_by_id(str(id))
-		parts.append("%s Lv%d" % [str(def["name"]), int(passives[id])])
+		var def3 := AugmentCatalog.get_by_id(str(id))
+		parts.append("%s%d" % [str(def3.get("name", id)), int(passives[id])])
+	if parts.is_empty():
+		return "없음"
 	return ", ".join(parts)
+
+
+func _homing_target(from: Vector2, max_dist: float) -> Node2D:
+	var best: Node2D = null
+	var best_score := -1.0
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body):
+			continue
+		var e := body as Node2D
+		var d := e.global_position.distance_to(from)
+		if d > max_dist:
+			continue
+		var hp_ratio := 1.0
+		if "hp" in e and "max_hp" in e:
+			hp_ratio = float(e.hp) / maxf(1.0, float(e.max_hp))
+		# 딸피 우선, 보스급(체력 높음)도 가산
+		var score := (1.0 - hp_ratio) * 2.0 + float(e.max_hp) * 0.01 if "max_hp" in e else (1.0 - hp_ratio)
+		if score > best_score:
+			best_score = score
+			best = e
+	return best
+
+
+func _nearest_enemy_excluding(exclude: Node2D, max_dist: float, hit_ids: Dictionary) -> Node2D:
+	var best: Node2D = null
+	var best_d := max_dist * max_dist
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body) or body == exclude:
+			continue
+		var e := body as Node2D
+		if hit_ids.has(e.get_instance_id()):
+			continue
+		var d := e.global_position.distance_squared_to(exclude.global_position if exclude else global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
 
 
 func _enemies_sorted_by_distance() -> Array:

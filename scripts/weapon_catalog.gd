@@ -2,26 +2,46 @@ class_name WeaponCatalog
 extends Object
 
 ## 무기 카탈로그.
-## 평타 단일기 + 패시브 광역 운영이 기본 골자.
+## pistol = 시작 전용 낡은 권총. 나머지 무기는 인게임 1레벨 선택.
 
 const WEAPONS := [
 	{
 		"id": "pistol",
-		"name": "권총",
-		"damage": 11.0,
+		"name": "낡은 권총",
+		"damage": 9.0,
+		"cooldown": 0.28,
+		"range": 240.0,
+		"kind": "projectile",
+		"dmg_type": DamageTypes.Type.NONE,
+		"spread": 0.04,
+		"pellets": 1,
+		"pierce": 0,
+		"ammo": 10,
+		"reload": 0.85,
+		"speed": 480.0,
+		"sfx_shot": "shot_pistol",
+		"sfx_reload": "reload_pistol",
+		"note": "시작 전용. 인게임에서 본 무기를 고른다.",
+		"starter": true,
+	},
+	{
+		"id": "pierce_pistol",
+		"name": "관통 권총",
+		"damage": 12.0,
 		"cooldown": 0.22,
 		"range": 280.0,
 		"kind": "projectile",
-		"dmg_type": DamageTypes.Type.NONE,
+		"dmg_type": DamageTypes.Type.PIERCE,
 		"spread": 0.0,
 		"pellets": 1,
-		"pierce": 0,
+		"pierce": 1,
 		"ammo": 12,
-		"reload": 0.7,
-		"speed": 520.0,
+		"reload": 2.0,
+		"speed": 560.0,
+		"crit_chance": 0.10,
 		"sfx_shot": "shot_pistol",
 		"sfx_reload": "reload_pistol",
-		"note": "기본 일반무기",
+		"note": "관통 권총. 장전 2초 / 장탄 12 / 치명타 10%",
 	},
 	{
 		"id": "flamethrower",
@@ -39,7 +59,7 @@ const WEAPONS := [
 		"speed": 0.0,
 		"sfx_shot": "shot_flame",
 		"sfx_reload": "reload_rifle",
-		"note": "폭발 광역",
+		"note": "폭발 광역 화염",
 	},
 	{
 		"id": "shotgun",
@@ -48,7 +68,7 @@ const WEAPONS := [
 		"cooldown": 0.55,
 		"range": 170.0,
 		"kind": "projectile",
-		"dmg_type": DamageTypes.Type.EXPLOSION,
+		"dmg_type": DamageTypes.Type.PIERCE,
 		"spread": 0.35,
 		"pellets": 5,
 		"pierce": 0,
@@ -57,13 +77,13 @@ const WEAPONS := [
 		"speed": 460.0,
 		"sfx_shot": "shot_shotgun",
 		"sfx_reload": "reload_shotgun",
-		"note": "폭발 범용",
+		"note": "관통 산탄",
 	},
 	{
 		"id": "assault_rifle",
-		"name": "자동소총",
+		"name": "자동화기",
 		"damage": 8.0,
-		"cooldown": 0.12,
+		"cooldown": 0.14,
 		"range": 300.0,
 		"kind": "projectile",
 		"dmg_type": DamageTypes.Type.PIERCE,
@@ -73,9 +93,10 @@ const WEAPONS := [
 		"ammo": 24,
 		"reload": 1.0,
 		"speed": 600.0,
+		"burst": 2,
 		"sfx_shot": "shot_assault",
 		"sfx_reload": "reload_rifle",
-		"note": "관통 광역(다관통)",
+		"note": "2점사 자동화기",
 	},
 	{
 		"id": "sniper",
@@ -93,7 +114,7 @@ const WEAPONS := [
 		"speed": 900.0,
 		"sfx_shot": "shot_sniper",
 		"sfx_reload": "reload_heavy",
-		"note": "관통 고화력, 조준 수축 후 단발/즉시 장전",
+		"note": "관통 고화력, 조준 수축 후 단발",
 	},
 	{
 		"id": "machine_gun",
@@ -111,26 +132,27 @@ const WEAPONS := [
 		"speed": 580.0,
 		"sfx_shot": "shot_mg",
 		"sfx_reload": "reload_heavy",
-		"note": "관통 지속사격, 장전 김",
+		"note": "관통 지속사격",
 	},
 	{
 		"id": "taser",
-		"name": "테이저건",
-		"damage": 14.0,
-		"cooldown": 0.4,
-		"range": 90.0,
+		"name": "레이저 소총",
+		"damage": 16.0,
+		"cooldown": 0.35,
+		"range": 260.0,
 		"kind": "beam",
 		"dmg_type": DamageTypes.Type.ELECTRIC,
 		"spread": 0.0,
 		"pellets": 1,
 		"pierce": 0,
-		"ammo": 8,
-		"reload": 0.9,
+		"ammo": 10,
+		"reload": 1.0,
 		"speed": 0.0,
-		"stun": 0.55,
+		"stun": 0.35,
+		"charge_time": 0.7,
 		"sfx_shot": "shot_taser",
 		"sfx_reload": "reload_energy",
-		"note": "전격 단거리 경직",
+		"note": "전격 레이저. 충전 공격 가능",
 	},
 	{
 		"id": "emp_launcher",
@@ -151,6 +173,25 @@ const WEAPONS := [
 		"sfx_shot": "shot_emp",
 		"sfx_reload": "reload_energy",
 		"note": "전격 광역, 속성일치 200%",
+	},
+	{
+		"id": "grenade_launcher",
+		"name": "유탄발사기",
+		"damage": 22.0,
+		"cooldown": 0.65,
+		"range": 300.0,
+		"kind": "grenade",
+		"dmg_type": DamageTypes.Type.EXPLOSION,
+		"spread": 0.05,
+		"pellets": 1,
+		"pierce": 0,
+		"ammo": 6,
+		"reload": 1.4,
+		"speed": 380.0,
+		"aoe": 78.0,
+		"sfx_shot": "shot_emp",
+		"sfx_reload": "reload_heavy",
+		"note": "폭발 유탄",
 	},
 ]
 
@@ -175,6 +216,15 @@ static func index_of(id: String) -> int:
 		if str(WEAPONS[i]["id"]) == id:
 			return i
 	return 0
+
+
+static func pickable_ids() -> Array[String]:
+	var out: Array[String] = []
+	for w in WEAPONS:
+		if bool(w.get("starter", false)):
+			continue
+		out.append(str(w["id"]))
+	return out
 
 
 static func type_label(dmg_type: int) -> String:

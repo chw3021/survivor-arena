@@ -1,7 +1,7 @@
 class_name PassiveCatalog
 extends Object
 
-## 패시브. 5레벨 단위로 강화 특성 획득.
+## 공통 지원 패시브. 비-5배수 레벨 선택 풀에 섞여 등장.
 
 const PASSIVES := [
 	{"id": "bomb_support", "name": "폭격 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "시선 지점 지연 폭격"},

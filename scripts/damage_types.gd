@@ -2,7 +2,7 @@ class_name DamageTypes
 extends Object
 
 ## 공격 속성 / 적 장갑 상성.
-## 경장갑(LIGHT) → 폭발, 중장갑(HEAVY) → 관통, 특수장갑(SPECIAL) → 전격.
+## 경무장 신도(LIGHT) → 폭발, 중장 집행자(HEAVY) → 관통, 이능 사제(SPECIAL) → 전격.
 
 enum Type { NONE, EXPLOSION, PIERCE, ELECTRIC }
 enum Armor { LIGHT, HEAVY, SPECIAL }
@@ -15,15 +15,15 @@ const TYPE_NAMES := {
 }
 
 const ARMOR_NAMES := {
-	Armor.LIGHT: "경장갑",
-	Armor.HEAVY: "중장갑",
-	Armor.SPECIAL: "특수장갑",
+	Armor.LIGHT: "경무장 신도",
+	Armor.HEAVY: "중장 집행자",
+	Armor.SPECIAL: "이능 사제",
 }
 
 const ARMOR_COLORS := {
-	Armor.LIGHT: Color(0.92, 0.28, 0.28),
-	Armor.HEAVY: Color(0.92, 0.82, 0.22),
-	Armor.SPECIAL: Color(0.28, 0.55, 0.98),
+	Armor.LIGHT: Color(0.72, 0.22, 0.28),
+	Armor.HEAVY: Color(0.55, 0.42, 0.18),
+	Armor.SPECIAL: Color(0.45, 0.28, 0.72),
 }
 
 const TYPE_COLORS := {

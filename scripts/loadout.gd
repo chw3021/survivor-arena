@@ -7,10 +7,11 @@ signal settings_changed
 
 const SAVE_PATH := "user://survivor_settings.cfg"
 
+# 무기는 인게임에서 고름. 아래 필드는 구세이브 호환용.
 var primary_id: String = "pistol"
-var secondary_id: String = "shotgun"
+var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
-var ui_theme_id: String = "stone"
+var ui_theme_id: String = "cult"
 
 const DIFFICULTY_MULT := {
 	"easy": 0.75,

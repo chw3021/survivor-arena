@@ -76,15 +76,24 @@ func _draw_aim_preview() -> void:
 	var spread: float = float(weapon.get("spread", 0.0))
 
 	if wid == "sniper":
-		var charge: float = float(player.get("sniper_charge"))
-		var cone_spread: float = lerpf(0.38, 0.0, clampf(charge, 0.0, 1.0))
+		# 저격은 처음부터 직선 화살표 궤적
+		_draw_arrow(origin, dir, reach, tip)
+		var charge: float = clampf(float(player.get("sniper_charge")), 0.0, 1.0)
+		if charge > 0.02:
+			var tick := origin + dir * (reach * charge)
+			draw_circle(tick, 4.0, Color(tip.r, tip.g, tip.b, 0.95))
+		return
+
+	if wid == "taser":
+		var charge: float = float(player.get("laser_charge"))
+		var cone_spread: float = lerpf(0.28, 0.0, clampf(charge, 0.0, 1.0))
 		if cone_spread > 0.025:
 			_draw_cone(origin, dir, reach, cone_spread, col, tip)
 		else:
 			_draw_arrow(origin, dir, reach, tip)
 		return
 
-	if kind == "cone" or pellets > 1:
+	if kind == "cone" or kind == "grenade" or pellets > 1:
 		var cone_spread: float = spread
 		if pellets > 1:
 			cone_spread = spread

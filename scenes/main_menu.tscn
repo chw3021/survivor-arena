@@ -66,14 +66,15 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "SURVIVOR
-ARENA"
+ARENA
+성소"
 
 [node name="Tagline" type="Label" parent="Root/Layout/SideBar/SideVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.82, 0.9, 1)
 theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
-text = "납치된 고양이를 되찾아라"
+text = "이단이 데려간 고양이를 되찾아라"
 
 [node name="NavBox" type="VBoxContainer" parent="Root/Layout/SideBar/SideVBox"]
 layout_mode = 2
@@ -83,7 +84,7 @@ theme_override_constants/separation = 8
 [node name="PlayBtn" type="Button" parent="Root/Layout/SideBar/SideVBox/NavBox"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "출격 준비"
+text = "의식 준비"
 
 [node name="EquipBtn" type="Button" parent="Root/Layout/SideBar/SideVBox/NavBox"]
 custom_minimum_size = Vector2(0, 46)
@@ -93,7 +94,7 @@ text = "무장 정비"
 [node name="CodexBtn" type="Button" parent="Root/Layout/SideBar/SideVBox/NavBox"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "적 특성"
+text = "이단 도감"
 
 [node name="SoundBtn" type="Button" parent="Root/Layout/SideBar/SideVBox"]
 custom_minimum_size = Vector2(0, 42)

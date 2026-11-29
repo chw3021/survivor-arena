@@ -10,13 +10,15 @@ const FALLBACK_FONT_PATH := "res://fonts/Jua-Regular.ttf"
 const SKIN_ROOT := "res://assets/ui/skins/"
 
 const THEME_STONE := "stone"
+const THEME_CULT := "cult"
 const THEME_GRUNGE := "grunge"
 const THEME_CLEAN := "clean"
 const THEME_SIMPLE := "simple"
 
-const THEME_ORDER := [THEME_STONE, THEME_GRUNGE, THEME_CLEAN, THEME_SIMPLE]
+const THEME_ORDER := [THEME_CULT, THEME_STONE, THEME_GRUNGE, THEME_CLEAN, THEME_SIMPLE]
 
 const THEME_NAMES := {
+	THEME_CULT: "이단 성소",
 	THEME_STONE: "스톤 캐주얼",
 	THEME_GRUNGE: "꼬질 귀여움",
 	THEME_CLEAN: "클린 캐주얼",
@@ -70,7 +72,7 @@ func _boot_theme() -> void:
 	if Loadout != null and str(Loadout.ui_theme_id) != "":
 		apply_theme(str(Loadout.ui_theme_id), false)
 	else:
-		apply_theme(THEME_STONE, false)
+		apply_theme(THEME_CULT, false)
 
 
 func apply_theme(id: String, emit_signal: bool = true) -> void:
@@ -93,6 +95,34 @@ func bg_texture_path() -> String:
 
 func _apply_palette(id: String) -> void:
 	match id:
+		THEME_CULT:
+			# 사이비 광신도: 재/피/뼈. TFT 금테·보라 글로우 금지.
+			C_ACCENT = Color(0.72, 0.18, 0.22, 1.0)
+			C_ACCENT_WARM = Color(0.82, 0.48, 0.22, 1.0)
+			C_PANEL = Color(0.14, 0.1, 0.11, 0.94)
+			C_PANEL_INNER = Color(0.18, 0.12, 0.13, 0.96)
+			C_BTN = Color(0.28, 0.16, 0.16, 1.0)
+			C_BTN_HOVER = Color(0.4, 0.2, 0.2, 1.0)
+			C_BTN_ACTIVE = Color(0.55, 0.18, 0.2, 1.0)
+			C_BTN_CTA = Color(0.62, 0.16, 0.18, 1.0)
+			C_BTN_CTA_BORDER = Color(0.35, 0.08, 0.1, 1.0)
+			C_TEXT = Color(0.94, 0.9, 0.84, 1.0)
+			C_MUTED = Color(0.72, 0.64, 0.58, 1.0)
+			C_OUTLINE = Color(0.04, 0.02, 0.03, 0.9)
+			C_BORDER = Color(0.55, 0.28, 0.26, 0.95)
+			C_SLOT = Color(0.2, 0.14, 0.14, 0.98)
+			C_SLOT_SEL = Color(0.32, 0.16, 0.16, 0.98)
+			C_DIM = Color(0.06, 0.03, 0.04, 0.62)
+			corner_radius = 4
+			border_width = 2
+			bg_path = "res://assets/ui/menu_bg_cult.jpg"
+			style_mode = "flat"
+			skin_dir = ""
+			slice_margin = 12
+			shadow_size = 10
+			shadow_offset = Vector2(0, 4)
+			decor_enabled = false
+			decor_size = 20
 		THEME_GRUNGE:
 			C_ACCENT = Color(0.78, 0.22, 0.22, 1.0)
 			C_ACCENT_WARM = Color(0.9, 0.55, 0.25, 1.0)

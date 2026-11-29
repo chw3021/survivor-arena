@@ -10,7 +10,9 @@ var hp: float = 30.0
 var target: Node2D
 var armor: int = DamageTypes.Armor.LIGHT
 var stun_left: float = 0.0
-var base_color: Color = Color(0.9, 0.28, 0.32)
+var vuln_left: float = 0.0
+var base_color: Color = Color(0.55, 0.18, 0.22)
+var cultist_title: String = "광신도"
 
 @onready var body_visual: Polygon2D = $BodyVisual
 
@@ -29,11 +31,14 @@ func setup(player: Node2D, difficulty: float = 1.0, forced_armor: int = -1) -> v
 		DamageTypes.Armor.HEAVY:
 			max_hp *= 1.35
 			move_speed = 80.0 + difficulty * 6.0
+			cultist_title = "중장 집행자"
 		DamageTypes.Armor.SPECIAL:
 			max_hp *= 0.95
 			move_speed = 110.0 + difficulty * 9.0
+			cultist_title = "이능 사제"
 		_:
 			move_speed = 95.0 + difficulty * 8.0
+			cultist_title = "경무장 신도"
 	hp = max_hp
 	_apply_armor_visual()
 
@@ -42,6 +47,14 @@ func _apply_armor_visual() -> void:
 	base_color = DamageTypes.ARMOR_COLORS[armor]
 	if body_visual:
 		body_visual.color = base_color
+		# 두건형 실루엣
+		body_visual.polygon = PackedVector2Array([
+			Vector2(0, -16),
+			Vector2(11, -5),
+			Vector2(9, 13),
+			Vector2(-9, 13),
+			Vector2(-11, -5),
+		])
 
 
 func _physics_process(delta: float) -> void:
@@ -49,6 +62,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	stun_left = maxf(0.0, stun_left - delta)
+	vuln_left = maxf(0.0, vuln_left - delta)
 	if stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
@@ -66,6 +80,10 @@ func apply_stun(seconds: float) -> void:
 		body_visual.color = Color(0.7, 0.9, 1.0)
 
 
+func apply_vuln(seconds: float) -> void:
+	vuln_left = maxf(vuln_left, seconds)
+
+
 func take_damage(
 	amount: float,
 	from_pos: Vector2 = Vector2.ZERO,
@@ -74,6 +92,8 @@ func take_damage(
 	knock_force: float = 40.0
 ) -> void:
 	var mul := DamageTypes.multiplier(dmg_type, armor, is_emp)
+	if vuln_left > 0.0:
+		mul *= 1.25
 	hp -= amount * mul
 	if body_visual:
 		body_visual.color = Color(1.0, 0.85, 0.85)

@@ -1,8 +1,9 @@
 extends Control
 
-## PC형 메인 메뉴: 출격/무장/적특성 + 테마 설정.
+## PC형 메인 메뉴: 출격/적특성 + 테마 설정.
+## 사이비 광신도 성소 톤. 무기는 인게임 1레벨에서 선택.
 
-enum Tab { PLAY, EQUIP, CODEX, NONE }
+enum Tab { PLAY, CODEX, NONE }
 
 const ICON_DIR := "res://assets/icons/"
 
@@ -30,9 +31,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not UiTheme.theme_changed.is_connected(_on_theme_changed):
 		UiTheme.theme_changed.connect(_on_theme_changed)
-	_nav_btns = [play_btn, equip_btn, codex_btn]
+	_nav_btns = [play_btn, codex_btn]
+	if equip_btn:
+		equip_btn.visible = false
 	play_btn.pressed.connect(func() -> void: _toggle_tab(Tab.PLAY))
-	equip_btn.pressed.connect(func() -> void: _toggle_tab(Tab.EQUIP))
 	codex_btn.pressed.connect(func() -> void: _toggle_tab(Tab.CODEX))
 	sound_btn.pressed.connect(_open_settings)
 	_rebuild_ui()
@@ -57,8 +59,9 @@ func _rebuild_ui() -> void:
 	_setup_background()
 	_style_chrome()
 	_build_play_page()
-	_build_equip_page()
 	_build_codex_page()
+	if equip_page:
+		equip_page.visible = false
 	_show_tab(_tab)
 
 
@@ -112,23 +115,20 @@ func _toggle_tab(tab: int) -> void:
 func _show_tab(tab: int) -> void:
 	_tab = tab
 	play_page.visible = tab == Tab.PLAY
-	equip_page.visible = tab == Tab.EQUIP
+	if equip_page:
+		equip_page.visible = false
 	codex_page.visible = tab == Tab.CODEX
 	var active: Button = null
 	match tab:
 		Tab.PLAY:
 			active = play_btn
-		Tab.EQUIP:
-			active = equip_btn
 		Tab.CODEX:
 			active = codex_btn
 		_:
 			active = null
 	for b in _nav_btns:
 		UiTheme.style_button(b, b == active)
-	if tab == Tab.EQUIP:
-		_refresh_equip_page()
-	elif tab == Tab.PLAY:
+	if tab == Tab.PLAY:
 		_refresh_play_tip()
 
 
@@ -162,8 +162,8 @@ func _build_play_page() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	panel.add_child(v)
-	v.add_child(_section_title("난이도 선택"))
-	v.add_child(_muted_label("로봇 군단이 납치한 고양이를 구출하러 출격합니다.\n좌측 무장 정비에서 주무기/보조무기를 먼저 맞추세요."))
+	v.add_child(_section_title("의식 난이도"))
+	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n무기는 전투 시작 후 첫 성흔에서 고릅니다. 낡은 권총으로 시작합니다."))
 
 	for id in ["easy", "normal", "hard"]:
 		var card := PanelContainer.new()
@@ -186,10 +186,10 @@ func _build_play_page() -> void:
 			"normal":
 				blurb.text = "본대 교전 - 표준 작전"
 			_:
-				blurb.text = "군단 본진 - 고위험"
+				blurb.text = "이단 본당 - 고위험"
 		UiTheme.apply_font(blurb, 13, UiTheme.C_MUTED, "regular")
 		info.add_child(blurb)
-		var go := _make_btn("출격", Vector2(120, 44))
+		var go := _make_btn("돌입", Vector2(120, 44))
 		UiTheme.style_cta_button(go)
 		var captured: String = id
 		go.pressed.connect(func() -> void: _start_run(captured))
@@ -271,32 +271,32 @@ func _build_codex_page() -> void:
 	v.add_theme_constant_override("separation", 14)
 	scroll.add_child(v)
 
-	v.add_child(_section_title("적 특성 / 상성"))
+	v.add_child(_section_title("이단 유형 / 상성"))
 	v.add_child(_muted_label(
-		"로봇 잔당은 세 가지 장갑 타입으로 등장합니다.\n맞는 속성 무기로 공격하면 피해 x1.75, 안 맞으면 x0.65입니다.\n일반 속성은 항상 x1.0입니다."
+		"사이비 광신도는 세 가지 유형으로 등장합니다.\n맞는 속성 무기로 공격하면 피해 x1.75, 안 맞으면 x0.65입니다.\n일반 속성은 항상 x1.0입니다."
 	))
 
 	var entries := [
 		{
 			"armor": DamageTypes.Armor.LIGHT,
-			"title": "경장갑 유닛",
+			"title": "경무장 신도",
 			"weak": "폭발",
-			"desc": "얇은 외장. 화염방사기/샷건 같은 폭발 무기에 취약합니다. 빠르지만 내구가 낮습니다.",
-			"tip": "추천: 샷건, 화염방사기",
+			"desc": "얇은 예복. 화염방사기/유탄 같은 폭발 무기에 취약합니다. 빠르지만 내구가 낮습니다.",
+			"tip": "추천: 화염방사기, 유탄발사기",
 		},
 		{
 			"armor": DamageTypes.Armor.HEAVY,
-			"title": "중장갑 유닛",
+			"title": "중장 집행자",
 			"weak": "관통",
-			"desc": "두꺼운 장갑판. 관통 탄환이 아니면 피해가 잘 안 들어갑니다. 체력이 높고 이동이 느립니다.",
-			"tip": "추천: 자동소총, 저격총, 기관총",
+			"desc": "두꺼운 의식용 갑주. 관통 탄환이 아니면 피해가 잘 안 들어갑니다. 체력이 높고 이동이 느립니다.",
+			"tip": "추천: 관통 권총, 자동화기, 샷건, 저격총",
 		},
 		{
 			"armor": DamageTypes.Armor.SPECIAL,
-			"title": "특수장갑 유닛",
+			"title": "이능 사제",
 			"weak": "전격",
-			"desc": "절연/차폐 장갑. 전격과 EMP에 약합니다. EMP 속성은 매칭 시 x2.0까지 올라갑니다.",
-			"tip": "추천: 테이저건, EMP발사기",
+			"desc": "이능 방호막. 전격과 EMP에 약합니다. EMP 속성은 매칭 시 x2.0까지 올라갑니다.",
+			"tip": "추천: 레이저 소총, EMP발사기",
 		},
 	]
 
@@ -505,10 +505,7 @@ func _slot_card(title: String, weapon_id: String, _slot_key: String) -> PanelCon
 func _refresh_play_tip() -> void:
 	var tip := play_page.find_child("LoadoutTip", true, false)
 	if tip is Label:
-		tip.text = "현재 장비: %s / %s" % [
-			str(WeaponCatalog.get_by_id(Loadout.primary_id).get("name", "?")),
-			str(WeaponCatalog.get_by_id(Loadout.secondary_id).get("name", "?")),
-		]
+		tip.text = "시작 무기: 낡은 권총 / 첫 특성에서 본 무기 선택"
 
 
 func _build_settings_modal() -> void:
