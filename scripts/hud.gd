@@ -339,13 +339,14 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 
 	var def := AugmentCatalog.get_by_id(id)
 	var title := Label.new()
-	title.text = "%s - %s" % [kind_text, str(def.get("name", id))]
+	var title_name := str(def.get("name", id))
+	title.text = kind_text + " - " + title_name
 	UiTheme.apply_font(title, 15, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
 
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.text = "Lv %d / %d\n%s" % [rank, AugmentCatalog.rank_cap(id), str(def.get("desc", ""))]
+	desc.text = "Lv " + str(rank) + " / " + str(AugmentCatalog.rank_cap(id)) + "\n" + str(def.get("desc", ""))
 	UiTheme.apply_font(desc, 12, UiTheme.C_MUTED, "medium")
 	col.add_child(desc)
 	return panel

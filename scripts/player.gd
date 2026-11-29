@@ -227,12 +227,32 @@ func _weapon_display_id() -> String:
 	return weapon_id
 
 
+func _held_weapon_texture_path() -> String:
+	var icon_id := _weapon_display_id()
+	var dot_map := {
+		"pistol": "res://assets/icons/dot32/deagle_32.png",
+		"pierce_pistol": "res://assets/icons/dot32/deagle_32.png",
+		"shotgun": "res://assets/icons/dot32/shotgun_32.png",
+		"assault_rifle": "res://assets/icons/dot32/ak47_32.png",
+		"flamethrower": "res://assets/icons/dot32/flamethrower_32.png",
+		"taser": "res://assets/icons/dot32/m4_32.png",
+		"grenade_launcher": "res://assets/icons/dot32/rpg_32.png",
+		"sniper": "res://assets/icons/dot32/sniper_32.png",
+		"machine_gun": "res://assets/icons/dot32/lmg_32.png",
+		"emp_launcher": "res://assets/icons/dot32/m4_32.png",
+	}
+	var dot_path := str(dot_map.get(icon_id, ""))
+	if dot_path != "" and ResourceLoader.exists(dot_path):
+		return dot_path
+	var fallback := "res://assets/icons/%s.png" % icon_id
+	return fallback if ResourceLoader.exists(fallback) else ""
+
+
 func _refresh_weapon_visual() -> void:
 	if weapon_visual == null:
 		return
-	var icon_id := _weapon_display_id()
-	var path := "res://assets/icons/%s.png" % icon_id
-	weapon_visual.texture = load(path) if ResourceLoader.exists(path) else null
+	var path := _held_weapon_texture_path()
+	weapon_visual.texture = load(path) if path != "" else null
 
 
 func _update_weapon_visual() -> void:
