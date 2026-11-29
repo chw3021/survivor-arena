@@ -69,6 +69,7 @@ func _build_hero() -> void:
 	_hero.name = "Hero"
 	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.clip_contents = true
 	$Root.add_child(_hero)
 	# keep modals above hero
 	if settings_modal.get_parent() == $Root:
@@ -76,15 +77,24 @@ func _build_hero() -> void:
 	if detail_modal.get_parent() == $Root:
 		$Root.move_child(detail_modal, -1)
 
+	# Full-rect margins keep CTA/tip inside the safe area (no bottom clipping).
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 48)
+	margin.add_theme_constant_override("margin_right", 48)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 36)
+	_hero.add_child(margin)
+
+	var root_v := VBoxContainer.new()
+	root_v.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_v.add_theme_constant_override("separation", 18)
+	margin.add_child(root_v)
+
 	var top := HBoxContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 36.0
-	top.offset_right = -36.0
-	top.offset_top = 28.0
-	top.offset_bottom = 84.0
-	top.mouse_filter = Control.MOUSE_FILTER_STOP
 	top.add_theme_constant_override("separation", 12)
-	_hero.add_child(top)
+	root_v.add_child(top)
 
 	var brand_small := Label.new()
 	brand_small.text = "SURVIVOR ARENA"
@@ -99,15 +109,16 @@ func _build_hero() -> void:
 	settings_btn.pressed.connect(_open_settings)
 	top.add_child(settings_btn)
 
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_v.add_child(spacer)
+
 	var stack := VBoxContainer.new()
-	stack.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	stack.offset_left = 48.0
-	stack.offset_right = 720.0
-	stack.offset_top = -360.0
-	stack.offset_bottom = -48.0
-	stack.mouse_filter = Control.MOUSE_FILTER_STOP
-	stack.add_theme_constant_override("separation", 14)
-	_hero.add_child(stack)
+	stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	stack.custom_minimum_size = Vector2(560, 0)
+	stack.add_theme_constant_override("separation", 12)
+	root_v.add_child(stack)
 
 	var eyebrow := Label.new()
 	eyebrow.text = "CULT RITUAL SURVIVAL"
@@ -117,13 +128,13 @@ func _build_hero() -> void:
 	var title := Label.new()
 	title.text = "성소를 깨고\n고양이를 되찾아라"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(title, 46, Color(0.96, 0.9, 0.84), "semibold")
+	UiTheme.apply_font(title, 42, Color(0.96, 0.9, 0.84), "semibold")
 	stack.add_child(title)
 
 	var lead := Label.new()
 	lead.text = "사이비 광신도의 납치 의식에 맞서 싸운다.\n낡은 권총으로 시작해, 첫 성흔에서 본 무기를 고른다."
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(lead, 16, Color(0.78, 0.68, 0.62), "medium")
+	UiTheme.apply_font(lead, 15, Color(0.78, 0.68, 0.62), "medium")
 	stack.add_child(lead)
 
 	var diff_row := HBoxContainer.new()
@@ -138,7 +149,7 @@ func _build_hero() -> void:
 		_diff_btns[captured] = db
 	_set_difficulty(_diff_id)
 
-	var cta := _make_btn("의식 돌입", Vector2(240, 64))
+	var cta := _make_btn("의식 돌입", Vector2(240, 58))
 	UiTheme.style_cta_button(cta)
 	cta.pressed.connect(func() -> void: _start_run(_diff_id))
 	stack.add_child(cta)
