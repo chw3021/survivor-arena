@@ -25,7 +25,7 @@ const SFX_IDS := [
 	"weapon_switch", "explosion", "electric", "pickup",
 	"shot_pistol", "shot_shotgun", "shot_assault", "shot_sniper",
 	"shot_mg", "shot_flame", "shot_taser", "shot_emp",
-	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy",
+	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy", "reload_flame",
 	"support_bomb", "support_mine", "support_mortar", "support_laser", "support_deploy",
 ]
 
