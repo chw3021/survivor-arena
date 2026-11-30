@@ -1419,7 +1419,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		body.vuln_left = 3.0
 
 	var before_hp := float(body.hp) if "hp" in body else 0.0
-	body.take_damage(dmg, global_position, dtype, is_emp, knock, is_crit)
+	DmgNumbers.pending_crit = is_crit
+	body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
 	if not no_proc:

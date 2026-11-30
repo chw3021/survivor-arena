@@ -129,15 +129,16 @@ func take_damage(
 	from_pos: Vector2 = Vector2.ZERO,
 	dmg_type: int = DamageTypes.Type.NONE,
 	is_emp: bool = false,
-	knock_force: float = 40.0,
-	is_crit: bool = false
+	knock_force: float = 40.0
 ) -> void:
 	var mul := DamageTypes.multiplier(dmg_type, armor, is_emp)
 	if vuln_left > 0.0:
 		mul *= 1.25
 	var dealt := amount * mul
 	hp -= dealt
-	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), is_crit)
+	var crit := DmgNumbers.pending_crit
+	DmgNumbers.pending_crit = false
+	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), crit)
 	if body_visual:
 		body_visual.color = Color(1.0, 0.85, 0.85)
 	if from_pos != Vector2.ZERO and knock_force > 0.0:

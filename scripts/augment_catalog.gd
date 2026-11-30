@@ -16,9 +16,9 @@ const CHOICES := [
 	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
 	# --- 패시브 메타 능력치 (밴드당 최대 3, 실버4%/골드8%/프리즘12%) ---
-	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 공격력", "desc": "지원 장비 피해 +4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 쿨타임", "desc": "지원 장비 쿨다운 -4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 범위", "desc": "지원 장비 범위 +4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 공격력", "desc": "지원 장비 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 쿨타임", "desc": "지원 장비 쿨다운 감소", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 범위", "desc": "지원 장비 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
 	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -418,14 +418,12 @@ static func _bake_unique_icon(id: String) -> Texture2D:
 	var def := get_by_id(id)
 	var dtype := int(def.get("dmg_type", DamageTypes.Type.NONE))
 	var kind := str(def.get("kind", ""))
-	var h := 0
-	for i in range(id.length()):
-		h = ((h * 131) + id.unicode_at(i)) & 0x7fffffff
+	var h: int = abs(id.hash())
 	var base: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.75, 0.7, 0.68))
 	var hue_shift := float(h % 48) / 180.0
 	var accent := Color.from_hsv(fmod(base.h + hue_shift, 1.0), clampf(base.s, 0.35, 0.85), clampf(base.v, 0.55, 0.95))
 	var bg := Color(0.12 + float(h % 20) / 120.0, 0.09, 0.1, 1.0)
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for y in range(64):
 		for x in range(64):

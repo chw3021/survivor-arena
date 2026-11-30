@@ -920,7 +920,15 @@ func _fill_card(index: int, id: String) -> void:
 	var slot_band := pband if kind in ["support", "passive_augment", "pstat"] else band
 	meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
-	desc_l.text = str(def.get("desc", ""))
+	var pct_now := 0
+	if kind == "stat":
+		pct_now = int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
+		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_now]
+	elif kind == "pstat":
+		pct_now = int(round(AugmentCatalog.stat_bonus_pct(pband) * 100.0))
+		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_now]
+	else:
+		desc_l.text = str(def.get("desc", ""))
 
 	var gem_row: HBoxContainer = card.find_child("GemRow", true, false)
 	var filled: int = 0

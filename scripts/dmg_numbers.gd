@@ -5,6 +5,7 @@ extends Node
 const POOL := 28
 const MAX_PER_FRAME := 10
 
+var pending_crit: bool = false
 var _pool: Array[Label] = []
 var _busy: Array[bool] = []
 var _spawned_this_frame: int = 0
