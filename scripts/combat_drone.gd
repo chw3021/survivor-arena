@@ -54,13 +54,23 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(target, clampf(delta * 8.0, 0.0, 1.0))
 
 	fire_cd = maxf(0.0, fire_cd - delta)
-	var enemy: Node2D = _nearest_enemy(200.0 if awakened else 160.0)
+	var range_mul := 1.0
+	var dmg_mul := 1.0
+	var cd_mul := 1.0
+	if owner_player.has_method("support_area_scale"):
+		range_mul = float(owner_player.call("support_area_scale", "combat_drone"))
+	if owner_player.has_method("support_power") and owner_player.has_method("_support_band_for"):
+		var tier_mul := AugmentCatalog.support_tier_mul(str(owner_player.call("_support_band_for", "combat_drone")))
+		dmg_mul = float(owner_player.call("support_power", "combat_drone")) / maxf(0.01, tier_mul)
+	if owner_player.has_method("support_cd_scale"):
+		cd_mul = float(owner_player.call("support_cd_scale", "combat_drone"))
+	var enemy: Node2D = _nearest_enemy((200.0 if awakened else 160.0) * range_mul)
 	if enemy == null or fire_cd > 0.0:
 		return
-	fire_cd = maxf(0.16, 0.48 - 0.035 * float(rank) - (0.08 if awakened else 0.0))
+	fire_cd = maxf(0.16, 0.48 - 0.035 * float(rank) - (0.08 if awakened else 0.0)) * cd_mul
 	var dir: Vector2 = (enemy.global_position - global_position).normalized()
 	body.rotation = dir.angle()
-	var dmg: float = 5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)
+	var dmg: float = (5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)) * dmg_mul
 	var dtype: int = DamageTypes.Type.PIERCE if awakened else [DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC][randi() % 3]
 	if owner_player.has_method("_deal_to"):
 		owner_player.call("_deal_to", enemy, dmg, dtype, false, 10.0)

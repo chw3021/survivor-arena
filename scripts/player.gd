@@ -473,34 +473,31 @@ func _pstat_bonus(id: String) -> float:
 	return float(pstat_bonus_pct.get(id, 0.0))
 
 
+func _support_trait_bonus(support_id: String, key: String) -> float:
+	var total := 0.0
+	for tid in passive_augments.keys():
+		var def := AugmentCatalog.get_by_id(str(tid))
+		if str(def.get("support", "")) != support_id:
+			continue
+		total += float(def.get(key, 0.0))
+	return total
+
+
 func _support_band_for(id: String) -> String:
-	var band := str(passive_tiers.get(id, "silver"))
-	if has_passive_aug("pa_omega_link"):
-		match band:
-			"silver":
-				return "gold"
-			"gold":
-				return "prism"
-			_:
-				return "prism"
-	return band
+	return str(passive_tiers.get(id, "silver"))
 
 
 func support_rank(id: String) -> int:
 	# 호환: 티어 배율을 정수 rank처럼 근사 (1/2/3)
 	if not passives.has(id):
 		return 0
-	var rank := 1
 	match _support_band_for(id):
 		"gold":
-			rank = 2
+			return 2
 		"prism":
-			rank = 3
+			return 3
 		_:
-			rank = 1
-	if has_passive_aug("pa_swarm_mind"):
-		rank += 1
-	return rank
+			return 1
 
 
 func support_power(id: String) -> float:
@@ -508,44 +505,21 @@ func support_power(id: String) -> float:
 		return 0.0
 	var mul := AugmentCatalog.support_tier_mul(_support_band_for(id))
 	mul *= 1.0 + _pstat_bonus("pstat_support_dmg")
-	if has_passive_aug("pa_overclock"):
-		mul *= 1.25
-	if has_passive_aug("pa_logistics"):
-		mul *= 1.10
-	if has_passive_aug("pa_twin_link"):
-		mul *= 1.40
-	if has_passive_aug("pa_saturation"):
-		mul *= 1.55
-	if has_passive_aug("pa_war_conductor"):
-		mul *= 1.25
-	var def := AugmentCatalog.get_by_id(id)
-	var dtype := int(def.get("dmg_type", DamageTypes.Type.NONE))
-	if dtype == DamageTypes.Type.EXPLOSION and has_passive_aug("pa_heavy_ordnance"):
-		mul *= 1.50
-	if dtype == DamageTypes.Type.ELECTRIC and has_passive_aug("pa_ion_mesh"):
-		mul *= 1.50
+	mul *= 1.0 + _support_trait_bonus(id, "bonus_dmg")
 	return mul
 
 
-func support_cd_scale() -> float:
+func support_cd_scale(support_id: String = "") -> float:
 	var scale := 1.0 - _pstat_bonus("pstat_support_rate")
-	if has_passive_aug("pa_coolant"):
-		scale *= 0.80
-	if has_passive_aug("pa_logistics"):
-		scale *= 0.90
-	if has_passive_aug("pa_twin_link"):
-		scale *= 1.10
-	if has_passive_aug("pa_cascade"):
-		scale *= 0.70
-	if has_passive_aug("pa_war_conductor"):
-		scale *= 0.80
+	if support_id != "":
+		scale *= 1.0 - _support_trait_bonus(support_id, "bonus_cd")
 	return clampf(scale, 0.35, 1.5)
 
 
-func support_area_scale() -> float:
+func support_area_scale(support_id: String = "") -> float:
 	var scale := 1.0 + _pstat_bonus("pstat_support_area")
-	if has_passive_aug("pa_wide_net"):
-		scale *= 1.25
+	if support_id != "":
+		scale *= 1.0 + _support_trait_bonus(support_id, "bonus_area")
 	return maxf(1.0, scale)
 
 
@@ -814,23 +788,27 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 	# 폭발탄약 / EMP충격파
 	if has_support("explosive_rounds"):
 		var er_rank := support_rank("explosive_rounds")
-		var every := maxi(1, 8 - er_rank)
+		var pow_er := support_power("explosive_rounds") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("explosive_rounds")))
+		var area_er := support_area_scale("explosive_rounds")
+		var every := maxi(1, int(ceil(float(8 - er_rank) * support_cd_scale("explosive_rounds"))))
 		if attack_count % every == 0:
 			var boom_pos := global_position + facing * 70.0
-			_explode_at(boom_pos, 55.0, 18.0 + 6.0 * float(er_rank), DamageTypes.Type.EXPLOSION, 30.0, false)
+			_explode_at(boom_pos, 55.0 * area_er, (18.0 + 6.0 * float(er_rank)) * pow_er, DamageTypes.Type.EXPLOSION, 30.0, false)
 			Sfx.play("support_bomb", 1.15, -5.0, 50)
 			if has_awakened("awaken_ordnance_grid"):
-				_call_mortar(boom_pos + facing * 90.0, 48.0, 14.0 + 4.0 * float(er_rank), 0.7)
+				_call_mortar(boom_pos + facing * 90.0, 48.0 * area_er, (14.0 + 4.0 * float(er_rank)) * pow_er, 0.7)
 	if has_support("emp_shockwave"):
 		var es_rank := support_rank("emp_shockwave")
-		var every2 := maxi(1, 10 - es_rank)
+		var pow_es := support_power("emp_shockwave") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("emp_shockwave")))
+		var area_es := support_area_scale("emp_shockwave")
+		var every2 := maxi(1, int(ceil(float(10 - es_rank) * support_cd_scale("emp_shockwave"))))
 		if attack_count % every2 == 0:
-			_explode_at(global_position, 90.0, 22.0 + 7.0 * float(es_rank), DamageTypes.Type.ELECTRIC, 35.0, true)
+			_explode_at(global_position, 90.0 * area_es, (22.0 + 7.0 * float(es_rank)) * pow_es, DamageTypes.Type.ELECTRIC, 35.0, true)
 			Sfx.play("electric", 0.9)
 			if has_awakened("awaken_storm_lattice"):
 				for i in range(4):
 					var p := global_position + Vector2.RIGHT.rotated(TAU * 0.25 * float(i)) * 85.0
-					_delayed_explode(p, 40.0, 10.0 + 3.0 * float(es_rank), DamageTypes.Type.ELECTRIC, 0.25)
+					_delayed_explode(p, 40.0 * area_es, (10.0 + 3.0 * float(es_rank)) * pow_es, DamageTypes.Type.ELECTRIC, 0.25)
 
 
 func _projectile_attack(dir: Vector2, weapon: Dictionary, damage_override: float = -1.0) -> void:
@@ -1228,43 +1206,43 @@ func _tick_passives(delta: float) -> void:
 	_mortar_cd = maxf(0.0, _mortar_cd - delta)
 	_ensure_combat_drone()
 
-	var cd_s := support_cd_scale()
-	var area_s := support_area_scale()
 	if has_support("bomb_support") and _bomb_support_cd <= 0.0:
 		var rank: int = support_rank("bomb_support")
 		var pow_m := support_power("bomb_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("bomb_support")))
+		var area_bs := support_area_scale("bomb_support")
 		var artillery := has_awakened("awaken_artillery_rite")
-		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * cd_s
+		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * support_cd_scale("bomb_support")
 		var pos := global_position + facing * 150.0
-		_call_air_strike(pos, 60.0 * area_s, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
+		_call_air_strike(pos, 60.0 * area_bs, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
 		if artillery:
 			var pos_b := global_position + facing * 230.0
-			_call_air_strike(pos_b, 55.0 * area_s, (16.0 + 6.0 * float(rank)) * pow_m, 0.9)
+			_call_air_strike(pos_b, 55.0 * area_bs, (16.0 + 6.0 * float(rank)) * pow_m, 0.9)
 			for i in range(3):
 				var mine_pos := pos + facing.orthogonal() * float(i - 1) * 42.0
-				_plant_mine(mine_pos, 48.0 * area_s, (14.0 + 5.0 * float(rank)) * pow_m, 1.05)
+				_plant_mine(mine_pos, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 1.05)
 
 	if has_support("auto_mine") and _auto_mine_cd <= 0.0:
 		var rank2: int = support_rank("auto_mine")
 		var pow2 := support_power("auto_mine") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("auto_mine")))
-		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2)) * cd_s
-		_plant_mine(global_position, 50.0 * area_s, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
+		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine")
+		_plant_mine(global_position, 50.0 * support_area_scale("auto_mine"), (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
 
 	if has_support("mortar_support") and _mortar_cd <= 0.0:
 		var rank_m: int = support_rank("mortar_support")
 		var pow_m2 := support_power("mortar_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("mortar_support")))
-		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m)) * cd_s
+		var area_ms := support_area_scale("mortar_support")
+		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m)) * support_cd_scale("mortar_support")
 		var aim := global_position + facing * (180.0 + 20.0 * float(rank_m))
-		_call_mortar(aim, 58.0 * area_s, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
+		_call_mortar(aim, 58.0 * area_ms, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
 		if has_awakened("awaken_ordnance_grid"):
 			for i in range(3):
 				var side := facing.orthogonal() * float(i - 1) * 50.0
-				_call_mortar(aim + side + facing * float(i) * 20.0, 42.0 * area_s, (14.0 + 4.0 * float(rank_m)) * pow_m2, 1.1 + float(i) * 0.08)
+				_call_mortar(aim + side + facing * float(i) * 20.0, 42.0 * area_ms, (14.0 + 4.0 * float(rank_m)) * pow_m2, 1.1 + float(i) * 0.08)
 
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
 		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
-		_sniper_support_cd = maxf(2.0, 3.8 - 0.35 * float(rank3)) * cd_s
+		_sniper_support_cd = maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support")
 		var enemies := get_tree().get_nodes_in_group("enemies")
 		if not enemies.is_empty():
 			var e: Node2D = enemies[randi() % enemies.size()]
@@ -1276,27 +1254,28 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("auto_turret") and _turret_cd <= 0.0:
 		var rank_t := support_rank("auto_turret")
-		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t)) * cd_s
+		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t)) * support_cd_scale("auto_turret")
 		_deploy_turret(rank_t)
 
 	if has_support("orbit_laser") and _orbit_cd <= 0.0:
 		var rank_o := support_rank("orbit_laser")
-		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(rank_o)) * cd_s
+		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(rank_o)) * support_cd_scale("orbit_laser")
 		_fire_orbit_laser(rank_o)
 
 	if has_support("tesla_coil") and _tesla_cd <= 0.0:
 		var rank_te := support_rank("tesla_coil")
 		var pow_te := support_power("tesla_coil") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("tesla_coil")))
+		var area_tc := support_area_scale("tesla_coil")
 		var storm := has_awakened("awaken_storm_lattice")
-		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * cd_s
-		_explode_at(global_position, (75.0 + 8.0 * float(rank_te)) * area_s, (7.0 + 3.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 10.0, false)
-		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0 * area_s, 0.15)
+		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * support_cd_scale("tesla_coil")
+		_explode_at(global_position, (75.0 + 8.0 * float(rank_te)) * area_tc, (7.0 + 3.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 10.0, false)
+		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0 * area_tc, 0.15)
 		Sfx.play("electric", 1.1, -8.0, 60)
 		if storm:
-			_explode_at(global_position, 100.0 * area_s, (12.0 + 4.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 20.0, true)
+			_explode_at(global_position, 100.0 * area_tc, (12.0 + 4.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 20.0, true)
 			for i in range(3):
 				var lattice := global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0 + Game.elapsed) * 70.0
-				_delayed_explode(lattice, 36.0 * area_s, (8.0 + 2.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 0.2 + float(i) * 0.1)
+				_delayed_explode(lattice, 36.0 * area_tc, (8.0 + 2.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 0.2 + float(i) * 0.1)
 
 	_overwatch_cd = maxf(0.0, _overwatch_cd - delta)
 	if has_aug("sn_overwatch") and _overwatch_cd <= 0.0 and attack_cooldown_left > 0.2:
@@ -1313,10 +1292,12 @@ func _tick_passives(delta: float) -> void:
 func _fire_orbit_laser(rank: int) -> void:
 	var origin := global_position + Vector2(0, -40)
 	var dir := facing
+	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
+	var area_ol := support_area_scale("orbit_laser")
 	Sfx.play("support_laser", 0.85, -5.0, 70)
 	for i in range(8 + rank):
 		var pos := origin + dir * float(i) * 36.0
-		_explode_at(pos, 28.0, 8.0 + 3.0 * float(rank), DamageTypes.Type.PIERCE, 5.0, false)
+		_explode_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 5.0, false)
 		Vfx.burst(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 2, 20.0, 0.1)
 		await get_tree().create_timer(0.05).timeout
 
@@ -1324,14 +1305,16 @@ func _fire_orbit_laser(rank: int) -> void:
 func _fire_orbit_laser_at(target: Vector2, rank: int) -> void:
 	var origin := target + Vector2(0, -220)
 	var dir := (target - origin).normalized()
+	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
+	var area_ol := support_area_scale("orbit_laser")
 	Sfx.play("support_laser", 1.1, -3.0, 50)
 	Vfx.sky_beam(origin, target, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.45)
 	for i in range(6 + rank):
 		var t := float(i) / float(maxi(1, 5 + rank))
 		var pos := origin.lerp(target, t)
-		_explode_at(pos, 26.0, 10.0 + 3.0 * float(rank), DamageTypes.Type.PIERCE, 6.0, false)
+		_explode_at(pos, 26.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 6.0, false)
 		await get_tree().create_timer(0.04).timeout
-	_explode_at(target, 48.0, 18.0 + 5.0 * float(rank), DamageTypes.Type.PIERCE, 18.0, false)
+	_explode_at(target, 48.0 * area_ol, (18.0 + 5.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 18.0, false)
 
 
 func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
@@ -1382,7 +1365,8 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 		var e := body as Node2D
 		if e.global_position.distance_to(pos) > radius:
 			continue
-		_deal_to(e, dmg, dtype, is_emp, knock)
+		# no_proc: AOE must not re-enter on-hit explode traits (stack overflow)
+		_deal_weapon_hit(e, dmg, dtype, is_emp, knock, {"no_proc": true})
 
 
 func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float) -> void:
@@ -1392,6 +1376,7 @@ func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float)
 func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
 	if not body.has_method("take_damage"):
 		return 0.0
+	var no_proc := bool(weapon.get("no_proc", false))
 	var dmg := amount
 	var crit_chance := float(weapon.get("crit_chance", 0.05)) if not weapon.is_empty() else 0.05
 	if has_aug("mg_tracer"):
@@ -1437,25 +1422,25 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
-	if has_aug("pp_dual") or has_aug("sg_explosive") or has_aug("pp_incendiary"):
-		_explode_at((body as Node2D).global_position, 28.0, dmg * 0.35, DamageTypes.Type.EXPLOSION if has_aug("pp_incendiary") else dtype, 12.0, false)
-	if has_aug("pp_last_round") and ammo_left <= 0 and (is_crit or has_awakened("awaken_deadeye_rite")):
-		var last_pos := (body as Node2D).global_position
-		var last_rad := 64.0 if has_awakened("awaken_deadeye_rite") else 48.0
-		var last_mul := 1.55 if has_awakened("awaken_deadeye_rite") else 1.2
-		_explode_at(last_pos, last_rad, dmg * last_mul, dtype, 25.0, false)
-		# 사도 탄환 의식: 성유 잔폭
-		if has_awakened("awaken_deadeye_rite"):
-			_delayed_explode(last_pos, last_rad * 0.75, dmg * 0.55, DamageTypes.Type.EXPLOSION, 0.35)
-	if has_aug("sg_dragon") and ammo_left <= 0:
-		_explode_at((body as Node2D).global_position, 55.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 30.0, false)
-	if has_aug("sn_shockwave"):
-		_explode_at((body as Node2D).global_position, 45.0, dmg * 0.4, dtype, 20.0, false)
-	if has_aug("mg_incendiary") or (has_aug("ar_p90") and overheat_stacks >= 15):
-		_explode_at((body as Node2D).global_position, 20.0, dmg * 0.2, DamageTypes.Type.EXPLOSION, 5.0, false)
-	if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
-		_explode_at((body as Node2D).global_position, 50.0, dmg * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
-		focus_stacks = 0
+	if not no_proc:
+		if has_aug("pp_dual") or has_aug("sg_explosive") or has_aug("pp_incendiary"):
+			_explode_at((body as Node2D).global_position, 28.0, dmg * 0.35, DamageTypes.Type.EXPLOSION if has_aug("pp_incendiary") else dtype, 12.0, false)
+		if has_aug("pp_last_round") and ammo_left <= 0 and (is_crit or has_awakened("awaken_deadeye_rite")):
+			var last_pos := (body as Node2D).global_position
+			var last_rad := 64.0 if has_awakened("awaken_deadeye_rite") else 48.0
+			var last_mul := 1.55 if has_awakened("awaken_deadeye_rite") else 1.2
+			_explode_at(last_pos, last_rad, dmg * last_mul, dtype, 25.0, false)
+			if has_awakened("awaken_deadeye_rite"):
+				_delayed_explode(last_pos, last_rad * 0.75, dmg * 0.55, DamageTypes.Type.EXPLOSION, 0.35)
+		if has_aug("sg_dragon") and ammo_left <= 0:
+			_explode_at((body as Node2D).global_position, 55.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 30.0, false)
+		if has_aug("sn_shockwave"):
+			_explode_at((body as Node2D).global_position, 45.0, dmg * 0.4, dtype, 20.0, false)
+		if has_aug("mg_incendiary") or (has_aug("ar_p90") and overheat_stacks >= 15):
+			_explode_at((body as Node2D).global_position, 20.0, dmg * 0.2, DamageTypes.Type.EXPLOSION, 5.0, false)
+		if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
+			_explode_at((body as Node2D).global_position, 50.0, dmg * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
+			focus_stacks = 0
 	if has_aug("sg_lifesteal"):
 		hp = minf(max_hp, hp + dmg * 0.01)
 	if has_aug("mg_suppress") and body.has_method("apply_stun"):
@@ -1468,7 +1453,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	if killed:
 		if has_aug("ar_mp5"):
 			precision_stacks = mini(50, precision_stacks + 1)
-		if has_aug("ft_chain") or has_aug("gl_chain"):
+		if not no_proc and (has_aug("ft_chain") or has_aug("gl_chain")):
 			var pos := (body as Node2D).global_position if is_instance_valid(body) else global_position + facing * 40.0
 			_explode_at(pos, 55.0, dmg * 0.8, DamageTypes.Type.EXPLOSION, 25.0, false)
 		if has_aug("mg_lead"):

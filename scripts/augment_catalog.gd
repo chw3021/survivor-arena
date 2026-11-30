@@ -15,12 +15,12 @@ const CHOICES := [
 	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
-	# --- 패시브 스탯 (밴드당 최대 3) ---
-	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 화력", "desc": "지원 장비 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 가속", "desc": "지원 장비 쿨다운 감소", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 확장", "desc": "지원 장비 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	# --- 패시브 메타 능력치 (밴드당 최대 3, 실버4%/골드8%/프리즘12%) ---
+	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 공격력", "desc": "지원 장비 피해 +4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 쿨타임", "desc": "지원 장비 쿨다운 -4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 범위", "desc": "지원 장비 범위 +4/8/12%", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
-	# --- 공통 지원 (슬롯 최대 4, 획득 시점 밴드 배율) ---
+	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "N회 공격마다 폭발탄", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -32,19 +32,145 @@ const CHOICES := [
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "원거리 낙하 박격포 탄착", "dmg_type": DamageTypes.Type.EXPLOSION},
 
-	# ========== 패시브 메타 특성 ==========
-	{"id": "pa_overclock", "kind": "passive_augment", "tier": "silver", "name": "과부하 회로", "desc": "지원 피해 +25%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_coolant", "kind": "passive_augment", "tier": "silver", "name": "냉각 루프", "desc": "지원 쿨다운 -20%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_wide_net", "kind": "passive_augment", "tier": "silver", "name": "광역 전개", "desc": "지원 범위 +25%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_logistics", "kind": "passive_augment", "tier": "silver", "name": "보급 네트워크", "desc": "지원 피해 +10%, 쿨다운 -10%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_twin_link", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "이중 링크", "desc": "지원 피해 +40%, 쿨다운 +10%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_swarm_mind", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "군집 사고", "desc": "지원 장비 등급 +1 취급", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_heavy_ordnance", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "중포 교범", "desc": "폭발 지원 피해 +50%", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "pa_ion_mesh", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "이온 그물", "desc": "전격 지원 피해 +50%", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "pa_saturation", "kind": "passive_augment", "tier": "prism", "name": "포화 전개", "desc": "지원 피해 +55%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_cascade", "kind": "passive_augment", "tier": "prism", "name": "연쇄 가속", "desc": "지원 쿨다운 -30%", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_omega_link", "kind": "passive_augment", "tier": "prism", "name": "오메가 링크", "desc": "지원 티어를 한 단계 상향 취급", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pa_war_conductor", "kind": "passive_augment", "tier": "prism", "name": "전쟁 지휘", "desc": "지원 피해 +25%, 쿨다운 -20%", "dmg_type": DamageTypes.Type.NONE},
+	# ========== 자동 지뢰 메타 ==========
+	{"id": "am_dense", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "고밀도 장약", "desc": "지뢰 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_quickfuse", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "신속 신관", "desc": "지뢰 쿨다운 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_wide", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "광역 파편", "desc": "지뢰 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_trail", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "매설 흔적", "desc": "지뢰 피해 +10%, 범위 +10%", "bonus_dmg": 0.1, "bonus_area": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_cluster", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "집속 지뢰", "desc": "지뢰 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_chain", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "연쇄 지뢰", "desc": "지뢰 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_rapid", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "속설 지뢰", "desc": "지뢰 쿨다운 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_spike", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "가시 지뢰", "desc": "지뢰 피해 +25%, 쿨 -10%", "bonus_dmg": 0.25, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_nuke", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "name": "소형 전술핵", "desc": "지뢰 피해 +60%", "bonus_dmg": 0.6, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_carpet", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "name": "융단 매설", "desc": "지뢰 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_factory", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "name": "지뢰 공장", "desc": "지뢰 쿨다운 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_apocalypse", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "name": "파멸 지대", "desc": "지뢰 피해 +30%, 범위 +30%", "bonus_dmg": 0.3, "bonus_area": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+
+	# ========== 폭격 지원 메타 ==========
+	{"id": "bs_payload", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "증장 폭탄", "desc": "폭격 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_reload", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "급속 재장전", "desc": "폭격 쿨다운 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_spread", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "확산 탄착", "desc": "폭격 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_mark", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "표적 지시", "desc": "폭격 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_heavy", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "중폭격", "desc": "폭격 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_barrage", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "연속 폭격", "desc": "폭격 쿨다운 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_napalm", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "네이팜 폭격", "desc": "폭격 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_precision", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "정밀 폭격", "desc": "폭격 피해 +25%, 범위 +10%", "bonus_dmg": 0.25, "bonus_area": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_saturation", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "name": "포화 폭격", "desc": "폭격 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_storm", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "name": "폭풍 투하", "desc": "폭격 쿨다운 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_crater", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "name": "거대 크레이터", "desc": "폭격 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_doomsday", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "name": "종말 투하", "desc": "폭격 피해 +30%, 범위 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.EXPLOSION},
+
+	# ========== 폭발탄약 메타 ==========
+	{"id": "er_pack", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "여분 폭약", "desc": "폭발탄 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_cycle", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "빠른 장전주기", "desc": "폭발탄 주기 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_blast", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "확장 폭압", "desc": "폭발탄 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_primer", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "안정 뇌관", "desc": "폭발탄 피해 +10%, 주기 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_he", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "고폭 탄두", "desc": "폭발탄 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_burst", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "연발 폭약", "desc": "폭발탄 주기 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_shock", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "충격 폭약", "desc": "폭발탄 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_hybrid", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "복합 폭약", "desc": "폭발탄 피해 +20%, 범위 +20%", "bonus_dmg": 0.2, "bonus_area": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_devastator", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "name": "파괴자 탄두", "desc": "폭발탄 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_machine", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "name": "폭약 기관", "desc": "폭발탄 주기 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_wave", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "name": "폭압파", "desc": "폭발탄 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_cataclysm", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "name": "대격변 탄", "desc": "폭발탄 피해 +30%, 범위 +30%", "bonus_dmg": 0.3, "bonus_area": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+
+	# ========== 저격 지원 메타 ==========
+	{"id": "ss_pierce", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "관통 지원탄", "desc": "저격 지원 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_spot", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "조준 보조", "desc": "저격 지원 쿨 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_scope", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "광역 조준", "desc": "저격 지원 표적 판정 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_steady", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "안정 사격", "desc": "저격 지원 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_antimater", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "대물 지원", "desc": "저격 지원 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_volley", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "연발 지원", "desc": "저격 지원 쿨 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_laser", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "지시 레이저", "desc": "저격 지원 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_hunter", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "사냥꾼", "desc": "저격 지원 피해 +25%, 쿨 -10%", "bonus_dmg": 0.25, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_execute", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "name": "처형 지원", "desc": "저격 지원 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_overwatch", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "name": "상시 감시", "desc": "저격 지원 쿨 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_rail", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "name": "레일 지원", "desc": "저격 지원 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_ghost", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "name": "유령 저격", "desc": "저격 지원 피해 +30%, 범위 +20%", "bonus_dmg": 0.3, "bonus_area": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+
+	# ========== 자동포탑 메타 ==========
+	{"id": "at_barrel", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "강화 총열", "desc": "포탑 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_servo", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "고속 서보", "desc": "포탑 쿨 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_sensor", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "광역 센서", "desc": "포탑 사거리 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_belt", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "연장 탄띠", "desc": "포탑 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_gatling", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "개틀링 포탑", "desc": "포탑 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_factory", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "급속 배치", "desc": "포탑 쿨 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_fort", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "요새 포탑", "desc": "포탑 사거리 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_smart", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "스마트 조준", "desc": "포탑 피해 +25%, 사거리 +10%", "bonus_dmg": 0.25, "bonus_area": 0.1, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_siege", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "name": "공성 포탑", "desc": "포탑 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_swarm", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "name": "포탑 군집", "desc": "포탑 쿨 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_citadel", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "name": "시타델", "desc": "포탑 사거리 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_annihilator", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "name": "섬멸 포탑", "desc": "포탑 피해 +30%, 사거리 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.PIERCE},
+
+	# ========== 궤도 레이저 메타 ==========
+	{"id": "ol_focus", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "집속 빔", "desc": "궤도 레이저 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_cool", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "급속 냉각", "desc": "궤도 레이저 쿨 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_widen", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "광폭 빔", "desc": "궤도 레이저 폭 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_align", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "궤도 정렬", "desc": "궤도 레이저 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_lance", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "궤도 랜스", "desc": "궤도 레이저 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_rain", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "빔 세례", "desc": "궤도 레이저 쿨 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_sweep", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "소탕 빔", "desc": "궤도 레이저 폭 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_prism", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "분광 궤도", "desc": "궤도 레이저 피해 +20%, 폭 +20%", "bonus_dmg": 0.2, "bonus_area": 0.2, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_sun", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "name": "태양창", "desc": "궤도 레이저 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_continuous", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "name": "지속 조사", "desc": "궤도 레이저 쿨 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_curtain", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "name": "광막", "desc": "궤도 레이저 폭 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_judgment", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "name": "궤도 심판", "desc": "궤도 레이저 피해 +30%, 폭 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.PIERCE},
+
+	# ========== 전투드론 메타 ==========
+	{"id": "cd_ammo", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "드론 탄약", "desc": "드론 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_thruster", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "추력기", "desc": "드론 사격 주기 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_radar", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "탐지 레이더", "desc": "드론 사거리 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_link", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "원격 링크", "desc": "드론 피해 +10%, 주기 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_assault", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "돌격 드론", "desc": "드론 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_swarm", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "군집 드론", "desc": "드론 사격 주기 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_hunter", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "추적 드론", "desc": "드론 사거리 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_gunship", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "건십 드론", "desc": "드론 피해 +25%, 사거리 +10%", "bonus_dmg": 0.25, "bonus_area": 0.1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_war", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "name": "전쟁드론", "desc": "드론 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_blitz", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "name": "전격 드론", "desc": "드론 사격 주기 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_overwatch", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "name": "상공 감시", "desc": "드론 사거리 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_apex", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "name": "정점 드론", "desc": "드론 피해 +30%, 사거리 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.NONE},
+
+	# ========== 테슬라코일 메타 ==========
+	{"id": "tc_coil", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "강화 코일", "desc": "테슬라 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_cycle", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "빠른 방전", "desc": "테슬라 쿨 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_field", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "확장 전장", "desc": "테슬라 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_ground", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "접지 안정", "desc": "테슬라 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_arc", "kind": "passive_augment", "tier": "gold", "support": "tesla_coil", "mutex": "tc_gold", "name": "고압 아크", "desc": "테슬라 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_pulse", "kind": "passive_augment", "tier": "gold", "support": "tesla_coil", "mutex": "tc_gold", "name": "펄스 연사", "desc": "테슬라 쿨 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_dome", "kind": "passive_augment", "tier": "gold", "support": "tesla_coil", "mutex": "tc_gold", "name": "전격 돔", "desc": "테슬라 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_stormlet", "kind": "passive_augment", "tier": "gold", "support": "tesla_coil", "mutex": "tc_gold", "name": "소형 뇌우", "desc": "테슬라 피해 +20%, 범위 +20%", "bonus_dmg": 0.2, "bonus_area": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_thunder", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "name": "뇌신", "desc": "테슬라 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_machinegun", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "name": "전격 기관", "desc": "테슬라 쿨 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_tempest", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "name": "템페스트", "desc": "테슬라 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_godwire", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "name": "신성 전선", "desc": "테슬라 피해 +30%, 범위 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.ELECTRIC},
+
+	# ========== EMP충격파 메타 ==========
+	{"id": "es_cell", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "여분 전지", "desc": "EMP 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_cap", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "고속 커패시터", "desc": "EMP 주기 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_wave", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "광역 파동", "desc": "EMP 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_tune", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "주파수 조율", "desc": "EMP 피해 +10%, 주기 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_over", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "과충전 EMP", "desc": "EMP 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_burst", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "연발 EMP", "desc": "EMP 주기 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_nova", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "EMP 노바", "desc": "EMP 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_chain", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "연쇄 EMP", "desc": "EMP 피해 +20%, 범위 +20%", "bonus_dmg": 0.2, "bonus_area": 0.2, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_blackout", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "name": "블랙아웃", "desc": "EMP 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_loop", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "name": "피드백 루프", "desc": "EMP 주기 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_storm", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "name": "이온 폭풍", "desc": "EMP 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_collapse", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "name": "계통 붕괴", "desc": "EMP 피해 +30%, 범위 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.ELECTRIC},
+
+	# ========== 박격포 메타 ==========
+	{"id": "ms_shell", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "증장 포탄", "desc": "박격포 피해 +20%", "bonus_dmg": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_crew", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "숙련 포반", "desc": "박격포 쿨 -15%", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_splash", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "광역 탄착", "desc": "박격포 범위 +20%", "bonus_area": 0.2, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_spotter", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "관측수", "desc": "박격포 피해 +10%, 쿨 -10%", "bonus_dmg": 0.1, "bonus_cd": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_he", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "고폭 포탄", "desc": "박격포 피해 +40%", "bonus_dmg": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_rapid", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "속사 박격포", "desc": "박격포 쿨 -30%", "bonus_cd": 0.3, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_carpet", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "융단 탄착", "desc": "박격포 범위 +35%", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_guided", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "유도 포탄", "desc": "박격포 피해 +25%, 범위 +10%", "bonus_dmg": 0.25, "bonus_area": 0.1, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_siege", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "name": "공성 박격포", "desc": "박격포 피해 +55%", "bonus_dmg": 0.55, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_battery", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "name": "포대 집중", "desc": "박격포 쿨 -40%", "bonus_cd": 0.4, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_quake", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "name": "지진 탄착", "desc": "박격포 범위 +50%", "bonus_area": 0.5, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_obliterate", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "name": "말살 포격", "desc": "박격포 피해 +30%, 범위 +25%", "bonus_dmg": 0.3, "bonus_area": 0.25, "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 관통 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)", "dmg_type": DamageTypes.Type.PIERCE},
@@ -247,20 +373,11 @@ static func icon_path(id: String) -> String:
 		"pstat_support_dmg": "stat_damage",
 		"pstat_support_rate": "stat_aspeed",
 		"pstat_support_area": "stat_range",
-		"pa_overclock": "auto_turret",
-		"pa_coolant": "orbit_laser",
-		"pa_wide_net": "emp_shockwave",
-		"pa_logistics": "mortar_support",
-		"pa_twin_link": "combat_drone",
-		"pa_swarm_mind": "auto_mine",
-		"pa_heavy_ordnance": "bomb_support",
-		"pa_ion_mesh": "tesla_coil",
-		"pa_saturation": "explosive_rounds",
-		"pa_cascade": "sniper_support",
-		"pa_omega_link": "orbit_laser",
-		"pa_war_conductor": "auto_turret",
 	}
 	var look := str(fallback.get(id, id))
+	var def := get_by_id(id)
+	if str(def.get("kind", "")) == "passive_augment":
+		look = str(def.get("support", look))
 	var wid := ""
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
@@ -410,10 +527,12 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 	return fresh
 
 
-static func _has_passive_tier_pick(tier: String, owned: Dictionary) -> bool:
-	for id in owned.keys():
+static func _has_support_tier_pick(support_id: String, tier: String, owned_traits: Dictionary) -> bool:
+	for id in owned_traits.keys():
 		var def := get_by_id(str(id))
 		if str(def.get("kind", "")) != "passive_augment":
+			continue
+		if str(def.get("support", "")) != support_id:
 			continue
 		if str(def.get("tier", "")) != tier:
 			continue
@@ -421,30 +540,34 @@ static func _has_passive_tier_pick(tier: String, owned: Dictionary) -> bool:
 	return false
 
 
-static func _filter_passive_augments(tier: String, owned: Dictionary) -> Array[String]:
-	var mutexes: Dictionary = {}
-	for oid in owned.keys():
-		var odef := get_by_id(str(oid))
-		if str(odef.get("kind", "")) != "passive_augment":
-			continue
-		var og := str(odef.get("mutex", ""))
-		if og != "":
-			mutexes[og] = true
-	if _has_passive_tier_pick(tier, owned):
-		return []
+## 보유 지원 장비별 현재 밴드 특성. 장비당 티어 1종 / 골드 mutex.
+static func _filter_passive_augments(tier: String, owned_traits: Dictionary, owned_supports: Dictionary) -> Array[String]:
 	var fresh: Array[String] = []
-	for c in CHOICES:
-		if str(c.get("kind", "")) != "passive_augment":
+	for support_id in owned_supports.keys():
+		if _has_support_tier_pick(str(support_id), tier, owned_traits):
 			continue
-		if str(c.get("tier", "")) != tier:
-			continue
-		var id := str(c["id"])
-		if owned.has(id):
-			continue
-		var g := str(c.get("mutex", ""))
-		if g != "" and mutexes.has(g):
-			continue
-		fresh.append(id)
+		var mutexes: Dictionary = {}
+		for oid in owned_traits.keys():
+			var odef := get_by_id(str(oid))
+			if str(odef.get("support", "")) != str(support_id):
+				continue
+			var og := str(odef.get("mutex", ""))
+			if og != "":
+				mutexes[og] = true
+		for c in CHOICES:
+			if str(c.get("kind", "")) != "passive_augment":
+				continue
+			if str(c.get("support", "")) != str(support_id):
+				continue
+			if str(c.get("tier", "")) != tier:
+				continue
+			var id := str(c["id"])
+			if owned_traits.has(id):
+				continue
+			var g := str(c.get("mutex", ""))
+			if g != "" and mutexes.has(g):
+				continue
+			fresh.append(id)
 	fresh.shuffle()
 	return fresh
 
@@ -488,8 +611,8 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				continue
 			pool.append(sid)
 
-	if not passive_trait_taken:
-		for id in _filter_passive_augments(passive_band, owned_passive_augs):
+	if not passive_trait_taken and not owned_passives.is_empty():
+		for id in _filter_passive_augments(passive_band, owned_passive_augs, owned_passives):
 			pool.append(id)
 
 	if passive_band_stat_ids.size() < META_STAT_SLOTS:
