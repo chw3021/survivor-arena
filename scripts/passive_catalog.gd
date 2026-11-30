@@ -13,6 +13,7 @@ const PASSIVES := [
 	{"id": "combat_drone", "name": "전투드론", "dmg_type": DamageTypes.Type.NONE, "desc": "따라다니며 자동공격"},
 	{"id": "tesla_coil", "name": "테슬라코일", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "주변 주기 전격"},
 	{"id": "emp_shockwave", "name": "EMP충격파", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "N회 공격마다 EMP", "is_emp": true},
+	{"id": "mortar_support", "name": "박격포 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "원거리 낙하 박격포 탄착"},
 ]
 
 

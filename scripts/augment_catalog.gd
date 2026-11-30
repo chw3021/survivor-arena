@@ -24,6 +24,7 @@ const CHOICES := [
 	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격", "dmg_type": DamageTypes.Type.NONE},
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "주변 주기 전격", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "원거리 낙하 박격포 탄착", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 관통 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)", "dmg_type": DamageTypes.Type.PIERCE},
@@ -151,7 +152,7 @@ const CHOICES := [
 	{"id": "em_overcharge", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "과충전", "desc": "마지막 탄 EMP 피해 3배", "dmg_type": DamageTypes.Type.ELECTRIC},
 ]
 
-const SLOT_LIMIT := 5
+const SLOT_LIMIT := 6
 const SLOT_WEAPON_LIMIT := 1
 
 const AUGMENT_AWAKENINGS := [
@@ -218,6 +219,46 @@ const AUGMENT_AWAKENINGS := [
 		"parts": ["em_chain", "em_storm"],
 		"dmg_type": DamageTypes.Type.ELECTRIC,
 	},
+	{
+		"result": "awaken_artillery_rite",
+		"name": "포화 폭격 의식",
+		"desc": "폭격 지원과 자동 지뢰가 결합해 시선 폭격이 지뢰 융단으로 이어짐",
+		"parts": ["bomb_support", "auto_mine"],
+		"dmg_type": DamageTypes.Type.EXPLOSION,
+		"bag": "support",
+	},
+	{
+		"result": "awaken_ordnance_grid",
+		"name": "탄약 융단",
+		"desc": "폭발탄약과 박격포가 결합해 사격마다 낙하 폭격망이 깔림",
+		"parts": ["explosive_rounds", "mortar_support"],
+		"dmg_type": DamageTypes.Type.EXPLOSION,
+		"bag": "support",
+	},
+	{
+		"result": "awaken_sky_execution",
+		"name": "천벌 조준",
+		"desc": "저격 지원과 궤도 레이저가 결합해 표적에 궤도 처형이 내려옴",
+		"parts": ["sniper_support", "orbit_laser"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+		"bag": "support",
+	},
+	{
+		"result": "awaken_war_machines",
+		"name": "전쟁 기계",
+		"desc": "자동포탑과 전투드론이 결합해 전장 기계를 상시 운용함",
+		"parts": ["auto_turret", "combat_drone"],
+		"dmg_type": DamageTypes.Type.PIERCE,
+		"bag": "support",
+	},
+	{
+		"result": "awaken_storm_lattice",
+		"name": "뇌격 격자",
+		"desc": "테슬라코일과 EMP충격파가 결합해 전격 격자를 유지함",
+		"parts": ["tesla_coil", "emp_shockwave"],
+		"dmg_type": DamageTypes.Type.ELECTRIC,
+		"bag": "support",
+	},
 ]
 
 # Array form avoids Godot 4.7 typed-Dictionary inference failures on nested consts.
@@ -278,6 +319,7 @@ static func get_by_id(id: String) -> Dictionary:
 				"dmg_type": int(a["dmg_type"]),
 				"max_rank": 5,
 				"is_awakened": true,
+				"bag": str(a.get("bag", "augment")),
 			}
 	for raw_entry in WEAPON_AWAKENING_LIST:
 		if typeof(raw_entry) != TYPE_DICTIONARY:
@@ -396,7 +438,18 @@ static func is_slot_choice(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var kind := str(def.get("kind", ""))
-	return kind in ["stat", "support", "augment", "awakened"]
+	# stats (damage/ammo/...) stack outside the 6 slots
+	if kind == "stat":
+		return false
+	return kind in ["support", "augment", "awakened"]
+
+
+static func is_support_awakening(id: String) -> bool:
+	for recipe in AUGMENT_AWAKENINGS:
+		if str(recipe["result"]) != id:
+			continue
+		return str(recipe.get("bag", "augment")) == "support"
+	return false
 
 
 static func weapon_awakening_for(weapon_id: String) -> Dictionary:
@@ -421,6 +474,41 @@ static func augment_awakening_for(owned: Dictionary) -> Dictionary:
 		if int(owned.get(a, 0)) >= rank_cap(a) and int(owned.get(b, 0)) >= rank_cap(b):
 			return recipe
 	return {}
+
+
+static func recipe_involving(id: String) -> Dictionary:
+	for recipe in AUGMENT_AWAKENINGS:
+		if str(recipe["result"]) == id:
+			return recipe
+		if str(recipe["parts"][0]) == id or str(recipe["parts"][1]) == id:
+			return recipe
+	return {}
+
+
+static func combo_partner_id(id: String) -> String:
+	var recipe := recipe_involving(id)
+	if recipe.is_empty() or str(recipe["result"]) == id:
+		return ""
+	var a := str(recipe["parts"][0])
+	var b := str(recipe["parts"][1])
+	return b if a == id else a
+
+
+## owned: id -> rank (augments + passives 합친 맵)
+static func combo_hint(id: String, owned: Dictionary) -> String:
+	var recipe := recipe_involving(id)
+	if recipe.is_empty():
+		return ""
+	if str(recipe["result"]) == id:
+		return "각성 슬롯"
+	var partner := combo_partner_id(id)
+	var pname := str(get_by_id(partner).get("name", partner))
+	var have := int(owned.get(partner, 0))
+	var need := rank_cap(partner)
+	var self_next := int(owned.get(id, 0)) + 1
+	if have >= need and self_next >= rank_cap(id):
+		return "조합 준비 / %s" % str(recipe.get("name", "각성"))
+	return "조합: %s (%d/%d)" % [pname, have, need]
 
 
 static func milestone_tier(level: int) -> String:

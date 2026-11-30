@@ -52,6 +52,51 @@ func telegraph_dot(at: Vector2, color: Color, delay: float) -> void:
 	_blink_then_free(marker, delay)
 
 
+func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 24.0) -> void:
+	var parent := _scene()
+	if parent == null:
+		return
+	var root := Node2D.new()
+	parent.add_child(root)
+	root.global_position = at
+	var fill := Polygon2D.new()
+	fill.color = Color(color.r, color.g, color.b, 0.18)
+	fill.polygon = _circle_points(radius, 24)
+	root.add_child(fill)
+	var rim := Polygon2D.new()
+	rim.color = Color(color.r, color.g, color.b, 0.75)
+	rim.polygon = _ring_band(radius * 0.86, radius, 24)
+	root.add_child(rim)
+	# crosshair
+	var cross := Polygon2D.new()
+	cross.color = Color(1, 1, 1, 0.85).lerp(color, 0.35)
+	cross.polygon = PackedVector2Array([
+		Vector2(-2, -radius * 0.7), Vector2(2, -radius * 0.7), Vector2(2, radius * 0.7), Vector2(-2, radius * 0.7),
+		Vector2(-radius * 0.7, -2), Vector2(radius * 0.7, -2), Vector2(radius * 0.7, 2), Vector2(-radius * 0.7, 2),
+	])
+	root.add_child(cross)
+	_pulse_then_free(root, delay)
+
+
+func sky_beam(from: Vector2, to: Vector2, color: Color, life: float = 0.4) -> void:
+	var parent := _scene()
+	if parent == null:
+		return
+	var line := Line2D.new()
+	line.width = 6.0
+	line.default_color = Color(color.r, color.g, color.b, 0.85)
+	line.points = PackedVector2Array([from, to])
+	parent.add_child(line)
+	var bloom := Line2D.new()
+	bloom.width = 14.0
+	bloom.default_color = Color(color.r, color.g, color.b, 0.28)
+	bloom.points = PackedVector2Array([from, to])
+	parent.add_child(bloom)
+	_fade_out(line, life)
+	_fade_out(bloom, life * 0.9)
+	burst(to, color, 10, 110.0, 0.22)
+
+
 func muzzle_flash(at: Vector2, dir: Vector2, color: Color) -> void:
 	var parent := _scene()
 	if parent == null:
@@ -351,3 +396,16 @@ func _blink_then_free(marker: Polygon2D, delay: float) -> void:
 		await get_tree().process_frame
 	if is_instance_valid(marker):
 		marker.queue_free()
+
+
+func _pulse_then_free(node: Node2D, delay: float) -> void:
+	var t := 0.0
+	while is_instance_valid(node) and t < delay:
+		t += get_process_delta_time()
+		var u := clampf(t / maxf(0.05, delay), 0.0, 1.0)
+		var pulse := 0.85 + 0.25 * sin(t * 16.0)
+		node.scale = Vector2.ONE * (pulse + u * 0.35)
+		node.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 14.0))
+		await get_tree().process_frame
+	if is_instance_valid(node):
+		node.queue_free()

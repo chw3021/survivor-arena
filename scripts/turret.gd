@@ -3,36 +3,50 @@ extends Node2D
 var owner_player: Node
 var rank: int = 1
 var damage_type: int = DamageTypes.Type.PIERCE
+var awakened: bool = false
 var lifetime: float = 6.0
 var fire_cd: float = 0.0
 var body: Sprite2D
+var pedestal: Polygon2D
+var ring_fx: Polygon2D
 
 
-func setup(player: Node, turret_rank: int = 1, dtype: int = DamageTypes.Type.PIERCE) -> void:
+func setup(player: Node, turret_rank: int = 1, dtype: int = DamageTypes.Type.PIERCE, is_awakened: bool = false) -> void:
 	owner_player = player
 	rank = turret_rank
 	damage_type = dtype
-	lifetime = 5.0 + float(rank) * 1.4
-	fire_cd = 0.25
+	awakened = is_awakened
+	lifetime = (8.0 if awakened else 5.0) + float(rank) * 1.5
+	fire_cd = 0.2
 
 
 func _ready() -> void:
+	pedestal = Polygon2D.new()
+	pedestal.color = Color(0.16, 0.1, 0.1, 0.95)
+	pedestal.polygon = PackedVector2Array([
+		Vector2(-12, 8), Vector2(12, 8), Vector2(16, 16), Vector2(-16, 16)
+	])
+	add_child(pedestal)
+
+	ring_fx = Polygon2D.new()
+	ring_fx.color = Color(0.72, 0.28, 0.22, 0.25)
+	ring_fx.polygon = PackedVector2Array([
+		Vector2(-18, 4), Vector2(18, 4), Vector2(14, 12), Vector2(-14, 12)
+	])
+	add_child(ring_fx)
+
 	body = Sprite2D.new()
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.centered = true
-	body.scale = Vector2(1.7, 1.7)
-	var path := "res://assets/icons/machine_gun.png"
+	body.scale = Vector2(1.85, 1.85) if awakened else Vector2(1.7, 1.7)
+	var path := "res://assets/icons/augments/auto_turret.png"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/icons/machine_gun.png"
 	if ResourceLoader.exists(path):
 		body.texture = load(path)
 	add_child(body)
-
-	var pedestal := Polygon2D.new()
-	pedestal.color = Color(0.18, 0.12, 0.12)
-	pedestal.polygon = PackedVector2Array([
-		Vector2(-10, 8), Vector2(10, 8), Vector2(14, 14), Vector2(-14, 14)
-	])
-	add_child(pedestal)
-	Vfx.ring(global_position, Color(0.72, 0.28, 0.22, 0.8), 18.0, 0.25)
+	Vfx.ring(global_position, Color(0.72, 0.28, 0.22, 0.85), 20.0, 0.28)
+	Sfx.play("support_deploy", 0.9, -5.0, 70)
 
 
 func _physics_process(delta: float) -> void:
@@ -40,11 +54,12 @@ func _physics_process(delta: float) -> void:
 		return
 	lifetime -= delta
 	fire_cd = maxf(0.0, fire_cd - delta)
+	ring_fx.modulate.a = 0.2 + 0.15 * sin(Game.elapsed * 5.0)
 	if lifetime <= 0.0:
-		Vfx.burst(global_position, Color(0.7, 0.2, 0.18), 6, 70.0, 0.2)
+		Vfx.burst(global_position, Color(0.7, 0.2, 0.18), 8, 80.0, 0.25)
 		queue_free()
 		return
-	var target := _nearest_enemy(320.0)
+	var target := _nearest_enemy(360.0 if awakened else 320.0)
 	if target == null:
 		return
 	var dir := (target.global_position - global_position).normalized()
@@ -52,12 +67,13 @@ func _physics_process(delta: float) -> void:
 	body.flip_v = absf(dir.angle()) > PI * 0.5
 	if fire_cd > 0.0:
 		return
-	fire_cd = maxf(0.12, 0.42 - float(rank) * 0.035)
+	fire_cd = maxf(0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0))
+	var dmg := 8.0 + 4.0 * float(rank) + (6.0 if awakened else 0.0)
 	if owner_player != null and is_instance_valid(owner_player):
-		owner_player.call("_deal_to", target, 8.0 + 4.0 * float(rank), damage_type, false, 10.0)
+		owner_player.call("_deal_to", target, dmg, damage_type, false, 10.0)
 	Vfx.muzzle_flash(global_position + dir * 16.0, dir, DamageTypes.TYPE_COLORS[damage_type])
-	Vfx.trail_streak(target.global_position, dir, DamageTypes.TYPE_COLORS[damage_type], 26.0)
-	Sfx.play("shot_mg", 0.9 + float(rank) * 0.02, -8.0, 40)
+	Vfx.trail_streak(target.global_position, dir, DamageTypes.TYPE_COLORS[damage_type], 28.0)
+	Sfx.play("shot_mg", 0.92 + float(rank) * 0.02, -7.0, 35)
 
 
 func _nearest_enemy(max_dist: float) -> Node2D:

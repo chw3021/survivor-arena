@@ -31,6 +31,10 @@ var _pause_grid: GridContainer
 var _pause_help: Label
 var _pause_open: bool = false
 var _settings_layer: ColorRect
+var _awaken_toast: Label
+var _awaken_toast_left: float = 0.0
+var _support_tray: HBoxContainer
+var _pause_support_row: GridContainer
 
 
 func setup(p: Node) -> void:
@@ -41,6 +45,8 @@ func setup(p: Node) -> void:
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
 		player.passive_choice_offered.connect(_on_passive_choice_offered)
+	if player.has_signal("slot_awakened"):
+		player.slot_awakened.connect(_on_slot_awakened)
 	Game.kills_changed.connect(_refresh)
 	Game.time_changed.connect(_refresh)
 	Game.wave_changed.connect(_refresh)
@@ -68,8 +74,14 @@ func _ready() -> void:
 	_build_settings_modal()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_recover_pending_offer()
+	if _awaken_toast_left > 0.0:
+		_awaken_toast_left = maxf(0.0, _awaken_toast_left - delta)
+		if _awaken_toast != null:
+			_awaken_toast.modulate.a = clampf(_awaken_toast_left / 0.6, 0.0, 1.0)
+			if _awaken_toast_left <= 0.0:
+				_awaken_toast.visible = false
 
 
 func _recover_pending_offer() -> void:
@@ -132,9 +144,40 @@ func _setup_active_icon() -> void:
 	active_icon.add_child(_active_icon_tex)
 
 
+func _ensure_awaken_toast() -> void:
+	if _awaken_toast != null:
+		return
+	_awaken_toast = Label.new()
+	_awaken_toast.name = "AwakenToast"
+	_awaken_toast.visible = false
+	_awaken_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_awaken_toast.anchor_left = 0.5
+	_awaken_toast.anchor_right = 0.5
+	_awaken_toast.anchor_top = 0.18
+	_awaken_toast.anchor_bottom = 0.18
+	_awaken_toast.offset_left = -280.0
+	_awaken_toast.offset_right = 280.0
+	_awaken_toast.offset_top = -20.0
+	_awaken_toast.offset_bottom = 40.0
+	_awaken_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.apply_font(_awaken_toast, 22, Color(1.0, 0.82, 0.45), "semibold")
+	root.add_child(_awaken_toast)
+
+
+func _on_slot_awakened(_result_id: String, display_name: String) -> void:
+	_ensure_awaken_toast()
+	_awaken_toast.text = "각성 / %s" % display_name
+	_awaken_toast.modulate.a = 1.0
+	_awaken_toast.visible = true
+	_awaken_toast_left = 2.6
+	Sfx.play("pickup", 1.35, -2.0)
+	if player != null and is_instance_valid(player):
+		Vfx.burst(player.global_position, Color(1.0, 0.55, 0.3), 18, 140.0, 0.45)
+
+
 func _make_augment_card(index: int) -> Control:
 	var wrap := PanelContainer.new()
-	wrap.custom_minimum_size = Vector2(250, 320)
+	wrap.custom_minimum_size = Vector2(250, 340)
 	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var border := StyleBoxFlat.new()
 	border.bg_color = Color(0.12, 0.08, 0.08, 0.98)
@@ -160,7 +203,7 @@ func _make_augment_card(index: int) -> Control:
 
 	var icon_frame := PanelContainer.new()
 	icon_frame.name = "IconFrame"
-	icon_frame.custom_minimum_size = Vector2(0, 118)
+	icon_frame.custom_minimum_size = Vector2(0, 132)
 	var if_style := StyleBoxFlat.new()
 	if_style.bg_color = Color(0.08, 0.05, 0.07, 1.0)
 	if_style.border_color = Color(0.35, 0.16, 0.18, 1.0)
@@ -168,6 +211,12 @@ func _make_augment_card(index: int) -> Control:
 	if_style.set_corner_radius_all(2)
 	icon_frame.add_theme_stylebox_override("panel", if_style)
 	v.add_child(icon_frame)
+
+	var icon_col := VBoxContainer.new()
+	icon_col.name = "IconCol"
+	icon_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	icon_col.add_theme_constant_override("separation", 4)
+	icon_frame.add_child(icon_col)
 
 	var icon := TextureRect.new()
 	icon.name = "Icon"
@@ -177,7 +226,13 @@ func _make_augment_card(index: int) -> Control:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon_frame.add_child(icon)
+	icon_col.add_child(icon)
+
+	var stars := Label.new()
+	stars.name = "StarLabel"
+	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(stars, 14, Color(1.0, 0.82, 0.35), "semibold")
+	icon_col.add_child(stars)
 
 	var title := Label.new()
 	title.name = "TitleLabel"
@@ -210,6 +265,13 @@ func _make_augment_card(index: int) -> Control:
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UiTheme.apply_font(desc, 14, Color(0.18, 0.12, 0.1), "medium")
 	desc_panel.add_child(desc)
+
+	var combo := Label.new()
+	combo.name = "ComboLabel"
+	combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	combo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(combo, 13, Color(0.95, 0.78, 0.42), "medium")
+	v.add_child(combo)
 
 	var rank := Label.new()
 	rank.name = "RankLabel"
@@ -271,6 +333,7 @@ func _refresh(_arg: Variant = null) -> void:
 		ss,
 		player.get_passive_summary(),
 	]
+	_refresh_stat_tray()
 	_refresh_pause_modal()
 
 
@@ -313,6 +376,18 @@ func _build_pause_modal() -> void:
 	_pause_grid.add_theme_constant_override("h_separation", 10)
 	_pause_grid.add_theme_constant_override("v_separation", 10)
 	outer.add_child(_pause_grid)
+
+	var stat_title := Label.new()
+	stat_title.text = "능력치 (슬롯 별도)"
+	UiTheme.apply_font(stat_title, 16, Color(0.95, 0.78, 0.42), "semibold")
+	outer.add_child(stat_title)
+
+	_pause_support_row = GridContainer.new()
+	_pause_support_row.columns = 3
+	_pause_support_row.add_theme_constant_override("h_separation", 10)
+	_pause_support_row.add_theme_constant_override("v_separation", 10)
+	_pause_support_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(_pause_support_row)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -428,6 +503,63 @@ func _open_settings_modal() -> void:
 	Sfx.ensure_web_unlocked()
 
 
+func _star_text(rank: int, cap: int = 5) -> String:
+	var filled := clampi(rank, 0, cap)
+	var empty := maxi(0, cap - filled)
+	# ASCII-ish markers (NotoSansKR glyph-safe)
+	return "★".repeat(filled) + "☆".repeat(empty)
+
+
+func _ensure_stat_tray() -> void:
+	if _support_tray != null:
+		return
+	_support_tray = HBoxContainer.new()
+	_support_tray.name = "StatTray"
+	_support_tray.alignment = BoxContainer.ALIGNMENT_CENTER
+	_support_tray.add_theme_constant_override("separation", 8)
+	_support_tray.anchor_left = 0.5
+	_support_tray.anchor_right = 0.5
+	_support_tray.anchor_top = 1.0
+	_support_tray.anchor_bottom = 1.0
+	_support_tray.offset_left = -420.0
+	_support_tray.offset_right = 420.0
+	_support_tray.offset_top = -92.0
+	_support_tray.offset_bottom = -18.0
+	_support_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_support_tray)
+
+
+func _refresh_stat_tray() -> void:
+	_ensure_stat_tray()
+	for c in _support_tray.get_children():
+		c.queue_free()
+	if player == null or not is_instance_valid(player):
+		return
+	for id in player.stats_ranks.keys():
+		_support_tray.add_child(_make_tray_icon(str(id), int(player.stats_ranks[id])))
+
+
+func _make_tray_icon(id: String, rank: int) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(40, 40)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var path := AugmentCatalog.icon_path(id)
+	if path != "" and ResourceLoader.exists(path):
+		icon.texture = load(path)
+	col.add_child(icon)
+	var stars := Label.new()
+	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stars.text = _star_text(rank, AugmentCatalog.rank_cap(id))
+	UiTheme.apply_font(stars, 11, Color(1.0, 0.82, 0.35), "medium")
+	col.add_child(stars)
+	return col
+
+
 func _refresh_pause_modal() -> void:
 	if _pause_summary == null or player == null or not is_instance_valid(player):
 		return
@@ -441,19 +573,22 @@ func _refresh_pause_modal() -> void:
 	if str(player.awakened_weapon_id) != "":
 		pause_weapon_id = str(player.awakened_weapon_id)
 	_pause_grid.add_child(_make_pause_slot("무기", "weapon_rank:%s" % pause_weapon_id, int(player.weapon_rank)))
-	for id in player.stats_ranks.keys():
-		_pause_grid.add_child(_make_pause_slot("능력", str(id), int(player.stats_ranks[id])))
 	for id in player.passives.keys():
 		_pause_grid.add_child(_make_pause_slot("지원", str(id), int(player.passives[id])))
 	for id in player.augments.keys():
 		_pause_grid.add_child(_make_pause_slot("증강", str(id), int(player.augments[id])))
 	for id in player.awakened_augments.keys():
 		_pause_grid.add_child(_make_pause_slot("각성", str(id), int(player.awakened_augments[id])))
+	if _pause_support_row != null:
+		for c in _pause_support_row.get_children():
+			c.queue_free()
+		for id in player.stats_ranks.keys():
+			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), int(player.stats_ranks[id])))
 
 
 func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(280, 96)
+	panel.custom_minimum_size = Vector2(280, 108)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.12, 0.08, 0.08, 0.96)
 	sb.border_color = Color(0.42, 0.18, 0.18, 1.0)
@@ -469,6 +604,10 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 
+	var icon_col := VBoxContainer.new()
+	icon_col.add_theme_constant_override("separation", 2)
+	row.add_child(icon_col)
+
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(48, 48)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -477,7 +616,13 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 	var path := AugmentCatalog.icon_path(id)
 	if path != "" and ResourceLoader.exists(path):
 		icon.texture = load(path)
-	row.add_child(icon)
+	icon_col.add_child(icon)
+
+	var stars := Label.new()
+	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stars.text = _star_text(rank, AugmentCatalog.rank_cap(id))
+	UiTheme.apply_font(stars, 12, Color(1.0, 0.82, 0.35), "semibold")
+	icon_col.add_child(stars)
 
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -494,15 +639,10 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var cap := 5
-	if def.has("max_rank"):
-		cap = int(def["max_rank"])
-	else:
-		cap = AugmentCatalog.rank_cap(id)
 	var desc_text := ""
 	if def.has("desc"):
 		desc_text = str(def["desc"])
-	desc.text = "Lv " + str(rank) + " / " + str(cap) + "\n" + desc_text
+	desc.text = desc_text
 	UiTheme.apply_font(desc, 12, UiTheme.C_MUTED, "medium")
 	col.add_child(desc)
 	return panel
@@ -586,8 +726,22 @@ func _fill_card(index: int, id: String) -> void:
 			owned_rank = int(player.stats_ranks[id])
 		elif kind == "augment" and player.augments.has(id):
 			owned_rank = int(player.augments[id])
+		elif kind == "awakened" and player.awakened_augments.has(id):
+			owned_rank = int(player.awakened_augments[id])
 		elif player.passives.has(id):
 			owned_rank = int(player.passives[id])
+	var combo_l: Label = root.find_child("ComboLabel", true, false)
+	var combo_txt := ""
+	if player != null and player.has_method("owned_slot_ranks"):
+		combo_txt = AugmentCatalog.combo_hint(id, player.owned_slot_ranks())
+	combo_l.text = combo_txt
+	combo_l.visible = combo_txt != ""
+	var star_l: Label = root.find_child("StarLabel", true, false)
+	var next_rank := owned_rank + 1 if kind != "weapon" else maxi(1, owned_rank)
+	if kind == "weapon":
+		star_l.text = ""
+	else:
+		star_l.text = _star_text(maxi(1, next_rank), AugmentCatalog.rank_cap(id))
 	var rank_l: Label = root.find_child("RankLabel", true, false)
 	if kind == "weapon":
 		rank_l.text = "시작 무기로 장착"
