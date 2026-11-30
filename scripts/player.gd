@@ -743,7 +743,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 
 	var damage := float(weapon["damage"])
 	if charged:
-	if has_aug("lz_high"):
+		if has_aug("lz_high"):
 			damage *= 2.2
 		elif weapon_id == "taser":
 			damage *= 1.55
