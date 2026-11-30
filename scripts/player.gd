@@ -201,7 +201,7 @@ func _tick_timers(delta: float) -> void:
 		_reset_ammo()
 
 	_refresh_ammo_label()
-	stats_changed.emit()
+	# ponytail: do not emit stats_changed every physics tick — HUD rebuilds trays on that signal.
 
 
 func _handle_movement(_delta: float) -> void:

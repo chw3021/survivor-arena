@@ -42,15 +42,15 @@ var _weapon_tray: HBoxContainer
 func setup(p: Node) -> void:
 	player = p
 	if player.has_signal("stats_changed"):
-		player.stats_changed.connect(_refresh)
+		player.stats_changed.connect(_refresh_all)
 	if player.has_signal("died"):
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
 		player.passive_choice_offered.connect(_on_passive_choice_offered)
-	Game.kills_changed.connect(_refresh)
-	Game.time_changed.connect(_refresh)
-	Game.wave_changed.connect(_refresh)
-	_refresh()
+	Game.kills_changed.connect(_refresh_text)
+	Game.time_changed.connect(_refresh_text)
+	Game.wave_changed.connect(_refresh_text)
+	_refresh_all()
 	call_deferred("_recover_pending_offer")
 
 
@@ -113,7 +113,7 @@ func _on_admin_boss_pressed() -> void:
 		_toggle_pause_modal()
 	Game.force_boss_phase()
 	Sfx.play("explosion", 0.85, 0.0)
-	_refresh()
+	_refresh_all()
 
 
 func _pixel_panel(bg: Color, border: Color, bw: int = 3) -> StyleBoxFlat:
@@ -349,7 +349,16 @@ func _make_augment_card(index: int) -> Control:
 	return wrap
 
 
-func _refresh(_arg: Variant = null) -> void:
+func _free_children(node: Node) -> void:
+	if node == null:
+		return
+	while node.get_child_count() > 0:
+		var c: Node = node.get_child(0)
+		node.remove_child(c)
+		c.free()
+
+
+func _refresh_text(_arg: Variant = null) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	hp_bar.max_value = maxf(1.0, float(player.max_hp))
@@ -361,22 +370,26 @@ func _refresh(_arg: Variant = null) -> void:
 		_top_xp.value = float(player.xp)
 	if _top_lv:
 		_top_lv.text = "Lv %d" % int(player.level)
-	var t := int(Game.elapsed)
+	var t: int = int(Game.elapsed)
 	if _top_timer:
 		if Game.boss_phase:
 			_top_timer.text = "BOSS"
 		else:
-			var left := maxi(0, int(Game.BOSS_TIME_SEC) - t)
+			var left: int = maxi(0, int(Game.BOSS_TIME_SEC) - t)
 			_top_timer.text = "%02d : %02d" % [left / 60, left % 60]
 	if _top_kills:
 		_top_kills.text = "처치 %d" % Game.kills
 	if _top_gold:
 		_top_gold.text = "G %d" % int(player.get("gold"))
 
+
+func _refresh_all(_arg: Variant = null) -> void:
+	_refresh_text()
 	_refresh_stat_tray()
 	_refresh_passive_weapon_tray()
-	_refresh_pause_modal()
 	_refresh_reroll_btn()
+	if _pause_open:
+		_refresh_pause_modal()
 
 
 func _ensure_stat_tray() -> void:
@@ -429,12 +442,11 @@ func _ensure_bottom_trays() -> void:
 
 func _refresh_stat_tray() -> void:
 	_ensure_stat_tray()
-	for c in _support_tray.get_children():
-		c.queue_free()
+	_free_children(_support_tray)
 	if player == null:
 		return
 	for id in player.stats_ranks.keys():
-		var pct := 0
+		var pct: int = 0
 		if player.has_method("_stat_bonus"):
 			pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
 		_support_tray.add_child(_make_tray_icon(str(id), "+%d%%" % pct, "silver"))
@@ -442,19 +454,17 @@ func _refresh_stat_tray() -> void:
 
 func _refresh_passive_weapon_tray() -> void:
 	_ensure_bottom_trays()
-	for c in _passive_tray.get_children():
-		c.queue_free()
-	for c in _weapon_tray.get_children():
-		c.queue_free()
+	_free_children(_passive_tray)
+	_free_children(_weapon_tray)
 	if player == null:
 		return
 	var tiers: Dictionary = player.get("passive_tiers") if player.get("passive_tiers") != null else {}
 	for id in player.passives.keys():
-		var tier := str(tiers.get(id, "silver"))
+		var tier: String = str(tiers.get(id, "silver"))
 		_passive_tray.add_child(_make_tray_icon(str(id), "", tier))
 	_weapon_tray.add_child(_make_tray_icon("weapon:%s" % str(player.weapon_id), "", "weapon"))
 	for id in player.augments.keys():
-		var def := AugmentCatalog.get_by_id(str(id))
+		var def: Dictionary = AugmentCatalog.get_by_id(str(id))
 		_weapon_tray.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
 
 
@@ -687,24 +697,21 @@ func _refresh_pause_modal() -> void:
 		AugmentCatalog.band_label(band), filled, AugmentCatalog.band_label(pband)
 	]
 	if _pause_weapon_row != null:
-		for c in _pause_weapon_row.get_children():
-			c.queue_free()
+		_free_children(_pause_weapon_row)
 		_pause_weapon_row.add_child(_make_pause_slot("무기", "weapon:%s" % str(player.weapon_id), "", "weapon"))
 		for id in player.augments.keys():
-			var def := AugmentCatalog.get_by_id(str(id))
+			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
 			_pause_weapon_row.add_child(_make_pause_slot("특성", str(id), "", str(def.get("tier", "silver"))))
 	if _pause_passive_row != null:
-		for c in _pause_passive_row.get_children():
-			c.queue_free()
+		_free_children(_pause_passive_row)
 		var pt: Dictionary = player.get("passive_tiers") if player.get("passive_tiers") != null else {}
 		for id in player.passives.keys():
-			var tier := str(pt.get(id, "silver"))
+			var tier: String = str(pt.get(id, "silver"))
 			_pause_passive_row.add_child(_make_pause_slot("패시브", str(id), "", tier))
 	if _pause_support_row != null:
-		for c in _pause_support_row.get_children():
-			c.queue_free()
+		_free_children(_pause_support_row)
 		for id in player.stats_ranks.keys():
-			var pct := 0
+			var pct: int = 0
 			if player.has_method("_stat_bonus"):
 				pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
 			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), "+%d%%" % pct, "silver"))
@@ -875,7 +882,7 @@ func _select_card(index: int) -> void:
 	passive_select.visible = false
 	_offer_ids.clear()
 	player.apply_passive(id)
-	_refresh()
+	_refresh_all()
 
 
 func _on_player_died() -> void:
