@@ -131,7 +131,7 @@ func _setup_weapon_visual() -> void:
 	weapon_visual = Sprite2D.new()
 	weapon_visual.centered = true
 	weapon_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	weapon_visual.scale = Vector2(2.2, 2.2)
+	weapon_visual.scale = Vector2(0.34, 0.34)
 	weapon_visual.z_index = 19
 	add_child(weapon_visual)
 	_refresh_weapon_visual()
@@ -238,19 +238,32 @@ func _held_weapon_texture_path() -> String:
 	return svg_fallback if ResourceLoader.exists(svg_fallback) else ""
 
 
+func _sprite_fit_scale(tex: Texture2D, target_long_px: float) -> Vector2:
+	if tex == null:
+		return Vector2.ONE
+	var sz := tex.get_size()
+	var long_axis := maxf(sz.x, sz.y)
+	var s := target_long_px / maxf(1.0, long_axis)
+	return Vector2(s, s)
+
+
 func _refresh_weapon_visual() -> void:
 	if weapon_visual == null:
 		return
 	var path := _held_weapon_texture_path()
 	weapon_visual.texture = load(path) if path != "" else null
-	# Keep handgun silhouette compact; long guns stay larger.
+	# 128px held PNG 기준. 예전 SVG(~32) * 2.x 와 비슷한 화면 크기.
+	var target := 40.0
 	match _weapon_display_id():
-		"pistol", "pierce_pistol":
-			weapon_visual.scale = Vector2(1.55, 1.55)
-		"shotgun", "flamethrower", "grenade_launcher", "emp_launcher":
-			weapon_visual.scale = Vector2(2.05, 2.05)
+		"pistol", "pierce_pistol", "taser":
+			target = 34.0
+		"shotgun", "sniper", "assault_rifle", "machine_gun":
+			target = 44.0
+		"flamethrower", "grenade_launcher", "emp_launcher":
+			target = 46.0
 		_:
-			weapon_visual.scale = Vector2(2.15, 2.15)
+			target = 40.0
+	weapon_visual.scale = _sprite_fit_scale(weapon_visual.texture, target)
 
 
 func _update_weapon_visual() -> void:
@@ -558,14 +571,17 @@ func meta_filled_in_band() -> int:
 	return n
 
 
-func weapon_band_fills() -> Array[int]:
-	return AugmentCatalog.band_fills(meta_completed_bands, meta_band_trait_taken, meta_band_stat_ids.size())
+func weapon_band_fills() -> Array:
+	# Untyped Array: safer across Node.call() on web than Array[int].
+	var fills: Array = AugmentCatalog.band_fills(meta_completed_bands, meta_band_trait_taken, meta_band_stat_ids.size())
+	return fills
 
 
-func support_band_fills(support_id: String) -> Array[int]:
+func support_band_fills(support_id: String) -> Array:
 	var st := _ensure_support_meta(support_id)
 	var picks: Array = st.get("stat_picks", [])
-	return AugmentCatalog.band_fills(int(st.get("completed", 0)), bool(st.get("trait_taken", false)), picks.size())
+	var fills: Array = AugmentCatalog.band_fills(int(st.get("completed", 0)), bool(st.get("trait_taken", false)), picks.size())
+	return fills
 
 
 func meta_star_count() -> int:
@@ -1423,7 +1439,9 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 
 	var before_hp := float(body.hp) if "hp" in body else 0.0
 	DmgNumbers.pending_crit = is_crit
-	body.take_damage(dmg, global_position, dtype, is_emp, knock)
+	# Enemy take_damage is 5-arg; player.take_damage is 2-arg. Never cross-call.
+	if body.is_in_group("enemies"):
+		body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
 	if not no_proc:
@@ -1554,33 +1572,54 @@ func _hard_fallback_options() -> Array[String]:
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
-	var options := AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3)
-	options = options.filter(func(id: String) -> bool:
-		return _can_gain_new_slot_item(id)
-	)
-	var title := "성흔 선택"
-	if not weapon_picked:
-		title = "무기 / 지원 / 능력치"
-	else:
-		title = "성흔 선택 - 무기 %s" % AugmentCatalog.band_short(current_meta_band())
+	var options := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
 	if options.is_empty():
 		options = _hard_fallback_options()
-		title = "체력 회복" if options.size() > 0 and options[0] == AugmentCatalog.heal_choice_id() else title
 	else:
 		options = _pad_with_heal(options, 3)
-		var only_heal := true
-		for id in options:
-			if id != AugmentCatalog.heal_choice_id():
-				only_heal = false
-				break
-		if only_heal:
-			title = "체력 회복"
+	var title := _offer_title_for(options)
 	_offer_options = options.duplicate()
 	_offer_title = title
 	offer_rerolled = false
 	choosing_passive = true
 	Game.running = false
 	passive_choice_offered.emit(options, title)
+
+
+func _offer_title_for(options: Array) -> String:
+	if not weapon_picked:
+		return "무기 / 지원 / 능력치"
+	var only_heal := true
+	var has_weapon_track := false
+	var has_support_track := false
+	for oid in options:
+		var id := str(oid)
+		if id == AugmentCatalog.heal_choice_id():
+			continue
+		only_heal = false
+		var kind := str(AugmentCatalog.get_by_id(id).get("kind", ""))
+		match kind:
+			"augment", "stat", "weapon":
+				has_weapon_track = true
+			"passive_augment", "pstat", "support":
+				has_support_track = true
+	if only_heal:
+		return "체력 회복"
+	if has_weapon_track and not has_support_track:
+		return "성흔 선택 - 무기 %s" % AugmentCatalog.band_short(current_meta_band())
+	if has_support_track and not has_weapon_track:
+		return "성흔 선택 - 지원 메타"
+	return "성흔 선택"
+
+
+## Typed Array.filter lambdas are a known web WASM signature trap; keep this untyped.
+func _filter_gainable_options(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for oid in raw:
+		var id := str(oid)
+		if _can_gain_new_slot_item(id):
+			out.append(id)
+	return out
 
 
 func can_reroll_offer() -> bool:
@@ -1592,12 +1631,10 @@ func reroll_offer() -> bool:
 		return false
 	gold -= AugmentCatalog.REROLL_COST
 	offer_rerolled = true
-	var options := AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3)
-	options = options.filter(func(id: String) -> bool:
-		return _can_gain_new_slot_item(id)
-	)
+	var options := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
 	options = _pad_with_heal(options, 3)
 	_offer_options = options.duplicate()
+	_offer_title = _offer_title_for(options)
 	stats_changed.emit()
 	passive_choice_offered.emit(options, _offer_title)
 	return true

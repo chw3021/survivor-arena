@@ -13,6 +13,7 @@ var rank: String = "normal" # normal | elite | boss
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
 var _hit_vfx_cd: float = 0.0
+var _flash_left: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
 
@@ -89,12 +90,16 @@ func _apply_armor_visual() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_hit_vfx_cd = maxf(0.0, _hit_vfx_cd - delta)
+	if _flash_left > 0.0:
+		_flash_left = maxf(0.0, _flash_left - delta)
+		if _flash_left <= 0.0 and body_visual and stun_left <= 0.0:
+			body_visual.color = base_color
 	if not Game.running:
 		velocity = Vector2.ZERO
 		return
 	stun_left = maxf(0.0, stun_left - delta)
 	vuln_left = maxf(0.0, vuln_left - delta)
-	_hit_vfx_cd = maxf(0.0, _hit_vfx_cd - delta)
 	if stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
@@ -141,15 +146,14 @@ func take_damage(
 	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), crit)
 	if body_visual:
 		body_visual.color = Color(1.0, 0.85, 0.85)
+		# Web WASM: per-hit await coroutines blow the funcref table under fire rate.
+		_flash_left = 0.05
 	if from_pos != Vector2.ZERO and knock_force > 0.0:
 		var knock := (global_position - from_pos).normalized() * knock_force
 		global_position += knock
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
 		Vfx.burst(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), 2, 45.0, 0.1)
-	await get_tree().create_timer(0.05).timeout
-	if is_instance_valid(body_visual):
-		body_visual.color = base_color
 	if hp <= 0.0:
 		Game.add_kill()
 		_drop_loot()

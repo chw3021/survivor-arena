@@ -32,10 +32,16 @@ func _ready() -> void:
 	body = Sprite2D.new()
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.centered = true
-	body.scale = Vector2(1.4, 1.4)
 	var path := "res://assets/icons/augments/combat_drone.png"
 	if ResourceLoader.exists(path):
 		body.texture = load(path)
+	# 128px 누끼 아이콘 → 인게임은 플레이어보다 조금 작게
+	if body.texture != null:
+		var long_axis := maxf(body.texture.get_size().x, body.texture.get_size().y)
+		var s := 28.0 / maxf(1.0, long_axis)
+		body.scale = Vector2(s, s)
+	else:
+		body.scale = Vector2(0.22, 0.22)
 	add_child(body)
 	Vfx.ring(global_position, Color(0.45, 0.8, 0.95, 0.7), 16.0, 0.2)
 	Sfx.play("support_deploy", 1.2, -6.0, 80)

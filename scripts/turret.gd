@@ -38,12 +38,19 @@ func _ready() -> void:
 	body = Sprite2D.new()
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.centered = true
-	body.scale = Vector2(1.85, 1.85) if awakened else Vector2(1.7, 1.7)
 	var path := "res://assets/icons/augments/auto_turret.png"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/icons/machine_gun.png"
 	if ResourceLoader.exists(path):
 		body.texture = load(path)
+	# 128px 누끼 아이콘 → 고정포대 크기로 축소
+	var target := 36.0 if awakened else 32.0
+	if body.texture != null:
+		var long_axis := maxf(body.texture.get_size().x, body.texture.get_size().y)
+		var s := target / maxf(1.0, long_axis)
+		body.scale = Vector2(s, s)
+	else:
+		body.scale = Vector2(0.25, 0.25)
 	add_child(body)
 	Vfx.ring(global_position, Color(0.72, 0.28, 0.22, 0.85), 20.0, 0.28)
 	Sfx.play("support_deploy", 0.9, -5.0, 70)

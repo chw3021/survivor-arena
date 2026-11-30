@@ -558,13 +558,20 @@ static func tier_label(tier: String) -> String:
 
 
 ## kind별 슬롯 라벨. 메타 = 특성1 (augment / passive_augment) 만.
-static func slot_label(kind: String, band: String = "silver") -> String:
+## support_name: passive_augment / pstat 일 때 장비 표시명.
+static func slot_label(kind: String, band: String = "silver", support_name: String = "") -> String:
 	match kind:
-		"augment", "passive_augment":
-			return "%s 메타" % band_short(band)
+		"augment":
+			return "무기 메타"
+		"passive_augment":
+			if support_name != "":
+				return "%s 메타" % support_name
+			return "지원 메타"
 		"stat":
 			return "무기 능력치"
 		"pstat":
+			if support_name != "":
+				return "%s 능력치" % support_name
 			return "지원 능력치"
 		"support":
 			return "지원 장비"

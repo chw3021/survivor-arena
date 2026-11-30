@@ -988,13 +988,19 @@ func _fill_card(index: int, id: String) -> void:
 	title_l.text = str(def.get("name", id))
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
 	var slot_band := sband if kind in ["support", "passive_augment", "pstat"] else band
+	var support_name := ""
+	if support_id != "":
+		support_name = str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
 	if kind == "stat":
 		meta_l.text = type_name + "  /  무기 능력치"
+	elif kind == "augment":
+		meta_l.text = type_name + "  /  무기 메타"
+	elif kind == "passive_augment":
+		meta_l.text = type_name + "  /  %s 메타" % (support_name if support_name != "" else "지원")
 	elif kind == "pstat":
-		var support_name := str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
-		meta_l.text = type_name + "  /  %s 능력치" % support_name
+		meta_l.text = type_name + "  /  %s 능력치" % (support_name if support_name != "" else "지원")
 	else:
-		meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier)
+		meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier, support_name)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
