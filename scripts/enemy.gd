@@ -189,10 +189,12 @@ func _drop_loot() -> void:
 
 
 func _spawn_pickup(parent: Node, kind: String, amount: int) -> void:
+	# Death often happens inside projectile body_entered; defer Area2D enter-tree.
 	var gem := XP_GEM_SCENE.instantiate() as Node2D
-	parent.add_child(gem)
-	gem.global_position = global_position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
+	var pos := global_position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
 	if gem.has_method("setup_loot"):
 		gem.setup_loot(target, kind, amount)
 	elif gem.has_method("setup"):
 		gem.setup(target, amount)
+	gem.position = pos
+	parent.call_deferred("add_child", gem)

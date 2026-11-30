@@ -888,6 +888,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.collision_layer = 0
 	bolt.collision_mask = 2
 	bolt.monitoring = true
+	bolt.monitorable = false
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 9.0 if has_aug("sg_heavy") else 7.0
@@ -956,8 +957,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		await get_tree().physics_frame
 
 	if is_instance_valid(bolt):
-		bolt.set_deferred("monitoring", false)
-		bolt.call_deferred("queue_free")
+		_retire_area(bolt)
 
 
 func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
@@ -978,10 +978,11 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
 	var move_dir: Vector2 = bolt.get_meta("move_dir")
 	if has_aug("sg_split") and split_depth < max_split:
+		# Do not spawn new Area2D while body_entered is flushing physics queries.
 		var split_at := bolt.global_position
 		var next_depth := split_depth + 1
-		_spawn_bullet_at(split_at, move_dir.rotated(0.35), weapon, damage * 0.5, next_depth)
-		_spawn_bullet_at(split_at, move_dir.rotated(-0.35), weapon, damage * 0.5, next_depth)
+		call_deferred("_spawn_bullet_at", split_at, move_dir.rotated(0.35), weapon, damage * 0.5, next_depth)
+		call_deferred("_spawn_bullet_at", split_at, move_dir.rotated(-0.35), weapon, damage * 0.5, next_depth)
 	var pierce_left := int(bolt.get_meta("pierce_left"))
 	if pierce_left <= 0:
 		var ricochet_left := int(bolt.get_meta("ricochet_left"))
@@ -996,10 +997,20 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 				bolt.set_meta("traveled", maxf(0.0, float(bolt.get_meta("traveled")) - 90.0))
 				return
 		bolt.set_meta("alive", false)
-		bolt.set_deferred("monitoring", false)
-		bolt.call_deferred("queue_free")
+		_retire_area(bolt)
 	else:
 		bolt.set_meta("pierce_left", pierce_left - 1)
+
+
+func _retire_area(area: Area2D) -> void:
+	if not is_instance_valid(area):
+		return
+	area.set_deferred("monitoring", false)
+	area.set_deferred("monitorable", false)
+	for c in area.get_children():
+		if c is CollisionShape2D:
+			(c as CollisionShape2D).set_deferred("disabled", true)
+	area.call_deferred("queue_free")
 
 
 func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
@@ -1125,6 +1136,7 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	orb.collision_layer = 0
 	orb.collision_mask = 2
 	orb.monitoring = true
+	orb.monitorable = false
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 9.0
@@ -1190,8 +1202,7 @@ func _detonate_grenade(
 		return
 	orb.set_meta("exploded", true)
 	var pos := orb.global_position
-	orb.set_deferred("monitoring", false)
-	orb.call_deferred("queue_free")
+	_retire_area(orb)
 	if has_aug("gl_gravity"):
 		for body in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(body):
@@ -1219,6 +1230,7 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 	orb.collision_layer = 0
 	orb.collision_mask = 2
 	orb.monitoring = true
+	orb.monitorable = false
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 10.0
@@ -1256,8 +1268,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 		return
 	orb.set_meta("exploded", true)
 	var pos := orb.global_position
-	orb.set_deferred("monitoring", false)
-	orb.call_deferred("queue_free")
+	_retire_area(orb)
 	_explode_at(pos, aoe, damage, dtype, 40.0, true)
 	if has_aug("em_chain"):
 		var chained := 0

@@ -30,7 +30,13 @@ func _paint() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if body.has_method("equip_active"):
-		body.equip_active(active_id)
-		Sfx.play("pickup", 1.0, -2.0)
-		queue_free()
+	if not body.has_method("equip_active"):
+		return
+	body.equip_active(active_id)
+	Sfx.play("pickup", 1.0, -2.0)
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	var shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape != null:
+		shape.set_deferred("disabled", true)
+	call_deferred("queue_free")

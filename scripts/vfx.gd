@@ -12,8 +12,7 @@ var _trails: Array = []
 
 
 func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, life: float = 0.35) -> void:
-	var parent := _scene()
-	if parent == null:
+	if _scene() == null:
 		return
 	if _active_flyers >= MAX_ACTIVE_FLYERS:
 		count = mini(count, 2)
@@ -22,8 +21,8 @@ func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, lif
 	for i in range(count):
 		var glow := _make_poly(color, randf_range(3.0, 5.5), 0.35)
 		var core := _make_poly(Color(1, 1, 1, 0.9).lerp(color, 0.35), randf_range(1.4, 2.6), 1.0)
-		parent.add_child(glow)
-		parent.add_child(core)
+		if not _add_to_scene(glow) or not _add_to_scene(core):
+			continue
 		glow.global_position = at
 		core.global_position = at
 		var dir := Vector2.RIGHT.rotated(randf() * TAU)
@@ -33,11 +32,9 @@ func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, lif
 
 
 func ring(at: Vector2, color: Color, radius: float, life: float = 0.25) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var node := Node2D.new()
-	parent.add_child(node)
+	if not _add_to_scene(node):
+		return
 	node.global_position = at
 	var fill := Polygon2D.new()
 	fill.color = Color(color.r, color.g, color.b, 0.22)
@@ -51,21 +48,17 @@ func ring(at: Vector2, color: Color, radius: float, life: float = 0.25) -> void:
 
 
 func telegraph_dot(at: Vector2, color: Color, delay: float) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var marker := _make_poly(Color(color.r, color.g, color.b, 0.9), 5.0, 1.0)
-	parent.add_child(marker)
+	if not _add_to_scene(marker):
+		return
 	marker.global_position = at
 	_blink_then_free(marker, delay)
 
 
 func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 24.0) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var root := Node2D.new()
-	parent.add_child(root)
+	if not _add_to_scene(root):
+		return
 	root.global_position = at
 	var fill := Polygon2D.new()
 	fill.color = Color(color.r, color.g, color.b, 0.18)
@@ -87,41 +80,37 @@ func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 2
 
 
 func sky_beam(from: Vector2, to: Vector2, color: Color, life: float = 0.4) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var line := Line2D.new()
 	line.width = 6.0
 	line.default_color = Color(color.r, color.g, color.b, 0.85)
 	line.points = PackedVector2Array([from, to])
-	parent.add_child(line)
+	if not _add_to_scene(line):
+		return
 	var bloom := Line2D.new()
 	bloom.width = 14.0
 	bloom.default_color = Color(color.r, color.g, color.b, 0.28)
 	bloom.points = PackedVector2Array([from, to])
-	parent.add_child(bloom)
+	if _add_to_scene(bloom):
+		_fade_out(bloom, life * 0.9)
 	_fade_out(line, life)
-	_fade_out(bloom, life * 0.9)
 	burst(to, color, 10, 110.0, 0.22)
 
 
 func muzzle_flash(at: Vector2, dir: Vector2, color: Color) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var flash := Polygon2D.new()
 	flash.color = Color(1, 1, 1, 0.95).lerp(color, 0.4)
 	flash.polygon = PackedVector2Array([
 		Vector2(-2, -5), Vector2(14, 0), Vector2(-2, 5), Vector2(2, 0)
 	])
-	parent.add_child(flash)
+	if not _add_to_scene(flash):
+		return
 	flash.global_position = at
 	flash.rotation = dir.angle()
 	var bloom := _make_poly(Color(color.r, color.g, color.b, 0.45), 7.0, 1.0)
-	parent.add_child(bloom)
-	bloom.global_position = at
+	if _add_to_scene(bloom):
+		bloom.global_position = at
+		_fade_out(bloom, 0.08)
 	_fade_out(flash, 0.06)
-	_fade_out(bloom, 0.08)
 
 
 func hit_spark(at: Vector2, color: Color) -> void:
@@ -134,19 +123,13 @@ func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
 	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 8, radius * 1.5, 0.18)
 	ring(at, Color(color.r, color.g, color.b, 0.9), radius, 0.28)
 	ring(at, Color(1, 0.85, 0.45, 0.55), radius * 0.55, 0.16)
-	var parent := _scene()
-	if parent == null:
-		return
 	var core := _make_poly(Color(1, 1, 1, 0.95).lerp(color, 0.25), maxf(6.0, radius * 0.22), 1.0)
-	parent.add_child(core)
-	core.global_position = at
-	_fade_scale(core, 2.1, 0.14)
+	if _add_to_scene(core):
+		core.global_position = at
+		_fade_scale(core, 2.1, 0.14)
 
 
 func lightning(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.85, 1.0), life: float = 0.16) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var line := Line2D.new()
 	line.width = 3.5
 	line.default_color = Color(color.r, color.g, color.b, 0.95)
@@ -154,7 +137,8 @@ func lightning(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.85, 1.0)
 	line.end_cap_mode = Line2D.LINE_CAP_ROUND
 	var mid := from.lerp(to, 0.5) + Vector2(randf_range(-18, 18), randf_range(-18, 18))
 	line.points = PackedVector2Array([from, mid, to])
-	parent.add_child(line)
+	if not _add_to_scene(line):
+		return
 	burst(to, color, 6, 70.0, 0.12)
 	ring(to, color, 14.0, 0.1)
 	_fade_free(line, life)
@@ -221,9 +205,6 @@ func attach_trail(host: Node2D, color: Color, width: float = 10.0, length: int =
 
 
 func trail_streak(at: Vector2, dir: Vector2, color: Color, length: float = 18.0) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var streak := Line2D.new()
 	streak.width = 5.0
 	streak.default_color = Color(color.r, color.g, color.b, 0.7)
@@ -238,17 +219,16 @@ func trail_streak(at: Vector2, dir: Vector2, color: Color, length: float = 18.0)
 		Color(color.r, color.g, color.b, 0.75),
 	])
 	streak.gradient = grad
-	parent.add_child(streak)
+	if not _add_to_scene(streak):
+		return
 	streak.global_position = Vector2.ZERO
 	_fade_out(streak, 0.14)
 
 
 func trail_dot(at: Vector2, color: Color) -> void:
-	var parent := _scene()
-	if parent == null:
-		return
 	var d := _make_poly(Color(color.r, color.g, color.b, 0.55), randf_range(1.5, 2.8), 1.0)
-	parent.add_child(d)
+	if not _add_to_scene(d):
+		return
 	d.global_position = at
 	_fade_out(d, 0.12)
 
@@ -355,6 +335,17 @@ func _polygon_projectile(dtype: int, kind: String, color: Color) -> Node2D:
 func _scene() -> Node:
 	return get_tree().current_scene
 
+
+func _add_to_scene(node: Node) -> bool:
+	var parent := _scene()
+	if parent == null or not is_instance_valid(node):
+		return false
+	if node.get_parent() == parent:
+		return true
+	if node.get_parent() != null:
+		return false
+	parent.add_child(node)
+	return true
 
 func _make_poly(color: Color, size: float, _a: float) -> Polygon2D:
 	var p := Polygon2D.new()

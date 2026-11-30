@@ -85,8 +85,10 @@ func _collect() -> void:
 	if _collecting:
 		return
 	_collecting = true
+	# body_entered / physics flush: never free Area2D or flip monitoring inline.
+	_retire_collision()
 	if _player == null or not is_instance_valid(_player):
-		queue_free()
+		call_deferred("queue_free")
 		return
 	match kind:
 		"gold":
@@ -111,4 +113,12 @@ func _collect() -> void:
 				_player.add_xp(amount)
 			Sfx.play("pickup", randf_range(1.05, 1.2), -8.0)
 			Vfx.burst(global_position, Color(0.4, 1.0, 0.75), 6, 70.0, 0.2)
-	queue_free()
+	call_deferred("queue_free")
+
+
+func _retire_collision() -> void:
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	var shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape != null:
+		shape.set_deferred("disabled", true)

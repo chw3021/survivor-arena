@@ -64,15 +64,24 @@ func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit
 	if idx < 0:
 		return
 	_spawned_this_frame += 1
+	# Defer reparent: physics body_entered must not remove/add_child into Main mid-flush.
+	call_deferred("_spawn_apply", idx, at, amount, color, crit)
+
+
+func _spawn_apply(idx: int, at: Vector2, amount: float, color: Color, crit: bool) -> void:
+	if idx < 0 or idx >= _pool.size():
+		return
 	var l: Label = _pool[idx]
-	var parent := get_tree().current_scene
-	if parent == null:
+	if not is_instance_valid(l):
 		_busy[idx] = false
 		return
-	if l.get_parent() != parent:
-		if l.get_parent() != null:
-			l.get_parent().remove_child(l)
-		parent.add_child(l)
+	var parent := get_tree().current_scene
+	if parent == null or not is_instance_valid(parent):
+		_busy[idx] = false
+		return
+	if not _ensure_under(l, parent):
+		_busy[idx] = false
+		return
 	var shown := int(round(amount))
 	l.text = str(shown)
 	var size_px := 18 if crit else 14
@@ -87,6 +96,21 @@ func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit
 		"start": l.global_position,
 		"t": 0.0,
 	})
+
+
+func _ensure_under(l: Label, parent: Node) -> bool:
+	var cur := l.get_parent()
+	if cur == parent:
+		return true
+	if cur != null:
+		# reparent avoids "already has a parent" if remove/add races
+		if is_instance_valid(cur):
+			l.reparent(parent)
+		else:
+			parent.add_child(l)
+	else:
+		parent.add_child(l)
+	return l.get_parent() == parent
 
 
 func _acquire() -> int:
