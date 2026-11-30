@@ -38,8 +38,15 @@ jobs:
           # Godot entry becomes /play.html; hub + docs sit beside it.
           BUILD_ID=$(git rev-parse --short HEAD)
           mv build/web/index.html build/web/play.html
-          # Bust browser cache for engine assets (common Pages stale-.pck issue)
-          sed -i "s/index\\.js/index.js?v=${BUILD_ID}/g; s/index\\.wasm/index.wasm?v=${BUILD_ID}/g; s/index\\.pck/index.pck?v=${BUILD_ID}/g" build/web/play.html
+          # Engine loads `${executable}.pck/.wasm` and ignores ?v= query bust on those paths.
+          # Rename the asset basename so the URL path itself changes every deploy.
+          BASE="index-${BUILD_ID}"
+          mv build/web/index.js "build/web/${BASE}.js"
+          mv build/web/index.wasm "build/web/${BASE}.wasm"
+          mv build/web/index.pck "build/web/${BASE}.pck"
+          mv build/web/index.audio.worklet.js "build/web/${BASE}.audio.worklet.js"
+          mv build/web/index.audio.position.worklet.js "build/web/${BASE}.audio.position.worklet.js"
+          sed -i "s/index\\.js/${BASE}.js/g; s/index\\.wasm/${BASE}.wasm/g; s/index\\.pck/${BASE}.pck/g; s/\"executable\":\"index\"/\"executable\":\"${BASE}\"/g" build/web/play.html
           if ! grep -q 'cache-control' build/web/play.html; then
             sed -i "s#<head>#<head>\\n<meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\" />\\n<meta http-equiv=\"Pragma\" content=\"no-cache\" />#" build/web/play.html
           fi
@@ -51,6 +58,7 @@ jobs:
           mkdir -p build/web/bgm
           cp -f assets/bgm/*.wav build/web/bgm/
           echo "cache-bust=${BUILD_ID}" > build/web/BUILD_ID.txt
+          echo "executable=${BASE}" >> build/web/BUILD_ID.txt
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

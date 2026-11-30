@@ -1,6 +1,6 @@
 extends Node2D
 
-var owner_player: Node
+var owner_player: Node2D
 var rank: int = 1
 var awakened: bool = false
 var fire_cd: float = 0.0
@@ -9,7 +9,7 @@ var body: Sprite2D
 var glow: Polygon2D
 
 
-func setup(player: Node, drone_rank: int = 1, is_awakened: bool = false) -> void:
+func setup(player: Node2D, drone_rank: int = 1, is_awakened: bool = false) -> void:
 	owner_player = player
 	rank = maxi(1, drone_rank)
 	awakened = is_awakened
@@ -48,19 +48,19 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	_angle += delta * (2.4 if awakened else 1.7)
-	var orbit_r := 46.0 if awakened else 38.0
-	var bob := sin(Game.elapsed * 4.0) * 5.0
+	var orbit_r: float = 46.0 if awakened else 38.0
+	var bob: float = sin(Game.elapsed * 4.0) * 5.0
 	var target: Vector2 = owner_player.global_position + Vector2.RIGHT.rotated(_angle) * orbit_r + Vector2(0, -18.0 + bob)
 	global_position = global_position.lerp(target, clampf(delta * 8.0, 0.0, 1.0))
 
 	fire_cd = maxf(0.0, fire_cd - delta)
-	var enemy := _nearest_enemy(200.0 if awakened else 160.0)
+	var enemy: Node2D = _nearest_enemy(200.0 if awakened else 160.0)
 	if enemy == null or fire_cd > 0.0:
 		return
 	fire_cd = maxf(0.16, 0.48 - 0.035 * float(rank) - (0.08 if awakened else 0.0))
-	var dir := (enemy.global_position - global_position).normalized()
+	var dir: Vector2 = (enemy.global_position - global_position).normalized()
 	body.rotation = dir.angle()
-	var dmg := 5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)
+	var dmg: float = 5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)
 	var dtype: int = DamageTypes.Type.PIERCE if awakened else [DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC][randi() % 3]
 	if owner_player.has_method("_deal_to"):
 		owner_player.call("_deal_to", enemy, dmg, dtype, false, 10.0)

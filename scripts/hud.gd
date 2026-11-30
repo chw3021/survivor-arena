@@ -788,14 +788,14 @@ func _fill_card(index: int, id: String) -> void:
 	var def := AugmentCatalog.get_by_id(id)
 	var dtype: int = int(def.get("dmg_type", DamageTypes.Type.NONE))
 	var type_name: String = DamageTypes.TYPE_NAMES.get(dtype, "일반")
-	var kind := str(def.get("kind", ""))
-	var band := "silver"
+	var kind: String = str(def.get("kind", ""))
+	var band: String = "silver"
 	if player != null and player.has_method("current_meta_band"):
-		band = str(player.current_meta_band())
-	var pband := band
+		band = str(player.call("current_meta_band"))
+	var pband: String = band
 	if player != null and player.has_method("current_passive_band"):
-		pband = str(player.current_passive_band())
-	var tier := str(def.get("tier", ""))
+		pband = str(player.call("current_passive_band"))
+	var tier: String = str(def.get("tier", ""))
 	if kind == "support":
 		tier = pband
 	elif kind == "augment":
@@ -803,7 +803,7 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "stat":
 		tier = band
 
-	var border_col := Color(0.55, 0.22, 0.22, 1.0)
+	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
 	match tier:
 		"silver":
 			border_col = Color(0.7, 0.72, 0.78, 1.0)
@@ -830,13 +830,14 @@ func _fill_card(index: int, id: String) -> void:
 	desc_l.text = str(def.get("desc", ""))
 
 	var gem_row: HBoxContainer = card.find_child("GemRow", true, false)
-	var filled := 0
-	var gem_band := band
+	var filled: int = 0
+	var gem_band: String = band
 	if kind == "support":
 		gem_band = pband
-		filled = int(player.passive_filled_in_band()) if player != null and player.has_method("passive_filled_in_band") else 0
-	else:
-		filled = int(player.meta_filled_in_band()) if player != null and player.has_method("meta_filled_in_band") else 0
+		if player != null and player.has_method("passive_filled_in_band"):
+			filled = int(player.call("passive_filled_in_band"))
+	elif player != null and player.has_method("meta_filled_in_band"):
+		filled = int(player.call("meta_filled_in_band"))
 	if gem_row:
 		_fill_gems(gem_row, filled, gem_band)
 
