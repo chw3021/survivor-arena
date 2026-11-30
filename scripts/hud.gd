@@ -31,10 +31,9 @@ var _pause_grid: GridContainer
 var _pause_help: Label
 var _pause_open: bool = false
 var _settings_layer: ColorRect
-var _awaken_toast: Label
-var _awaken_toast_left: float = 0.0
 var _support_tray: HBoxContainer
 var _pause_support_row: GridContainer
+var _pause_weapon_row: HBoxContainer
 
 
 func setup(p: Node) -> void:
@@ -45,8 +44,6 @@ func setup(p: Node) -> void:
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
 		player.passive_choice_offered.connect(_on_passive_choice_offered)
-	if player.has_signal("slot_awakened"):
-		player.slot_awakened.connect(_on_slot_awakened)
 	Game.kills_changed.connect(_refresh)
 	Game.time_changed.connect(_refresh)
 	Game.wave_changed.connect(_refresh)
@@ -74,14 +71,8 @@ func _ready() -> void:
 	_build_settings_modal()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	_recover_pending_offer()
-	if _awaken_toast_left > 0.0:
-		_awaken_toast_left = maxf(0.0, _awaken_toast_left - delta)
-		if _awaken_toast != null:
-			_awaken_toast.modulate.a = clampf(_awaken_toast_left / 0.6, 0.0, 1.0)
-			if _awaken_toast_left <= 0.0:
-				_awaken_toast.visible = false
 
 
 func _recover_pending_offer() -> void:
@@ -142,37 +133,6 @@ func _setup_active_icon() -> void:
 	_active_icon_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_active_icon_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_icon.add_child(_active_icon_tex)
-
-
-func _ensure_awaken_toast() -> void:
-	if _awaken_toast != null:
-		return
-	_awaken_toast = Label.new()
-	_awaken_toast.name = "AwakenToast"
-	_awaken_toast.visible = false
-	_awaken_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_awaken_toast.anchor_left = 0.5
-	_awaken_toast.anchor_right = 0.5
-	_awaken_toast.anchor_top = 0.18
-	_awaken_toast.anchor_bottom = 0.18
-	_awaken_toast.offset_left = -280.0
-	_awaken_toast.offset_right = 280.0
-	_awaken_toast.offset_top = -20.0
-	_awaken_toast.offset_bottom = 40.0
-	_awaken_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiTheme.apply_font(_awaken_toast, 22, Color(1.0, 0.82, 0.45), "semibold")
-	root.add_child(_awaken_toast)
-
-
-func _on_slot_awakened(_result_id: String, display_name: String) -> void:
-	_ensure_awaken_toast()
-	_awaken_toast.text = "각성 / %s" % display_name
-	_awaken_toast.modulate.a = 1.0
-	_awaken_toast.visible = true
-	_awaken_toast_left = 2.6
-	Sfx.play("pickup", 1.35, -2.0)
-	if player != null and is_instance_valid(player):
-		Vfx.burst(player.global_position, Color(1.0, 0.55, 0.3), 18, 140.0, 0.45)
 
 
 func _make_augment_card(index: int) -> Control:
@@ -370,6 +330,20 @@ func _build_pause_modal() -> void:
 	UiTheme.apply_font(_pause_summary, 15, UiTheme.C_MUTED, "medium")
 	outer.add_child(_pause_summary)
 
+	var weapon_title := Label.new()
+	weapon_title.text = "무기 (슬롯 별도)"
+	UiTheme.apply_font(weapon_title, 16, Color(0.95, 0.78, 0.42), "semibold")
+	outer.add_child(weapon_title)
+
+	_pause_weapon_row = HBoxContainer.new()
+	_pause_weapon_row.add_theme_constant_override("separation", 10)
+	outer.add_child(_pause_weapon_row)
+
+	var slot_title := Label.new()
+	slot_title.text = "지원 / 특성 슬롯"
+	UiTheme.apply_font(slot_title, 16, Color(0.95, 0.78, 0.42), "semibold")
+	outer.add_child(slot_title)
+
 	_pause_grid = GridContainer.new()
 	_pause_grid.columns = 3
 	_pause_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -503,11 +477,23 @@ func _open_settings_modal() -> void:
 	Sfx.ensure_web_unlocked()
 
 
-func _star_text(rank: int, cap: int = 5) -> String:
+func _star_text(rank: int, cap: int = 4) -> String:
 	var filled := clampi(rank, 0, cap)
 	var empty := maxi(0, cap - filled)
 	# ASCII-ish markers (NotoSansKR glyph-safe)
 	return "★".repeat(filled) + "☆".repeat(empty)
+
+
+func _meta_star_text() -> String:
+	if player == null or not is_instance_valid(player) or not player.has_method("meta_star_count"):
+		return _star_text(1, 4)
+	return _star_text(int(player.meta_star_count()), 4)
+
+
+func _meta_star_color() -> Color:
+	if player == null or not is_instance_valid(player) or not player.has_method("current_meta_band"):
+		return AugmentCatalog.band_star_color("silver")
+	return AugmentCatalog.band_star_color(str(player.current_meta_band()))
 
 
 func _ensure_stat_tray() -> void:
@@ -536,10 +522,13 @@ func _refresh_stat_tray() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	for id in player.stats_ranks.keys():
-		_support_tray.add_child(_make_tray_icon(str(id), int(player.stats_ranks[id])))
+		var pct := 0
+		if player.has_method("_stat_bonus"):
+			pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
+		_support_tray.add_child(_make_tray_icon(str(id), pct))
 
 
-func _make_tray_icon(id: String, rank: int) -> VBoxContainer:
+func _make_tray_icon(id: String, pct: int) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -552,11 +541,11 @@ func _make_tray_icon(id: String, rank: int) -> VBoxContainer:
 	if path != "" and ResourceLoader.exists(path):
 		icon.texture = load(path)
 	col.add_child(icon)
-	var stars := Label.new()
-	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stars.text = _star_text(rank, AugmentCatalog.rank_cap(id))
-	UiTheme.apply_font(stars, 11, Color(1.0, 0.82, 0.35), "medium")
-	col.add_child(stars)
+	var lab := Label.new()
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.text = "+%d%%" % pct
+	UiTheme.apply_font(lab, 11, Color(1.0, 0.82, 0.35), "medium")
+	col.add_child(lab)
 	return col
 
 
@@ -564,29 +553,33 @@ func _refresh_pause_modal() -> void:
 	if _pause_summary == null or player == null or not is_instance_valid(player):
 		return
 	var t := int(Game.elapsed)
-	_pause_summary.text = "Lv %d  |  처치 %d  |  Wave %d  |  시간 %02d:%02d\n현재 무기: %s" % [
-		int(player.level), Game.kills, Game.wave, t / 60, t % 60, player.get_weapon_name()
+	var band := str(player.current_meta_band()) if player.has_method("current_meta_band") else "silver"
+	var filled := int(player.meta_filled_in_band()) if player.has_method("meta_filled_in_band") else 0
+	_pause_summary.text = "Lv %d  |  처치 %d  |  Wave %d  |  시간 %02d:%02d\n현재 무기: %s\n메타: %s (%d/4)" % [
+		int(player.level), Game.kills, Game.wave, t / 60, t % 60, player.get_weapon_name(),
+		AugmentCatalog.band_label(band), filled
 	]
+	if _pause_weapon_row != null:
+		for c in _pause_weapon_row.get_children():
+			c.queue_free()
+		_pause_weapon_row.add_child(_make_pause_slot("무기", "weapon:%s" % str(player.weapon_id), 0, false))
 	for c in _pause_grid.get_children():
 		c.queue_free()
-	var pause_weapon_id := str(player.weapon_id)
-	if str(player.awakened_weapon_id) != "":
-		pause_weapon_id = str(player.awakened_weapon_id)
-	_pause_grid.add_child(_make_pause_slot("무기", "weapon_rank:%s" % pause_weapon_id, int(player.weapon_rank)))
 	for id in player.passives.keys():
-		_pause_grid.add_child(_make_pause_slot("지원", str(id), int(player.passives[id])))
+		_pause_grid.add_child(_make_pause_slot("지원", str(id), int(player.passives[id]), true))
 	for id in player.augments.keys():
-		_pause_grid.add_child(_make_pause_slot("증강", str(id), int(player.augments[id])))
-	for id in player.awakened_augments.keys():
-		_pause_grid.add_child(_make_pause_slot("각성", str(id), int(player.awakened_augments[id])))
+		_pause_grid.add_child(_make_pause_slot("특성", str(id), 1, false))
 	if _pause_support_row != null:
 		for c in _pause_support_row.get_children():
 			c.queue_free()
 		for id in player.stats_ranks.keys():
-			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), int(player.stats_ranks[id])))
+			var pct := 0
+			if player.has_method("_stat_bonus"):
+				pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
+			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), pct, false, true))
 
 
-func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContainer:
+func _make_pause_slot(kind_text: String, id: String, rank_or_pct: int, show_support_stars: bool, as_pct: bool = false) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(280, 108)
 	var sb := StyleBoxFlat.new()
@@ -620,7 +613,12 @@ func _make_pause_slot(kind_text: String, id: String, rank: int) -> PanelContaine
 
 	var stars := Label.new()
 	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stars.text = _star_text(rank, AugmentCatalog.rank_cap(id))
+	if as_pct:
+		stars.text = "+%d%%" % rank_or_pct
+	elif show_support_stars:
+		stars.text = _star_text(rank_or_pct, AugmentCatalog.rank_cap(id))
+	else:
+		stars.text = ""
 	UiTheme.apply_font(stars, 12, Color(1.0, 0.82, 0.35), "semibold")
 	icon_col.add_child(stars)
 
@@ -726,31 +724,34 @@ func _fill_card(index: int, id: String) -> void:
 			owned_rank = int(player.stats_ranks[id])
 		elif kind == "augment" and player.augments.has(id):
 			owned_rank = int(player.augments[id])
-		elif kind == "awakened" and player.awakened_augments.has(id):
-			owned_rank = int(player.awakened_augments[id])
 		elif player.passives.has(id):
 			owned_rank = int(player.passives[id])
 	var combo_l: Label = root.find_child("ComboLabel", true, false)
-	var combo_txt := ""
-	if player != null and player.has_method("owned_slot_ranks"):
-		combo_txt = AugmentCatalog.combo_hint(id, player.owned_slot_ranks())
-	combo_l.text = combo_txt
-	combo_l.visible = combo_txt != ""
+	combo_l.text = ""
+	combo_l.visible = false
 	var star_l: Label = root.find_child("StarLabel", true, false)
-	var next_rank := owned_rank + 1 if kind != "weapon" else maxi(1, owned_rank)
-	if kind == "weapon" or kind == "heal":
+	if kind == "heal":
 		star_l.text = ""
 	else:
-		star_l.text = _star_text(maxi(1, next_rank), AugmentCatalog.rank_cap(id))
+		star_l.text = _meta_star_text()
+		UiTheme.apply_font(star_l, 14, _meta_star_color(), "semibold")
 	var rank_l: Label = root.find_child("RankLabel", true, false)
+	var band := "silver"
+	if player != null and player.has_method("current_meta_band"):
+		band = str(player.current_meta_band())
 	if kind == "weapon":
-		rank_l.text = "시작 무기로 장착"
+		rank_l.text = "무기로 장착"
 	elif kind == "heal":
 		rank_l.text = "즉시 회복"
+	elif kind == "stat":
+		var pct := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
+		rank_l.text = "능력치 +%d%%" % pct
+	elif kind == "augment":
+		rank_l.text = AugmentCatalog.band_label(band) + " 특성"
 	elif owned_rank <= 0:
-		rank_l.text = "신규 각인"
+		rank_l.text = "신규 지원"
 	else:
-		rank_l.text = "강화 Lv" + str(owned_rank) + " -> Lv" + str(owned_rank + 1)
+		rank_l.text = "지원 강화 Lv" + str(owned_rank) + " -> Lv" + str(owned_rank + 1)
 
 
 func _on_card_pressed(index: int) -> void:

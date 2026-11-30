@@ -7,8 +7,6 @@ signal stats_changed
 signal died
 signal leveled_up(level: int)
 signal passive_choice_offered(options: Array, title: String)
-signal slot_awakened(result_id: String, display_name: String)
-
 @export var move_speed: float = 220.0
 @export var dash_speed: float = 520.0
 @export var dash_duration: float = 0.18
@@ -17,8 +15,6 @@ signal slot_awakened(result_id: String, display_name: String)
 
 var hp: float = 100.0
 var weapon_id: String = "pistol"
-var weapon_rank: int = 1
-var awakened_weapon_id: String = ""
 var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
@@ -42,9 +38,9 @@ var xp_to_next: int = 5
 
 var active_id: String = "ground_blast"
 var passives: Dictionary = {} # support id -> rank
-var augments: Dictionary = {} # augment id -> rank
-var stats_ranks: Dictionary = {} # stat id -> rank
-var awakened_augments: Dictionary = {} # awakened id -> rank
+var augments: Dictionary = {} # augment id -> 1 (oneshot)
+var stats_ranks: Dictionary = {} # stat id -> pick count (display)
+var stat_bonus_pct: Dictionary = {} # stat id -> cumulative bonus (0.04/0.08/0.12 stacks)
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
@@ -52,6 +48,11 @@ var weapon_picked: bool = false
 var _offer_options: Array[String] = []
 var _offer_title: String = ""
 var dash_dir: Vector2 = Vector2.RIGHT
+
+# 메타 밴드 진행: 밴드당 특성1 + 능력치3
+var meta_completed_bands: int = 0
+var meta_band_trait_taken: bool = false
+var meta_band_stat_ids: Array[String] = []
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
@@ -107,7 +108,7 @@ func _ready() -> void:
 	_update_visual()
 	_refresh_ammo_label()
 	stats_changed.emit()
-	# 1레벨 보상: 무기 선택 (HUD 연결 후 Main에서 트리거)
+	# 1레벨 보상: 무기/지원/능력치 혼합 (HUD 연결 후 트리거)
 	_pending_levels.append(1)
 	_pending_passive_picks += 1
 
@@ -214,26 +215,6 @@ func _handle_movement(_delta: float) -> void:
 
 
 func _weapon_display_id() -> String:
-	if awakened_weapon_id != "":
-		match awakened_weapon_id:
-			"aw_pierce_pistol":
-				return "pierce_pistol"
-			"aw_shotgun":
-				return "shotgun"
-			"aw_assault_rifle":
-				return "assault_rifle"
-			"aw_flamethrower":
-				return "flamethrower"
-			"aw_taser":
-				return "taser"
-			"aw_grenade_launcher":
-				return "grenade_launcher"
-			"aw_sniper":
-				return "sniper"
-			"aw_machine_gun":
-				return "machine_gun"
-			"aw_emp_launcher":
-				return "emp_launcher"
 	return weapon_id
 
 
@@ -561,38 +542,20 @@ func _active_magnet_storm(dmg: float, dtype: int) -> void:
 	Sfx.play("electric")
 
 
-func has_awakened(id: String) -> bool:
-	return awakened_augments.has(id)
-
-
-func _awakened_keeps_part(id: String) -> bool:
-	for recipe in AugmentCatalog.AUGMENT_AWAKENINGS:
-		if not awakened_augments.has(str(recipe["result"])):
-			continue
-		if str(recipe["parts"][0]) == id or str(recipe["parts"][1]) == id:
-			return true
+func has_awakened(_id: String) -> bool:
 	return false
 
 
 func has_aug(id: String) -> bool:
-	if augments.has(id):
-		return true
-	# awakened recipes keep both material effects while freeing a slot
-	return _awakened_keeps_part(id)
+	return augments.has(id)
 
 
 func has_support(id: String) -> bool:
-	if passives.has(id):
-		return true
-	return _awakened_keeps_part(id)
+	return passives.has(id)
 
 
 func support_rank(id: String) -> int:
-	if passives.has(id):
-		return int(passives[id])
-	if _awakened_keeps_part(id):
-		return AugmentCatalog.rank_cap(id)
-	return 0
+	return int(passives.get(id, 0))
 
 
 func owned_slot_ranks() -> Dictionary:
@@ -603,9 +566,26 @@ func owned_slot_ranks() -> Dictionary:
 		owned[str(k)] = int(passives[k])
 	for k in augments.keys():
 		owned[str(k)] = int(augments[k])
-	for k in awakened_augments.keys():
-		owned[str(k)] = int(awakened_augments[k])
 	return owned
+
+
+func current_meta_band() -> String:
+	return AugmentCatalog.meta_band(meta_completed_bands)
+
+
+func meta_filled_in_band() -> int:
+	var n := meta_band_stat_ids.size()
+	if meta_band_trait_taken:
+		n += 1
+	return n
+
+
+func meta_star_count() -> int:
+	return AugmentCatalog.band_star_count(meta_filled_in_band())
+
+
+func _stat_bonus(id: String) -> float:
+	return float(stat_bonus_pct.get(id, 0.0))
 
 
 func _stat_rank(id: String) -> int:
@@ -613,14 +593,14 @@ func _stat_rank(id: String) -> int:
 
 
 func _slot_item_count() -> int:
-	# stats live in a separate tray and do not consume the 6 slots
-	return passives.size() + augments.size() + awakened_augments.size()
+	# 능력치/무기는 별도. 지원+특성만 6슬롯.
+	return passives.size() + augments.size()
 
 
 func _has_slot_item(id: String) -> bool:
 	if str(AugmentCatalog.get_by_id(id).get("kind", "")) == "stat":
 		return stats_ranks.has(id)
-	return passives.has(id) or augments.has(id) or awakened_augments.has(id)
+	return passives.has(id) or augments.has(id)
 
 
 func _slot_rank(id: String) -> int:
@@ -630,8 +610,6 @@ func _slot_rank(id: String) -> int:
 		return int(passives[id])
 	if augments.has(id):
 		return int(augments[id])
-	if awakened_augments.has(id):
-		return int(awakened_augments[id])
 	return 0
 
 
@@ -639,27 +617,10 @@ func _slot_is_full() -> bool:
 	return _slot_item_count() >= AugmentCatalog.SLOT_LIMIT
 
 
-func _all_slot_items() -> Array[String]:
-	var out: Array[String] = []
-	for id in stats_ranks.keys():
-		out.append(str(id))
-	for id in passives.keys():
-		if not out.has(str(id)):
-			out.append(str(id))
-	for id in augments.keys():
-		if not out.has(str(id)):
-			out.append(str(id))
-	for id in awakened_augments.keys():
-		if not out.has(str(id)):
-			out.append(str(id))
-	return out
-
-
 func _can_gain_new_slot_item(id: String) -> bool:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
-	# stats: unlimited tray (still rank-capped elsewhere)
-	if kind == "stat":
+	if kind == "stat" or kind == "weapon" or kind == "heal":
 		return true
 	if not AugmentCatalog.is_slot_choice(id):
 		return true
@@ -668,20 +629,19 @@ func _can_gain_new_slot_item(id: String) -> bool:
 	return not _slot_is_full()
 
 
-func _stat_pct_table(rank: int) -> float:
-	match clampi(rank, 0, 5):
-		1:
-			return 0.04
-		2:
-			return 0.08
-		3:
-			return 0.12
-		4:
-			return 0.20
-		5:
-			return 0.28
-		_:
-			return 0.0
+func _advance_meta_band_if_ready() -> void:
+	if meta_completed_bands >= AugmentCatalog.BANDS.size():
+		return
+	if not meta_band_trait_taken:
+		return
+	if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS:
+		return
+	meta_completed_bands += 1
+	if meta_completed_bands >= AugmentCatalog.BANDS.size():
+		# 프리즘까지 완료. 메타 칸 리셋 안 함.
+		return
+	meta_band_trait_taken = false
+	meta_band_stat_ids.clear()
 
 
 func _is_charge_weapon() -> bool:
@@ -1427,7 +1387,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		is_crit = true
 	next_shot_guaranteed_crit = false
 	if is_crit:
-		var crit_mul := 1.75 + 0.15 * float(_stat_rank("stat_crit_dmg"))
+		var crit_mul := 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
 		dmg *= crit_mul
 	if has_aug("sn_execute") and "hp" in body and "max_hp" in body:
 		if float(body.hp) / maxf(1.0, float(body.max_hp)) <= 0.25:
@@ -1499,43 +1459,6 @@ func add_xp(amount: int = 1) -> void:
 	call_deferred("_offer_passive_choice_if_needed")
 
 
-func _roll_owned_slot_choices(count: int = 3) -> Array[String]:
-	var pool: Array[String] = []
-	for id in _all_slot_items():
-		if _slot_rank(id) < AugmentCatalog.rank_cap(id):
-			pool.append(id)
-	if weapon_picked and weapon_rank < 5:
-		pool.append("weapon_rank:%s" % weapon_id)
-	pool.shuffle()
-	var out: Array[String] = []
-	for id in pool:
-		if out.size() >= count:
-			break
-		out.append(id)
-	return out
-
-
-func _roll_general_choices(count: int = 3) -> Array[String]:
-	var out: Array[String] = []
-	if weapon_picked and weapon_rank < 5:
-		out.append("weapon_rank:%s" % weapon_id)
-	var pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
-	for id in pool:
-		if out.size() >= count:
-			break
-		if not _can_gain_new_slot_item(id):
-			continue
-		if not out.has(id):
-			out.append(id)
-	if out.size() < count:
-		for id in _roll_owned_slot_choices(count):
-			if out.size() >= count:
-				break
-			if not out.has(id):
-				out.append(id)
-	return out
-
-
 func _pad_with_heal(options: Array[String], count: int = 3) -> Array[String]:
 	var out := options.duplicate()
 	var heal_id := AugmentCatalog.heal_choice_id()
@@ -1544,43 +1467,6 @@ func _pad_with_heal(options: Array[String], count: int = 3) -> Array[String]:
 	while out.size() < count:
 		out.append(heal_id)
 	return out
-
-
-func _try_awaken_slot_items() -> bool:
-	var owned := owned_slot_ranks()
-	var recipe := AugmentCatalog.augment_awakening_for(owned)
-	if recipe.is_empty():
-		return false
-	var a := str(recipe["parts"][0])
-	var b := str(recipe["parts"][1])
-	augments.erase(a)
-	augments.erase(b)
-	passives.erase(a)
-	passives.erase(b)
-	var result_id := str(recipe["result"])
-	awakened_augments[result_id] = 1
-	slot_awakened.emit(result_id, str(recipe.get("name", result_id)))
-	return true
-
-
-func _try_awaken_weapon() -> bool:
-	var rule := AugmentCatalog.weapon_awakening_for(weapon_id)
-	if rule.is_empty() or weapon_rank < 5:
-		return false
-	var req := str(rule.get("require", ""))
-	if _slot_rank(req) < AugmentCatalog.rank_cap(req):
-		return false
-	if stats_ranks.has(req):
-		stats_ranks.erase(req)
-	elif passives.has(req):
-		passives.erase(req)
-	elif augments.has(req):
-		augments.erase(req)
-	elif awakened_augments.has(req):
-		awakened_augments.erase(req)
-	awakened_weapon_id = str(rule["result"])
-	slot_awakened.emit(awakened_weapon_id, str(rule.get("name", awakened_weapon_id)))
-	return true
 
 
 func has_pending_offer() -> bool:
@@ -1595,19 +1481,35 @@ func peek_offer_title() -> String:
 	return _offer_title
 
 
+func _mixed_offer_ctx() -> Dictionary:
+	return {
+		"weapon_picked": weapon_picked,
+		"weapon_id": weapon_id,
+		"band": current_meta_band(),
+		"trait_taken": meta_band_trait_taken,
+		"band_stat_ids": meta_band_stat_ids.duplicate(),
+		"augments": augments,
+		"passives": passives,
+		"slot_full": _slot_is_full(),
+	}
+
+
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
 	if not weapon_picked:
-		for wid in ["pierce_pistol", "shotgun", "assault_rifle", "flamethrower", "taser", "grenade_launcher", "sniper", "machine_gun", "emp_launcher"]:
+		for wid in WeaponCatalog.pickable_ids():
 			if out.size() >= 3:
 				break
 			out.append("weapon:%s" % wid)
-		return out
+		return _pad_with_heal(out, 3)
 	for id in ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]:
 		if out.size() >= 3:
 			break
-		if _slot_rank(id) < AugmentCatalog.rank_cap(id):
-			out.append(id)
+		if meta_band_stat_ids.has(id):
+			continue
+		if meta_band_stat_ids.size() >= AugmentCatalog.META_STAT_SLOTS:
+			break
+		out.append(id)
 	if out.size() < 3:
 		var support_pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
 		for id in support_pool:
@@ -1619,55 +1521,26 @@ func _hard_fallback_options() -> Array[String]:
 				continue
 			if not out.has(id):
 				out.append(id)
-	if out.size() < 3:
-		for id in _roll_owned_slot_choices(3):
-			if out.size() >= 3:
-				break
-			if not out.has(id):
-				out.append(id)
-	if out.size() < 3 and weapon_picked and weapon_rank < 5:
-		var wr := "weapon_rank:%s" % weapon_id
-		if not out.has(wr):
-			out.append(wr)
-	# 더 이상 찍을 게 없으면 체력 회복만
 	return _pad_with_heal(out, 3)
 
 
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
-	var reward_level := 1
-	if not _pending_levels.is_empty():
-		reward_level = int(_pending_levels[0])
-	var options: Array[String] = []
-	var title := "특성 선택"
-	if reward_level == 1 and not weapon_picked:
-		options = AugmentCatalog.roll_weapon_picks(3)
-		title = "무기 선택"
-	elif reward_level % 5 == 0 and weapon_picked:
-		var tier := AugmentCatalog.milestone_tier(reward_level)
-		options = AugmentCatalog.roll_tier_augments(weapon_id, tier, augments, 12)
-		options = options.filter(func(id: String) -> bool:
-			return _can_gain_new_slot_item(id)
-		)
-		options = options.slice(0, mini(3, options.size()))
-		# 티어 증강이 부족하면(이미 1종 선택 등) 능력치/지원으로만 보충. 다른 티어 증강 금지.
-		if options.size() < 3:
-			for id in _roll_general_choices(3):
-				if options.size() >= 3:
-					break
-				if not options.has(id):
-					options.append(id)
-		title = AugmentCatalog.tier_label(tier) + " 성흔"
+	var options := AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3)
+	options = options.filter(func(id: String) -> bool:
+		return _can_gain_new_slot_item(id)
+	)
+	var title := "성흔 선택"
+	if not weapon_picked:
+		title = "무기 / 지원 / 능력치"
 	else:
-		options = _roll_general_choices(3)
-		title = "능력 / 지원 성흔"
+		title = AugmentCatalog.band_label(current_meta_band()) + " 성흔"
 	if options.is_empty():
 		options = _hard_fallback_options()
 		title = "체력 회복" if options.size() > 0 and options[0] == AugmentCatalog.heal_choice_id() else title
 	else:
 		options = _pad_with_heal(options, 3)
-		# 패딩이 전부 힐이면 타이틀 정리
 		var only_heal := true
 		for id in options:
 			if id != AugmentCatalog.heal_choice_id():
@@ -1690,26 +1563,29 @@ func apply_passive(id: String) -> void:
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
 			weapon_picked = true
-		"weapon_rank":
-			weapon_rank = mini(5, weapon_rank + 1)
 		"stat":
+			var band := current_meta_band()
+			var bonus := AugmentCatalog.stat_bonus_pct(band)
+			stat_bonus_pct[id] = float(stat_bonus_pct.get(id, 0.0)) + bonus
 			stats_ranks[id] = int(stats_ranks.get(id, 0)) + 1
+			if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not meta_band_stat_ids.has(id):
+				meta_band_stat_ids.append(id)
+				_advance_meta_band_if_ready()
 		"heal":
 			var amount := maxf(18.0, max_hp * 0.3)
 			hp = minf(max_hp, hp + amount)
 			Vfx.burst(global_position, Color(0.45, 0.95, 0.55), 14, 110.0, 0.35)
 		"augment":
-			augments[id] = int(augments.get(id, 0)) + 1
+			augments[id] = 1
 			_on_augment_gained(id)
-		"awakened":
-			awakened_augments[id] = mini(AugmentCatalog.rank_cap(id), int(awakened_augments.get(id, 0)) + 1)
+			if not meta_band_trait_taken:
+				meta_band_trait_taken = true
+				_advance_meta_band_if_ready()
 		_:
 			if passives.has(id):
 				passives[id] = int(passives[id]) + 1
 			else:
 				passives[id] = 1
-	_try_awaken_slot_items()
-	_try_awaken_weapon()
 	Sfx.play("pickup", 1.15)
 	if kind != "heal":
 		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
@@ -1730,8 +1606,6 @@ func _equip_run_weapon(id: String) -> void:
 	if WeaponCatalog.get_by_id(id).is_empty():
 		return
 	weapon_id = id
-	weapon_rank = 1
-	awakened_weapon_id = ""
 	protocol_timer = 0.0
 	overheat_stacks = 0
 	precision_stacks = 0
@@ -1755,7 +1629,7 @@ func _on_augment_gained(id: String) -> void:
 func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
-	var mul := 1.0 - 0.08 * float(_stat_rank("stat_reload"))
+	var mul := 1.0 - _stat_bonus("stat_reload")
 	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
 		mul *= 0.8
 	if has_aug("ar_momentum"):
@@ -1794,10 +1668,6 @@ func _reset_ammo() -> void:
 
 
 func _base_weapon() -> Dictionary:
-	if awakened_weapon_id != "":
-		var awakened := WeaponCatalog.get_by_id(awakened_weapon_id)
-		if not awakened.is_empty():
-			return awakened
 	var w := WeaponCatalog.get_by_id(weapon_id)
 	if w.is_empty():
 		return WeaponCatalog.get_by_id("pistol")
@@ -1810,11 +1680,10 @@ func _current_weapon_id() -> String:
 
 func _current_weapon() -> Dictionary:
 	var w := _base_weapon().duplicate(true)
-	var weapon_level_mul := 1.0 + float(maxi(0, weapon_rank - 1)) * 0.16
-	var dmg_mul := (1.0 + _stat_pct_table(_stat_rank("stat_damage"))) * weapon_level_mul
-	var as_mul := 1.0 + _stat_pct_table(_stat_rank("stat_aspeed")) + float(maxi(0, weapon_rank - 1)) * 0.04
-	var range_mul := 1.0 + 0.08 * float(_stat_rank("stat_range")) + float(maxi(0, weapon_rank - 1)) * 0.03
-	var ammo_add := 2 * _stat_rank("stat_ammo") + maxi(0, weapon_rank - 1)
+	var dmg_mul := 1.0 + _stat_bonus("stat_damage")
+	var as_mul := 1.0 + _stat_bonus("stat_aspeed")
+	var range_mul := 1.0 + _stat_bonus("stat_range")
+	var ammo_add := int(round(_stat_bonus("stat_ammo") * 100.0))
 
 	if has_aug("pp_magnum"):
 		dmg_mul *= 2.1
@@ -1887,8 +1756,8 @@ func _current_weapon() -> Dictionary:
 	w["damage"] = float(w["damage"]) * dmg_mul
 	w["cooldown"] = float(w["cooldown"]) / as_mul
 	w["range"] = float(w["range"]) * range_mul
-	# 저격총(기본)은 장탄 1발 고정. 반자동/각성 저격만 예외.
-	if weapon_id == "sniper" and awakened_weapon_id == "":
+	# 저격총(기본)은 장탄 1발 고정. 반자동만 예외.
+	if weapon_id == "sniper":
 		if has_aug("sn_semi"):
 			w["ammo"] = 3
 		else:
@@ -1937,8 +1806,7 @@ func take_damage(amount: float, from_self: bool = false) -> void:
 func get_weapon_name() -> String:
 	var w := _current_weapon()
 	var tname: String = DamageTypes.TYPE_NAMES[int(w["dmg_type"])]
-	var tag := " 각성" if awakened_weapon_id != "" else " Lv%d" % weapon_rank
-	return "%s%s(%s)" % [str(w["name"]), tag, tname]
+	return "%s(%s)" % [str(w["name"]), tname]
 
 
 func get_active_name() -> String:
@@ -1967,18 +1835,14 @@ func get_ammo_text() -> String:
 
 func get_passive_summary() -> String:
 	var parts: PackedStringArray = []
-	parts.append("무기Lv%d" % weapon_rank)
-	if awakened_weapon_id != "":
-		parts.append("각성무기")
+	parts.append(AugmentCatalog.band_label(current_meta_band()))
 	for id in stats_ranks.keys():
 		var def := AugmentCatalog.get_by_id(str(id))
-		parts.append("%s%d" % [str(def.get("name", id)), int(stats_ranks[id])])
+		var pct := int(round(_stat_bonus(str(id)) * 100.0))
+		parts.append("%s+%d%%" % [str(def.get("name", id)), pct])
 	for id in augments.keys():
 		var def2 := AugmentCatalog.get_by_id(str(id))
-		parts.append("%s%d" % [str(def2.get("name", id)), int(augments[id])])
-	for id in awakened_augments.keys():
-		var def_aw := AugmentCatalog.get_by_id(str(id))
-		parts.append("%s%d" % [str(def_aw.get("name", id)), int(awakened_augments[id])])
+		parts.append(str(def2.get("name", id)))
 	for id in passives.keys():
 		var def_p := AugmentCatalog.get_by_id(str(id))
 		parts.append("%s%d" % [str(def_p.get("name", id)), int(passives[id])])

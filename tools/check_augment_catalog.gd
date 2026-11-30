@@ -25,13 +25,27 @@ func _init() -> void:
 	var sample_w := "pierce_pistol"
 	var owned_lock := {"pp_precise_load": 1}
 	var locked := AugmentCatalog._filter_augments(sample_w, "silver", owned_lock)
-	for id in locked:
-		if str(id) != "pp_precise_load":
-			push_error("tier lock leaked fresh silver: %s" % id)
-			ok = false
-	var weapons := AugmentCatalog.roll_weapon_picks(3)
-	if weapons.size() != 3:
-		push_error("weapon picks size=%d" % weapons.size())
+	if not locked.is_empty():
+		push_error("tier lock leaked fresh silver: %s" % str(locked))
+		ok = false
+	var mixed := AugmentCatalog.roll_mixed_offer({
+		"weapon_picked": false,
+		"weapon_id": "pistol",
+		"band": "silver",
+		"trait_taken": false,
+		"band_stat_ids": [],
+		"augments": {},
+		"passives": {},
+		"slot_full": false,
+	}, 3)
+	if mixed.size() != 3:
+		push_error("mixed offer size=%d" % mixed.size())
+		ok = false
+	if AugmentCatalog.stat_bonus_pct("silver") != 0.04:
+		push_error("silver bonus")
+		ok = false
+	if AugmentCatalog.band_star_count(0) != 1 or AugmentCatalog.band_star_count(3) != 4:
+		push_error("star count")
 		ok = false
 	if AugmentCatalog.get_by_id("heal_pack").is_empty():
 		push_error("heal_pack missing")

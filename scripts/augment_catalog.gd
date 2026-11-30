@@ -4,15 +4,16 @@ extends Object
 ## 인게임 선택지 카탈로그.
 ## kind: weapon | stat | support | augment
 ## tier: weapon | basic | silver | gold | prism
+## 메타: 밴드(실버/골드/프리즘)당 특성1 + 능력치3. 지원은 메타 외 슬롯.
 
 const CHOICES := [
 	# --- 스탯 (비-5배수 풀) ---
-	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_ammo", "kind": "stat", "tier": "basic", "name": "장탄수 증가", "desc": "탄창 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_reload", "kind": "stat", "tier": "basic", "name": "장전속도 상승", "desc": "재장전 시간 감소", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 5, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_ammo", "kind": "stat", "tier": "basic", "name": "장탄수 증가", "desc": "탄창 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_reload", "kind": "stat", "tier": "basic", "name": "장전속도 상승", "desc": "재장전 시간 감소", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
 	# --- 공통 지원 (비-5배수 풀에 섞임) ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -153,126 +154,9 @@ const CHOICES := [
 ]
 
 const SLOT_LIMIT := 6
-const SLOT_WEAPON_LIMIT := 1
-
-const AUGMENT_AWAKENINGS := [
-	{
-		"result": "awaken_deadeye_rite",
-		"name": "사도 탄환 의식",
-		"desc": "정밀장전과 비장의 한발이 합쳐져 마지막 성탄이 성유 폭발을 일으킴",
-		"parts": ["pp_precise_load", "pp_last_round"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-	},
-	{
-		"result": "awaken_scatter_mass",
-		"name": "산개 학살 의식",
-		"desc": "자동 샷건과 분리탄이 결합해 산탄이 연쇄 분열함",
-		"parts": ["sg_auto", "sg_split"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-	},
-	{
-		"result": "awaken_black_rail",
-		"name": "흑광 철도",
-		"desc": "고출력 레이저와 플라즈마 폭발이 합쳐져 충전선 전체가 폭발함",
-		"parts": ["lz_high", "lz_plasma"],
-		"dmg_type": DamageTypes.Type.ELECTRIC,
-	},
-	{
-		"result": "awaken_blast_liturgy",
-		"name": "성화 융단 의식",
-		"desc": "네이팜 유탄과 융단 폭격 프로토콜이 결합해 폭격 경로에 화염이 남음",
-		"parts": ["gl_napalm", "gl_barrage"],
-		"dmg_type": DamageTypes.Type.EXPLOSION,
-	},
-	{
-		"result": "awaken_hell_furnace",
-		"name": "심연 화구",
-		"desc": "지옥의 심장과 아마겟돈이 결합해 플레이어 주변에 불의 성역을 만듦",
-		"parts": ["ft_heart", "ft_armageddon"],
-		"dmg_type": DamageTypes.Type.EXPLOSION,
-	},
-	{
-		"result": "awaken_war_psalm",
-		"name": "전쟁 찬가",
-		"desc": "불릿타임과 폭주 기관차가 결합해 이동 중 시간 왜곡을 유지함",
-		"parts": ["ar_bullettime", "ar_momentum"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-	},
-	{
-		"result": "awaken_final_watch",
-		"name": "최후 감시",
-		"desc": "오버워치와 충격파 탄두가 결합해 자동 저격이 폭발탄이 됨",
-		"parts": ["sn_overwatch", "sn_shockwave"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-	},
-	{
-		"result": "awaken_bullet_hymn",
-		"name": "탄막 성가",
-		"desc": "개틀링 전환과 탄막 폭풍이 결합해 지속 탄막을 형성함",
-		"parts": ["mg_gatling", "mg_storm"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-	},
-	{
-		"result": "awaken_storm_ark",
-		"name": "전도 방주",
-		"desc": "연쇄 EMP와 이온 폭풍이 결합해 전격 잔류지대를 생성함",
-		"parts": ["em_chain", "em_storm"],
-		"dmg_type": DamageTypes.Type.ELECTRIC,
-	},
-	{
-		"result": "awaken_artillery_rite",
-		"name": "포화 폭격 의식",
-		"desc": "폭격 지원과 자동 지뢰가 결합해 시선 폭격이 지뢰 융단으로 이어짐",
-		"parts": ["bomb_support", "auto_mine"],
-		"dmg_type": DamageTypes.Type.EXPLOSION,
-		"bag": "support",
-	},
-	{
-		"result": "awaken_ordnance_grid",
-		"name": "탄약 융단",
-		"desc": "폭발탄약과 박격포가 결합해 사격마다 낙하 폭격망이 깔림",
-		"parts": ["explosive_rounds", "mortar_support"],
-		"dmg_type": DamageTypes.Type.EXPLOSION,
-		"bag": "support",
-	},
-	{
-		"result": "awaken_sky_execution",
-		"name": "천벌 조준",
-		"desc": "저격 지원과 궤도 레이저가 결합해 표적에 궤도 처형이 내려옴",
-		"parts": ["sniper_support", "orbit_laser"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-		"bag": "support",
-	},
-	{
-		"result": "awaken_war_machines",
-		"name": "전쟁 기계",
-		"desc": "자동포탑과 전투드론이 결합해 전장 기계를 상시 운용함",
-		"parts": ["auto_turret", "combat_drone"],
-		"dmg_type": DamageTypes.Type.PIERCE,
-		"bag": "support",
-	},
-	{
-		"result": "awaken_storm_lattice",
-		"name": "뇌격 격자",
-		"desc": "테슬라코일과 EMP충격파가 결합해 전격 격자를 유지함",
-		"parts": ["tesla_coil", "emp_shockwave"],
-		"dmg_type": DamageTypes.Type.ELECTRIC,
-		"bag": "support",
-	},
-]
-
-# Array form avoids Godot 4.7 typed-Dictionary inference failures on nested consts.
-const WEAPON_AWAKENING_LIST := [
-	{"base": "pierce_pistol", "result": "aw_pierce_pistol", "name": "판결자", "require": "stat_crit_dmg", "desc": "치명타 세례를 퍼붓는 각성 권총"},
-	{"base": "shotgun", "result": "aw_shotgun", "name": "성역 분쇄자", "require": "stat_range", "desc": "초근접 성역 폭발을 일으키는 각성 샷건"},
-	{"base": "assault_rifle", "result": "aw_assault_rifle", "name": "집행 경전", "require": "stat_aspeed", "desc": "점사를 잃고 의식용 탄막을 퍼붓는 각성 자동화기"},
-	{"base": "flamethrower", "result": "aw_flamethrower", "name": "성화 제단", "require": "stat_damage", "desc": "불꽃의 제단을 남기는 각성 화염방사기"},
-	{"base": "taser", "result": "aw_taser", "name": "심문 광선", "require": "stat_reload", "desc": "충전선 전체를 태우는 각성 레이저 소총"},
-	{"base": "grenade_launcher", "result": "aw_grenade_launcher", "name": "재림 포격기", "require": "stat_ammo", "desc": "자탄과 화염을 쏟는 각성 유탄발사기"},
-	{"base": "sniper", "result": "aw_sniper", "name": "사형 선고자", "require": "stat_crit_dmg", "desc": "원거리에서 처형 표식을 박는 각성 저격총"},
-	{"base": "machine_gun", "result": "aw_machine_gun", "name": "철혈 성가대", "require": "stat_aspeed", "desc": "장전 없이 탄막 기도를 읊는 각성 기관총"},
-	{"base": "emp_launcher", "result": "aw_emp_launcher", "name": "단죄 회로", "require": "stat_range", "desc": "EMP 성역을 뿌리는 각성 발사기"},
-]
+const META_SLOTS_PER_BAND := 4
+const META_STAT_SLOTS := 3
+const BANDS := ["silver", "gold", "prism"]
 
 
 static func get_by_id(id: String) -> Dictionary:
@@ -299,56 +183,9 @@ static func get_by_id(id: String) -> Dictionary:
 			"dmg_type": int(w.get("dmg_type", DamageTypes.Type.NONE)),
 			"weapon_id": wid,
 		}
-	if id.begins_with("weapon_rank:"):
-		var wid2 := id.substr(12)
-		var w2: Dictionary = WeaponCatalog.get_by_id(wid2)
-		if w2.is_empty():
-			return {}
-		return {
-			"id": id,
-			"kind": "weapon_rank",
-			"tier": "weapon",
-			"name": str(w2.get("name", wid2)) + " 강화",
-			"desc": "무기 레벨을 올립니다. Lv5와 지정 패시브 Lv5로 각성 가능",
-			"dmg_type": int(w2.get("dmg_type", DamageTypes.Type.NONE)),
-			"weapon_id": wid2,
-			"max_rank": 5,
-		}
 	for c in CHOICES:
 		if str(c["id"]) == id:
 			return c
-	for a in AUGMENT_AWAKENINGS:
-		if str(a["result"]) == id:
-			return {
-				"id": id,
-				"kind": "awakened",
-				"tier": "awakened",
-				"name": str(a["name"]),
-				"desc": str(a["desc"]),
-				"dmg_type": int(a["dmg_type"]),
-				"max_rank": 5,
-				"is_awakened": true,
-				"bag": str(a.get("bag", "augment")),
-			}
-	for raw_entry in WEAPON_AWAKENING_LIST:
-		if typeof(raw_entry) != TYPE_DICTIONARY:
-			continue
-		var entry: Dictionary = raw_entry as Dictionary
-		if str(entry.get("result", "")) != id:
-			continue
-		var base_id := str(entry.get("base", ""))
-		var base_w: Dictionary = WeaponCatalog.get_by_id(base_id)
-		return {
-			"id": id,
-			"kind": "weapon",
-			"tier": "awakened",
-			"name": str(entry.get("name", id)),
-			"desc": str(entry.get("desc", "")),
-			"dmg_type": int(base_w.get("dmg_type", DamageTypes.Type.NONE)),
-			"weapon_id": base_id,
-			"is_awakened": true,
-			"max_rank": 5,
-		}
 	# 구 PassiveCatalog 호환
 	for p in PassiveCatalog.PASSIVES:
 		if str(p["id"]) == id:
@@ -372,8 +209,6 @@ static func display_color(def: Dictionary) -> Color:
 			return Color(1.0, 0.84, 0.28)
 		"prism":
 			return Color(0.55, 0.75, 1.0)
-		"awakened":
-			return Color(0.92, 0.32, 0.38)
 		"weapon":
 			return DamageTypes.TYPE_COLORS.get(int(def.get("dmg_type", 0)), Color.WHITE)
 		"support":
@@ -390,19 +225,10 @@ static func icon_path(id: String) -> String:
 	var wid := ""
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
-	elif id.begins_with("weapon_rank:"):
-		wid = id.substr(12)
-	elif id.begins_with("aw_"):
-		wid = id
 	if wid != "":
 		var png := "res://assets/icons/%s.png" % wid
 		if ResourceLoader.exists(png):
 			return png
-		# awakened weapons reuse base icon (aw_shotgun -> shotgun)
-		if wid.begins_with("aw_"):
-			var base_png := "res://assets/icons/%s.png" % wid.substr(3)
-			if ResourceLoader.exists(base_png):
-				return base_png
 		var svg := "res://assets/icons/%s.svg" % wid
 		if ResourceLoader.exists(svg):
 			return svg
@@ -410,14 +236,6 @@ static func icon_path(id: String) -> String:
 	var aug := "res://assets/icons/augments/%s.png" % id
 	if ResourceLoader.exists(aug):
 		return aug
-	# awakening results fall back to first material icon
-	for recipe in AUGMENT_AWAKENINGS:
-		if str(recipe["result"]) != id:
-			continue
-		var part := str(recipe["parts"][0])
-		var part_path := "res://assets/icons/augments/%s.png" % part
-		if ResourceLoader.exists(part_path):
-			return part_path
 	return ""
 
 
@@ -428,21 +246,58 @@ static func tier_label(tier: String) -> String:
 		"basic", "support":
 			return "능력치 / 지원"
 		"silver":
-			return "실버 특성"
+			return "실버 메타"
 		"gold":
-			return "골드 특성"
+			return "골드 메타"
 		"prism":
-			return "프리즘 특성"
-		"awakened":
-			return "각성"
+			return "프리즘 메타"
 		_:
 			return "특성"
+
+
+static func band_label(band: String) -> String:
+	return tier_label(band)
+
+
+static func band_star_color(band: String) -> Color:
+	match band:
+		"gold":
+			return Color(1.0, 0.82, 0.35)
+		"prism":
+			return Color(0.85, 0.75, 1.0)
+		_:
+			return Color(0.78, 0.82, 0.9)
+
+
+## 현재 진행 밴드. filled_in_band = 특성1+능력치n (0~4).
+static func meta_band(completed_bands: int) -> String:
+	var idx := clampi(completed_bands, 0, BANDS.size() - 1)
+	return str(BANDS[idx])
+
+
+## 오퍼 카드용 별 개수 (다음으로 채울 칸 = filled+1, 1~4).
+static func band_star_count(filled_in_band: int) -> int:
+	return clampi(filled_in_band + 1, 1, META_SLOTS_PER_BAND)
+
+
+static func stat_bonus_pct(band: String) -> float:
+	match band:
+		"gold":
+			return 0.08
+		"prism":
+			return 0.12
+		_:
+			return 0.04
 
 
 static func rank_cap(id: String) -> int:
 	var def := get_by_id(id)
 	if def.is_empty():
-		return 5
+		return 1
+	var kind := str(def.get("kind", ""))
+	# 특성/능력치 원샷. 지원만 기존 max_rank.
+	if kind == "augment" or kind == "stat" or kind == "weapon" or kind == "heal":
+		return 1
 	return int(def.get("max_rank", 5))
 
 
@@ -451,96 +306,10 @@ static func is_slot_choice(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var kind := str(def.get("kind", ""))
-	# stats / heal stack outside the 6 slots
-	if kind == "stat" or kind == "heal":
+	# 능력치/힐/무기는 6슬롯 밖
+	if kind == "stat" or kind == "heal" or kind == "weapon":
 		return false
-	return kind in ["support", "augment", "awakened"]
-
-
-static func is_support_awakening(id: String) -> bool:
-	for recipe in AUGMENT_AWAKENINGS:
-		if str(recipe["result"]) != id:
-			continue
-		return str(recipe.get("bag", "augment")) == "support"
-	return false
-
-
-static func weapon_awakening_for(weapon_id: String) -> Dictionary:
-	for raw_entry in WEAPON_AWAKENING_LIST:
-		if typeof(raw_entry) != TYPE_DICTIONARY:
-			continue
-		var entry: Dictionary = raw_entry as Dictionary
-		if str(entry.get("base", "")) == weapon_id:
-			return {
-				"result": str(entry.get("result", "")),
-				"name": str(entry.get("name", "")),
-				"require": str(entry.get("require", "")),
-				"desc": str(entry.get("desc", "")),
-			}
-	return {}
-
-
-static func augment_awakening_for(owned: Dictionary) -> Dictionary:
-	for recipe in AUGMENT_AWAKENINGS:
-		var a := str(recipe["parts"][0])
-		var b := str(recipe["parts"][1])
-		if int(owned.get(a, 0)) >= rank_cap(a) and int(owned.get(b, 0)) >= rank_cap(b):
-			return recipe
-	return {}
-
-
-static func recipe_involving(id: String) -> Dictionary:
-	for recipe in AUGMENT_AWAKENINGS:
-		if str(recipe["result"]) == id:
-			return recipe
-		if str(recipe["parts"][0]) == id or str(recipe["parts"][1]) == id:
-			return recipe
-	return {}
-
-
-static func combo_partner_id(id: String) -> String:
-	var recipe := recipe_involving(id)
-	if recipe.is_empty() or str(recipe["result"]) == id:
-		return ""
-	var a := str(recipe["parts"][0])
-	var b := str(recipe["parts"][1])
-	return b if a == id else a
-
-
-## owned: id -> rank (augments + passives 합친 맵)
-static func combo_hint(id: String, owned: Dictionary) -> String:
-	var recipe := recipe_involving(id)
-	if recipe.is_empty():
-		return ""
-	if str(recipe["result"]) == id:
-		return "각성 슬롯"
-	var partner := combo_partner_id(id)
-	var pname := str(get_by_id(partner).get("name", partner))
-	var have := int(owned.get(partner, 0))
-	var need := rank_cap(partner)
-	var self_next := int(owned.get(id, 0)) + 1
-	if have >= need and self_next >= rank_cap(id):
-		return "조합 준비 / %s" % str(recipe.get("name", "각성"))
-	return "조합: %s (%d/%d)" % [pname, have, need]
-
-
-static func milestone_tier(level: int) -> String:
-	# 5=silver, 10=gold, 15+=prism
-	var n := level / 5
-	if n <= 1:
-		return "silver"
-	if n == 2:
-		return "gold"
-	return "prism"
-
-
-static func roll_weapon_picks(count: int = 3) -> Array[String]:
-	var pool := WeaponCatalog.pickable_ids()
-	pool.shuffle()
-	var out: Array[String] = []
-	for i in range(mini(count, pool.size())):
-		out.append("weapon:%s" % pool[i])
-	return out
+	return kind in ["support", "augment"]
 
 
 static func _owned_mutex_groups(owned: Dictionary, weapon_id: String) -> Dictionary:
@@ -555,7 +324,7 @@ static func _owned_mutex_groups(owned: Dictionary, weapon_id: String) -> Diction
 	return groups
 
 
-## 무기+티어당 신규 증강은 1개만. 이미 골랐으면 같은 티어 신규는 차단(보유분 강화만 허용).
+## 무기+티어당 신규 증강은 1개만.
 static func _has_tier_pick(weapon_id: String, tier: String, owned: Dictionary) -> bool:
 	for id in owned.keys():
 		var def := get_by_id(str(id))
@@ -569,11 +338,12 @@ static func _has_tier_pick(weapon_id: String, tier: String, owned: Dictionary) -
 	return false
 
 
+## 원샷: 미보유 신규만. 티어당 1종 / gold_form 상호배타.
 static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary) -> Array[String]:
 	var mutexes := _owned_mutex_groups(owned, weapon_id)
-	var tier_locked := _has_tier_pick(weapon_id, tier, owned)
+	if _has_tier_pick(weapon_id, tier, owned):
+		return []
 	var fresh: Array[String] = []
-	var owned_ids: Array[String] = []
 	for c in CHOICES:
 		if str(c.get("kind", "")) != "augment":
 			continue
@@ -582,46 +352,74 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 		if str(c.get("tier", "")) != tier:
 			continue
 		var id := str(c["id"])
-		var g := str(c.get("mutex", ""))
-		if g != "" and mutexes.has(g) and not owned.has(id):
-			continue
-		# silver/gold/prism: 티어당 1종만 신규 선택
-		if tier_locked and not owned.has(id):
-			continue
 		if owned.has(id):
-			var max_rank := int(c.get("max_rank", 5))
-			if int(owned[id]) >= max_rank:
-				continue
-			owned_ids.append(id)
-		else:
-			fresh.append(id)
+			continue
+		var g := str(c.get("mutex", ""))
+		if g != "" and mutexes.has(g):
+			continue
+		fresh.append(id)
 	fresh.shuffle()
-	owned_ids.shuffle()
-	var picks: Array[String] = []
-	for id in fresh:
-		picks.append(id)
-	for id in owned_ids:
-		if not picks.has(id):
-			picks.append(id)
-	return picks
-
-
-static func roll_tier_augments(weapon_id: String, tier: String, owned: Dictionary, count: int = 3) -> Array[String]:
-	# 다른 티어로 보충하지 않음. 부족분은 호출측에서 능력치/지원으로 채움.
-	var pool := _filter_augments(weapon_id, tier, owned)
-	var out: Array[String] = []
-	for id in pool:
-		if out.size() >= count:
-			break
-		out.append(id)
-	return out
+	return fresh
 
 
 static func heal_choice_id() -> String:
 	return "heal_pack"
 
 
+## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids(Array),
+##      augments, passives, slot_full, can_gain_slot(Callable optional unused - caller filters)
+static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
+	var pool: Array[String] = []
+	var weapon_picked := bool(ctx.get("weapon_picked", false))
+	var weapon_id := str(ctx.get("weapon_id", ""))
+	var band := str(ctx.get("band", "silver"))
+	var trait_taken := bool(ctx.get("trait_taken", false))
+	var band_stat_ids: Array = ctx.get("band_stat_ids", [])
+	var owned_augments: Dictionary = ctx.get("augments", {})
+	var owned_passives: Dictionary = ctx.get("passives", {})
+	var slot_full := bool(ctx.get("slot_full", false))
+
+	if not weapon_picked:
+		for wid in WeaponCatalog.pickable_ids():
+			pool.append("weapon:%s" % wid)
+
+	if weapon_picked and weapon_id != "" and weapon_id != "pistol" and not trait_taken and not slot_full:
+		for id in _filter_augments(weapon_id, band, owned_augments):
+			pool.append(id)
+
+	if band_stat_ids.size() < META_STAT_SLOTS:
+		for c in CHOICES:
+			if str(c.get("kind", "")) != "stat":
+				continue
+			var sid := str(c["id"])
+			if band_stat_ids.has(sid):
+				continue
+			pool.append(sid)
+
+	for c in CHOICES:
+		if str(c.get("kind", "")) != "support":
+			continue
+		var id := str(c["id"])
+		var max_rank := int(c.get("max_rank", 5))
+		if owned_passives.has(id) and int(owned_passives[id]) >= max_rank:
+			continue
+		if not owned_passives.has(id) and slot_full:
+			continue
+		pool.append(id)
+
+	pool.shuffle()
+	var out: Array[String] = []
+	for id in pool:
+		if out.size() >= count:
+			break
+		if out.has(id):
+			continue
+		out.append(id)
+	return out
+
+
 static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dictionary, count: int = 3) -> Array[String]:
+	# 폴백용. 스탯은 원샷이라 미보유만, 지원은 랭크 여유분.
 	var fresh: Array[String] = []
 	var owned_ids: Array[String] = []
 	for c in CHOICES:
@@ -629,10 +427,16 @@ static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dict
 		if kind != "stat" and kind != "support":
 			continue
 		var id := str(c["id"])
-		var bag: Dictionary = owned_stats if kind == "stat" else owned_passives
+		if kind == "stat":
+			# 전역 원샷이 아니라 밴드별이므로 여기선 미보유 우선
+			if owned_stats.has(id):
+				owned_ids.append(id)
+			else:
+				fresh.append(id)
+			continue
 		var max_rank := int(c.get("max_rank", 5))
-		if bag.has(id):
-			if int(bag[id]) >= max_rank:
+		if owned_passives.has(id):
+			if int(owned_passives[id]) >= max_rank:
 				continue
 			owned_ids.append(id)
 		else:
@@ -640,7 +444,6 @@ static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dict
 	fresh.shuffle()
 	owned_ids.shuffle()
 	var out: Array[String] = []
-	# 스탯/지원 섞이도록 fresh에서 우선
 	for id in fresh:
 		if out.size() >= count:
 			break
