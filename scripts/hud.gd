@@ -256,8 +256,10 @@ func _on_reroll_pressed() -> void:
 func _refresh_reroll_btn() -> void:
 	if _reroll_btn == null or player == null:
 		return
-	var cost := AugmentCatalog.REROLL_COST
-	var can := player.has_method("can_reroll_offer") and player.can_reroll_offer()
+	var cost: int = AugmentCatalog.REROLL_COST
+	var can: bool = false
+	if player.has_method("can_reroll_offer"):
+		can = bool(player.call("can_reroll_offer"))
 	_reroll_btn.disabled = not can
 	_reroll_btn.text = "리롤  %dG" % cost if can else "리롤 불가"
 
@@ -670,10 +672,16 @@ func _open_settings_modal() -> void:
 func _refresh_pause_modal() -> void:
 	if _pause_summary == null or player == null or not is_instance_valid(player):
 		return
-	var t := int(Game.elapsed)
-	var band := str(player.current_meta_band()) if player.has_method("current_meta_band") else "silver"
-	var filled := int(player.meta_filled_in_band()) if player.has_method("meta_filled_in_band") else 0
-	var pband := str(player.current_passive_band()) if player.has_method("current_passive_band") else "silver"
+	var t: int = int(Game.elapsed)
+	var band: String = "silver"
+	var filled: int = 0
+	var pband: String = "silver"
+	if player.has_method("current_meta_band"):
+		band = str(player.call("current_meta_band"))
+	if player.has_method("meta_filled_in_band"):
+		filled = int(player.call("meta_filled_in_band"))
+	if player.has_method("current_passive_band"):
+		pband = str(player.call("current_passive_band"))
 	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n무기메타 %s (%d/4)  /  패시브메타 %s" % [
 		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60,
 		AugmentCatalog.band_label(band), filled, AugmentCatalog.band_label(pband)

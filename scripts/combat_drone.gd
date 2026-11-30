@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	_angle += delta * (2.4 if awakened else 1.7)
 	var orbit_r := 46.0 if awakened else 38.0
 	var bob := sin(Game.elapsed * 4.0) * 5.0
-	var target := owner_player.global_position + Vector2.RIGHT.rotated(_angle) * orbit_r + Vector2(0, -18.0 + bob)
+	var target: Vector2 = owner_player.global_position + Vector2.RIGHT.rotated(_angle) * orbit_r + Vector2(0, -18.0 + bob)
 	global_position = global_position.lerp(target, clampf(delta * 8.0, 0.0, 1.0))
 
 	fire_cd = maxf(0.0, fire_cd - delta)
