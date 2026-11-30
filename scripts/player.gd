@@ -43,8 +43,6 @@ var passive_augments: Dictionary = {} # passive meta trait id -> 1
 var augments: Dictionary = {} # augment id -> 1 (oneshot)
 var stats_ranks: Dictionary = {} # weapon stat id -> pick count (display)
 var stat_bonus_pct: Dictionary = {} # weapon stat id -> cumulative bonus
-var pstats_ranks: Dictionary = {} # passive stat id -> pick count
-var pstat_bonus_pct: Dictionary = {} # passive stat id -> cumulative bonus
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
@@ -57,10 +55,10 @@ var dash_dir: Vector2 = Vector2.RIGHT
 var meta_completed_bands: int = 0
 var meta_band_trait_taken: bool = false
 var meta_band_stat_ids: Array[String] = []
-# 패시브 메타 밴드: 밴드당 특성1 + 능력치3 (지원 장비와 별개)
-var passive_completed_bands: int = 0
-var passive_band_trait_taken: bool = false
-var passive_band_stat_ids: Array[String] = []
+# 패시브: 장비별 { completed, trait_taken, stat_picks:Array }
+var passive_meta: Dictionary = {}
+# 장비별 누적 능력치 { dmg/cd/area -> float }
+var support_stat_bonus: Dictionary = {}
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
@@ -469,10 +467,6 @@ func has_passive_aug(id: String) -> bool:
 	return passive_augments.has(id)
 
 
-func _pstat_bonus(id: String) -> float:
-	return float(pstat_bonus_pct.get(id, 0.0))
-
-
 func _support_trait_bonus(support_id: String, key: String) -> float:
 	var total := 0.0
 	for tid in passive_augments.keys():
@@ -483,12 +477,27 @@ func _support_trait_bonus(support_id: String, key: String) -> float:
 	return total
 
 
+func _support_stat_bonus(support_id: String, key: String) -> float:
+	var bag: Dictionary = support_stat_bonus.get(support_id, {})
+	return float(bag.get(key, 0.0))
+
+
+func _ensure_support_meta(support_id: String) -> Dictionary:
+	if not passive_meta.has(support_id):
+		passive_meta[support_id] = {
+			"completed": 0,
+			"trait_taken": false,
+			"stat_picks": [],
+		}
+	return passive_meta[support_id]
+
+
 func _support_band_for(id: String) -> String:
-	return str(passive_tiers.get(id, "silver"))
+	var st := _ensure_support_meta(id)
+	return AugmentCatalog.meta_band(int(st.get("completed", 0)))
 
 
 func support_rank(id: String) -> int:
-	# 호환: 티어 배율을 정수 rank처럼 근사 (1/2/3)
 	if not passives.has(id):
 		return 0
 	match _support_band_for(id):
@@ -504,21 +513,23 @@ func support_power(id: String) -> float:
 	if not passives.has(id):
 		return 0.0
 	var mul := AugmentCatalog.support_tier_mul(_support_band_for(id))
-	mul *= 1.0 + _pstat_bonus("pstat_support_dmg")
+	mul *= 1.0 + _support_stat_bonus(id, "dmg")
 	mul *= 1.0 + _support_trait_bonus(id, "bonus_dmg")
 	return mul
 
 
 func support_cd_scale(support_id: String = "") -> float:
-	var scale := 1.0 - _pstat_bonus("pstat_support_rate")
+	var scale := 1.0
 	if support_id != "":
+		scale *= 1.0 - _support_stat_bonus(support_id, "cd")
 		scale *= 1.0 - _support_trait_bonus(support_id, "bonus_cd")
 	return clampf(scale, 0.35, 1.5)
 
 
 func support_area_scale(support_id: String = "") -> float:
-	var scale := 1.0 + _pstat_bonus("pstat_support_area")
+	var scale := 1.0
 	if support_id != "":
+		scale *= 1.0 + _support_stat_bonus(support_id, "area")
 		scale *= 1.0 + _support_trait_bonus(support_id, "bonus_area")
 	return maxf(1.0, scale)
 
@@ -527,8 +538,6 @@ func owned_slot_ranks() -> Dictionary:
 	var owned := {}
 	for k in stats_ranks.keys():
 		owned[str(k)] = int(stats_ranks[k])
-	for k in pstats_ranks.keys():
-		owned[str(k)] = int(pstats_ranks[k])
 	for k in passives.keys():
 		owned[str(k)] = int(passives[k])
 	for k in passive_augments.keys():
@@ -542,10 +551,6 @@ func current_meta_band() -> String:
 	return AugmentCatalog.meta_band(meta_completed_bands)
 
 
-func current_passive_band() -> String:
-	return AugmentCatalog.meta_band(passive_completed_bands)
-
-
 func meta_filled_in_band() -> int:
 	var n := meta_band_stat_ids.size()
 	if meta_band_trait_taken:
@@ -553,19 +558,18 @@ func meta_filled_in_band() -> int:
 	return n
 
 
-func passive_filled_in_band() -> int:
-	var n := passive_band_stat_ids.size()
-	if passive_band_trait_taken:
-		n += 1
-	return n
+func weapon_band_fills() -> Array[int]:
+	return AugmentCatalog.band_fills(meta_completed_bands, meta_band_trait_taken, meta_band_stat_ids.size())
+
+
+func support_band_fills(support_id: String) -> Array[int]:
+	var st := _ensure_support_meta(support_id)
+	var picks: Array = st.get("stat_picks", [])
+	return AugmentCatalog.band_fills(int(st.get("completed", 0)), bool(st.get("trait_taken", false)), picks.size())
 
 
 func meta_star_count() -> int:
 	return AugmentCatalog.band_star_count(meta_filled_in_band())
-
-
-func passive_star_count() -> int:
-	return AugmentCatalog.band_star_count(passive_filled_in_band())
 
 
 func _stat_bonus(id: String) -> float:
@@ -582,18 +586,14 @@ func _passive_slot_full() -> bool:
 
 func _has_slot_item(id: String) -> bool:
 	var kind := str(AugmentCatalog.get_by_id(id).get("kind", ""))
-	if kind == "stat":
-		return stats_ranks.has(id)
-	if kind == "pstat":
-		return pstats_ranks.has(id)
+	if kind == "stat" or kind == "pstat":
+		return false
 	return passives.has(id) or augments.has(id) or passive_augments.has(id)
 
 
 func _slot_rank(id: String) -> int:
 	if stats_ranks.has(id):
 		return int(stats_ranks[id])
-	if pstats_ranks.has(id):
-		return int(pstats_ranks[id])
 	if passives.has(id):
 		return int(passives[id])
 	if augments.has(id):
@@ -633,18 +633,21 @@ func _advance_meta_band_if_ready() -> void:
 	meta_band_stat_ids.clear()
 
 
-func _advance_passive_band_if_ready() -> void:
-	if passive_completed_bands >= AugmentCatalog.BANDS.size():
+func _advance_support_band_if_ready(support_id: String) -> void:
+	var st := _ensure_support_meta(support_id)
+	var completed := int(st.get("completed", 0))
+	if completed >= AugmentCatalog.BANDS.size():
 		return
-	if not passive_band_trait_taken:
+	if not bool(st.get("trait_taken", false)):
 		return
-	if passive_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS:
+	var picks: Array = st.get("stat_picks", [])
+	if picks.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
-	passive_completed_bands += 1
-	if passive_completed_bands >= AugmentCatalog.BANDS.size():
-		return
-	passive_band_trait_taken = false
-	passive_band_stat_ids.clear()
+	st["completed"] = completed + 1
+	st["trait_taken"] = false
+	st["stat_picks"] = []
+	passive_meta[support_id] = st
+	passive_tiers[support_id] = _support_band_for(support_id)
 
 
 func _is_charge_weapon() -> bool:
@@ -1513,9 +1516,7 @@ func _mixed_offer_ctx() -> Dictionary:
 		"augments": augments,
 		"passives": passives,
 		"passive_augments": passive_augments,
-		"passive_band": current_passive_band(),
-		"passive_trait_taken": passive_band_trait_taken,
-		"passive_band_stat_ids": passive_band_stat_ids.duplicate(),
+		"passive_meta": passive_meta.duplicate(true),
 		"passive_slot_full": _passive_slot_full(),
 	}
 
@@ -1528,7 +1529,7 @@ func _hard_fallback_options() -> Array[String]:
 				break
 			out.append("weapon:%s" % wid)
 		return _pad_with_heal(out, 3)
-	for id in ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]:
+	for id in AugmentCatalog.weapon_stat_pool(weapon_id):
 		if out.size() >= 3:
 			break
 		if meta_band_stat_ids.has(id):
@@ -1561,10 +1562,7 @@ func _offer_passive_choice_if_needed() -> void:
 	if not weapon_picked:
 		title = "무기 / 지원 / 능력치"
 	else:
-		title = "무기 %s / 패시브 %s" % [
-			AugmentCatalog.band_label(current_meta_band()),
-			AugmentCatalog.band_label(current_passive_band()),
-		]
+		title = "성흔 선택 - 무기 %s" % AugmentCatalog.band_short(current_meta_band())
 	if options.is_empty():
 		options = _hard_fallback_options()
 		title = "체력 회복" if options.size() > 0 and options[0] == AugmentCatalog.heal_choice_id() else title
@@ -1626,13 +1624,21 @@ func apply_passive(id: String) -> void:
 				meta_band_stat_ids.append(id)
 				_advance_meta_band_if_ready()
 		"pstat":
-			var pband_stat := current_passive_band()
-			var pbonus := AugmentCatalog.stat_bonus_pct(pband_stat)
-			pstat_bonus_pct[id] = float(pstat_bonus_pct.get(id, 0.0)) + pbonus
-			pstats_ranks[id] = int(pstats_ranks.get(id, 0)) + 1
-			if passive_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not passive_band_stat_ids.has(id):
-				passive_band_stat_ids.append(id)
-				_advance_passive_band_if_ready()
+			var sid := str(def.get("support", ""))
+			var key := str(def.get("stat_key", "dmg"))
+			if sid != "" and passives.has(sid):
+				var st := _ensure_support_meta(sid)
+				var pband := AugmentCatalog.meta_band(int(st.get("completed", 0)))
+				var pbonus := AugmentCatalog.stat_bonus_pct(pband)
+				var bag: Dictionary = support_stat_bonus.get(sid, {})
+				bag[key] = float(bag.get(key, 0.0)) + pbonus
+				support_stat_bonus[sid] = bag
+				var picks: Array = st.get("stat_picks", [])
+				if picks.size() < AugmentCatalog.META_STAT_SLOTS:
+					picks.append(key)
+					st["stat_picks"] = picks
+					passive_meta[sid] = st
+					_advance_support_band_if_ready(sid)
 		"heal":
 			var amount := maxf(18.0, max_hp * 0.3)
 			hp = minf(max_hp, hp + amount)
@@ -1645,15 +1651,20 @@ func apply_passive(id: String) -> void:
 				_advance_meta_band_if_ready()
 		"passive_augment":
 			passive_augments[id] = 1
-			if not passive_band_trait_taken:
-				passive_band_trait_taken = true
-				_advance_passive_band_if_ready()
+			var psid := str(def.get("support", ""))
+			if psid != "":
+				var pst := _ensure_support_meta(psid)
+				if not bool(pst.get("trait_taken", false)):
+					pst["trait_taken"] = true
+					passive_meta[psid] = pst
+					_advance_support_band_if_ready(psid)
 		"support":
 			if _passive_slot_full() or passives.has(id):
 				pass
 			else:
 				passives[id] = 1
-				passive_tiers[id] = current_passive_band()
+				_ensure_support_meta(id)
+				passive_tiers[id] = "silver"
 		_:
 			pass
 	Sfx.play("pickup", 1.15)

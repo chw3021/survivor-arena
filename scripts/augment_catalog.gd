@@ -15,10 +15,7 @@ const CHOICES := [
 	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
-	# --- 패시브 메타 능력치 (밴드당 최대 3, 실버4%/골드8%/프리즘12%) ---
-	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 공격력", "desc": "지원 장비 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 쿨타임", "desc": "지원 장비 쿨다운 감소", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 범위", "desc": "지원 장비 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	# --- 패시브 능력치는 런타임 id: pstat:{support}:{dmg|cd|area} (장비별, 중복 가능) ---
 
 	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -306,6 +303,10 @@ const REROLL_COST := 10
 const BANDS := ["silver", "gold", "prism"]
 
 
+const WEAPON_STAT_IDS := ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]
+const SUPPORT_STAT_KEYS := ["dmg", "cd", "area"]
+
+
 static func get_by_id(id: String) -> Dictionary:
 	if id == "heal_pack":
 		return {
@@ -330,6 +331,35 @@ static func get_by_id(id: String) -> Dictionary:
 			"dmg_type": int(w.get("dmg_type", DamageTypes.Type.NONE)),
 			"weapon_id": wid,
 		}
+	if id.begins_with("pstat:"):
+		var parts := id.split(":")
+		if parts.size() >= 3:
+			var sid := str(parts[1])
+			var key := str(parts[2])
+			var sdef := get_by_id(sid)
+			var sname := str(sdef.get("name", sid))
+			var key_name := "피해"
+			var key_desc := "피해 증가"
+			match key:
+				"cd":
+					key_name = "쿨타임"
+					key_desc = "쿨다운 감소"
+				"area":
+					key_name = "범위"
+					key_desc = "범위 증가"
+				_:
+					key_name = "피해"
+					key_desc = "피해 증가"
+			return {
+				"id": id,
+				"kind": "pstat",
+				"tier": "basic",
+				"support": sid,
+				"stat_key": key,
+				"name": "%s %s" % [sname, key_name],
+				"desc": "%s %s" % [sname, key_desc],
+				"dmg_type": int(sdef.get("dmg_type", DamageTypes.Type.NONE)),
+			}
 	for c in CHOICES:
 		if str(c["id"]) == id:
 			return c
@@ -345,6 +375,31 @@ static func get_by_id(id: String) -> Dictionary:
 				"dmg_type": int(p["dmg_type"]),
 			}
 	return {}
+
+
+static func weapon_stat_pool(weapon_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for sid in WEAPON_STAT_IDS:
+		if weapon_id == "sniper" and (sid == "stat_aspeed" or sid == "stat_ammo"):
+			continue
+		out.append(sid)
+	return out
+
+
+static func pstat_id(support_id: String, key: String) -> String:
+	return "pstat:%s:%s" % [support_id, key]
+
+
+static func band_fills(completed: int, trait_taken: bool, stat_count: int) -> Array[int]:
+	var out: Array[int] = [0, 0, 0]
+	for i in range(BANDS.size()):
+		if i < completed:
+			out[i] = META_SLOTS_PER_BAND
+		elif i == completed:
+			out[i] = (1 if trait_taken else 0) + clampi(stat_count, 0, META_STAT_SLOTS)
+		else:
+			out[i] = 0
+	return out
 
 
 static func display_color(def: Dictionary) -> Color:
@@ -383,20 +438,25 @@ static func icon_path(id: String) -> String:
 		if ResourceLoader.exists(svg):
 			return svg
 		return ""
+	if id.begins_with("pstat:"):
+		var parts := id.split(":")
+		if parts.size() >= 3:
+			var key := str(parts[2])
+			var look := "stat_damage"
+			match key:
+				"cd":
+					look = "stat_aspeed"
+				"area":
+					look = "stat_range"
+				_:
+					look = "stat_damage"
+			var remapped := "res://assets/icons/augments/%s.png" % look
+			if ResourceLoader.exists(remapped):
+				return remapped
 	# id 전용 아이콘 우선 (특성끼리 안 겹치게)
 	var exact := "res://assets/icons/augments/%s.png" % id
 	if ResourceLoader.exists(exact):
 		return exact
-	var fallback := {
-		"pstat_support_dmg": "stat_damage",
-		"pstat_support_rate": "stat_aspeed",
-		"pstat_support_area": "stat_range",
-	}
-	var look := str(fallback.get(id, ""))
-	if look != "":
-		var remapped := "res://assets/icons/augments/%s.png" % look
-		if ResourceLoader.exists(remapped):
-			return remapped
 	return ""
 
 
@@ -637,34 +697,33 @@ static func _has_support_tier_pick(support_id: String, tier: String, owned_trait
 	return false
 
 
-## 보유 지원 장비별 현재 밴드 특성. 장비당 티어 1종 / 골드 mutex.
-static func _filter_passive_augments(tier: String, owned_traits: Dictionary, owned_supports: Dictionary) -> Array[String]:
-	var fresh: Array[String] = []
-	for support_id in owned_supports.keys():
-		if _has_support_tier_pick(str(support_id), tier, owned_traits):
+## 단일 지원의 현재 밴드 메타 후보.
+static func _filter_passive_augments_for(support_id: String, tier: String, owned_traits: Dictionary) -> Array[String]:
+	if _has_support_tier_pick(support_id, tier, owned_traits):
+		return []
+	var mutexes: Dictionary = {}
+	for oid in owned_traits.keys():
+		var odef := get_by_id(str(oid))
+		if str(odef.get("support", "")) != support_id:
 			continue
-		var mutexes: Dictionary = {}
-		for oid in owned_traits.keys():
-			var odef := get_by_id(str(oid))
-			if str(odef.get("support", "")) != str(support_id):
-				continue
-			var og := str(odef.get("mutex", ""))
-			if og != "":
-				mutexes[og] = true
-		for c in CHOICES:
-			if str(c.get("kind", "")) != "passive_augment":
-				continue
-			if str(c.get("support", "")) != str(support_id):
-				continue
-			if str(c.get("tier", "")) != tier:
-				continue
-			var id := str(c["id"])
-			if owned_traits.has(id):
-				continue
-			var g := str(c.get("mutex", ""))
-			if g != "" and mutexes.has(g):
-				continue
-			fresh.append(id)
+		var og := str(odef.get("mutex", ""))
+		if og != "":
+			mutexes[og] = true
+	var fresh: Array[String] = []
+	for c in CHOICES:
+		if str(c.get("kind", "")) != "passive_augment":
+			continue
+		if str(c.get("support", "")) != support_id:
+			continue
+		if str(c.get("tier", "")) != tier:
+			continue
+		var id := str(c["id"])
+		if owned_traits.has(id):
+			continue
+		var g := str(c.get("mutex", ""))
+		if g != "" and mutexes.has(g):
+			continue
+		fresh.append(id)
 	fresh.shuffle()
 	return fresh
 
@@ -674,10 +733,9 @@ static func heal_choice_id() -> String:
 
 
 ## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids, augments,
-##      passives, passive_augments, passive_band, passive_trait_taken,
-##      passive_band_stat_ids, passive_slot_full
+##      passives, passive_augments, passive_meta (support -> {completed,trait_taken,stat_picks}),
+##      passive_slot_full
 static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
-	var pool: Array[String] = []
 	var weapon_picked := bool(ctx.get("weapon_picked", false))
 	var weapon_id := str(ctx.get("weapon_id", ""))
 	var band := str(ctx.get("band", "silver"))
@@ -686,42 +744,63 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var owned_augments: Dictionary = ctx.get("augments", {})
 	var owned_passives: Dictionary = ctx.get("passives", {})
 	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
-	var passive_band := str(ctx.get("passive_band", "silver"))
-	var passive_trait_taken := bool(ctx.get("passive_trait_taken", false))
-	var passive_band_stat_ids: Array = ctx.get("passive_band_stat_ids", [])
+	var passive_meta: Dictionary = ctx.get("passive_meta", {})
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 
 	if not weapon_picked:
+		var weapons: Array[String] = []
 		for wid in WeaponCatalog.pickable_ids():
-			pool.append("weapon:%s" % wid)
+			weapons.append("weapon:%s" % wid)
+		weapons.shuffle()
+		var wout: Array[String] = []
+		for id in weapons:
+			if wout.size() >= count:
+				break
+			wout.append(id)
+		return wout
 
-	if weapon_picked and weapon_id != "" and weapon_id != "pistol" and not trait_taken:
-		for id in _filter_augments(weapon_id, band, owned_augments):
-			pool.append(id)
+	var guaranteed: Array[String] = []
+	var fillers: Array[String] = []
 
-	if band_stat_ids.size() < META_STAT_SLOTS:
-		for c in CHOICES:
-			if str(c.get("kind", "")) != "stat":
+	# --- 무기 트랙: 메타 미선택이면 메타만, 선택 후면 능력치만 ---
+	if weapon_id != "" and weapon_id != "pistol":
+		if not trait_taken:
+			var wmetas := _filter_augments(weapon_id, band, owned_augments)
+			if not wmetas.is_empty():
+				guaranteed.append(str(wmetas[0]))
+				for i in range(1, wmetas.size()):
+					fillers.append(str(wmetas[i]))
+		elif band_stat_ids.size() < META_STAT_SLOTS:
+			for sid in weapon_stat_pool(weapon_id):
+				if band_stat_ids.has(sid):
+					continue
+				fillers.append(sid)
+
+	# --- 패시브 장비별 트랙 ---
+	var support_ids: Array = owned_passives.keys()
+	support_ids.shuffle()
+	for sid_v in support_ids:
+		var sid := str(sid_v)
+		var st: Dictionary = passive_meta.get(sid, {})
+		var completed := int(st.get("completed", 0))
+		if completed >= BANDS.size():
+			continue
+		var sband := meta_band(completed)
+		var s_trait := bool(st.get("trait_taken", false))
+		var s_stats: Array = st.get("stat_picks", [])
+		if not s_trait:
+			var smetas := _filter_passive_augments_for(sid, sband, owned_passive_augs)
+			if smetas.is_empty():
 				continue
-			var sid := str(c["id"])
-			if band_stat_ids.has(sid):
-				continue
-			pool.append(sid)
+			# 메타 필요 트랙은 guaranteed에 1장 우선
+			guaranteed.append(str(smetas[0]))
+			for i in range(1, smetas.size()):
+				fillers.append(str(smetas[i]))
+		elif s_stats.size() < META_STAT_SLOTS:
+			for key in SUPPORT_STAT_KEYS:
+				fillers.append(pstat_id(sid, key))
 
-	if not passive_trait_taken and not owned_passives.is_empty():
-		for id in _filter_passive_augments(passive_band, owned_passive_augs, owned_passives):
-			pool.append(id)
-
-	if passive_band_stat_ids.size() < META_STAT_SLOTS:
-		for c in CHOICES:
-			if str(c.get("kind", "")) != "pstat":
-				continue
-			var psid := str(c["id"])
-			if passive_band_stat_ids.has(psid):
-				continue
-			pool.append(psid)
-
-	# 지원 장비: 슬롯 여유 시. 메타 진행과 별개, 획득 시점 밴드 배율.
+	# 신규 지원 장비
 	if not passive_slot_full:
 		for c in CHOICES:
 			if str(c.get("kind", "")) != "support":
@@ -729,11 +808,18 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			var id := str(c["id"])
 			if owned_passives.has(id):
 				continue
-			pool.append(id)
+			fillers.append(id)
 
-	pool.shuffle()
+	guaranteed.shuffle()
+	fillers.shuffle()
 	var out: Array[String] = []
-	for id in pool:
+	for id in guaranteed:
+		if out.size() >= count:
+			break
+		if out.has(id):
+			continue
+		out.append(id)
+	for id in fillers:
 		if out.size() >= count:
 			break
 		if out.has(id):
