@@ -27,7 +27,7 @@ var _settings_layer: ColorRect
 var _support_tray: HBoxContainer
 var _pause_support_row: GridContainer
 var _pause_weapon_row: HBoxContainer
-var _pause_passive_row: HBoxContainer
+var _pause_passive_row: HFlowContainer
 
 var _top_xp: ProgressBar
 var _top_lv: Label
@@ -293,14 +293,14 @@ func _make_gem_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "GemRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 8)
 	for i in range(4):
 		var hold := Control.new()
 		hold.name = "Gem%d" % i
-		hold.custom_minimum_size = Vector2(14, 14)
+		hold.custom_minimum_size = Vector2(24, 24)
 		var poly := Polygon2D.new()
 		poly.name = "Shape"
-		poly.polygon = _diamond_points(14.0)
+		poly.polygon = _diamond_points(24.0)
 		poly.color = Color(0.22, 0.2, 0.22, 0.95)
 		hold.add_child(poly)
 		row.add_child(hold)
@@ -591,39 +591,59 @@ func _build_pause_modal() -> void:
 	_pause_layer.add_child(center)
 
 	_pause_panel = PanelContainer.new()
-	_pause_panel.custom_minimum_size = Vector2(920, 560)
+	_pause_panel.custom_minimum_size = Vector2(940, 600)
 	_pause_panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.98), Color(0.55, 0.25, 0.25), 4))
 	center.add_child(_pause_panel)
 
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 12)
-	_pause_panel.add_child(outer)
+	var shell := VBoxContainer.new()
+	shell.add_theme_constant_override("separation", 10)
+	_pause_panel.add_child(shell)
 
 	var title := Label.new()
 	title.text = "전투 기록"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(title, 28, Color(0.94, 0.88, 0.8), "semibold")
-	outer.add_child(title)
+	shell.add_child(title)
 
 	_pause_summary = Label.new()
 	_pause_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pause_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_summary, 15, UiTheme.C_MUTED, "medium")
-	outer.add_child(_pause_summary)
+	shell.add_child(_pause_summary)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shell.add_child(scroll)
+
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.custom_minimum_size = Vector2(900, 0)
+	outer.add_theme_constant_override("separation", 12)
+	scroll.add_child(outer)
 
 	var weapon_title := Label.new()
 	weapon_title.text = "무기 젬묶음 (메타1+능력치3 x 실버/골드/프리즘)"
+	weapon_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(weapon_title, 15, Color(0.95, 0.78, 0.42), "semibold")
 	outer.add_child(weapon_title)
 	_pause_weapon_row = HBoxContainer.new()
-	_pause_weapon_row.add_theme_constant_override("separation", 8)
+	_pause_weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pause_weapon_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_weapon_row.add_theme_constant_override("separation", 10)
 	outer.add_child(_pause_weapon_row)
 
 	var pass_title := Label.new()
 	pass_title.text = "지원 젬묶음 (장비별)"
+	pass_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(pass_title, 15, Color(0.95, 0.78, 0.42), "semibold")
 	outer.add_child(pass_title)
-	_pause_passive_row = HBoxContainer.new()
-	_pause_passive_row.add_theme_constant_override("separation", 8)
+	_pause_passive_row = HFlowContainer.new()
+	_pause_passive_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_pause_passive_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_passive_row.add_theme_constant_override("h_separation", 10)
+	_pause_passive_row.add_theme_constant_override("v_separation", 10)
 	outer.add_child(_pause_passive_row)
 
 	_pause_grid = GridContainer.new()
@@ -633,6 +653,7 @@ func _build_pause_modal() -> void:
 
 	var stat_title := Label.new()
 	stat_title.text = "보유 메타 특성"
+	stat_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(stat_title, 15, Color(0.95, 0.78, 0.42), "semibold")
 	outer.add_child(stat_title)
 	_pause_support_row = GridContainer.new()
@@ -643,7 +664,7 @@ func _build_pause_modal() -> void:
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 12)
-	outer.add_child(btn_row)
+	shell.add_child(btn_row)
 
 	var resume_btn := Button.new()
 	resume_btn.text = "계속하기"
@@ -673,7 +694,7 @@ func _build_pause_modal() -> void:
 	_pause_help.text = "Esc - 복귀    1/2/3 - 성흔 선택"
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_help, 14, Color(0.8, 0.68, 0.62), "medium")
-	outer.add_child(_pause_help)
+	shell.add_child(_pause_help)
 
 
 func _build_settings_modal() -> void:
@@ -795,18 +816,16 @@ func _refresh_pause_modal() -> void:
 
 func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	var tag := Label.new()
-	tag.text = AugmentCatalog.band_short(band).substr(0, 1)
-	UiTheme.apply_font(tag, 11, AugmentCatalog.band_star_color(band), "semibold")
-	row.add_child(tag)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	row.add_theme_constant_override("separation", 6)
 	var on := AugmentCatalog.band_star_color(band)
-	var off := Color(0.2, 0.18, 0.2, 0.85)
+	var off := Color(0.22, 0.2, 0.22, 0.9)
 	for i in range(4):
 		var hold := Control.new()
-		hold.custom_minimum_size = Vector2(10, 10)
+		hold.custom_minimum_size = Vector2(22, 22)
 		var poly := Polygon2D.new()
-		poly.polygon = _diamond_points(10.0)
+		poly.polygon = _diamond_points(22.0)
 		poly.color = on if i < filled else off
 		hold.add_child(poly)
 		row.add_child(hold)
@@ -823,13 +842,15 @@ func _make_bundle_slot(kind_text: String, id: String, current_band: String, fill
 		"weapon":
 			border = Color(0.85, 0.3, 0.3)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(168, 148)
+	panel.custom_minimum_size = Vector2(196, 210)
 	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.11, 0.08, 0.09, 0.97), border, 2, 10))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 7)
 	panel.add_child(col)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(56, 56)
+	icon.custom_minimum_size = Vector2(64, 64)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -840,7 +861,7 @@ func _make_bundle_slot(kind_text: String, id: String, current_band: String, fill
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.text = "%s\n%s" % [kind_text, str(def.get("name", id))]
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(title, 12, UiTheme.C_TEXT, "semibold")
+	UiTheme.apply_font(title, 13, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
 	var bands := ["silver", "gold", "prism"]
 	for i in range(3):
@@ -967,7 +988,13 @@ func _fill_card(index: int, id: String) -> void:
 	title_l.text = str(def.get("name", id))
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
 	var slot_band := sband if kind in ["support", "passive_augment", "pstat"] else band
-	meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier)
+	if kind == "stat":
+		meta_l.text = type_name + "  /  무기 능력치"
+	elif kind == "pstat":
+		var support_name := str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
+		meta_l.text = type_name + "  /  %s 능력치" % support_name
+	else:
+		meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
@@ -998,13 +1025,15 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "heal":
 		rank_l.text = "즉시 회복"
 	elif kind == "stat":
-		rank_l.text = "능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
+		rank_l.text = "무기 능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
 	elif kind == "pstat":
-		rank_l.text = "능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
+		var sname := str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
+		rank_l.text = "%s 능력치 +%d%%" % [sname, int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))]
 	elif kind == "augment":
-		rank_l.text = "메타 특성"
+		rank_l.text = "무기 메타 특성"
 	elif kind == "passive_augment":
-		rank_l.text = "메타 특성"
+		var pname := str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
+		rank_l.text = "%s 메타 특성" % pname
 	elif kind == "support":
 		rank_l.text = "지원 장비 획득"
 	else:

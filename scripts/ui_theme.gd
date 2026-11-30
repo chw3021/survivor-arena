@@ -116,9 +116,9 @@ func _apply_palette(id: String) -> void:
 			corner_radius = 10
 			border_width = 2
 			bg_path = "res://assets/ui/menu_bg_cult.jpg"
-			style_mode = "flat"
-			skin_dir = ""
-			slice_margin = 12
+			style_mode = "texture"
+			skin_dir = SKIN_ROOT + "cult"
+			slice_margin = 14
 			shadow_size = 14
 			shadow_offset = Vector2(0, 5)
 			decor_enabled = false

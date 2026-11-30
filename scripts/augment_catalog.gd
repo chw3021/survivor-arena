@@ -431,6 +431,9 @@ static func icon_path(id: String) -> String:
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
 	if wid != "":
+		var held := "res://assets/icons/held/%s.png" % wid
+		if ResourceLoader.exists(held):
+			return held
 		var png := "res://assets/icons/%s.png" % wid
 		if ResourceLoader.exists(png):
 			return png
@@ -559,8 +562,10 @@ static func slot_label(kind: String, band: String = "silver") -> String:
 	match kind:
 		"augment", "passive_augment":
 			return "%s 메타" % band_short(band)
-		"stat", "pstat":
-			return "능력치"
+		"stat":
+			return "무기 능력치"
+		"pstat":
+			return "지원 능력치"
 		"support":
 			return "지원 장비"
 		"weapon":

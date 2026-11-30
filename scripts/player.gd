@@ -225,17 +225,17 @@ func _weapon_display_id() -> String:
 
 func _held_weapon_texture_path() -> String:
 	var icon_id := _weapon_display_id()
-	var held_svg := "res://assets/icons/held/%s.svg" % icon_id
-	if ResourceLoader.exists(held_svg):
-		return held_svg
 	var held_png := "res://assets/icons/held/%s.png" % icon_id
 	if ResourceLoader.exists(held_png):
 		return held_png
-	var svg_fallback := "res://assets/icons/%s.svg" % icon_id
-	if ResourceLoader.exists(svg_fallback):
-		return svg_fallback
+	var held_svg := "res://assets/icons/held/%s.svg" % icon_id
+	if ResourceLoader.exists(held_svg):
+		return held_svg
 	var fallback := "res://assets/icons/%s.png" % icon_id
-	return fallback if ResourceLoader.exists(fallback) else ""
+	if ResourceLoader.exists(fallback):
+		return fallback
+	var svg_fallback := "res://assets/icons/%s.svg" % icon_id
+	return svg_fallback if ResourceLoader.exists(svg_fallback) else ""
 
 
 func _refresh_weapon_visual() -> void:
