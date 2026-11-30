@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://31fb8e597e3d4317"
-path="res://.godot/imported/reload_flame.wav-placeholder.sample"
+uid="uid://bve7o360a7h2k"
+path="res://.godot/imported/reload_flame.wav-9e9167142025a1c22994d6b3450c6861.sample"
 
 [deps]
 
 source_file="res://assets/sfx/reload_flame.wav"
-dest_files=["res://.godot/imported/reload_flame.wav-placeholder.sample"]
+dest_files=["res://.godot/imported/reload_flame.wav-9e9167142025a1c22994d6b3450c6861.sample"]
 
 [params]
 

@@ -44,13 +44,13 @@ func _ready() -> void:
 	if ResourceLoader.exists(path):
 		body.texture = load(path)
 	# 128px 누끼 아이콘 → 고정포대 크기로 축소
-	var target := 36.0 if awakened else 32.0
+	var target := 72.0 if awakened else 64.0
 	if body.texture != null:
 		var long_axis := maxf(body.texture.get_size().x, body.texture.get_size().y)
 		var s := target / maxf(1.0, long_axis)
 		body.scale = Vector2(s, s)
 	else:
-		body.scale = Vector2(0.25, 0.25)
+		body.scale = Vector2(0.5, 0.5)
 	add_child(body)
 	Vfx.ring(global_position, Color(0.72, 0.28, 0.22, 0.85), 20.0, 0.28)
 	Sfx.play("support_deploy", 0.9, -5.0, 70)
@@ -85,20 +85,50 @@ func _physics_process(delta: float) -> void:
 	body.flip_v = absf(dir.angle()) > PI * 0.5
 	if fire_cd > 0.0:
 		return
-	fire_cd = maxf(0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0)) * cd_mul
+	var gatling := owner_player != null and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_gatling"))
+	fire_cd = maxf(0.07 if gatling else 0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0) - (0.12 if gatling else 0.0)) * cd_mul
 	var dmg := (8.0 + 4.0 * float(rank) + (6.0 if awakened else 0.0)) * dmg_mul
+	if owner_player != null and is_instance_valid(owner_player) and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_bastion")):
+		dmg *= 1.3
+		lifetime = maxf(lifetime, 1.0)
 	if owner_player != null and is_instance_valid(owner_player):
 		owner_player.call("_deal_to", target, dmg, damage_type, false, 10.0)
+		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_twin")):
+			var other := _nearest_enemy_except(target, (360.0 if awakened else 320.0) * range_mul)
+			if other != null:
+				owner_player.call("_deal_to", other, dmg * 0.75, damage_type, false, 8.0)
+				Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[damage_type], 22.0)
+		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_shred")):
+			owner_player.call("_explode_at", target.global_position, 28.0, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false)
 	Vfx.muzzle_flash(global_position + dir * 16.0, dir, DamageTypes.TYPE_COLORS[damage_type])
 	Vfx.trail_streak(target.global_position, dir, DamageTypes.TYPE_COLORS[damage_type], 28.0)
 	Sfx.play("shot_mg", 0.92 + float(rank) * 0.02, -7.0, 35)
 
 
 func _nearest_enemy(max_dist: float) -> Node2D:
+	var prefer_far := owner_player != null and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_far"))
+	if prefer_far:
+		var far: Node2D = null
+		var far_d := -1.0
+		var lim := max_dist * max_dist
+		for body_node in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body_node):
+				continue
+			var e := body_node as Node2D
+			var d := e.global_position.distance_squared_to(global_position)
+			if d <= lim and d > far_d:
+				far_d = d
+				far = e
+		if far != null:
+			return far
+	return _nearest_enemy_except(null, max_dist)
+
+
+func _nearest_enemy_except(exclude: Node2D, max_dist: float) -> Node2D:
 	var best: Node2D = null
 	var best_d := max_dist * max_dist
 	for body_node in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(body_node):
+		if not is_instance_valid(body_node) or body_node == exclude:
 			continue
 		var e := body_node as Node2D
 		var d := e.global_position.distance_squared_to(global_position)

@@ -38,6 +38,9 @@ var _reroll_btn: Button
 var _passive_tray: HBoxContainer
 var _weapon_tray: HBoxContainer
 
+const GEM_DIR := "res://assets/ui/gems/"
+var _gem_tex_cache: Dictionary = {}
+
 
 func setup(p: Node) -> void:
 	player = p
@@ -289,6 +292,49 @@ func _refresh_reroll_btn() -> void:
 	_reroll_btn.text = "리롤  %dG" % cost if can else "리롤 불가"
 
 
+func _gem_tex(name: String) -> Texture2D:
+	if _gem_tex_cache.has(name):
+		return _gem_tex_cache[name]
+	var path := GEM_DIR + name + ".png"
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_gem_tex_cache[name] = tex
+	return tex
+
+
+func _make_gem_icon(size_px: float) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.name = "GemIcon"
+	icon.custom_minimum_size = Vector2(size_px, size_px)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture = _gem_tex("gem_slot_empty")
+	return icon
+
+
+func _set_gem_icon(icon: TextureRect, filled: bool, band: String, next_hint: bool = false) -> void:
+	if icon == null:
+		return
+	if filled:
+		var key := "gem_silver"
+		match band:
+			"gold":
+				key = "gem_gold"
+			"prism":
+				key = "gem_prism"
+			_:
+				key = "gem_silver"
+		icon.texture = _gem_tex(key)
+		icon.modulate = Color(1, 1, 1, 1)
+	elif next_hint:
+		icon.texture = _gem_tex("gem_slot_empty")
+		var c := AugmentCatalog.band_star_color(band)
+		icon.modulate = Color(c.r, c.g, c.b, 0.55)
+	else:
+		icon.texture = _gem_tex("gem_slot_empty")
+		icon.modulate = Color(1, 1, 1, 0.85)
+
+
 func _make_gem_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "GemRow"
@@ -297,31 +343,25 @@ func _make_gem_row() -> HBoxContainer:
 	for i in range(4):
 		var hold := Control.new()
 		hold.name = "Gem%d" % i
-		hold.custom_minimum_size = Vector2(24, 24)
-		var poly := Polygon2D.new()
-		poly.name = "Shape"
-		poly.polygon = _diamond_points(24.0)
-		poly.color = Color(0.22, 0.2, 0.22, 0.95)
-		hold.add_child(poly)
+		hold.custom_minimum_size = Vector2(28, 28)
+		var icon := _make_gem_icon(28.0)
+		hold.add_child(icon)
 		row.add_child(hold)
 	return row
 
 
 func _fill_gems(row: HBoxContainer, filled: int, band: String) -> void:
-	var on := AugmentCatalog.band_star_color(band)
-	var off := Color(0.2, 0.18, 0.2, 0.9)
 	for i in range(mini(4, row.get_child_count())):
 		var hold: Control = row.get_child(i)
-		var poly: Polygon2D = hold.get_node_or_null("Shape")
-		if poly == null:
+		var icon: TextureRect = hold.get_node_or_null("GemIcon")
+		if icon == null:
 			continue
 		if i < filled:
-			poly.color = on
+			_set_gem_icon(icon, true, band)
 		elif i == filled:
-			# 다음 채울 칸 하이라이트
-			poly.color = Color(on.r, on.g, on.b, 0.35)
+			_set_gem_icon(icon, false, band, true)
 		else:
-			poly.color = off
+			_set_gem_icon(icon, false, band, false)
 
 
 func _make_type_badge() -> Control:
@@ -811,7 +851,8 @@ func _refresh_pause_modal() -> void:
 		var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
 		for id in paugs.keys():
 			var pdef: Dictionary = AugmentCatalog.get_by_id(str(id))
-			_pause_support_row.add_child(_make_pause_slot("지원메타", str(id), "", str(pdef.get("tier", "silver"))))
+			var plabel := "지원능력치" if AugmentCatalog.is_percent_passive(pdef) else "지원메타"
+			_pause_support_row.add_child(_make_pause_slot(plabel, str(id), "", str(pdef.get("tier", "silver"))))
 
 
 func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
@@ -819,15 +860,12 @@ func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.add_theme_constant_override("separation", 6)
-	var on := AugmentCatalog.band_star_color(band)
-	var off := Color(0.22, 0.2, 0.22, 0.9)
 	for i in range(4):
 		var hold := Control.new()
-		hold.custom_minimum_size = Vector2(22, 22)
-		var poly := Polygon2D.new()
-		poly.polygon = _diamond_points(22.0)
-		poly.color = on if i < filled else off
-		hold.add_child(poly)
+		hold.custom_minimum_size = Vector2(26, 26)
+		var icon := _make_gem_icon(26.0)
+		_set_gem_icon(icon, i < filled, band, false)
+		hold.add_child(icon)
 		row.add_child(hold)
 	return row
 
@@ -996,11 +1034,14 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "augment":
 		meta_l.text = type_name + "  /  무기 메타"
 	elif kind == "passive_augment":
-		meta_l.text = type_name + "  /  %s 메타" % (support_name if support_name != "" else "지원")
+		if AugmentCatalog.is_percent_passive(def):
+			meta_l.text = type_name + "  /  %s 능력치" % (support_name if support_name != "" else "지원")
+		else:
+			meta_l.text = type_name + "  /  %s 메타" % (support_name if support_name != "" else "지원")
 	elif kind == "pstat":
 		meta_l.text = type_name + "  /  %s 능력치" % (support_name if support_name != "" else "지원")
 	else:
-		meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier, support_name)
+		meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier, support_name, def)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
@@ -1039,7 +1080,10 @@ func _fill_card(index: int, id: String) -> void:
 		rank_l.text = "무기 메타 특성"
 	elif kind == "passive_augment":
 		var pname := str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
-		rank_l.text = "%s 메타 특성" % pname
+		if AugmentCatalog.is_percent_passive(def):
+			rank_l.text = "%s 능력치" % pname
+		else:
+			rank_l.text = "%s 메타 특성" % pname
 	elif kind == "support":
 		rank_l.text = "지원 장비 획득"
 	else:

@@ -128,16 +128,40 @@ func hit_spark(at: Vector2, color: Color) -> void:
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
-	burst(at, color, 8, radius * 2.0, 0.22)
-	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 4, radius * 1.2, 0.14)
-	ring(at, Color(color.r, color.g, color.b, 0.85), radius, 0.22)
+	burst(at, color, 14, radius * 2.4, 0.28)
+	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 8, radius * 1.5, 0.18)
+	ring(at, Color(color.r, color.g, color.b, 0.9), radius, 0.28)
+	ring(at, Color(1, 0.85, 0.45, 0.55), radius * 0.55, 0.16)
 	var parent := _scene()
 	if parent == null:
 		return
-	var core := _make_poly(Color(1, 1, 1, 0.95).lerp(color, 0.25), maxf(6.0, radius * 0.18), 1.0)
+	var core := _make_poly(Color(1, 1, 1, 0.95).lerp(color, 0.25), maxf(6.0, radius * 0.22), 1.0)
 	parent.add_child(core)
 	core.global_position = at
-	_fade_scale(core, 1.8, 0.12)
+	_fade_scale(core, 2.1, 0.14)
+
+
+func lightning(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.85, 1.0), life: float = 0.16) -> void:
+	var parent := _scene()
+	if parent == null:
+		return
+	var line := Line2D.new()
+	line.width = 3.5
+	line.default_color = Color(color.r, color.g, color.b, 0.95)
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var mid := from.lerp(to, 0.5) + Vector2(randf_range(-18, 18), randf_range(-18, 18))
+	line.points = PackedVector2Array([from, mid, to])
+	parent.add_child(line)
+	burst(to, color, 6, 70.0, 0.12)
+	ring(to, color, 14.0, 0.1)
+	_fade_free(line, life)
+
+
+func _fade_free(node: Node, life: float) -> void:
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, life)
+	tw.tween_callback(node.queue_free)
 
 
 func projectile_visual(dtype: int, kind: String = "bullet") -> Node2D:

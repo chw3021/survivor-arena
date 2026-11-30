@@ -131,7 +131,7 @@ func _setup_weapon_visual() -> void:
 	weapon_visual = Sprite2D.new()
 	weapon_visual.centered = true
 	weapon_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	weapon_visual.scale = Vector2(0.34, 0.34)
+	weapon_visual.scale = Vector2(0.68, 0.68)
 	weapon_visual.z_index = 19
 	add_child(weapon_visual)
 	_refresh_weapon_visual()
@@ -252,17 +252,17 @@ func _refresh_weapon_visual() -> void:
 		return
 	var path := _held_weapon_texture_path()
 	weapon_visual.texture = load(path) if path != "" else null
-	# 128px held PNG 기준. 예전 SVG(~32) * 2.x 와 비슷한 화면 크기.
-	var target := 40.0
+	# 128px held PNG 기준. 인게임 가독용으로 한 단계 키움.
+	var target := 80.0
 	match _weapon_display_id():
 		"pistol", "pierce_pistol", "taser":
-			target = 34.0
+			target = 68.0
 		"shotgun", "sniper", "assault_rifle", "machine_gun":
-			target = 44.0
+			target = 88.0
 		"flamethrower", "grenade_launcher", "emp_launcher":
-			target = 46.0
+			target = 92.0
 		_:
-			target = 40.0
+			target = 80.0
 	weapon_visual.scale = _sprite_fit_scale(weapon_visual.texture, target)
 
 
@@ -478,6 +478,16 @@ func has_support(id: String) -> bool:
 
 func has_passive_aug(id: String) -> bool:
 	return passive_augments.has(id)
+
+
+func has_support_effect(support_id: String, effect: String) -> bool:
+	for tid in passive_augments.keys():
+		var def := AugmentCatalog.get_by_id(str(tid))
+		if str(def.get("support", "")) != support_id:
+			continue
+		if str(def.get("effect", "")) == effect:
+			return true
+	return false
 
 
 func _support_trait_bonus(support_id: String, key: String) -> float:
@@ -820,10 +830,25 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 		var es_rank := support_rank("emp_shockwave")
 		var pow_es := support_power("emp_shockwave") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("emp_shockwave")))
 		var area_es := support_area_scale("emp_shockwave")
+		if has_support_effect("emp_shockwave", "emp_blackout") or has_support_effect("emp_shockwave", "emp_nova"):
+			area_es *= 1.35
 		var every2 := maxi(1, int(ceil(float(10 - es_rank) * support_cd_scale("emp_shockwave"))))
 		if attack_count % every2 == 0:
-			_explode_at(global_position, 90.0 * area_es, (22.0 + 7.0 * float(es_rank)) * pow_es, DamageTypes.Type.ELECTRIC, 35.0, true)
-			Sfx.play("electric", 0.9)
+			var emp_r := 90.0 * area_es
+			var emp_dmg := (22.0 + 7.0 * float(es_rank)) * pow_es
+			var emp_knock := 55.0 if has_support_effect("emp_shockwave", "emp_stun") else 35.0
+			_explode_at(global_position, emp_r, emp_dmg, DamageTypes.Type.ELECTRIC, emp_knock, true)
+			Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], emp_r, 0.22)
+			Sfx.play("electric", 0.95, -3.0, 40)
+			if has_support_effect("emp_shockwave", "emp_chain"):
+				var hit := _nearest_enemy(emp_r)
+				if hit != null:
+					var nxt := _nearest_enemy_excluding(hit, 160.0, {})
+					if nxt != null:
+						_deal_to(nxt, emp_dmg * 0.6, DamageTypes.Type.ELECTRIC, false, emp_knock * 0.7)
+						Vfx.lightning(hit.global_position, nxt.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC])
+			if has_support_effect("emp_shockwave", "emp_after"):
+				_delayed_support_explode(global_position, emp_r * 0.7, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, 0.4, "electric")
 			if has_awakened("awaken_storm_lattice"):
 				for i in range(4):
 					var p := global_position + Vector2.RIGHT.rotated(TAU * 0.25 * float(i)) * 85.0
@@ -1229,10 +1254,20 @@ func _tick_passives(delta: float) -> void:
 		var rank: int = support_rank("bomb_support")
 		var pow_m := support_power("bomb_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("bomb_support")))
 		var area_bs := support_area_scale("bomb_support")
+		if has_support_effect("bomb_support", "bomb_doom"):
+			area_bs *= 1.45
+			pow_m *= 1.35
 		var artillery := has_awakened("awaken_artillery_rite")
 		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * support_cd_scale("bomb_support")
 		var pos := global_position + facing * 150.0
 		_call_air_strike(pos, 60.0 * area_bs, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
+		if has_support_effect("bomb_support", "bomb_dual"):
+			_call_air_strike(pos + facing.orthogonal() * 55.0, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 0.95)
+		if has_support_effect("bomb_support", "bomb_carpet"):
+			for i in range(3):
+				_call_air_strike(pos + facing.orthogonal() * float(i - 1) * 40.0, 34.0 * area_bs, (10.0 + 3.0 * float(rank)) * pow_m, 1.05 + float(i) * 0.08)
+		if has_support_effect("bomb_support", "bomb_napalm"):
+			_delayed_support_explode(pos, 42.0 * area_bs, (12.0 + 4.0 * float(rank)) * pow_m, DamageTypes.Type.EXPLOSION, 1.35, "support_bomb")
 		if artillery:
 			var pos_b := global_position + facing * 230.0
 			_call_air_strike(pos_b, 55.0 * area_bs, (16.0 + 6.0 * float(rank)) * pow_m, 0.9)
@@ -1243,16 +1278,33 @@ func _tick_passives(delta: float) -> void:
 	if has_support("auto_mine") and _auto_mine_cd <= 0.0:
 		var rank2: int = support_rank("auto_mine")
 		var pow2 := support_power("auto_mine") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("auto_mine")))
+		var area_am := support_area_scale("auto_mine")
+		if has_support_effect("auto_mine", "mine_nuke"):
+			area_am *= 1.55
+			pow2 *= 1.3
 		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine")
-		_plant_mine(global_position, 50.0 * support_area_scale("auto_mine"), (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
+		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
+		if has_support_effect("auto_mine", "mine_twin"):
+			_plant_mine(global_position + facing * 70.0, 40.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.15)
 
 	if has_support("mortar_support") and _mortar_cd <= 0.0:
 		var rank_m: int = support_rank("mortar_support")
 		var pow_m2 := support_power("mortar_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("mortar_support")))
 		var area_ms := support_area_scale("mortar_support")
+		if has_support_effect("mortar_support", "mortar_siege"):
+			area_ms *= 1.5
+			pow_m2 *= 1.35
 		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m)) * support_cd_scale("mortar_support")
 		var aim := global_position + facing * (180.0 + 20.0 * float(rank_m))
 		_call_mortar(aim, 58.0 * area_ms, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
+		if has_support_effect("mortar_support", "mortar_salvo"):
+			for i in range(2):
+				_call_mortar(aim + facing.orthogonal() * float(i * 2 - 1) * 48.0, 40.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.1)
+		if has_support_effect("mortar_support", "mortar_air"):
+			_delayed_support_explode(aim, 36.0 * area_ms, (10.0 + 3.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, 0.55, "explosion")
+		if has_support_effect("mortar_support", "mortar_cluster"):
+			for i in range(3):
+				_delayed_support_explode(aim + Vector2.RIGHT.rotated(float(i) * TAU / 3.0) * 36.0, 28.0 * area_ms, (8.0 + 2.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, 1.25, "support_bomb")
 		if has_awakened("awaken_ordnance_grid"):
 			for i in range(3):
 				var side := facing.orthogonal() * float(i - 1) * 50.0
@@ -1285,11 +1337,31 @@ func _tick_passives(delta: float) -> void:
 		var rank_te := support_rank("tesla_coil")
 		var pow_te := support_power("tesla_coil") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("tesla_coil")))
 		var area_tc := support_area_scale("tesla_coil")
-		var storm := has_awakened("awaken_storm_lattice")
+		if has_support_effect("tesla_coil", "tesla_god"):
+			area_tc *= 1.4
+			pow_te *= 1.3
+		var storm := has_awakened("awaken_storm_lattice") or has_support_effect("tesla_coil", "tesla_storm")
 		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * support_cd_scale("tesla_coil")
-		_explode_at(global_position, (75.0 + 8.0 * float(rank_te)) * area_tc, (7.0 + 3.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 10.0, false)
-		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0 * area_tc, 0.15)
-		Sfx.play("electric", 1.1, -8.0, 60)
+		var tesla_r := (75.0 + 8.0 * float(rank_te)) * area_tc
+		var tesla_dmg := (7.0 + 3.0 * float(rank_te)) * pow_te
+		_explode_at(global_position, tesla_r, tesla_dmg, DamageTypes.Type.ELECTRIC, 10.0, false)
+		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], tesla_r * 0.95, 0.18)
+		Sfx.play("electric", 1.05, -4.0, 45)
+		# 전격 줄기
+		for body_n in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body_n):
+				continue
+			var en := body_n as Node2D
+			if en.global_position.distance_to(global_position) <= tesla_r:
+				Vfx.lightning(global_position, en.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 0.14)
+				if has_support_effect("tesla_coil", "tesla_fork"):
+					var en2 := _nearest_enemy_excluding(en, 140.0, {})
+					if en2 != null:
+						_deal_to(en2, tesla_dmg * 0.55, DamageTypes.Type.ELECTRIC, false, 8.0)
+						Vfx.lightning(en.global_position, en2.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 0.12)
+				break
+		if has_support_effect("tesla_coil", "tesla_field"):
+			_delayed_support_explode(global_position, tesla_r * 0.65, tesla_dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.45, "electric")
 		if storm:
 			_explode_at(global_position, 100.0 * area_tc, (12.0 + 4.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 20.0, true)
 			for i in range(3):
@@ -1354,11 +1426,28 @@ func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void
 	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_bomb")
 
 
-func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, sfx_key: String) -> void:
+func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, sfx_key: String, depth: int = 0) -> void:
 	await get_tree().create_timer(delay).timeout
-	_explode_at(pos, radius, dmg, dtype, 35.0, false)
-	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius * 1.1)
+	var knock := 35.0
+	if has_support_effect("auto_mine", "mine_pull"):
+		knock = 8.0
+	_explode_at(pos, radius, dmg, dtype, knock, dtype == DamageTypes.Type.ELECTRIC)
+	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius * 1.25)
 	Sfx.play(sfx_key, 1.05, -3.0, 30)
+	if depth == 0 and dtype == DamageTypes.Type.EXPLOSION and sfx_key == "support_mine":
+		if has_support_effect("auto_mine", "mine_chain"):
+			_delayed_support_explode(pos + Vector2(28, -10), radius * 0.65, dmg * 0.55, dtype, 0.18, "explosion", 1)
+		elif has_support_effect("auto_mine", "mine_cluster"):
+			for i in range(3):
+				var p2 := pos + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * (radius * 0.45)
+				_delayed_support_explode(p2, radius * 0.4, dmg * 0.35, dtype, 0.12 + float(i) * 0.05, "explosion", 1)
+	if depth == 0 and has_support_effect("auto_mine", "mine_pull") and sfx_key == "support_mine":
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body):
+				continue
+			var e := body as Node2D
+			if e.global_position.distance_to(pos) <= radius * 1.4:
+				e.global_position = e.global_position.lerp(pos, 0.35)
 
 
 func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float) -> void:
@@ -1608,7 +1697,23 @@ func _offer_title_for(options: Array) -> String:
 	if has_weapon_track and not has_support_track:
 		return "성흔 선택 - 무기 %s" % AugmentCatalog.band_short(current_meta_band())
 	if has_support_track and not has_weapon_track:
-		return "성흔 선택 - 지원 메타"
+		var all_statish := true
+		for oid2 in options:
+			var id2 := str(oid2)
+			if id2 == AugmentCatalog.heal_choice_id():
+				continue
+			var d2 := AugmentCatalog.get_by_id(id2)
+			var k2 := str(d2.get("kind", ""))
+			if k2 == "support":
+				all_statish = false
+				break
+			if k2 == "passive_augment" and not AugmentCatalog.is_percent_passive(d2):
+				all_statish = false
+				break
+			if k2 != "passive_augment" and k2 != "pstat":
+				all_statish = false
+				break
+		return "성흔 선택 - 지원 능력치" if all_statish else "성흔 선택 - 지원 메타"
 	return "성흔 선택"
 
 
