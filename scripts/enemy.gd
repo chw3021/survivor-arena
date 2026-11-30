@@ -12,6 +12,7 @@ var armor: int = DamageTypes.Armor.NONE
 var rank: String = "normal" # normal | elite | boss
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
+var _hit_vfx_cd: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
 
@@ -93,6 +94,7 @@ func _physics_process(delta: float) -> void:
 		return
 	stun_left = maxf(0.0, stun_left - delta)
 	vuln_left = maxf(0.0, vuln_left - delta)
+	_hit_vfx_cd = maxf(0.0, _hit_vfx_cd - delta)
 	if stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
@@ -127,25 +129,30 @@ func take_damage(
 	from_pos: Vector2 = Vector2.ZERO,
 	dmg_type: int = DamageTypes.Type.NONE,
 	is_emp: bool = false,
-	knock_force: float = 40.0
+	knock_force: float = 40.0,
+	is_crit: bool = false
 ) -> void:
 	var mul := DamageTypes.multiplier(dmg_type, armor, is_emp)
 	if vuln_left > 0.0:
 		mul *= 1.25
-	hp -= amount * mul
+	var dealt := amount * mul
+	hp -= dealt
+	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), is_crit)
 	if body_visual:
 		body_visual.color = Color(1.0, 0.85, 0.85)
 	if from_pos != Vector2.ZERO and knock_force > 0.0:
 		var knock := (global_position - from_pos).normalized() * knock_force
 		global_position += knock
-	Vfx.burst(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), 4, 55.0, 0.12)
-	await get_tree().create_timer(0.06).timeout
+	if _hit_vfx_cd <= 0.0:
+		_hit_vfx_cd = 0.07
+		Vfx.burst(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), 2, 45.0, 0.1)
+	await get_tree().create_timer(0.05).timeout
 	if is_instance_valid(body_visual):
 		body_visual.color = base_color
 	if hp <= 0.0:
 		Game.add_kill()
 		_drop_loot()
-		Vfx.burst(global_position, base_color, 10, 100.0, 0.28)
+		Vfx.burst(global_position, base_color, 6, 80.0, 0.22)
 		call_deferred("queue_free")
 
 

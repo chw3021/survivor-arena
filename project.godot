@@ -21,6 +21,7 @@ Sfx="*res://scripts/sfx.gd"
 Vfx="*res://scripts/vfx.gd"
 Loadout="*res://scripts/loadout.gd"
 UiTheme="*res://scripts/ui_theme.gd"
+DmgNumbers="*res://scripts/dmg_numbers.gd"
 
 [display]
 

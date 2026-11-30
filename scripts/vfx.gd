@@ -3,14 +3,20 @@ extends Node
 ## 도트/링/머즐 + SVG 투사체 + Line2D 트레일.
 
 const PROJ_DIR := "res://assets/projectiles/"
+const MAX_ACTIVE_FLYERS := 48
 
 var _proj_tex: Dictionary = {}
+var _active_flyers: int = 0
 
 
 func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, life: float = 0.35) -> void:
 	var parent := _scene()
 	if parent == null:
 		return
+	if _active_flyers >= MAX_ACTIVE_FLYERS:
+		count = mini(count, 2)
+	elif _active_flyers > MAX_ACTIVE_FLYERS / 2:
+		count = mini(count, maxi(2, count / 2))
 	for i in range(count):
 		var glow := _make_poly(color, randf_range(3.0, 5.5), 0.35)
 		var core := _make_poly(Color(1, 1, 1, 0.9).lerp(color, 0.35), randf_range(1.4, 2.6), 1.0)
@@ -122,11 +128,9 @@ func hit_spark(at: Vector2, color: Color) -> void:
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
-	# denser blast: core flash + debris + expanding ring
-	burst(at, color, 16, radius * 2.4, 0.28)
-	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 8, radius * 1.4, 0.18)
-	ring(at, color, radius * 0.55, 0.16)
-	ring(at, Color(color.r, color.g, color.b, 0.85), radius, 0.28)
+	burst(at, color, 8, radius * 2.0, 0.22)
+	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 4, radius * 1.2, 0.14)
+	ring(at, Color(color.r, color.g, color.b, 0.85), radius, 0.22)
 	var parent := _scene()
 	if parent == null:
 		return
@@ -344,6 +348,7 @@ func _ring_band(inner_r: float, outer_r: float, segments: int) -> PackedVector2A
 
 
 func _fly_pair(glow: Polygon2D, core: Polygon2D, delta_pos: Vector2, life: float) -> void:
+	_active_flyers += 1
 	var start := glow.global_position
 	var t := 0.0
 	while is_instance_valid(glow) and t < life:
@@ -362,6 +367,7 @@ func _fly_pair(glow: Polygon2D, core: Polygon2D, delta_pos: Vector2, life: float
 		glow.queue_free()
 	if is_instance_valid(core):
 		core.queue_free()
+	_active_flyers = maxi(0, _active_flyers - 1)
 
 
 func _fade_scale(node: Node2D, end_scale: float, life: float) -> void:

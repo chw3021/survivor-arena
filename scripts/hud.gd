@@ -75,9 +75,22 @@ func _ready() -> void:
 	_style_hp_panel()
 
 
+var _admin_btn_cache: Button = null
+var _admin_btn_vis: bool = true
+
+
 func _process(_delta: float) -> void:
 	_recover_pending_offer()
-	_refresh_admin_boss_btn()
+	if _admin_btn_cache == null or not is_instance_valid(_admin_btn_cache):
+		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
+	if _admin_btn_cache == null:
+		return
+	var want_vis := not overlay.visible and not passive_select.visible
+	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != Game.boss_phase:
+		_admin_btn_vis = want_vis
+		_admin_btn_cache.visible = want_vis
+		_admin_btn_cache.disabled = Game.boss_phase
+		_admin_btn_cache.text = "BOSS 진행중" if Game.boss_phase else "ADMIN 보스"
 
 
 func _build_admin_boss_btn() -> void:
@@ -98,12 +111,14 @@ func _build_admin_boss_btn() -> void:
 
 
 func _refresh_admin_boss_btn() -> void:
-	var btn: Button = root.find_child("AdminBossBtn", true, false)
-	if btn == null:
+	if _admin_btn_cache == null or not is_instance_valid(_admin_btn_cache):
+		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
+	if _admin_btn_cache == null:
 		return
-	btn.visible = not overlay.visible and not passive_select.visible
-	btn.disabled = Game.boss_phase
-	btn.text = "BOSS 진행중" if Game.boss_phase else "ADMIN 보스"
+	_admin_btn_vis = not overlay.visible and not passive_select.visible
+	_admin_btn_cache.visible = _admin_btn_vis
+	_admin_btn_cache.disabled = Game.boss_phase
+	_admin_btn_cache.text = "BOSS 진행중" if Game.boss_phase else "ADMIN 보스"
 
 
 func _on_admin_boss_pressed() -> void:
@@ -116,17 +131,27 @@ func _on_admin_boss_pressed() -> void:
 	_refresh_all()
 
 
-func _pixel_panel(bg: Color, border: Color, bw: int = 3) -> StyleBoxFlat:
+func _pixel_panel(bg: Color, border: Color, bw: int = 3, radius: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(0)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 3)
 	return sb
+
+
+func _diamond_points(size: float) -> PackedVector2Array:
+	var s := size * 0.5
+	return PackedVector2Array([
+		Vector2(s, 0), Vector2(size, s), Vector2(s, size), Vector2(0, s)
+	])
 
 
 func _build_top_hud() -> void:
@@ -268,28 +293,71 @@ func _make_gem_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "GemRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 6)
 	for i in range(4):
-		var gem := ColorRect.new()
-		gem.name = "Gem%d" % i
-		gem.custom_minimum_size = Vector2(10, 10)
-		gem.color = Color(0.2, 0.2, 0.22)
-		row.add_child(gem)
+		var hold := Control.new()
+		hold.name = "Gem%d" % i
+		hold.custom_minimum_size = Vector2(14, 14)
+		var poly := Polygon2D.new()
+		poly.name = "Shape"
+		poly.polygon = _diamond_points(14.0)
+		poly.color = Color(0.22, 0.2, 0.22, 0.95)
+		hold.add_child(poly)
+		row.add_child(hold)
 	return row
 
 
 func _fill_gems(row: HBoxContainer, filled: int, band: String) -> void:
 	var on := AugmentCatalog.band_star_color(band)
-	var off := Color(0.22, 0.22, 0.25)
+	var off := Color(0.2, 0.18, 0.2, 0.9)
 	for i in range(mini(4, row.get_child_count())):
-		var gem: ColorRect = row.get_child(i)
-		gem.color = on if i < filled else off
+		var hold: Control = row.get_child(i)
+		var poly: Polygon2D = hold.get_node_or_null("Shape")
+		if poly == null:
+			continue
+		if i < filled:
+			poly.color = on
+		elif i == filled:
+			# 다음 채울 칸 하이라이트
+			poly.color = Color(on.r, on.g, on.b, 0.35)
+		else:
+			poly.color = off
+
+
+func _make_type_badge() -> Control:
+	var hold := Control.new()
+	hold.name = "TypeBadge"
+	hold.custom_minimum_size = Vector2(28, 28)
+	hold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var poly := Polygon2D.new()
+	poly.name = "Shape"
+	poly.polygon = _diamond_points(26.0)
+	poly.color = Color(0.7, 0.7, 0.75)
+	hold.add_child(poly)
+	var rim := Polygon2D.new()
+	rim.name = "Rim"
+	rim.polygon = PackedVector2Array([
+		Vector2(13, 2), Vector2(24, 13), Vector2(13, 24), Vector2(2, 13)
+	])
+	rim.color = Color(1, 1, 1, 0.35)
+	hold.add_child(rim)
+	return hold
+
+
+func _set_type_badge(card: Control, dtype: int) -> void:
+	var badge: Control = card.find_child("TypeBadge", true, false)
+	if badge == null:
+		return
+	var poly: Polygon2D = badge.get_node_or_null("Shape")
+	if poly == null:
+		return
+	poly.color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.75, 0.75, 0.8))
 
 
 func _make_augment_card(index: int) -> Control:
 	var wrap := PanelContainer.new()
-	wrap.custom_minimum_size = Vector2(240, 320)
-	wrap.add_theme_stylebox_override("panel", _pixel_panel(Color(0.14, 0.1, 0.12, 0.98), Color(0.55, 0.22, 0.22), 4))
+	wrap.custom_minimum_size = Vector2(248, 340)
+	wrap.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.97), Color(0.55, 0.28, 0.26), 2, 12))
 	var btn := Button.new()
 	btn.flat = true
 	btn.focus_mode = Control.FOCUS_NONE
@@ -301,24 +369,28 @@ func _make_augment_card(index: int) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 8)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 12
-	v.offset_right = -12
-	v.offset_top = 12
-	v.offset_bottom = -12
+	v.offset_left = 14
+	v.offset_right = -14
+	v.offset_top = 14
+	v.offset_bottom = -14
 	wrap.add_child(v)
 
 	var icon_col := VBoxContainer.new()
 	icon_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	icon_col.add_theme_constant_override("separation", 6)
+	icon_col.add_theme_constant_override("separation", 8)
 	v.add_child(icon_col)
 
+	var icon_frame := PanelContainer.new()
+	icon_frame.custom_minimum_size = Vector2(84, 84)
+	icon_frame.add_theme_stylebox_override("panel", _pixel_panel(Color(0.08, 0.06, 0.07, 0.95), Color(0.4, 0.22, 0.2), 2, 10))
+	icon_col.add_child(icon_frame)
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.custom_minimum_size = Vector2(72, 72)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon_col.add_child(icon)
+	icon_frame.add_child(icon)
 	icon_col.add_child(_make_gem_row())
 
 	var title_l := Label.new()
@@ -346,6 +418,11 @@ func _make_augment_card(index: int) -> Control:
 	rank_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(rank_l, 13, Color(0.95, 0.8, 0.45), "semibold")
 	v.add_child(rank_l)
+
+	var badge_row := HBoxContainer.new()
+	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_row.add_child(_make_type_badge())
+	v.add_child(badge_row)
 	return wrap
 
 
@@ -489,9 +566,7 @@ func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContaine
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var path := AugmentCatalog.icon_path(id)
-	if path != "" and ResourceLoader.exists(path):
-		icon.texture = load(path)
+	icon.texture = AugmentCatalog.icon_texture(id)
 	col.add_child(icon)
 	if caption != "":
 		var lab := Label.new()
@@ -695,16 +770,16 @@ func _refresh_pause_modal() -> void:
 	var pfilled: int = 0
 	if player.has_method("passive_filled_in_band"):
 		pfilled = int(player.call("passive_filled_in_band"))
-	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n무기메타 %s (%d/4)  /  패시브메타 %s (%d/4)" % [
+	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n무기 %s (%d/4: 메타1+능력치3)  /  패시브 %s (%d/4)" % [
 		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60,
-		AugmentCatalog.band_label(band), filled, AugmentCatalog.band_label(pband), pfilled
+		AugmentCatalog.band_short(band), filled, AugmentCatalog.band_short(pband), pfilled
 	]
 	if _pause_weapon_row != null:
 		_free_children(_pause_weapon_row)
 		_pause_weapon_row.add_child(_make_pause_slot("무기", "weapon:%s" % str(player.weapon_id), "", "weapon"))
 		for id in player.augments.keys():
 			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
-			_pause_weapon_row.add_child(_make_pause_slot("특성", str(id), "", str(def.get("tier", "silver"))))
+			_pause_weapon_row.add_child(_make_pause_slot("메타", str(id), "", str(def.get("tier", "silver"))))
 	if _pause_passive_row != null:
 		_free_children(_pause_passive_row)
 		var pt: Dictionary = player.get("passive_tiers") if player.get("passive_tiers") != null else {}
@@ -714,7 +789,7 @@ func _refresh_pause_modal() -> void:
 		var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
 		for id in paugs.keys():
 			var pdef: Dictionary = AugmentCatalog.get_by_id(str(id))
-			_pause_passive_row.add_child(_make_pause_slot("특성", str(id), "", str(pdef.get("tier", "silver"))))
+			_pause_passive_row.add_child(_make_pause_slot("메타", str(id), "", str(pdef.get("tier", "silver"))))
 		var pranks: Dictionary = player.get("pstats_ranks") if player.get("pstats_ranks") != null else {}
 		for id in pranks.keys():
 			var ppct: int = 0
@@ -752,9 +827,7 @@ func _make_pause_slot(kind_text: String, id: String, caption: String, tier: Stri
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var path := AugmentCatalog.icon_path(id)
-	if path != "" and ResourceLoader.exists(path):
-		icon.texture = load(path)
+	icon.texture = AugmentCatalog.icon_texture(id)
 	row.add_child(icon)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -835,19 +908,17 @@ func _fill_card(index: int, id: String) -> void:
 			border_col = Color(0.7, 0.45, 0.9, 1.0)
 		"weapon":
 			border_col = Color(0.85, 0.3, 0.3, 1.0)
-	card.add_theme_stylebox_override("panel", _pixel_panel(Color(0.14, 0.1, 0.12, 0.98), border_col, 4))
+	card.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.97), border_col, 2, 12))
 
 	var icon: TextureRect = card.find_child("Icon", true, false)
-	var path := AugmentCatalog.icon_path(id)
-	if path != "" and ResourceLoader.exists(path):
-		icon.texture = load(path)
-	else:
-		icon.texture = null
+	icon.texture = AugmentCatalog.icon_texture(id)
+	_set_type_badge(card, dtype)
 
 	var title_l: Label = card.find_child("TitleLabel", true, false)
 	title_l.text = str(def.get("name", id))
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
-	meta_l.text = type_name + "  /  " + AugmentCatalog.tier_label(tier if tier != "" else "basic")
+	var slot_band := pband if kind in ["support", "passive_augment", "pstat"] else band
+	meta_l.text = type_name + "  /  " + AugmentCatalog.slot_label(kind, slot_band if tier == "" else tier)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	desc_l.text = str(def.get("desc", ""))
 
@@ -865,19 +936,19 @@ func _fill_card(index: int, id: String) -> void:
 
 	var rank_l: Label = card.find_child("RankLabel", true, false)
 	if kind == "weapon":
-		rank_l.text = "무기로 장착"
+		rank_l.text = "무기로 장착 (메타 슬롯)"
 	elif kind == "heal":
 		rank_l.text = "즉시 회복"
 	elif kind == "stat":
 		rank_l.text = "능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
 	elif kind == "pstat":
-		rank_l.text = "패시브 능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(pband) * 100.0))
+		rank_l.text = "능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(pband) * 100.0))
 	elif kind == "augment":
-		rank_l.text = AugmentCatalog.band_label(band) + " 특성"
+		rank_l.text = "메타 특성"
 	elif kind == "passive_augment":
-		rank_l.text = AugmentCatalog.band_label(pband) + " 패시브 특성"
+		rank_l.text = "메타 특성"
 	elif kind == "support":
-		rank_l.text = AugmentCatalog.band_label(pband) + " 지원 장비"
+		rank_l.text = "%s 지원 장비" % AugmentCatalog.band_short(pband)
 	else:
 		rank_l.text = "선택"
 

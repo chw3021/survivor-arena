@@ -113,14 +113,14 @@ func _apply_palette(id: String) -> void:
 			C_SLOT = Color(0.2, 0.14, 0.14, 0.98)
 			C_SLOT_SEL = Color(0.32, 0.16, 0.16, 0.98)
 			C_DIM = Color(0.06, 0.03, 0.04, 0.62)
-			corner_radius = 4
+			corner_radius = 10
 			border_width = 2
 			bg_path = "res://assets/ui/menu_bg_cult.jpg"
 			style_mode = "flat"
 			skin_dir = ""
 			slice_margin = 12
-			shadow_size = 10
-			shadow_offset = Vector2(0, 4)
+			shadow_size = 14
+			shadow_offset = Vector2(0, 5)
 			decor_enabled = false
 			decor_size = 20
 		THEME_GRUNGE:

@@ -364,20 +364,14 @@ static func display_color(def: Dictionary) -> Color:
 			return Color(0.9, 0.9, 0.95)
 
 
+static var _icon_tex_cache: Dictionary = {}
+
+
 static func icon_path(id: String) -> String:
 	if id == "heal_pack":
 		var heal_png := "res://assets/icons/augments/sg_lifesteal.png"
 		if ResourceLoader.exists(heal_png):
 			return heal_png
-	var fallback := {
-		"pstat_support_dmg": "stat_damage",
-		"pstat_support_rate": "stat_aspeed",
-		"pstat_support_area": "stat_range",
-	}
-	var look := str(fallback.get(id, id))
-	var def := get_by_id(id)
-	if str(def.get("kind", "")) == "passive_augment":
-		look = str(def.get("support", look))
 	var wid := ""
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
@@ -389,33 +383,138 @@ static func icon_path(id: String) -> String:
 		if ResourceLoader.exists(svg):
 			return svg
 		return ""
-	var aug := "res://assets/icons/augments/%s.png" % look
-	if ResourceLoader.exists(aug):
-		return aug
-	var aug2 := "res://assets/icons/augments/%s.png" % id
-	if ResourceLoader.exists(aug2):
-		return aug2
+	# id 전용 아이콘 우선 (특성끼리 안 겹치게)
+	var exact := "res://assets/icons/augments/%s.png" % id
+	if ResourceLoader.exists(exact):
+		return exact
+	var fallback := {
+		"pstat_support_dmg": "stat_damage",
+		"pstat_support_rate": "stat_aspeed",
+		"pstat_support_area": "stat_range",
+	}
+	var look := str(fallback.get(id, ""))
+	if look != "":
+		var remapped := "res://assets/icons/augments/%s.png" % look
+		if ResourceLoader.exists(remapped):
+			return remapped
 	return ""
+
+
+## 파일 없으면 id별 유니크 도트풍 텍스처 생성.
+static func icon_texture(id: String) -> Texture2D:
+	if _icon_tex_cache.has(id):
+		return _icon_tex_cache[id]
+	var path := icon_path(id)
+	if path != "" and ResourceLoader.exists(path):
+		var loaded: Texture2D = load(path)
+		_icon_tex_cache[id] = loaded
+		return loaded
+	var baked := _bake_unique_icon(id)
+	_icon_tex_cache[id] = baked
+	return baked
+
+
+static func _bake_unique_icon(id: String) -> Texture2D:
+	var def := get_by_id(id)
+	var dtype := int(def.get("dmg_type", DamageTypes.Type.NONE))
+	var kind := str(def.get("kind", ""))
+	var h := 0
+	for i in range(id.length()):
+		h = ((h * 131) + id.unicode_at(i)) & 0x7fffffff
+	var base: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.75, 0.7, 0.68))
+	var hue_shift := float(h % 48) / 180.0
+	var accent := Color.from_hsv(fmod(base.h + hue_shift, 1.0), clampf(base.s, 0.35, 0.85), clampf(base.v, 0.55, 0.95))
+	var bg := Color(0.12 + float(h % 20) / 120.0, 0.09, 0.1, 1.0)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(64):
+		for x in range(64):
+			var px := x
+			var py := y
+			var in_frame := px >= 4 and px < 60 and py >= 4 and py < 60
+			if not in_frame:
+				continue
+			var edge := px == 4 or px == 59 or py == 4 or py == 59
+			if edge:
+				img.set_pixel(px, py, accent.darkened(0.25))
+				continue
+			img.set_pixel(px, py, bg)
+	var shape := h % 4
+	var cx := 32
+	var cy := 32
+	var r := 16 + (h % 5)
+	for y in range(8, 56):
+		for x in range(8, 56):
+			var dx := x - cx
+			var dy := y - cy
+			var hit := false
+			match shape:
+				0: # diamond
+					hit = absi(dx) + absi(dy) <= r
+				1: # circle-ish
+					hit = dx * dx + dy * dy <= r * r
+				2: # cross
+					hit = absi(dx) <= r / 3 or absi(dy) <= r / 3
+				_: # chevron
+					hit = absi(dx) + dy <= r and dy > -r / 2
+			if not hit:
+				continue
+			var speck := ((x * 17 + y * 31 + h) % 7) == 0
+			img.set_pixel(x, y, accent.lightened(0.25) if speck else accent)
+	# kind stripe
+	var stripe_y := 52 if kind.ends_with("augment") or kind == "augment" else 10
+	for x in range(10, 54):
+		img.set_pixel(x, stripe_y, Color(1, 1, 1, 0.55) if kind in ["stat", "pstat"] else accent.lightened(0.4))
+	var tex := ImageTexture.create_from_image(img)
+	return tex
+
+
+## 밴드 이름만 (실버/골드/프리즘). "메타"는 특성1 슬롯 전용.
+static func band_short(band: String) -> String:
+	match band:
+		"gold":
+			return "골드"
+		"prism":
+			return "프리즘"
+		"silver":
+			return "실버"
+		_:
+			return "일반"
 
 
 static func tier_label(tier: String) -> String:
 	match tier:
 		"weapon":
 			return "무기 선택"
-		"basic", "support":
-			return "능력치 / 지원"
-		"silver":
-			return "실버 메타"
-		"gold":
-			return "골드 메타"
-		"prism":
-			return "프리즘 메타"
+		"basic":
+			return "능력치"
+		"support":
+			return "지원 장비"
+		"silver", "gold", "prism":
+			return band_short(tier)
 		_:
 			return "특성"
 
 
+## kind별 슬롯 라벨. 메타 = 특성1 (augment / passive_augment) 만.
+static func slot_label(kind: String, band: String = "silver") -> String:
+	match kind:
+		"augment", "passive_augment":
+			return "%s 메타" % band_short(band)
+		"stat", "pstat":
+			return "능력치"
+		"support":
+			return "지원 장비"
+		"weapon":
+			return "무기"
+		"heal":
+			return "회복"
+		_:
+			return tier_label(band)
+
+
 static func band_label(band: String) -> String:
-	return tier_label(band)
+	return band_short(band)
 
 
 static func band_star_color(band: String) -> Color:

@@ -864,7 +864,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 			trail_w = 10.0
 		_:
 			trail_w = 8.0
-	Vfx.attach_trail(bolt, color, trail_w, 12)
+	Vfx.attach_trail(bolt, color, trail_w, 8)
 
 	var damage := damage_override if damage_override > 0.0 else float(weapon["damage"])
 	if split_depth == 1:
@@ -896,7 +896,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 			return
 		hit_ids[id] = true
 		_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
-		Vfx.hit_spark((body as Node2D).global_position, color)
+		# hit spark는 enemy.take_damage 버스트와 중복이라 생략
 		var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
 		if has_aug("sg_split") and split_depth < max_split:
 			var split_at := bolt.global_position
@@ -931,9 +931,9 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		bolt.global_position += move_dir * step
 		traveled += step
 		streak_acc += step
-		if streak_acc >= 22.0:
+		if streak_acc >= 40.0:
 			streak_acc = 0.0
-			Vfx.trail_streak(bolt.global_position, move_dir, color, 16.0)
+			Vfx.trail_streak(bolt.global_position, move_dir, color, 12.0)
 		await get_tree().physics_frame
 
 	if is_instance_valid(bolt):
@@ -1419,7 +1419,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		body.vuln_left = 3.0
 
 	var before_hp := float(body.hp) if "hp" in body else 0.0
-	body.take_damage(dmg, global_position, dtype, is_emp, knock)
+	body.take_damage(dmg, global_position, dtype, is_emp, knock, is_crit)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
 	if not no_proc:
@@ -1612,6 +1612,10 @@ func apply_passive(id: String) -> void:
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
 			weapon_picked = true
+			# 첫 무기 선택이 실버 메타 슬롯(특성1)을 채움
+			if not meta_band_trait_taken:
+				meta_band_trait_taken = true
+				_advance_meta_band_if_ready()
 		"stat":
 			var band := current_meta_band()
 			var bonus := AugmentCatalog.stat_bonus_pct(band)

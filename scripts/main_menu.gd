@@ -59,7 +59,7 @@ func _setup_background() -> void:
 		bg.texture = null
 		bg.modulate = Color(0.08, 0.1, 0.14)
 	# darker cinematic veil for hero readability
-	bg_dim.color = Color(0.05, 0.02, 0.03, 0.58)
+	bg_dim.color = Color(0.04, 0.015, 0.02, 0.62)
 
 
 func _build_hero() -> void:
@@ -155,7 +155,7 @@ func _build_hero() -> void:
 	stack.add_child(cta)
 
 	var tip := Label.new()
-	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기"
+	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기\n밴드당 메타 특성 1 + 능력치 3"
 	UiTheme.apply_font(tip, 13, Color(0.7, 0.6, 0.55), "medium")
 	stack.add_child(tip)
 
