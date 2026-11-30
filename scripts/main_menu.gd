@@ -155,7 +155,7 @@ func _build_hero() -> void:
 	stack.add_child(cta)
 
 	var tip := Label.new()
-	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기  /  E 액티브"
+	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기"
 	UiTheme.apply_font(tip, 13, Color(0.7, 0.6, 0.55), "medium")
 	stack.add_child(tip)
 
@@ -372,7 +372,12 @@ func _build_equip_page() -> void:
 
 
 func _fill_codex_body(v: VBoxContainer) -> void:
-	v.add_child(_section_title("이단 유형 / 상성", 20))
+	v.add_child(_section_title("이단 유형 / 상성 (엘리트·보스만)", 20))
+	var note := Label.new()
+	note.text = "일반 몬스터는 속성이 없습니다. 엘리트와 보스만 아래 상성이 적용됩니다."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(note, 14, UiTheme.C_MUTED, "medium")
+	v.add_child(note)
 	var entries := [
 		{
 			"armor": DamageTypes.Armor.LIGHT,

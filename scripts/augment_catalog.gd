@@ -154,8 +154,10 @@ const CHOICES := [
 ]
 
 const SLOT_LIMIT := 6
+const PASSIVE_SLOT_LIMIT := 4
 const META_SLOTS_PER_BAND := 4
 const META_STAT_SLOTS := 3
+const REROLL_COST := 10
 const BANDS := ["silver", "gold", "prism"]
 
 
@@ -290,15 +292,22 @@ static func stat_bonus_pct(band: String) -> float:
 			return 0.04
 
 
+static func support_tier_mul(band: String) -> float:
+	match band:
+		"gold":
+			return 1.35
+		"prism":
+			return 1.7
+		_:
+			return 1.0
+
+
 static func rank_cap(id: String) -> int:
 	var def := get_by_id(id)
 	if def.is_empty():
 		return 1
-	var kind := str(def.get("kind", ""))
-	# 특성/능력치 원샷. 지원만 기존 max_rank.
-	if kind == "augment" or kind == "stat" or kind == "weapon" or kind == "heal":
-		return 1
-	return int(def.get("max_rank", 5))
+	# 특성/능력치/지원 원샷
+	return 1
 
 
 static func is_slot_choice(id: String) -> bool:
@@ -306,7 +315,6 @@ static func is_slot_choice(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var kind := str(def.get("kind", ""))
-	# 능력치/힐/무기는 6슬롯 밖
 	if kind == "stat" or kind == "heal" or kind == "weapon":
 		return false
 	return kind in ["support", "augment"]
@@ -366,8 +374,8 @@ static func heal_choice_id() -> String:
 	return "heal_pack"
 
 
-## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids(Array),
-##      augments, passives, slot_full, can_gain_slot(Callable optional unused - caller filters)
+## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids,
+##      augments, passives, passive_band, passive_band_taken, passive_slot_full
 static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var pool: Array[String] = []
 	var weapon_picked := bool(ctx.get("weapon_picked", false))
@@ -377,13 +385,13 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var band_stat_ids: Array = ctx.get("band_stat_ids", [])
 	var owned_augments: Dictionary = ctx.get("augments", {})
 	var owned_passives: Dictionary = ctx.get("passives", {})
-	var slot_full := bool(ctx.get("slot_full", false))
+	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 
 	if not weapon_picked:
 		for wid in WeaponCatalog.pickable_ids():
 			pool.append("weapon:%s" % wid)
 
-	if weapon_picked and weapon_id != "" and weapon_id != "pistol" and not trait_taken and not slot_full:
+	if weapon_picked and weapon_id != "" and weapon_id != "pistol" and not trait_taken:
 		for id in _filter_augments(weapon_id, band, owned_augments):
 			pool.append(id)
 
@@ -396,16 +404,15 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				continue
 			pool.append(sid)
 
-	for c in CHOICES:
-		if str(c.get("kind", "")) != "support":
-			continue
-		var id := str(c["id"])
-		var max_rank := int(c.get("max_rank", 5))
-		if owned_passives.has(id) and int(owned_passives[id]) >= max_rank:
-			continue
-		if not owned_passives.has(id) and slot_full:
-			continue
-		pool.append(id)
+	# 패시브: 최대 4칸, 원샷. 티어는 획득 시점 밴드.
+	if not passive_slot_full:
+		for c in CHOICES:
+			if str(c.get("kind", "")) != "support":
+				continue
+			var id := str(c["id"])
+			if owned_passives.has(id):
+				continue
+			pool.append(id)
 
 	pool.shuffle()
 	var out: Array[String] = []

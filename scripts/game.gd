@@ -3,11 +3,15 @@ extends Node
 signal kills_changed(value: int)
 signal time_changed(seconds: float)
 signal wave_changed(value: int)
+signal boss_phase_started
+
+const BOSS_TIME_SEC := 1800.0 # 30분
 
 var kills: int = 0
 var elapsed: float = 0.0
 var wave: int = 1
 var running: bool = true
+var boss_phase: bool = false
 
 
 func _process(delta: float) -> void:
@@ -15,6 +19,9 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	time_changed.emit(elapsed)
+	if not boss_phase and elapsed >= BOSS_TIME_SEC:
+		boss_phase = true
+		boss_phase_started.emit()
 
 
 func add_kill() -> void:
@@ -27,11 +34,21 @@ func set_wave(value: int) -> void:
 	wave_changed.emit(wave)
 
 
+## 관리자용: 즉시 보스 페이즈 진입
+func force_boss_phase() -> void:
+	if boss_phase:
+		return
+	elapsed = maxf(elapsed, BOSS_TIME_SEC)
+	boss_phase = true
+	boss_phase_started.emit()
+
+
 func reset() -> void:
 	kills = 0
 	elapsed = 0.0
 	wave = 1
 	running = true
+	boss_phase = false
 	kills_changed.emit(kills)
 	time_changed.emit(elapsed)
 	wave_changed.emit(wave)

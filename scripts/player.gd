@@ -18,10 +18,11 @@ var weapon_id: String = "pistol"
 var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
-var active_cd_left: float = 0.0
 var invincible_left: float = 0.0
 var facing: Vector2 = Vector2.RIGHT
 var alive: bool = true
+var gold: int = 0
+var offer_rerolled: bool = false
 
 var ammo_left: int = 12
 var reload_left: float = 0.0
@@ -36,8 +37,8 @@ var xp: int = 0
 var level: int = 1
 var xp_to_next: int = 5
 
-var active_id: String = "ground_blast"
-var passives: Dictionary = {} # support id -> rank
+var passives: Dictionary = {} # support id -> 1 (oneshot)
+var passive_tiers: Dictionary = {} # support id -> silver|gold|prism
 var augments: Dictionary = {} # augment id -> 1 (oneshot)
 var stats_ranks: Dictionary = {} # stat id -> pick count (display)
 var stat_bonus_pct: Dictionary = {} # stat id -> cumulative bonus (0.04/0.08/0.12 stacks)
@@ -49,10 +50,13 @@ var _offer_options: Array[String] = []
 var _offer_title: String = ""
 var dash_dir: Vector2 = Vector2.RIGHT
 
-# 메타 밴드 진행: 밴드당 특성1 + 능력치3
+# 무기 메타 밴드: 밴드당 특성1 + 능력치3
 var meta_completed_bands: int = 0
 var meta_band_trait_taken: bool = false
 var meta_band_stat_ids: Array[String] = []
+# 패시브 메타 밴드: 밴드당 패시브 1개로 다음 해금, 슬롯 최대 4
+var passive_completed_bands: int = 0
+var passive_band_taken: bool = false
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
@@ -176,7 +180,6 @@ func _physics_process(delta: float) -> void:
 func _tick_timers(delta: float) -> void:
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
 	dash_cd_left = maxf(0.0, dash_cd_left - delta)
-	active_cd_left = maxf(0.0, active_cd_left - delta)
 	invincible_left = maxf(0.0, invincible_left - delta)
 	reload_left = maxf(0.0, reload_left - delta)
 	awaken_left = maxf(0.0, awaken_left - delta)
@@ -295,8 +298,6 @@ func _ensure_combat_drone() -> void:
 func _handle_actions(delta: float) -> void:
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
-	if Input.is_action_just_pressed("active_item"):
-		_try_active()
 
 	_tick_weapon_idle(delta)
 
@@ -418,128 +419,34 @@ func _try_dash() -> void:
 		move_speed_mul = maxf(move_speed_mul, 1.25)
 
 
-func equip_active(id: String) -> void:
-	active_id = id
-	active_cd_left = 0.0
+func add_gold(amount: int) -> void:
+	gold = maxi(0, gold + amount)
 	stats_changed.emit()
 
 
-func _try_active() -> void:
-	if active_cd_left > 0.0:
-		return
-	var def := ActiveCatalog.get_by_id(active_id)
-	active_cd_left = float(def["cooldown"])
-	var scale := DamageTypes.stage_damage_scale(Game.elapsed)
-	var dmg := float(def["base_damage"]) * scale
-	var dtype: int = int(def["dmg_type"])
-	match str(def["id"]):
-		"mega_bomb":
-			_active_mega_bomb(dmg, dtype)
-		"mine_breach":
-			_active_mine_breach(dmg, dtype)
-		"ground_blast":
-			_active_ground_blast(dmg, dtype)
-		"mystery_gunman":
-			_active_mystery_gunman(dmg, dtype)
-		"heli_support":
-			_active_heli_support(dmg, dtype)
-		"precision_shot":
-			_active_precision_shot(dmg, dtype)
-		"magnet_storm":
-			_active_magnet_storm(dmg, dtype)
-		"shock_shield":
-			shield_left = 4.0
-			invincible_left = maxf(invincible_left, 0.35)
-			Sfx.play("electric")
-			Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 48.0, 0.4)
-		"combat_awaken":
-			take_damage(max_hp * 0.08, true)
-			awaken_left = 6.0
-			attack_speed_mul = 1.45
-			move_speed_mul = 1.35
-			_flash(Color(1.0, 0.85, 0.35))
-		"combat_heal":
-			hp = minf(max_hp, hp + max_hp * 0.28)
-			Vfx.burst(global_position, Color(0.4, 1.0, 0.55), 12, 100.0, 0.4)
-			stats_changed.emit()
-		_:
-			pass
-
-
-func _active_mega_bomb(dmg: float, dtype: int) -> void:
-	var pos := global_position
-	Vfx.telegraph_dot(pos, DamageTypes.TYPE_COLORS[dtype], 1.4)
-	await get_tree().create_timer(1.4).timeout
-	if not is_instance_valid(self):
-		return
-	_explode_at(pos, 110.0, dmg, dtype, 90.0, false)
-	Sfx.play("explosion", 0.85, 2.0)
-
-
-func _active_mine_breach(dmg: float, dtype: int) -> void:
-	var pos := global_position + facing * 140.0
-	Vfx.telegraph_dot(pos, DamageTypes.TYPE_COLORS[dtype], 0.35)
-	await get_tree().create_timer(0.35).timeout
-	_explode_at(pos, 85.0, dmg, dtype, 55.0, false)
-	Sfx.play("explosion", 1.1)
-
-
-func _active_ground_blast(dmg: float, dtype: int) -> void:
-	_explode_at(global_position, 130.0, dmg, dtype, 110.0, false)
-	Sfx.play("explosion", 1.0)
-	Vfx.ring(global_position, DamageTypes.TYPE_COLORS[dtype], 130.0, 0.3)
-
-
-func _active_mystery_gunman(dmg: float, dtype: int) -> void:
-	Sfx.play("gunshot", 0.9)
-	var enemies := _enemies_sorted_by_distance()
-	var n := mini(8, enemies.size())
-	for i in range(n):
-		var e: Node2D = enemies[i]
-		_deal_to(e, dmg, dtype, false, 20.0)
-		Vfx.burst(e.global_position, DamageTypes.TYPE_COLORS[dtype], 4, 80.0, 0.2)
-		Sfx.play("gunshot", randf_range(0.95, 1.15), -6.0)
-		await get_tree().create_timer(0.08).timeout
-
-
-func _active_heli_support(dmg: float, dtype: int) -> void:
-	var start := global_position + Vector2(-220, -160)
-	var end := global_position + Vector2(220, 160)
-	var steps := 10
-	for i in range(steps):
-		var t := float(i) / float(steps - 1)
-		var pos := start.lerp(end, t)
-		Vfx.telegraph_dot(pos, DamageTypes.TYPE_COLORS[dtype], 0.12)
-		_explode_at(pos, 55.0, dmg, dtype, 25.0, false)
-		Sfx.play("gunshot", 0.8, -8.0)
-		await get_tree().create_timer(0.12).timeout
-
-
-func _active_precision_shot(dmg: float, dtype: int) -> void:
-	var target := _strongest_enemy()
-	if target == null:
-		return
-	Vfx.telegraph_dot(target.global_position, Color(1, 0.2, 0.2), 0.45)
-	await get_tree().create_timer(0.45).timeout
-	if is_instance_valid(target):
-		_deal_to(target, dmg, dtype, false, 10.0)
-		Vfx.burst(target.global_position, DamageTypes.TYPE_COLORS[dtype], 14, 160.0, 0.35)
-		Sfx.play("gunshot", 0.7, 3.0)
-
-
-func _active_magnet_storm(dmg: float, dtype: int) -> void:
-	var center := global_position + facing * 90.0
-	Vfx.ring(center, DamageTypes.TYPE_COLORS[dtype], 100.0, 0.5)
-	for body in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(body):
+func apply_magnet() -> void:
+	for node in get_tree().get_nodes_in_group("xp_gems"):
+		if not is_instance_valid(node):
 			continue
-		var e := body as Node2D
-		if e.global_position.distance_to(center) > 120.0:
+		if str(node.get("kind")) == "magnet":
 			continue
-		e.global_position = e.global_position.lerp(center, 0.45)
-	await get_tree().create_timer(0.25).timeout
-	_explode_at(center, 110.0, dmg, dtype, 40.0, false)
-	Sfx.play("electric")
+		if node.has_method("force_collect"):
+			node.force_collect(self)
+		else:
+			node.set("_player", self)
+			if "attract_radius" in node:
+				node.attract_radius = 9999.0
+			if "attract_speed" in node:
+				node.attract_speed = 900.0
+	Vfx.ring(global_position, Color(0.55, 0.85, 1.0), 90.0, 0.35)
+	Sfx.play("pickup", 1.4, -2.0)
+
+
+func apply_heart_heal() -> void:
+	hp = minf(max_hp, hp + max_hp * 0.2)
+	Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 12, 100.0, 0.35)
+	Sfx.play("pickup", 1.1, -4.0)
+	stats_changed.emit()
 
 
 func has_awakened(_id: String) -> bool:
@@ -555,7 +462,22 @@ func has_support(id: String) -> bool:
 
 
 func support_rank(id: String) -> int:
-	return int(passives.get(id, 0))
+	# 호환: 티어 배율을 정수 rank처럼 근사 (1/2/3)
+	if not passives.has(id):
+		return 0
+	match str(passive_tiers.get(id, "silver")):
+		"gold":
+			return 2
+		"prism":
+			return 3
+		_:
+			return 1
+
+
+func support_power(id: String) -> float:
+	if not passives.has(id):
+		return 0.0
+	return AugmentCatalog.support_tier_mul(str(passive_tiers.get(id, "silver")))
 
 
 func owned_slot_ranks() -> Dictionary:
@@ -573,6 +495,10 @@ func current_meta_band() -> String:
 	return AugmentCatalog.meta_band(meta_completed_bands)
 
 
+func current_passive_band() -> String:
+	return AugmentCatalog.meta_band(passive_completed_bands)
+
+
 func meta_filled_in_band() -> int:
 	var n := meta_band_stat_ids.size()
 	if meta_band_trait_taken:
@@ -580,8 +506,16 @@ func meta_filled_in_band() -> int:
 	return n
 
 
+func passive_filled_in_band() -> int:
+	return 1 if passive_band_taken else 0
+
+
 func meta_star_count() -> int:
 	return AugmentCatalog.band_star_count(meta_filled_in_band())
+
+
+func passive_star_count() -> int:
+	return AugmentCatalog.band_star_count(passive_filled_in_band())
 
 
 func _stat_bonus(id: String) -> float:
@@ -592,9 +526,8 @@ func _stat_rank(id: String) -> int:
 	return int(stats_ranks.get(id, 0))
 
 
-func _slot_item_count() -> int:
-	# 능력치/무기는 별도. 지원+특성만 6슬롯.
-	return passives.size() + augments.size()
+func _passive_slot_full() -> bool:
+	return passives.size() >= AugmentCatalog.PASSIVE_SLOT_LIMIT
 
 
 func _has_slot_item(id: String) -> bool:
@@ -613,20 +546,18 @@ func _slot_rank(id: String) -> int:
 	return 0
 
 
-func _slot_is_full() -> bool:
-	return _slot_item_count() >= AugmentCatalog.SLOT_LIMIT
-
-
 func _can_gain_new_slot_item(id: String) -> bool:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
 	if kind == "stat" or kind == "weapon" or kind == "heal":
 		return true
-	if not AugmentCatalog.is_slot_choice(id):
-		return true
-	if _has_slot_item(id):
-		return true
-	return not _slot_is_full()
+	if kind == "support":
+		if passives.has(id):
+			return false
+		return not _passive_slot_full()
+	if kind == "augment":
+		return not augments.has(id)
+	return true
 
 
 func _advance_meta_band_if_ready() -> void:
@@ -638,10 +569,20 @@ func _advance_meta_band_if_ready() -> void:
 		return
 	meta_completed_bands += 1
 	if meta_completed_bands >= AugmentCatalog.BANDS.size():
-		# 프리즘까지 완료. 메타 칸 리셋 안 함.
 		return
 	meta_band_trait_taken = false
 	meta_band_stat_ids.clear()
+
+
+func _advance_passive_band_if_ready() -> void:
+	if not passive_band_taken:
+		return
+	if passive_completed_bands >= AugmentCatalog.BANDS.size():
+		# 프리즘 이후에도 슬롯 여유면 추가 패시브 가능
+		passive_band_taken = false
+		return
+	passive_completed_bands += 1
+	passive_band_taken = false
 
 
 func _is_charge_weapon() -> bool:
@@ -1490,7 +1431,9 @@ func _mixed_offer_ctx() -> Dictionary:
 		"band_stat_ids": meta_band_stat_ids.duplicate(),
 		"augments": augments,
 		"passives": passives,
-		"slot_full": _slot_is_full(),
+		"passive_band": current_passive_band(),
+		"passive_band_taken": passive_band_taken,
+		"passive_slot_full": _passive_slot_full(),
 	}
 
 
@@ -1550,9 +1493,30 @@ func _offer_passive_choice_if_needed() -> void:
 			title = "체력 회복"
 	_offer_options = options.duplicate()
 	_offer_title = title
+	offer_rerolled = false
 	choosing_passive = true
 	Game.running = false
 	passive_choice_offered.emit(options, title)
+
+
+func can_reroll_offer() -> bool:
+	return choosing_passive and not offer_rerolled and gold >= AugmentCatalog.REROLL_COST
+
+
+func reroll_offer() -> bool:
+	if not can_reroll_offer():
+		return false
+	gold -= AugmentCatalog.REROLL_COST
+	offer_rerolled = true
+	var options := AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3)
+	options = options.filter(func(id: String) -> bool:
+		return _can_gain_new_slot_item(id)
+	)
+	options = _pad_with_heal(options, 3)
+	_offer_options = options.duplicate()
+	stats_changed.emit()
+	passive_choice_offered.emit(options, _offer_title)
+	return true
 
 
 func apply_passive(id: String) -> void:
@@ -1581,11 +1545,18 @@ func apply_passive(id: String) -> void:
 			if not meta_band_trait_taken:
 				meta_band_trait_taken = true
 				_advance_meta_band_if_ready()
-		_:
-			if passives.has(id):
-				passives[id] = int(passives[id]) + 1
+		"support":
+			if _passive_slot_full() or passives.has(id):
+				pass
 			else:
+				var pband := current_passive_band()
 				passives[id] = 1
+				passive_tiers[id] = pband
+				if not passive_band_taken:
+					passive_band_taken = true
+					_advance_passive_band_if_ready()
+		_:
+			pass
 	Sfx.play("pickup", 1.15)
 	if kind != "heal":
 		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
@@ -1809,21 +1780,10 @@ func get_weapon_name() -> String:
 	return "%s(%s)" % [str(w["name"]), tname]
 
 
-func get_active_name() -> String:
-	return str(ActiveCatalog.get_by_id(active_id)["name"])
-
-
 func get_dash_ready_ratio() -> float:
 	if dash_cd_left <= 0.0:
 		return 1.0
 	return 1.0 - (dash_cd_left / dash_cooldown)
-
-
-func get_active_ready_ratio() -> float:
-	if active_cd_left <= 0.0:
-		return 1.0
-	var cd := float(ActiveCatalog.get_by_id(active_id)["cooldown"])
-	return 1.0 - (active_cd_left / cd)
 
 
 func get_ammo_text() -> String:

@@ -8,10 +8,11 @@ const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 
 var hp: float = 30.0
 var target: Node2D
-var armor: int = DamageTypes.Armor.LIGHT
+var armor: int = DamageTypes.Armor.NONE
+var rank: String = "normal" # normal | elite | boss
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
-var base_color: Color = Color(0.55, 0.18, 0.22)
+var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
 
 @onready var body_visual: Polygon2D = $BodyVisual
@@ -23,37 +24,66 @@ func _ready() -> void:
 	_apply_armor_visual()
 
 
-func setup(player: Node2D, difficulty: float = 1.0, forced_armor: int = -1) -> void:
+func setup(player: Node2D, difficulty: float = 1.0, forced_armor: int = -1, enemy_rank: String = "normal") -> void:
 	target = player
-	armor = forced_armor if forced_armor >= 0 else DamageTypes.random_armor()
+	rank = enemy_rank
+	if rank == "normal":
+		armor = DamageTypes.Armor.NONE
+	elif forced_armor >= 0:
+		armor = forced_armor
+	else:
+		armor = DamageTypes.random_armor()
+
 	max_hp = 30.0 * difficulty
-	match armor:
-		DamageTypes.Armor.HEAVY:
-			max_hp *= 1.35
-			move_speed = 80.0 + difficulty * 6.0
-			cultist_title = "중장 집행자"
-		DamageTypes.Armor.SPECIAL:
-			max_hp *= 0.95
-			move_speed = 110.0 + difficulty * 9.0
-			cultist_title = "이능 사제"
+	match rank:
+		"elite":
+			max_hp *= 2.4
+			move_speed = 88.0 + difficulty * 7.0
+			touch_damage = 14.0
+			cultist_title = "엘리트 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
+		"boss":
+			max_hp *= 8.0
+			move_speed = 70.0 + difficulty * 4.0
+			touch_damage = 22.0
+			cultist_title = "보스 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
 		_:
-			move_speed = 95.0 + difficulty * 8.0
-			cultist_title = "경무장 신도"
+			match armor:
+				DamageTypes.Armor.HEAVY:
+					max_hp *= 1.35
+					move_speed = 80.0 + difficulty * 6.0
+					cultist_title = "중장 집행자"
+				DamageTypes.Armor.SPECIAL:
+					max_hp *= 0.95
+					move_speed = 110.0 + difficulty * 9.0
+					cultist_title = "이능 사제"
+				_:
+					move_speed = 95.0 + difficulty * 8.0
+					cultist_title = "경무장 신도"
 	hp = max_hp
 	_apply_armor_visual()
 
 
 func _apply_armor_visual() -> void:
 	base_color = DamageTypes.ARMOR_COLORS[armor]
+	if rank == "normal":
+		base_color = Color(0.72, 0.22, 0.28)
+	elif rank == "elite":
+		base_color = base_color.lightened(0.15)
+	elif rank == "boss":
+		base_color = base_color.darkened(0.1)
 	if body_visual:
 		body_visual.color = base_color
-		# 두건형 실루엣
+		var scale_mul := 1.0
+		if rank == "elite":
+			scale_mul = 1.35
+		elif rank == "boss":
+			scale_mul = 2.1
 		body_visual.polygon = PackedVector2Array([
-			Vector2(0, -16),
-			Vector2(11, -5),
-			Vector2(9, 13),
-			Vector2(-9, 13),
-			Vector2(-11, -5),
+			Vector2(0, -16) * scale_mul,
+			Vector2(11, -5) * scale_mul,
+			Vector2(9, 13) * scale_mul,
+			Vector2(-9, 13) * scale_mul,
+			Vector2(-11, -5) * scale_mul,
 		])
 
 
@@ -72,6 +102,14 @@ func _physics_process(delta: float) -> void:
 	var dir := (target.global_position - global_position).normalized()
 	velocity = dir * move_speed
 	move_and_slide()
+	if Game.boss_phase:
+		_clamp_boss_arena()
+
+
+func _clamp_boss_arena() -> void:
+	var main := get_tree().current_scene
+	if main != null and main.has_method("clamp_to_boss_arena"):
+		main.clamp_to_boss_arena(self, 40.0)
 
 
 func apply_stun(seconds: float) -> void:
@@ -106,18 +144,43 @@ func take_damage(
 		body_visual.color = base_color
 	if hp <= 0.0:
 		Game.add_kill()
-		_drop_xp()
+		_drop_loot()
 		Vfx.burst(global_position, base_color, 10, 100.0, 0.28)
-		# Avoid physics flush errors when dying inside Area2D callbacks.
 		call_deferred("queue_free")
 
 
-func _drop_xp() -> void:
-	var gem := XP_GEM_SCENE.instantiate() as Node2D
+func _drop_loot() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
+	_spawn_pickup(parent, "xp", 1 if rank == "normal" else (3 if rank == "elite" else 8))
+	# 골드
+	var gold_amt := 0
+	if rank == "boss":
+		gold_amt = randi_range(8, 14)
+	elif rank == "elite":
+		gold_amt = randi_range(3, 5)
+	elif randf() < 0.15:
+		gold_amt = randi_range(1, 2)
+	if gold_amt > 0:
+		_spawn_pickup(parent, "gold", gold_amt)
+	# 희귀 자석/하트 (보스 보정)
+	var rare_mul := 1.0
+	if rank == "elite":
+		rare_mul = 2.0
+	elif rank == "boss":
+		rare_mul = 5.0
+	if randf() < 0.01 * rare_mul:
+		_spawn_pickup(parent, "magnet", 1)
+	if randf() < 0.02 * rare_mul:
+		_spawn_pickup(parent, "heart", 1)
+
+
+func _spawn_pickup(parent: Node, kind: String, amount: int) -> void:
+	var gem := XP_GEM_SCENE.instantiate() as Node2D
 	parent.add_child(gem)
-	gem.global_position = global_position + Vector2(randf_range(-8, 8), randf_range(-8, 8))
-	if gem.has_method("setup"):
-		gem.setup(target, 1)
+	gem.global_position = global_position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
+	if gem.has_method("setup_loot"):
+		gem.setup_loot(target, kind, amount)
+	elif gem.has_method("setup"):
+		gem.setup(target, amount)
