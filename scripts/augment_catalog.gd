@@ -4,7 +4,8 @@ extends Object
 ## 인게임 선택지 카탈로그.
 ## kind: weapon | stat | pstat | support | augment | passive_augment
 ## tier: weapon | basic | support | silver | gold | prism
-## 무기메타/패시브메타: 밴드당 특성1 + 능력치3. 지원은 슬롯 장비(획득 시점 밴드 배율).
+## 무기메타/패시브메타: 밴드당 특성1 + 능력치3.
+## 첫 무기 픽 / 첫 지원 장비 픽이 실버 특성1(젬1)을 채움. 이후 능력치3 → 다음 밴드.
 
 const CHOICES := [
 	# --- 무기 스탯 ---
@@ -426,21 +427,9 @@ static func _bake_unique_icon(id: String) -> Texture2D:
 	var base: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.75, 0.7, 0.68))
 	var hue_shift := float(h % 48) / 180.0
 	var accent := Color.from_hsv(fmod(base.h + hue_shift, 1.0), clampf(base.s, 0.35, 0.85), clampf(base.v, 0.55, 0.95))
-	var bg := Color(0.12 + float(h % 20) / 120.0, 0.09, 0.1, 1.0)
 	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for y in range(64):
-		for x in range(64):
-			var px := x
-			var py := y
-			var in_frame := px >= 4 and px < 60 and py >= 4 and py < 60
-			if not in_frame:
-				continue
-			var edge := px == 4 or px == 59 or py == 4 or py == 59
-			if edge:
-				img.set_pixel(px, py, accent.darkened(0.25))
-				continue
-			img.set_pixel(px, py, bg)
+	# Shape only on transparent canvas (no baked square frame).
 	var shape := h % 4
 	var cx := 32
 	var cy := 32
@@ -533,9 +522,9 @@ static func slot_label(kind: String, band: String = "silver", support_name: Stri
 				return "%s 능력치" % support_name
 			return "지원 능력치"
 		"support":
-			return "지원 장비"
+			return "지원 메타"
 		"weapon":
-			return "무기"
+			return "무기 메타"
 		"heal":
 			return "회복"
 		_:

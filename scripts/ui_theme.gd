@@ -113,12 +113,13 @@ func _apply_palette(id: String) -> void:
 			C_SLOT = Color(0.2, 0.14, 0.14, 0.98)
 			C_SLOT_SEL = Color(0.32, 0.16, 0.16, 0.98)
 			C_DIM = Color(0.06, 0.03, 0.04, 0.62)
-			corner_radius = 10
+			corner_radius = 14
 			border_width = 2
 			bg_path = "res://assets/ui/menu_bg_cult.jpg"
 			style_mode = "texture"
 			skin_dir = SKIN_ROOT + "cult"
-			slice_margin = 14
+			# panel_9slice ~95px; ornate corners need ~22px patch so frame does not stretch.
+			slice_margin = 22
 			shadow_size = 14
 			shadow_offset = Vector2(0, 5)
 			decor_enabled = false
@@ -353,6 +354,8 @@ func _texture_box(file_name: String, margin_l: float, margin_t: float, margin_r:
 func apply_panel(panel: PanelContainer) -> void:
 	if panel == null:
 		return
+	if style_mode == "texture":
+		panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.add_theme_stylebox_override("panel", panel_style())
 
 
@@ -420,7 +423,9 @@ func _add_decor(host: Control, tex: Texture2D, preset: int, flip_h: bool, flip_v
 
 func panel_style(_accent: Color = Color(0.6, 0.65, 0.72, 0.9)) -> StyleBox:
 	if style_mode == "texture":
-		var tex_box := _texture_box("panel_9slice.png", 18, 16, 18, 16)
+		# Content inset clears ornate red frame (cult) / skin borders.
+		var inset := 22.0 if theme_id == THEME_CULT else 16.0
+		var tex_box := _texture_box("panel_9slice.png", inset, inset, inset, inset)
 		if tex_box != null:
 			return tex_box
 	var box := StyleBoxFlat.new()

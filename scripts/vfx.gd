@@ -7,6 +7,8 @@ const MAX_ACTIVE_FLYERS := 48
 
 var _proj_tex: Dictionary = {}
 var _active_flyers: int = 0
+# Untyped trail jobs: avoid await-per-trail under bullet spam (web funcref).
+var _trails: Array = []
 
 
 func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, life: float = 0.35) -> void:
@@ -214,7 +216,7 @@ func attach_trail(host: Node2D, color: Color, width: float = 10.0, length: int =
 	wcurve.add_point(Vector2(1.0, 1.0))
 	trail.width_curve = wcurve
 	host.add_child(trail)
-	_run_trail(host, trail, length)
+	_trails.append({"host": host, "trail": trail, "length": length, "pts": PackedVector2Array()})
 	return trail
 
 
@@ -251,18 +253,29 @@ func trail_dot(at: Vector2, color: Color) -> void:
 	_fade_out(d, 0.12)
 
 
-func _run_trail(host: Node2D, trail: Line2D, length: int) -> void:
-	var pts: PackedVector2Array = PackedVector2Array()
-	while is_instance_valid(host) and is_instance_valid(trail):
+func _physics_process(_delta: float) -> void:
+	if _trails.is_empty():
+		return
+	var i := 0
+	while i < _trails.size():
+		var job: Dictionary = _trails[i]
+		var host: Node2D = job.get("host")
+		var trail: Line2D = job.get("trail")
+		if not is_instance_valid(host) or not is_instance_valid(trail):
+			if is_instance_valid(trail):
+				_fade_out(trail, 0.12)
+			_trails.remove_at(i)
+			continue
+		var pts: PackedVector2Array = job["pts"]
 		var p := host.global_position
 		if pts.is_empty() or pts[pts.size() - 1].distance_to(p) >= 3.0:
 			pts.append(p)
-			while pts.size() > length:
+			var max_len := int(job["length"])
+			while pts.size() > max_len:
 				pts.remove_at(0)
+			job["pts"] = pts
 			trail.points = pts
-		await get_tree().physics_frame
-	if is_instance_valid(trail):
-		_fade_out(trail, 0.12)
+		i += 1
 
 
 func _projectile_texture(dtype: int, kind: String) -> Texture2D:
@@ -372,21 +385,21 @@ func _ring_band(inner_r: float, outer_r: float, segments: int) -> PackedVector2A
 
 
 func _fly_pair(glow: Polygon2D, core: Polygon2D, delta_pos: Vector2, life: float) -> void:
+	# Tween + named free: await-per-particle blew WASM funcref under flamethrower rate.
 	_active_flyers += 1
-	var start := glow.global_position
-	var t := 0.0
-	while is_instance_valid(glow) and t < life:
-		t += get_process_delta_time()
-		var u := clampf(t / life, 0.0, 1.0)
-		var ease_u := 1.0 - (1.0 - u) * (1.0 - u)
-		var pos := start + delta_pos * ease_u
-		glow.global_position = pos
-		if is_instance_valid(core):
-			core.global_position = pos
-			core.modulate.a = 1.0 - u
-		glow.modulate.a = (1.0 - u) * 0.7
-		glow.scale = Vector2.ONE * (1.0 + u * 0.4)
-		await get_tree().process_frame
+	var end_pos := glow.global_position + delta_pos
+	var tw := glow.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(glow, "global_position", end_pos, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(glow, "modulate:a", 0.0, life)
+	tw.tween_property(glow, "scale", Vector2(1.4, 1.4), life)
+	if is_instance_valid(core):
+		tw.tween_property(core, "global_position", end_pos, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(core, "modulate:a", 0.0, life)
+	tw.chain().tween_callback(_fly_pair_done.bind(glow, core))
+
+
+func _fly_pair_done(glow: Polygon2D, core: Polygon2D) -> void:
 	if is_instance_valid(glow):
 		glow.queue_free()
 	if is_instance_valid(core):
@@ -395,47 +408,37 @@ func _fly_pair(glow: Polygon2D, core: Polygon2D, delta_pos: Vector2, life: float
 
 
 func _fade_scale(node: Node2D, end_scale: float, life: float) -> void:
-	var t := 0.0
-	while is_instance_valid(node) and t < life:
-		t += get_process_delta_time()
-		var u := clampf(t / life, 0.0, 1.0)
-		node.scale = Vector2.ONE * lerpf(1.0, end_scale, u)
-		node.modulate.a = 1.0 - u
-		await get_tree().process_frame
-	if is_instance_valid(node):
-		node.queue_free()
+	if not is_instance_valid(node):
+		return
+	var tw := node.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(node, "scale", Vector2.ONE * end_scale, life)
+	tw.tween_property(node, "modulate:a", 0.0, life)
+	tw.chain().tween_callback(node.queue_free)
 
 
 func _fade_out(node: CanvasItem, life: float) -> void:
-	var t := 0.0
-	while is_instance_valid(node) and t < life:
-		t += get_process_delta_time()
-		var u := clampf(t / life, 0.0, 1.0)
-		node.modulate.a = 1.0 - u
-		await get_tree().process_frame
-	if is_instance_valid(node):
-		node.queue_free()
+	if not is_instance_valid(node):
+		return
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, life)
+	tw.tween_callback(node.queue_free)
 
 
 func _blink_then_free(marker: Polygon2D, delay: float) -> void:
-	var t := 0.0
-	while is_instance_valid(marker) and t < delay:
-		t += get_process_delta_time()
-		marker.visible = int(t * 10.0) % 2 == 0
-		marker.scale = Vector2.ONE * (1.0 + sin(t * 18.0) * 0.15)
-		await get_tree().process_frame
-	if is_instance_valid(marker):
-		marker.queue_free()
+	if not is_instance_valid(marker):
+		return
+	var tw := marker.create_tween()
+	tw.tween_property(marker, "scale", Vector2(1.15, 1.15), delay * 0.5)
+	tw.tween_property(marker, "scale", Vector2.ONE, delay * 0.5)
+	tw.tween_callback(marker.queue_free)
 
 
 func _pulse_then_free(node: Node2D, delay: float) -> void:
-	var t := 0.0
-	while is_instance_valid(node) and t < delay:
-		t += get_process_delta_time()
-		var u := clampf(t / maxf(0.05, delay), 0.0, 1.0)
-		var pulse := 0.85 + 0.25 * sin(t * 16.0)
-		node.scale = Vector2.ONE * (pulse + u * 0.35)
-		node.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 14.0))
-		await get_tree().process_frame
-	if is_instance_valid(node):
-		node.queue_free()
+	if not is_instance_valid(node):
+		return
+	var tw := node.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(node, "scale", Vector2(1.35, 1.35), delay)
+	tw.tween_property(node, "modulate:a", 0.2, delay)
+	tw.chain().tween_callback(node.queue_free)

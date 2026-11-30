@@ -1,15 +1,19 @@
 extends Node
 
 ## 저비용 플로팅 데미지. Label 풀 + 스로틀.
+## Web WASM: await-per-number blows funcref under flamethrower fire rate - drive via _process.
 
 const POOL := 28
 const MAX_PER_FRAME := 10
+const LIFE := 0.45
 
 var pending_crit: bool = false
 var _pool: Array[Label] = []
 var _busy: Array[bool] = []
 var _spawned_this_frame: int = 0
 var _frame_id: int = -1
+# Untyped: safer on web than Array[Dictionary] across resumes.
+var _anims: Array = []
 
 
 func _ready() -> void:
@@ -22,6 +26,29 @@ func _ready() -> void:
 		add_child(l)
 		_pool.append(l)
 		_busy.append(false)
+
+
+func _process(delta: float) -> void:
+	if _anims.is_empty():
+		return
+	var i := 0
+	while i < _anims.size():
+		var a: Dictionary = _anims[i]
+		var idx := int(a["idx"])
+		var l: Label = a["label"]
+		var t := float(a["t"]) + delta
+		a["t"] = t
+		if not is_instance_valid(l) or t >= LIFE:
+			if is_instance_valid(l):
+				l.visible = false
+			_busy[idx] = false
+			_anims.remove_at(i)
+			continue
+		var u := clampf(t / LIFE, 0.0, 1.0)
+		var start: Vector2 = a["start"]
+		l.global_position = start + Vector2(0.0, -28.0 * u)
+		l.modulate.a = 1.0 - u * u
+		i += 1
 
 
 func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit: bool = false) -> void:
@@ -54,7 +81,12 @@ func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit
 	l.visible = true
 	l.modulate = Color(1, 1, 1, 1)
 	l.global_position = at + Vector2(randf_range(-10.0, 10.0), -18.0)
-	_animate(idx, l)
+	_anims.append({
+		"idx": idx,
+		"label": l,
+		"start": l.global_position,
+		"t": 0.0,
+	})
 
 
 func _acquire() -> int:
@@ -63,18 +95,3 @@ func _acquire() -> int:
 			_busy[i] = true
 			return i
 	return -1
-
-
-func _animate(idx: int, l: Label) -> void:
-	var start := l.global_position
-	var life := 0.45
-	var t := 0.0
-	while is_instance_valid(l) and t < life:
-		t += get_process_delta_time()
-		var u := clampf(t / life, 0.0, 1.0)
-		l.global_position = start + Vector2(0.0, -28.0 * u)
-		l.modulate.a = 1.0 - u * u
-		await get_tree().process_frame
-	if is_instance_valid(l):
-		l.visible = false
-	_busy[idx] = false

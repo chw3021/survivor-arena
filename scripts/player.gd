@@ -923,57 +923,32 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	if has_aug("sn_pierce_all"):
 		pierce_left = 99
 	var ricochet_left: int = 0 if split_depth > 0 else (3 if has_aug("pp_ricochet") else 0)
-	var traveled := 0.0
-	var hit_ids: Dictionary = {}
 	var streak_acc := 0.0
 	var homing := has_aug("pp_golden") or has_aug("sn_ghost")
-	var move_dir := dir
-	var alive_bolt := true
+	# Meta state + named hit handler: body_entered lambdas blow WASM on web (same class as grenade).
+	bolt.set_meta("alive", true)
+	bolt.set_meta("damage", damage)
+	bolt.set_meta("dtype", dtype)
+	bolt.set_meta("pierce_left", pierce_left)
+	bolt.set_meta("ricochet_left", ricochet_left)
+	bolt.set_meta("split_depth", split_depth)
+	bolt.set_meta("traveled", 0.0)
+	bolt.set_meta("move_dir", dir)
+	bolt.set_meta("hit_ids", {})
+	bolt.set_meta("weapon", weapon)
+	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
-	bolt.body_entered.connect(func(body: Node) -> void:
-		if not alive_bolt or not is_instance_valid(bolt):
-			return
-		if not body.is_in_group("enemies"):
-			return
-		var id := body.get_instance_id()
-		if hit_ids.has(id):
-			return
-		hit_ids[id] = true
-		_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
-		# hit spark는 enemy.take_damage 버스트와 중복이라 생략
-		var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
-		if has_aug("sg_split") and split_depth < max_split:
-			var split_at := bolt.global_position
-			var next_depth := split_depth + 1
-			_spawn_bullet_at(split_at, move_dir.rotated(0.35), weapon, damage * 0.5, next_depth)
-			_spawn_bullet_at(split_at, move_dir.rotated(-0.35), weapon, damage * 0.5, next_depth)
-		# 도비탄: 같은 탄환을 다음 적으로 꺾는다 (플레이어에서 재발사 금지)
-		if pierce_left <= 0:
-			if ricochet_left > 0:
-				var next := _nearest_enemy_excluding(body as Node2D, 260.0, hit_ids)
-				if next != null:
-					ricochet_left -= 1
-					damage *= 0.72
-					move_dir = (next.global_position - bolt.global_position).normalized()
-					bolt.rotation = move_dir.angle()
-					traveled = maxf(0.0, traveled - 90.0)
-					return
-			alive_bolt = false
-			bolt.set_deferred("monitoring", false)
-			bolt.call_deferred("queue_free")
-		else:
-			pierce_left -= 1
-	)
-
-	while alive_bolt and is_instance_valid(bolt) and traveled < reach:
+	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")) and float(bolt.get_meta("traveled")) < reach:
+		var move_dir: Vector2 = bolt.get_meta("move_dir")
 		if homing:
 			var target := _homing_target(bolt.global_position, 260.0)
 			if target != null:
 				move_dir = move_dir.lerp((target.global_position - bolt.global_position).normalized(), 0.12).normalized()
+				bolt.set_meta("move_dir", move_dir)
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		bolt.global_position += move_dir * step
-		traveled += step
+		bolt.set_meta("traveled", float(bolt.get_meta("traveled")) + step)
 		streak_acc += step
 		if streak_acc >= 40.0:
 			streak_acc = 0.0
@@ -985,34 +960,79 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		bolt.call_deferred("queue_free")
 
 
+func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
+	if not is_instance_valid(bolt) or not bool(bolt.get_meta("alive", false)):
+		return
+	if not is_instance_valid(body) or not body.is_in_group("enemies"):
+		return
+	var hit_ids: Dictionary = bolt.get_meta("hit_ids")
+	var id := body.get_instance_id()
+	if hit_ids.has(id):
+		return
+	hit_ids[id] = true
+	var damage := float(bolt.get_meta("damage"))
+	var dtype := int(bolt.get_meta("dtype"))
+	var weapon: Dictionary = bolt.get_meta("weapon")
+	_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
+	var split_depth := int(bolt.get_meta("split_depth"))
+	var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
+	var move_dir: Vector2 = bolt.get_meta("move_dir")
+	if has_aug("sg_split") and split_depth < max_split:
+		var split_at := bolt.global_position
+		var next_depth := split_depth + 1
+		_spawn_bullet_at(split_at, move_dir.rotated(0.35), weapon, damage * 0.5, next_depth)
+		_spawn_bullet_at(split_at, move_dir.rotated(-0.35), weapon, damage * 0.5, next_depth)
+	var pierce_left := int(bolt.get_meta("pierce_left"))
+	if pierce_left <= 0:
+		var ricochet_left := int(bolt.get_meta("ricochet_left"))
+		if ricochet_left > 0:
+			var next := _nearest_enemy_excluding(body as Node2D, 260.0, hit_ids)
+			if next != null:
+				bolt.set_meta("ricochet_left", ricochet_left - 1)
+				bolt.set_meta("damage", damage * 0.72)
+				var ndir := (next.global_position - bolt.global_position).normalized()
+				bolt.set_meta("move_dir", ndir)
+				bolt.rotation = ndir.angle()
+				bolt.set_meta("traveled", maxf(0.0, float(bolt.get_meta("traveled")) - 90.0))
+				return
+		bolt.set_meta("alive", false)
+		bolt.set_deferred("monitoring", false)
+		bolt.call_deferred("queue_free")
+	else:
+		bolt.set_meta("pierce_left", pierce_left - 1)
+
+
 func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
 	if has_aug("ft_jet"):
 		spread *= 0.35
 		reach *= 1.45
 		damage *= 1.35
+	# Lite VFX: high firerate cone must not spawn await/Tween storms (web null function).
 	Vfx.muzzle_flash(global_position + dir * 20.0, dir, color)
-	Vfx.burst(global_position + dir * 40.0, color, 12, 110.0, 0.22)
-	Vfx.ring(global_position + dir * 50.0, color, 28.0, 0.12)
+	Vfx.trail_streak(global_position + dir * (reach * 0.45), dir, color, reach * 0.7)
+	Vfx.burst(global_position + dir * 40.0, color, 3, 90.0, 0.14)
 	if has_aug("ft_heart"):
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
 	if has_aug("ft_armageddon"):
 		_explode_at(global_position + dir * (reach * 0.6), 40.0, damage * 0.5, dtype, 10.0, false)
+	var weapon := _current_weapon()
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
 		var to := e.global_position - global_position
-		if to.length() > reach:
+		var dist := to.length()
+		if dist > reach or dist < 0.001:
 			continue
-		if absf(dir.angle_to(to.normalized())) > spread:
+		if absf(dir.angle_to(to / dist)) > spread:
 			continue
 		if has_aug("ft_vacuum"):
 			e.global_position = e.global_position.lerp(global_position + dir * 40.0, 0.12)
 		var knock := 18.0
 		if has_aug("ft_blast"):
 			knock = 42.0
-		_deal_weapon_hit(e, damage, dtype, false, knock, _current_weapon())
+		_deal_weapon_hit(e, damage, dtype, false, knock, weapon)
 
 
 func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false) -> void:
@@ -1023,14 +1043,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		damage *= 1.4
 	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
 	Vfx.trail_streak(global_position + dir * (reach * 0.55), dir, color, reach * 0.9)
-	for i in range(3):
-		Vfx.trail_streak(
-			global_position + dir * (reach * (0.25 + i * 0.22)) + dir.orthogonal() * randf_range(-6.0, 6.0),
-			dir,
-			color,
-			reach * 0.2
-		)
-	Vfx.burst(global_position + dir * (reach * 0.5), color, 8, 70.0, 0.18)
+	# One streak + light burst: continuous beam must stay funcref-light on web.
+	Vfx.burst(global_position + dir * (reach * 0.5), color, 3, 55.0, 0.12)
 	if charged and has_aug("lz_plasma"):
 		_explode_at(global_position + dir * reach, 70.0, damage * 1.6, dtype, 35.0, false)
 	if charged and has_aug("lz_trail"):
@@ -1048,21 +1062,23 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		if n != null:
 			_deal_weapon_hit(n, damage * 0.55, dtype, false, 8.0, _current_weapon())
 			Vfx.trail_streak(n.global_position, dir, color, 40.0)
+	var weapon := _current_weapon()
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
 		var to := e.global_position - global_position
-		if to.length() > reach:
+		var dist := to.length()
+		if dist > reach or dist < 0.001:
 			continue
-		if absf(dir.angle_to(to.normalized())) > beam_spread:
+		if absf(dir.angle_to(to / dist)) > beam_spread:
 			continue
 		if charged and has_aug("lz_gravity"):
-			e.global_position = e.global_position.lerp(global_position + dir * mini(to.length(), reach * 0.7), 0.2)
+			e.global_position = e.global_position.lerp(global_position + dir * mini(dist, reach * 0.7), 0.2)
 		var knock := 12.0
 		if charged and has_aug("lz_push"):
 			knock = 55.0
-		var dealt := _deal_weapon_hit(e, damage, dtype, false, knock, _current_weapon())
+		var dealt := _deal_weapon_hit(e, damage, dtype, false, knock, weapon)
 		if has_aug("lz_mark"):
 			var eid := e.get_instance_id()
 			if resonance_marks.has(eid):
@@ -1121,45 +1137,16 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	Vfx.attach_trail(orb, DamageTypes.TYPE_COLORS[dtype], 12.0, 12)
 
 	var traveled := 0.0
-	var exploded := false
-	var trail_pts: Array[Vector2] = []
+	# Untyped: typed Array[Vector2] captured by lambda/.call blows WASM signatures on web.
+	var trail_pts: Array = []
 	var trail_acc := 0.0
 	var leave_path_fire := has_awakened("awaken_blast_liturgy")
-	var do_explode := func() -> void:
-		if exploded or not is_instance_valid(orb):
-			return
-		exploded = true
-		var pos := orb.global_position
-		orb.set_deferred("monitoring", false)
-		orb.call_deferred("queue_free")
-		if has_aug("gl_gravity"):
-			for body in get_tree().get_nodes_in_group("enemies"):
-				if not is_instance_valid(body):
-					continue
-				var e := body as Node2D
-				if e.global_position.distance_to(pos) < aoe * 1.3:
-					e.global_position = e.global_position.lerp(pos, 0.4)
-		var knock := 40.0
-		if has_aug("gl_thermobaric"):
-			knock = 70.0
-		_explode_at(pos, aoe, damage, dtype, knock, false)
-		if has_aug("gl_napalm"):
-			_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false)
-		# 성화 융단 의식: 폭격 경로에 화염
-		if leave_path_fire:
-			for i in range(trail_pts.size()):
-				if i % 2 != 0:
-					continue
-				_delayed_explode(trail_pts[i], 24.0, damage * 0.22, DamageTypes.Type.EXPLOSION, 0.12 + float(i) * 0.03)
-			_delayed_explode(pos, aoe * 0.7, damage * 0.3, DamageTypes.Type.EXPLOSION, 0.35)
-		Sfx.play("explosion", 1.0, -2.0, 80)
+	var impact_detonate := has_aug("gl_impact") or has_aug("gl_ap") or fuse <= 0.05
+	orb.set_meta("exploded", false)
+	# Named method + bind: avoid nested lambda do_explode.call() (web signature mismatch).
+	orb.body_entered.connect(_on_grenade_body_entered.bind(orb, damage, aoe, dtype, trail_pts, leave_path_fire, impact_detonate))
 
-	orb.body_entered.connect(func(body: Node) -> void:
-		if body.is_in_group("enemies") and (has_aug("gl_impact") or has_aug("gl_ap") or fuse <= 0.05):
-			do_explode.call()
-	)
-
-	while is_instance_valid(orb) and traveled < reach and not exploded:
+	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		orb.global_position += dir * step
 		traveled += step
@@ -1170,10 +1157,61 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 				trail_pts.append(orb.global_position)
 		await get_tree().physics_frame
 
-	if not exploded:
+	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
 		if fuse > 0.05:
 			await get_tree().create_timer(fuse).timeout
-		do_explode.call()
+		_detonate_grenade(orb, damage, aoe, dtype, trail_pts, leave_path_fire)
+
+
+func _on_grenade_body_entered(
+	body: Node,
+	orb: Area2D,
+	damage: float,
+	aoe: float,
+	dtype: int,
+	trail_pts: Array,
+	leave_path_fire: bool,
+	impact_detonate: bool
+) -> void:
+	if not impact_detonate or not is_instance_valid(body) or not body.is_in_group("enemies"):
+		return
+	_detonate_grenade(orb, damage, aoe, dtype, trail_pts, leave_path_fire)
+
+
+func _detonate_grenade(
+	orb: Area2D,
+	damage: float,
+	aoe: float,
+	dtype: int,
+	trail_pts: Array,
+	leave_path_fire: bool
+) -> void:
+	if not is_instance_valid(orb) or bool(orb.get_meta("exploded", false)):
+		return
+	orb.set_meta("exploded", true)
+	var pos := orb.global_position
+	orb.set_deferred("monitoring", false)
+	orb.call_deferred("queue_free")
+	if has_aug("gl_gravity"):
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body):
+				continue
+			var e := body as Node2D
+			if e.global_position.distance_to(pos) < aoe * 1.3:
+				e.global_position = e.global_position.lerp(pos, 0.4)
+	var knock := 40.0
+	if has_aug("gl_thermobaric"):
+		knock = 70.0
+	_explode_at(pos, aoe, damage, dtype, knock, false)
+	if has_aug("gl_napalm"):
+		_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false)
+	if leave_path_fire:
+		for i in range(trail_pts.size()):
+			if i % 2 != 0:
+				continue
+			_delayed_explode(trail_pts[i], 24.0, damage * 0.22, DamageTypes.Type.EXPLOSION, 0.12 + float(i) * 0.03)
+		_delayed_explode(pos, aoe * 0.7, damage * 0.3, DamageTypes.Type.EXPLOSION, 0.35)
+	Sfx.play("explosion", 1.0, -2.0, 80)
 
 
 func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int) -> void:
@@ -1194,49 +1232,50 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 	Vfx.attach_trail(orb, orb_color, 14.0, 14)
 
 	var traveled := 0.0
-	var exploded := false
-	var do_explode := func() -> void:
-		if exploded or not is_instance_valid(orb):
-			return
-		exploded = true
-		var pos := orb.global_position
-		orb.set_deferred("monitoring", false)
-		orb.call_deferred("queue_free")
-		_explode_at(pos, aoe, damage, dtype, 40.0, true)
-		# 연쇄 EMP
-		if has_aug("em_chain"):
-			var chained := 0
-			for body in get_tree().get_nodes_in_group("enemies"):
-				if chained >= 3 or not is_instance_valid(body):
-					continue
-				var e := body as Node2D
-				var dist := e.global_position.distance_to(pos)
-				if dist < 1.0 or dist > aoe * 1.8:
-					continue
-				_explode_at(e.global_position, aoe * 0.55, damage * 0.55, dtype, 20.0, true)
-				chained += 1
-		# 이온 폭풍 장판
-		if has_aug("em_storm"):
-			_delayed_explode(pos, aoe * 0.9, damage * 0.45, dtype, 0.35)
-		# 전도 방주: 전격 잔류지대
-		if has_awakened("awaken_storm_ark"):
-			for i in range(3):
-				_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4)
-		Sfx.play("electric", 0.9, -2.0, 80)
+	orb.set_meta("exploded", false)
+	orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype))
 
-	orb.body_entered.connect(func(body: Node) -> void:
-		if body.is_in_group("enemies"):
-			do_explode.call()
-	)
-
-	while is_instance_valid(orb) and traveled < reach and not exploded:
+	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		orb.global_position += dir * step
 		traveled += step
 		await get_tree().physics_frame
 
-	if not exploded:
-		do_explode.call()
+	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
+		_detonate_emp_orb(orb, damage, aoe, dtype)
+
+
+func _on_emp_orb_body_entered(body: Node, orb: Area2D, damage: float, aoe: float, dtype: int) -> void:
+	if not is_instance_valid(body) or not body.is_in_group("enemies"):
+		return
+	_detonate_emp_orb(orb, damage, aoe, dtype)
+
+
+func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> void:
+	if not is_instance_valid(orb) or bool(orb.get_meta("exploded", false)):
+		return
+	orb.set_meta("exploded", true)
+	var pos := orb.global_position
+	orb.set_deferred("monitoring", false)
+	orb.call_deferred("queue_free")
+	_explode_at(pos, aoe, damage, dtype, 40.0, true)
+	if has_aug("em_chain"):
+		var chained := 0
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if chained >= 3 or not is_instance_valid(body):
+				continue
+			var e := body as Node2D
+			var dist := e.global_position.distance_to(pos)
+			if dist < 1.0 or dist > aoe * 1.8:
+				continue
+			_explode_at(e.global_position, aoe * 0.55, damage * 0.55, dtype, 20.0, true)
+			chained += 1
+	if has_aug("em_storm"):
+		_delayed_explode(pos, aoe * 0.9, damage * 0.45, dtype, 0.35)
+	if has_awakened("awaken_storm_ark"):
+		for i in range(3):
+			_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4)
+	Sfx.play("electric", 0.9, -2.0, 80)
 
 
 func _tick_passives(delta: float) -> void:
@@ -1805,8 +1844,13 @@ func apply_passive(id: String) -> void:
 				pass
 			else:
 				passives[id] = 1
-				_ensure_support_meta(id)
+				var sst := _ensure_support_meta(id)
 				passive_tiers[id] = "silver"
+				# 첫 지원 장비 선택이 실버 메타 슬롯(특성1)을 채움 (무기 픽과 동일)
+				if not bool(sst.get("trait_taken", false)):
+					sst["trait_taken"] = true
+					passive_meta[id] = sst
+					_advance_support_band_if_ready(id)
 		_:
 			pass
 	Sfx.play("pickup", 1.15)
@@ -2105,10 +2149,12 @@ func _enemies_sorted_by_distance() -> Array:
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(body):
 			arr.append(body)
-	arr.sort_custom(func(a: Node2D, b: Node2D) -> bool:
-		return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position)
-	)
+	arr.sort_custom(_enemy_dist_less)
 	return arr
+
+
+func _enemy_dist_less(a: Node2D, b: Node2D) -> bool:
+	return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position)
 
 
 func _nearest_enemy(max_dist: float) -> Node2D:

@@ -305,6 +305,7 @@ func _make_gem_icon(size_px: float) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.name = "GemIcon"
 	icon.custom_minimum_size = Vector2(size_px, size_px)
+	icon.size = Vector2(size_px, size_px)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -345,6 +346,7 @@ func _make_gem_row() -> HBoxContainer:
 		hold.name = "Gem%d" % i
 		hold.custom_minimum_size = Vector2(28, 28)
 		var icon := _make_gem_icon(28.0)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		hold.add_child(icon)
 		row.add_child(hold)
 	return row
@@ -369,18 +371,17 @@ func _make_type_badge() -> Control:
 	hold.name = "TypeBadge"
 	hold.custom_minimum_size = Vector2(28, 28)
 	hold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var poly := Polygon2D.new()
-	poly.name = "Shape"
-	poly.polygon = _diamond_points(26.0)
-	poly.color = Color(0.7, 0.7, 0.75)
-	hold.add_child(poly)
 	var rim := Polygon2D.new()
 	rim.name = "Rim"
-	rim.polygon = PackedVector2Array([
-		Vector2(13, 2), Vector2(24, 13), Vector2(13, 24), Vector2(2, 13)
-	])
-	rim.color = Color(1, 1, 1, 0.35)
+	rim.polygon = _diamond_points(26.0)
+	rim.color = Color(0.08, 0.06, 0.07, 1.0)
 	hold.add_child(rim)
+	var poly := Polygon2D.new()
+	poly.name = "Shape"
+	poly.polygon = _diamond_points(22.0)
+	poly.position = Vector2(2, 2)
+	poly.color = Color(0.7, 0.7, 0.75)
+	hold.add_child(poly)
 	return hold
 
 
@@ -864,6 +865,7 @@ func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
 		var hold := Control.new()
 		hold.custom_minimum_size = Vector2(26, 26)
 		var icon := _make_gem_icon(26.0)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_set_gem_icon(icon, i < filled, band, false)
 		hold.add_child(icon)
 		row.add_child(hold)
@@ -1055,12 +1057,25 @@ func _fill_card(index: int, id: String) -> void:
 	var gem_row: HBoxContainer = card.find_child("GemRow", true, false)
 	var filled: int = 0
 	var gem_band: String = band
+	# Untyped Array via call(): safer on web than meta_filled_in_band int return.
 	if kind == "support" or kind == "passive_augment" or kind == "pstat":
 		gem_band = sband
 		if support_id != "" and player != null and player.has_method("support_band_fills"):
 			var sfills: Array = player.call("support_band_fills", support_id)
 			var bi := AugmentCatalog.BANDS.find(sband)
 			filled = int(sfills[bi]) if bi >= 0 and bi < sfills.size() else 0
+		# 신규 지원 픽 = 메타 슬롯. 카드에 채움 미리보기.
+		if kind == "support" and player != null and not bool(player.passives.has(id)):
+			filled = maxi(filled, 1)
+		elif kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def) and filled < 1:
+			filled = 1
+	elif player != null and player.has_method("weapon_band_fills"):
+		var wfills: Array = player.call("weapon_band_fills") as Array
+		var wbi := AugmentCatalog.BANDS.find(band)
+		filled = int(wfills[wbi]) if wbi >= 0 and wbi < wfills.size() else 0
+		# 무기/무기메타 픽 = 메타 슬롯 미리보기
+		if (kind == "weapon" or kind == "augment") and filled < 1:
+			filled = 1
 	elif player != null and player.has_method("meta_filled_in_band"):
 		filled = int(player.call("meta_filled_in_band"))
 	if gem_row:
@@ -1085,7 +1100,7 @@ func _fill_card(index: int, id: String) -> void:
 		else:
 			rank_l.text = "%s 메타 특성" % pname
 	elif kind == "support":
-		rank_l.text = "지원 장비 획득"
+		rank_l.text = "지원으로 장착 (메타 슬롯)"
 	else:
 		rank_l.text = "선택"
 

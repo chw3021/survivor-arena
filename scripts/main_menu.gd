@@ -96,11 +96,10 @@ func _build_hero() -> void:
 	top.add_theme_constant_override("separation", 12)
 	root_v.add_child(top)
 
-	var brand_small := Label.new()
-	brand_small.text = "SURVIVOR ARENA"
-	brand_small.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.apply_font(brand_small, 18, Color(0.92, 0.84, 0.76), "semibold")
-	top.add_child(brand_small)
+	var top_spacer := Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(top_spacer)
 
 	var codex_btn := _make_btn("이단 도감", Vector2(140, 42))
 	codex_btn.pressed.connect(_open_codex)
@@ -116,26 +115,20 @@ func _build_hero() -> void:
 
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	stack.custom_minimum_size = Vector2(560, 0)
-	stack.add_theme_constant_override("separation", 12)
+	stack.custom_minimum_size = Vector2(520, 0)
+	stack.add_theme_constant_override("separation", 14)
 	root_v.add_child(stack)
 
-	var eyebrow := Label.new()
-	eyebrow.text = "CULT RITUAL SURVIVAL"
-	UiTheme.apply_font(eyebrow, 14, Color(0.78, 0.42, 0.38), "medium")
-	stack.add_child(eyebrow)
-
 	var title := Label.new()
-	title.text = "성소를 깨고\n고양이를 되찾아라"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(title, 42, Color(0.96, 0.9, 0.84), "semibold")
+	title.text = "SURVIVOR ARENA"
+	UiTheme.apply_font(title, 40, Color(0.96, 0.9, 0.84), "semibold")
 	stack.add_child(title)
 
-	var lead := Label.new()
-	lead.text = "사이비 광신도의 납치 의식에 맞서 싸운다.\n낡은 권총으로 시작해, 첫 성흔에서 본 무기를 고른다."
-	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(lead, 15, Color(0.78, 0.68, 0.62), "medium")
-	stack.add_child(lead)
+	var slogan := Label.new()
+	slogan.text = "성소를 깨고 고양이를 되찾아라"
+	slogan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(slogan, 18, Color(0.82, 0.68, 0.6), "medium")
+	stack.add_child(slogan)
 
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 10)
@@ -153,11 +146,6 @@ func _build_hero() -> void:
 	UiTheme.style_cta_button(cta)
 	cta.pressed.connect(func() -> void: _start_run(_diff_id))
 	stack.add_child(cta)
-
-	var tip := Label.new()
-	tip.text = "WASD 이동  /  마우스 조준  /  Space 구르기\n밴드당 메타 특성 1 + 능력치 3"
-	UiTheme.apply_font(tip, 13, Color(0.7, 0.6, 0.55), "medium")
-	stack.add_child(tip)
 
 
 func _set_difficulty(id: String) -> void:
@@ -614,7 +602,7 @@ func _build_settings_modal() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	settings_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(520, 460))
+	var panel := _mount_skinned_panel(center, false, Vector2(560, 500))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
@@ -698,7 +686,7 @@ func _open_detail(id: String) -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	detail_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(520, 400))
+	var panel := _mount_skinned_panel(center, false, Vector2(560, 440))
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	panel.add_child(body)
