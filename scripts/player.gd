@@ -39,9 +39,12 @@ var xp_to_next: int = 5
 
 var passives: Dictionary = {} # support id -> 1 (oneshot)
 var passive_tiers: Dictionary = {} # support id -> silver|gold|prism
+var passive_augments: Dictionary = {} # passive meta trait id -> 1
 var augments: Dictionary = {} # augment id -> 1 (oneshot)
-var stats_ranks: Dictionary = {} # stat id -> pick count (display)
-var stat_bonus_pct: Dictionary = {} # stat id -> cumulative bonus (0.04/0.08/0.12 stacks)
+var stats_ranks: Dictionary = {} # weapon stat id -> pick count (display)
+var stat_bonus_pct: Dictionary = {} # weapon stat id -> cumulative bonus
+var pstats_ranks: Dictionary = {} # passive stat id -> pick count
+var pstat_bonus_pct: Dictionary = {} # passive stat id -> cumulative bonus
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
@@ -54,9 +57,10 @@ var dash_dir: Vector2 = Vector2.RIGHT
 var meta_completed_bands: int = 0
 var meta_band_trait_taken: bool = false
 var meta_band_stat_ids: Array[String] = []
-# 패시브 메타 밴드: 밴드당 패시브 1개로 다음 해금, 슬롯 최대 4
+# 패시브 메타 밴드: 밴드당 특성1 + 능력치3 (지원 장비와 별개)
 var passive_completed_bands: int = 0
-var passive_band_taken: bool = false
+var passive_band_trait_taken: bool = false
+var passive_band_stat_ids: Array[String] = []
 
 var awaken_left: float = 0.0
 var shield_left: float = 0.0
@@ -461,31 +465,100 @@ func has_support(id: String) -> bool:
 	return passives.has(id)
 
 
+func has_passive_aug(id: String) -> bool:
+	return passive_augments.has(id)
+
+
+func _pstat_bonus(id: String) -> float:
+	return float(pstat_bonus_pct.get(id, 0.0))
+
+
+func _support_band_for(id: String) -> String:
+	var band := str(passive_tiers.get(id, "silver"))
+	if has_passive_aug("pa_omega_link"):
+		match band:
+			"silver":
+				return "gold"
+			"gold":
+				return "prism"
+			_:
+				return "prism"
+	return band
+
+
 func support_rank(id: String) -> int:
 	# 호환: 티어 배율을 정수 rank처럼 근사 (1/2/3)
 	if not passives.has(id):
 		return 0
-	match str(passive_tiers.get(id, "silver")):
+	var rank := 1
+	match _support_band_for(id):
 		"gold":
-			return 2
+			rank = 2
 		"prism":
-			return 3
+			rank = 3
 		_:
-			return 1
+			rank = 1
+	if has_passive_aug("pa_swarm_mind"):
+		rank += 1
+	return rank
 
 
 func support_power(id: String) -> float:
 	if not passives.has(id):
 		return 0.0
-	return AugmentCatalog.support_tier_mul(str(passive_tiers.get(id, "silver")))
+	var mul := AugmentCatalog.support_tier_mul(_support_band_for(id))
+	mul *= 1.0 + _pstat_bonus("pstat_support_dmg")
+	if has_passive_aug("pa_overclock"):
+		mul *= 1.25
+	if has_passive_aug("pa_logistics"):
+		mul *= 1.10
+	if has_passive_aug("pa_twin_link"):
+		mul *= 1.40
+	if has_passive_aug("pa_saturation"):
+		mul *= 1.55
+	if has_passive_aug("pa_war_conductor"):
+		mul *= 1.25
+	var def := AugmentCatalog.get_by_id(id)
+	var dtype := int(def.get("dmg_type", DamageTypes.Type.NONE))
+	if dtype == DamageTypes.Type.EXPLOSION and has_passive_aug("pa_heavy_ordnance"):
+		mul *= 1.50
+	if dtype == DamageTypes.Type.ELECTRIC and has_passive_aug("pa_ion_mesh"):
+		mul *= 1.50
+	return mul
+
+
+func support_cd_scale() -> float:
+	var scale := 1.0 - _pstat_bonus("pstat_support_rate")
+	if has_passive_aug("pa_coolant"):
+		scale *= 0.80
+	if has_passive_aug("pa_logistics"):
+		scale *= 0.90
+	if has_passive_aug("pa_twin_link"):
+		scale *= 1.10
+	if has_passive_aug("pa_cascade"):
+		scale *= 0.70
+	if has_passive_aug("pa_war_conductor"):
+		scale *= 0.80
+	return clampf(scale, 0.35, 1.5)
+
+
+func support_area_scale() -> float:
+	var scale := 1.0 + _pstat_bonus("pstat_support_area")
+	if has_passive_aug("pa_wide_net"):
+		scale *= 1.25
+	return maxf(1.0, scale)
 
 
 func owned_slot_ranks() -> Dictionary:
 	var owned := {}
 	for k in stats_ranks.keys():
 		owned[str(k)] = int(stats_ranks[k])
+	for k in pstats_ranks.keys():
+		owned[str(k)] = int(pstats_ranks[k])
 	for k in passives.keys():
 		owned[str(k)] = int(passives[k])
+	for k in passive_augments.keys():
+		owned[str(k)] = int(passive_augments[k])
 	for k in augments.keys():
 		owned[str(k)] = int(augments[k])
 	return owned
@@ -507,7 +580,10 @@ func meta_filled_in_band() -> int:
 
 
 func passive_filled_in_band() -> int:
-	return 1 if passive_band_taken else 0
+	var n := passive_band_stat_ids.size()
+	if passive_band_trait_taken:
+		n += 1
+	return n
 
 
 func meta_star_count() -> int:
@@ -531,25 +607,32 @@ func _passive_slot_full() -> bool:
 
 
 func _has_slot_item(id: String) -> bool:
-	if str(AugmentCatalog.get_by_id(id).get("kind", "")) == "stat":
+	var kind := str(AugmentCatalog.get_by_id(id).get("kind", ""))
+	if kind == "stat":
 		return stats_ranks.has(id)
-	return passives.has(id) or augments.has(id)
+	if kind == "pstat":
+		return pstats_ranks.has(id)
+	return passives.has(id) or augments.has(id) or passive_augments.has(id)
 
 
 func _slot_rank(id: String) -> int:
 	if stats_ranks.has(id):
 		return int(stats_ranks[id])
+	if pstats_ranks.has(id):
+		return int(pstats_ranks[id])
 	if passives.has(id):
 		return int(passives[id])
 	if augments.has(id):
 		return int(augments[id])
+	if passive_augments.has(id):
+		return int(passive_augments[id])
 	return 0
 
 
 func _can_gain_new_slot_item(id: String) -> bool:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
-	if kind == "stat" or kind == "weapon" or kind == "heal":
+	if kind == "stat" or kind == "pstat" or kind == "weapon" or kind == "heal":
 		return true
 	if kind == "support":
 		if passives.has(id):
@@ -557,6 +640,8 @@ func _can_gain_new_slot_item(id: String) -> bool:
 		return not _passive_slot_full()
 	if kind == "augment":
 		return not augments.has(id)
+	if kind == "passive_augment":
+		return not passive_augments.has(id)
 	return true
 
 
@@ -575,14 +660,17 @@ func _advance_meta_band_if_ready() -> void:
 
 
 func _advance_passive_band_if_ready() -> void:
-	if not passive_band_taken:
-		return
 	if passive_completed_bands >= AugmentCatalog.BANDS.size():
-		# 프리즘 이후에도 슬롯 여유면 추가 패시브 가능
-		passive_band_taken = false
+		return
+	if not passive_band_trait_taken:
+		return
+	if passive_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
 	passive_completed_bands += 1
-	passive_band_taken = false
+	if passive_completed_bands >= AugmentCatalog.BANDS.size():
+		return
+	passive_band_trait_taken = false
+	passive_band_stat_ids.clear()
 
 
 func _is_charge_weapon() -> bool:
@@ -1140,68 +1228,75 @@ func _tick_passives(delta: float) -> void:
 	_mortar_cd = maxf(0.0, _mortar_cd - delta)
 	_ensure_combat_drone()
 
+	var cd_s := support_cd_scale()
+	var area_s := support_area_scale()
 	if has_support("bomb_support") and _bomb_support_cd <= 0.0:
 		var rank: int = support_rank("bomb_support")
+		var pow_m := support_power("bomb_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("bomb_support")))
 		var artillery := has_awakened("awaken_artillery_rite")
-		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank))
+		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * cd_s
 		var pos := global_position + facing * 150.0
-		_call_air_strike(pos, 60.0, 20.0 + 8.0 * float(rank), 0.75)
+		_call_air_strike(pos, 60.0 * area_s, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
 		if artillery:
 			var pos_b := global_position + facing * 230.0
-			_call_air_strike(pos_b, 55.0, 16.0 + 6.0 * float(rank), 0.9)
+			_call_air_strike(pos_b, 55.0 * area_s, (16.0 + 6.0 * float(rank)) * pow_m, 0.9)
 			for i in range(3):
 				var mine_pos := pos + facing.orthogonal() * float(i - 1) * 42.0
-				_plant_mine(mine_pos, 48.0, 14.0 + 5.0 * float(rank), 1.05)
+				_plant_mine(mine_pos, 48.0 * area_s, (14.0 + 5.0 * float(rank)) * pow_m, 1.05)
 
 	if has_support("auto_mine") and _auto_mine_cd <= 0.0:
 		var rank2: int = support_rank("auto_mine")
-		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2))
-		_plant_mine(global_position, 50.0, 18.0 + 7.0 * float(rank2), 1.0)
+		var pow2 := support_power("auto_mine") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("auto_mine")))
+		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2)) * cd_s
+		_plant_mine(global_position, 50.0 * area_s, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
 
 	if has_support("mortar_support") and _mortar_cd <= 0.0:
 		var rank_m: int = support_rank("mortar_support")
-		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m))
+		var pow_m2 := support_power("mortar_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("mortar_support")))
+		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m)) * cd_s
 		var aim := global_position + facing * (180.0 + 20.0 * float(rank_m))
-		_call_mortar(aim, 58.0, 22.0 + 7.0 * float(rank_m), 0.95)
+		_call_mortar(aim, 58.0 * area_s, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
 		if has_awakened("awaken_ordnance_grid"):
 			for i in range(3):
 				var side := facing.orthogonal() * float(i - 1) * 50.0
-				_call_mortar(aim + side + facing * float(i) * 20.0, 42.0, 14.0 + 4.0 * float(rank_m), 1.1 + float(i) * 0.08)
+				_call_mortar(aim + side + facing * float(i) * 20.0, 42.0 * area_s, (14.0 + 4.0 * float(rank_m)) * pow_m2, 1.1 + float(i) * 0.08)
 
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
-		_sniper_support_cd = maxf(2.0, 3.8 - 0.35 * float(rank3))
+		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
+		_sniper_support_cd = maxf(2.0, 3.8 - 0.35 * float(rank3)) * cd_s
 		var enemies := get_tree().get_nodes_in_group("enemies")
 		if not enemies.is_empty():
 			var e: Node2D = enemies[randi() % enemies.size()]
 			Vfx.telegraph_strike(e.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.55, 18.0)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
-			_delayed_snipe(e, 22.0 + 9.0 * float(rank3), 0.55)
+			_delayed_snipe(e, (22.0 + 9.0 * float(rank3)) * pow3, 0.55)
 			if has_awakened("awaken_sky_execution"):
 				_fire_orbit_laser_at(e.global_position, rank3)
 
 	if has_support("auto_turret") and _turret_cd <= 0.0:
 		var rank_t := support_rank("auto_turret")
-		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t))
+		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t)) * cd_s
 		_deploy_turret(rank_t)
 
 	if has_support("orbit_laser") and _orbit_cd <= 0.0:
 		var rank_o := support_rank("orbit_laser")
-		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(rank_o))
+		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(rank_o)) * cd_s
 		_fire_orbit_laser(rank_o)
 
 	if has_support("tesla_coil") and _tesla_cd <= 0.0:
 		var rank_te := support_rank("tesla_coil")
+		var pow_te := support_power("tesla_coil") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("tesla_coil")))
 		var storm := has_awakened("awaken_storm_lattice")
-		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te))
-		_explode_at(global_position, 75.0 + 8.0 * float(rank_te), 7.0 + 3.0 * float(rank_te), DamageTypes.Type.ELECTRIC, 10.0, false)
-		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0, 0.15)
+		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * cd_s
+		_explode_at(global_position, (75.0 + 8.0 * float(rank_te)) * area_s, (7.0 + 3.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 10.0, false)
+		Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 70.0 * area_s, 0.15)
 		Sfx.play("electric", 1.1, -8.0, 60)
 		if storm:
-			_explode_at(global_position, 100.0, 12.0 + 4.0 * float(rank_te), DamageTypes.Type.ELECTRIC, 20.0, true)
+			_explode_at(global_position, 100.0 * area_s, (12.0 + 4.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 20.0, true)
 			for i in range(3):
 				var lattice := global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0 + Game.elapsed) * 70.0
-				_delayed_explode(lattice, 36.0, 8.0 + 2.0 * float(rank_te), DamageTypes.Type.ELECTRIC, 0.2 + float(i) * 0.1)
+				_delayed_explode(lattice, 36.0 * area_s, (8.0 + 2.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 0.2 + float(i) * 0.1)
 
 	_overwatch_cd = maxf(0.0, _overwatch_cd - delta)
 	if has_aug("sn_overwatch") and _overwatch_cd <= 0.0 and attack_cooldown_left > 0.2:
@@ -1431,8 +1526,10 @@ func _mixed_offer_ctx() -> Dictionary:
 		"band_stat_ids": meta_band_stat_ids.duplicate(),
 		"augments": augments,
 		"passives": passives,
+		"passive_augments": passive_augments,
 		"passive_band": current_passive_band(),
-		"passive_band_taken": passive_band_taken,
+		"passive_trait_taken": passive_band_trait_taken,
+		"passive_band_stat_ids": passive_band_stat_ids.duplicate(),
 		"passive_slot_full": _passive_slot_full(),
 	}
 
@@ -1478,7 +1575,10 @@ func _offer_passive_choice_if_needed() -> void:
 	if not weapon_picked:
 		title = "무기 / 지원 / 능력치"
 	else:
-		title = AugmentCatalog.band_label(current_meta_band()) + " 성흔"
+		title = "무기 %s / 패시브 %s" % [
+			AugmentCatalog.band_label(current_meta_band()),
+			AugmentCatalog.band_label(current_passive_band()),
+		]
 	if options.is_empty():
 		options = _hard_fallback_options()
 		title = "체력 회복" if options.size() > 0 and options[0] == AugmentCatalog.heal_choice_id() else title
@@ -1535,6 +1635,14 @@ func apply_passive(id: String) -> void:
 			if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not meta_band_stat_ids.has(id):
 				meta_band_stat_ids.append(id)
 				_advance_meta_band_if_ready()
+		"pstat":
+			var pband_stat := current_passive_band()
+			var pbonus := AugmentCatalog.stat_bonus_pct(pband_stat)
+			pstat_bonus_pct[id] = float(pstat_bonus_pct.get(id, 0.0)) + pbonus
+			pstats_ranks[id] = int(pstats_ranks.get(id, 0)) + 1
+			if passive_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not passive_band_stat_ids.has(id):
+				passive_band_stat_ids.append(id)
+				_advance_passive_band_if_ready()
 		"heal":
 			var amount := maxf(18.0, max_hp * 0.3)
 			hp = minf(max_hp, hp + amount)
@@ -1545,16 +1653,17 @@ func apply_passive(id: String) -> void:
 			if not meta_band_trait_taken:
 				meta_band_trait_taken = true
 				_advance_meta_band_if_ready()
+		"passive_augment":
+			passive_augments[id] = 1
+			if not passive_band_trait_taken:
+				passive_band_trait_taken = true
+				_advance_passive_band_if_ready()
 		"support":
 			if _passive_slot_full() or passives.has(id):
 				pass
 			else:
-				var pband := current_passive_band()
 				passives[id] = 1
-				passive_tiers[id] = pband
-				if not passive_band_taken:
-					passive_band_taken = true
-					_advance_passive_band_if_ready()
+				passive_tiers[id] = current_passive_band()
 		_:
 			pass
 	Sfx.play("pickup", 1.15)

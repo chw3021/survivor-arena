@@ -2,12 +2,12 @@ class_name AugmentCatalog
 extends Object
 
 ## 인게임 선택지 카탈로그.
-## kind: weapon | stat | support | augment
-## tier: weapon | basic | silver | gold | prism
-## 메타: 밴드(실버/골드/프리즘)당 특성1 + 능력치3. 지원은 메타 외 슬롯.
+## kind: weapon | stat | pstat | support | augment | passive_augment
+## tier: weapon | basic | support | silver | gold | prism
+## 무기메타/패시브메타: 밴드당 특성1 + 능력치3. 지원은 슬롯 장비(획득 시점 밴드 배율).
 
 const CHOICES := [
-	# --- 스탯 (비-5배수 풀) ---
+	# --- 무기 스탯 ---
 	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_ammo", "kind": "stat", "tier": "basic", "name": "장탄수 증가", "desc": "탄창 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
@@ -15,7 +15,12 @@ const CHOICES := [
 	{"id": "stat_range", "kind": "stat", "tier": "basic", "name": "사거리/범위 증가", "desc": "사거리와 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_crit_dmg", "kind": "stat", "tier": "basic", "name": "치명타 데미지 증가", "desc": "치명타 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 
-	# --- 공통 지원 (비-5배수 풀에 섞임) ---
+	# --- 패시브 스탯 (밴드당 최대 3) ---
+	{"id": "pstat_support_dmg", "kind": "pstat", "tier": "basic", "name": "지원 화력", "desc": "지원 장비 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_rate", "kind": "pstat", "tier": "basic", "name": "지원 가속", "desc": "지원 장비 쿨다운 감소", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pstat_support_area", "kind": "pstat", "tier": "basic", "name": "지원 확장", "desc": "지원 장비 범위 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
+
+	# --- 공통 지원 (슬롯 최대 4, 획득 시점 밴드 배율) ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "N회 공격마다 폭발탄", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -26,6 +31,20 @@ const CHOICES := [
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "주변 주기 전격", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "원거리 낙하 박격포 탄착", "dmg_type": DamageTypes.Type.EXPLOSION},
+
+	# ========== 패시브 메타 특성 ==========
+	{"id": "pa_overclock", "kind": "passive_augment", "tier": "silver", "name": "과부하 회로", "desc": "지원 피해 +25%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_coolant", "kind": "passive_augment", "tier": "silver", "name": "냉각 루프", "desc": "지원 쿨다운 -20%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_wide_net", "kind": "passive_augment", "tier": "silver", "name": "광역 전개", "desc": "지원 범위 +25%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_logistics", "kind": "passive_augment", "tier": "silver", "name": "보급 네트워크", "desc": "지원 피해 +10%, 쿨다운 -10%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_twin_link", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "이중 링크", "desc": "지원 피해 +40%, 쿨다운 +10%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_swarm_mind", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "군집 사고", "desc": "지원 장비 등급 +1 취급", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_heavy_ordnance", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "중포 교범", "desc": "폭발 지원 피해 +50%", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "pa_ion_mesh", "kind": "passive_augment", "tier": "gold", "mutex": "pa_gold", "name": "이온 그물", "desc": "전격 지원 피해 +50%", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "pa_saturation", "kind": "passive_augment", "tier": "prism", "name": "포화 전개", "desc": "지원 피해 +55%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_cascade", "kind": "passive_augment", "tier": "prism", "name": "연쇄 가속", "desc": "지원 쿨다운 -30%", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_omega_link", "kind": "passive_augment", "tier": "prism", "name": "오메가 링크", "desc": "지원 티어를 한 단계 상향 취급", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "pa_war_conductor", "kind": "passive_augment", "tier": "prism", "name": "전쟁 지휘", "desc": "지원 피해 +25%, 쿨다운 -20%", "dmg_type": DamageTypes.Type.NONE},
 
 	# ========== 관통 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)", "dmg_type": DamageTypes.Type.PIERCE},
@@ -224,6 +243,24 @@ static func icon_path(id: String) -> String:
 		var heal_png := "res://assets/icons/augments/sg_lifesteal.png"
 		if ResourceLoader.exists(heal_png):
 			return heal_png
+	var fallback := {
+		"pstat_support_dmg": "stat_damage",
+		"pstat_support_rate": "stat_aspeed",
+		"pstat_support_area": "stat_range",
+		"pa_overclock": "auto_turret",
+		"pa_coolant": "orbit_laser",
+		"pa_wide_net": "emp_shockwave",
+		"pa_logistics": "mortar_support",
+		"pa_twin_link": "combat_drone",
+		"pa_swarm_mind": "auto_mine",
+		"pa_heavy_ordnance": "bomb_support",
+		"pa_ion_mesh": "tesla_coil",
+		"pa_saturation": "explosive_rounds",
+		"pa_cascade": "sniper_support",
+		"pa_omega_link": "orbit_laser",
+		"pa_war_conductor": "auto_turret",
+	}
+	var look := str(fallback.get(id, id))
 	var wid := ""
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
@@ -235,9 +272,12 @@ static func icon_path(id: String) -> String:
 		if ResourceLoader.exists(svg):
 			return svg
 		return ""
-	var aug := "res://assets/icons/augments/%s.png" % id
+	var aug := "res://assets/icons/augments/%s.png" % look
 	if ResourceLoader.exists(aug):
 		return aug
+	var aug2 := "res://assets/icons/augments/%s.png" % id
+	if ResourceLoader.exists(aug2):
+		return aug2
 	return ""
 
 
@@ -315,16 +355,16 @@ static func is_slot_choice(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var kind := str(def.get("kind", ""))
-	if kind == "stat" or kind == "heal" or kind == "weapon":
+	if kind == "stat" or kind == "pstat" or kind == "heal" or kind == "weapon":
 		return false
-	return kind in ["support", "augment"]
+	return kind in ["support", "augment", "passive_augment"]
 
 
 static func _owned_mutex_groups(owned: Dictionary, weapon_id: String) -> Dictionary:
 	var groups: Dictionary = {}
 	for id in owned.keys():
 		var def := get_by_id(str(id))
-		if str(def.get("weapon", "")) != weapon_id:
+		if weapon_id != "" and str(def.get("weapon", "")) != weapon_id:
 			continue
 		var g := str(def.get("mutex", ""))
 		if g != "":
@@ -370,12 +410,52 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 	return fresh
 
 
+static func _has_passive_tier_pick(tier: String, owned: Dictionary) -> bool:
+	for id in owned.keys():
+		var def := get_by_id(str(id))
+		if str(def.get("kind", "")) != "passive_augment":
+			continue
+		if str(def.get("tier", "")) != tier:
+			continue
+		return true
+	return false
+
+
+static func _filter_passive_augments(tier: String, owned: Dictionary) -> Array[String]:
+	var mutexes: Dictionary = {}
+	for oid in owned.keys():
+		var odef := get_by_id(str(oid))
+		if str(odef.get("kind", "")) != "passive_augment":
+			continue
+		var og := str(odef.get("mutex", ""))
+		if og != "":
+			mutexes[og] = true
+	if _has_passive_tier_pick(tier, owned):
+		return []
+	var fresh: Array[String] = []
+	for c in CHOICES:
+		if str(c.get("kind", "")) != "passive_augment":
+			continue
+		if str(c.get("tier", "")) != tier:
+			continue
+		var id := str(c["id"])
+		if owned.has(id):
+			continue
+		var g := str(c.get("mutex", ""))
+		if g != "" and mutexes.has(g):
+			continue
+		fresh.append(id)
+	fresh.shuffle()
+	return fresh
+
+
 static func heal_choice_id() -> String:
 	return "heal_pack"
 
 
-## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids,
-##      augments, passives, passive_band, passive_band_taken, passive_slot_full
+## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids, augments,
+##      passives, passive_augments, passive_band, passive_trait_taken,
+##      passive_band_stat_ids, passive_slot_full
 static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var pool: Array[String] = []
 	var weapon_picked := bool(ctx.get("weapon_picked", false))
@@ -385,6 +465,10 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var band_stat_ids: Array = ctx.get("band_stat_ids", [])
 	var owned_augments: Dictionary = ctx.get("augments", {})
 	var owned_passives: Dictionary = ctx.get("passives", {})
+	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
+	var passive_band := str(ctx.get("passive_band", "silver"))
+	var passive_trait_taken := bool(ctx.get("passive_trait_taken", false))
+	var passive_band_stat_ids: Array = ctx.get("passive_band_stat_ids", [])
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 
 	if not weapon_picked:
@@ -404,7 +488,20 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				continue
 			pool.append(sid)
 
-	# 패시브: 최대 4칸, 원샷. 티어는 획득 시점 밴드.
+	if not passive_trait_taken:
+		for id in _filter_passive_augments(passive_band, owned_passive_augs):
+			pool.append(id)
+
+	if passive_band_stat_ids.size() < META_STAT_SLOTS:
+		for c in CHOICES:
+			if str(c.get("kind", "")) != "pstat":
+				continue
+			var psid := str(c["id"])
+			if passive_band_stat_ids.has(psid):
+				continue
+			pool.append(psid)
+
+	# 지원 장비: 슬롯 여유 시. 메타 진행과 별개, 획득 시점 밴드 배율.
 	if not passive_slot_full:
 		for c in CHOICES:
 			if str(c.get("kind", "")) != "support":

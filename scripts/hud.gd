@@ -692,9 +692,12 @@ func _refresh_pause_modal() -> void:
 		filled = int(player.call("meta_filled_in_band"))
 	if player.has_method("current_passive_band"):
 		pband = str(player.call("current_passive_band"))
-	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n무기메타 %s (%d/4)  /  패시브메타 %s" % [
+	var pfilled: int = 0
+	if player.has_method("passive_filled_in_band"):
+		pfilled = int(player.call("passive_filled_in_band"))
+	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n무기메타 %s (%d/4)  /  패시브메타 %s (%d/4)" % [
 		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60,
-		AugmentCatalog.band_label(band), filled, AugmentCatalog.band_label(pband)
+		AugmentCatalog.band_label(band), filled, AugmentCatalog.band_label(pband), pfilled
 	]
 	if _pause_weapon_row != null:
 		_free_children(_pause_weapon_row)
@@ -707,14 +710,24 @@ func _refresh_pause_modal() -> void:
 		var pt: Dictionary = player.get("passive_tiers") if player.get("passive_tiers") != null else {}
 		for id in player.passives.keys():
 			var tier: String = str(pt.get(id, "silver"))
-			_pause_passive_row.add_child(_make_pause_slot("패시브", str(id), "", tier))
+			_pause_passive_row.add_child(_make_pause_slot("지원", str(id), "", tier))
+		var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
+		for id in paugs.keys():
+			var pdef: Dictionary = AugmentCatalog.get_by_id(str(id))
+			_pause_passive_row.add_child(_make_pause_slot("특성", str(id), "", str(pdef.get("tier", "silver"))))
+		var pranks: Dictionary = player.get("pstats_ranks") if player.get("pstats_ranks") != null else {}
+		for id in pranks.keys():
+			var ppct: int = 0
+			if player.has_method("_pstat_bonus"):
+				ppct = int(round(float(player.call("_pstat_bonus", str(id))) * 100.0))
+			_pause_passive_row.add_child(_make_pause_slot("능력치", str(id), "+%d%%" % ppct, pband))
 	if _pause_support_row != null:
 		_free_children(_pause_support_row)
 		for id in player.stats_ranks.keys():
 			var pct: int = 0
 			if player.has_method("_stat_bonus"):
 				pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
-			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), "+%d%%" % pct, "silver"))
+			_pause_support_row.add_child(_make_pause_slot("능력치", str(id), "+%d%%" % pct, band))
 
 
 func _make_pause_slot(kind_text: String, id: String, caption: String, tier: String) -> PanelContainer:
@@ -805,10 +818,12 @@ func _fill_card(index: int, id: String) -> void:
 	var tier: String = str(def.get("tier", ""))
 	if kind == "support":
 		tier = pband
-	elif kind == "augment":
-		tier = str(def.get("tier", band))
+	elif kind == "augment" or kind == "passive_augment":
+		tier = str(def.get("tier", band if kind == "augment" else pband))
 	elif kind == "stat":
 		tier = band
+	elif kind == "pstat":
+		tier = pband
 
 	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
 	match tier:
@@ -839,7 +854,7 @@ func _fill_card(index: int, id: String) -> void:
 	var gem_row: HBoxContainer = card.find_child("GemRow", true, false)
 	var filled: int = 0
 	var gem_band: String = band
-	if kind == "support":
+	if kind == "support" or kind == "passive_augment" or kind == "pstat":
 		gem_band = pband
 		if player != null and player.has_method("passive_filled_in_band"):
 			filled = int(player.call("passive_filled_in_band"))
@@ -855,10 +870,14 @@ func _fill_card(index: int, id: String) -> void:
 		rank_l.text = "즉시 회복"
 	elif kind == "stat":
 		rank_l.text = "능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
+	elif kind == "pstat":
+		rank_l.text = "패시브 능력치 +%d%%" % int(round(AugmentCatalog.stat_bonus_pct(pband) * 100.0))
 	elif kind == "augment":
 		rank_l.text = AugmentCatalog.band_label(band) + " 특성"
+	elif kind == "passive_augment":
+		rank_l.text = AugmentCatalog.band_label(pband) + " 패시브 특성"
 	elif kind == "support":
-		rank_l.text = AugmentCatalog.band_label(pband) + " 패시브"
+		rank_l.text = AugmentCatalog.band_label(pband) + " 지원 장비"
 	else:
 		rank_l.text = "선택"
 
