@@ -1536,6 +1536,16 @@ func _roll_general_choices(count: int = 3) -> Array[String]:
 	return out
 
 
+func _pad_with_heal(options: Array[String], count: int = 3) -> Array[String]:
+	var out := options.duplicate()
+	var heal_id := AugmentCatalog.heal_choice_id()
+	if out.is_empty():
+		out.append(heal_id)
+	while out.size() < count:
+		out.append(heal_id)
+	return out
+
+
 func _try_awaken_slot_items() -> bool:
 	var owned := owned_slot_ranks()
 	var recipe := AugmentCatalog.augment_awakening_for(owned)
@@ -1596,19 +1606,31 @@ func _hard_fallback_options() -> Array[String]:
 	for id in ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]:
 		if out.size() >= 3:
 			break
-		if _slot_rank(id) < AugmentCatalog.rank_cap(id) and _can_gain_new_slot_item(id):
+		if _slot_rank(id) < AugmentCatalog.rank_cap(id):
 			out.append(id)
+	if out.size() < 3:
+		var support_pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
+		for id in support_pool:
+			if out.size() >= 3:
+				break
+			if str(AugmentCatalog.get_by_id(id).get("kind", "")) != "support":
+				continue
+			if not _can_gain_new_slot_item(id):
+				continue
+			if not out.has(id):
+				out.append(id)
 	if out.size() < 3:
 		for id in _roll_owned_slot_choices(3):
 			if out.size() >= 3:
 				break
 			if not out.has(id):
 				out.append(id)
-	if out.is_empty() and weapon_picked and weapon_rank < 5:
-		out.append("weapon_rank:%s" % weapon_id)
-	while out.size() < 3 and not out.is_empty():
-		out.append(out[0])
-	return out
+	if out.size() < 3 and weapon_picked and weapon_rank < 5:
+		var wr := "weapon_rank:%s" % weapon_id
+		if not out.has(wr):
+			out.append(wr)
+	# 더 이상 찍을 게 없으면 체력 회복만
+	return _pad_with_heal(out, 3)
 
 
 func _offer_passive_choice_if_needed() -> void:
@@ -1629,8 +1651,9 @@ func _offer_passive_choice_if_needed() -> void:
 			return _can_gain_new_slot_item(id)
 		)
 		options = options.slice(0, mini(3, options.size()))
+		# 티어 증강이 부족하면(이미 1종 선택 등) 능력치/지원으로만 보충. 다른 티어 증강 금지.
 		if options.size() < 3:
-			for id in _roll_owned_slot_choices(3):
+			for id in _roll_general_choices(3):
 				if options.size() >= 3:
 					break
 				if not options.has(id):
@@ -1641,16 +1664,17 @@ func _offer_passive_choice_if_needed() -> void:
 		title = "능력 / 지원 성흔"
 	if options.is_empty():
 		options = _hard_fallback_options()
-	if options.is_empty():
-		# true dead-end: consume and continue
-		_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
-		if not _pending_levels.is_empty():
-			_pending_levels.remove_at(0)
-		if _pending_passive_picks > 0:
-			_offer_passive_choice_if_needed()
-		else:
-			Game.running = true
-		return
+		title = "체력 회복" if options.size() > 0 and options[0] == AugmentCatalog.heal_choice_id() else title
+	else:
+		options = _pad_with_heal(options, 3)
+		# 패딩이 전부 힐이면 타이틀 정리
+		var only_heal := true
+		for id in options:
+			if id != AugmentCatalog.heal_choice_id():
+				only_heal = false
+				break
+		if only_heal:
+			title = "체력 회복"
 	_offer_options = options.duplicate()
 	_offer_title = title
 	choosing_passive = true
@@ -1670,6 +1694,10 @@ func apply_passive(id: String) -> void:
 			weapon_rank = mini(5, weapon_rank + 1)
 		"stat":
 			stats_ranks[id] = int(stats_ranks.get(id, 0)) + 1
+		"heal":
+			var amount := maxf(18.0, max_hp * 0.3)
+			hp = minf(max_hp, hp + amount)
+			Vfx.burst(global_position, Color(0.45, 0.95, 0.55), 14, 110.0, 0.35)
 		"augment":
 			augments[id] = int(augments.get(id, 0)) + 1
 			_on_augment_gained(id)
@@ -1683,7 +1711,8 @@ func apply_passive(id: String) -> void:
 	_try_awaken_slot_items()
 	_try_awaken_weapon()
 	Sfx.play("pickup", 1.15)
-	Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
+	if kind != "heal":
+		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
 	_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
 	if not _pending_levels.is_empty():
 		_pending_levels.remove_at(0)

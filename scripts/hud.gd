@@ -738,13 +738,15 @@ func _fill_card(index: int, id: String) -> void:
 	combo_l.visible = combo_txt != ""
 	var star_l: Label = root.find_child("StarLabel", true, false)
 	var next_rank := owned_rank + 1 if kind != "weapon" else maxi(1, owned_rank)
-	if kind == "weapon":
+	if kind == "weapon" or kind == "heal":
 		star_l.text = ""
 	else:
 		star_l.text = _star_text(maxi(1, next_rank), AugmentCatalog.rank_cap(id))
 	var rank_l: Label = root.find_child("RankLabel", true, false)
 	if kind == "weapon":
 		rank_l.text = "시작 무기로 장착"
+	elif kind == "heal":
+		rank_l.text = "즉시 회복"
 	elif owned_rank <= 0:
 		rank_l.text = "신규 각인"
 	else:

@@ -276,6 +276,15 @@ const WEAPON_AWAKENING_LIST := [
 
 
 static func get_by_id(id: String) -> Dictionary:
+	if id == "heal_pack":
+		return {
+			"id": "heal_pack",
+			"kind": "heal",
+			"tier": "basic",
+			"name": "체력 회복",
+			"desc": "최대 체력의 30%를 즉시 회복합니다",
+			"dmg_type": DamageTypes.Type.NONE,
+		}
 	if id.begins_with("weapon:"):
 		var wid := id.substr(7)
 		var w: Dictionary = WeaponCatalog.get_by_id(wid)
@@ -374,6 +383,10 @@ static func display_color(def: Dictionary) -> Color:
 
 
 static func icon_path(id: String) -> String:
+	if id == "heal_pack":
+		var heal_png := "res://assets/icons/augments/sg_lifesteal.png"
+		if ResourceLoader.exists(heal_png):
+			return heal_png
 	var wid := ""
 	if id.begins_with("weapon:"):
 		wid = id.substr(7)
@@ -438,8 +451,8 @@ static func is_slot_choice(id: String) -> bool:
 	if def.is_empty():
 		return false
 	var kind := str(def.get("kind", ""))
-	# stats (damage/ammo/...) stack outside the 6 slots
-	if kind == "stat":
+	# stats / heal stack outside the 6 slots
+	if kind == "stat" or kind == "heal":
 		return false
 	return kind in ["support", "augment", "awakened"]
 
@@ -542,8 +555,23 @@ static func _owned_mutex_groups(owned: Dictionary, weapon_id: String) -> Diction
 	return groups
 
 
+## 무기+티어당 신규 증강은 1개만. 이미 골랐으면 같은 티어 신규는 차단(보유분 강화만 허용).
+static func _has_tier_pick(weapon_id: String, tier: String, owned: Dictionary) -> bool:
+	for id in owned.keys():
+		var def := get_by_id(str(id))
+		if str(def.get("kind", "")) != "augment":
+			continue
+		if str(def.get("weapon", "")) != weapon_id:
+			continue
+		if str(def.get("tier", "")) != tier:
+			continue
+		return true
+	return false
+
+
 static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary) -> Array[String]:
 	var mutexes := _owned_mutex_groups(owned, weapon_id)
+	var tier_locked := _has_tier_pick(weapon_id, tier, owned)
 	var fresh: Array[String] = []
 	var owned_ids: Array[String] = []
 	for c in CHOICES:
@@ -556,6 +584,9 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 		var id := str(c["id"])
 		var g := str(c.get("mutex", ""))
 		if g != "" and mutexes.has(g) and not owned.has(id):
+			continue
+		# silver/gold/prism: 티어당 1종만 신규 선택
+		if tier_locked and not owned.has(id):
 			continue
 		if owned.has(id):
 			var max_rank := int(c.get("max_rank", 5))
@@ -576,23 +607,18 @@ static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary)
 
 
 static func roll_tier_augments(weapon_id: String, tier: String, owned: Dictionary, count: int = 3) -> Array[String]:
+	# 다른 티어로 보충하지 않음. 부족분은 호출측에서 능력치/지원으로 채움.
 	var pool := _filter_augments(weapon_id, tier, owned)
 	var out: Array[String] = []
 	for id in pool:
 		if out.size() >= count:
 			break
 		out.append(id)
-	# 부족하면 같은 무기 하위 티어로 보충
-	if out.size() < count:
-		for fallback in ["silver", "gold", "prism"]:
-			if fallback == tier:
-				continue
-			for id in _filter_augments(weapon_id, fallback, owned):
-				if out.size() >= count:
-					break
-				if not out.has(id):
-					out.append(id)
 	return out
+
+
+static func heal_choice_id() -> String:
+	return "heal_pack"
 
 
 static func roll_basic_and_support(owned_passives: Dictionary, owned_stats: Dictionary, count: int = 3) -> Array[String]:
