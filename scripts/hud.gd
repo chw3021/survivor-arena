@@ -811,7 +811,7 @@ func _build_pause_modal() -> void:
 	combat_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	combat_pad.add_child(combat_col)
 	_pause_stats = VBoxContainer.new()
-	_pause_stats.add_theme_constant_override("separation", 2)
+	_pause_stats.add_theme_constant_override("separation", 8)
 	combat_col.add_child(_pause_stats)
 	_pause_combat_stats = VBoxContainer.new()
 	_pause_combat_stats.add_theme_constant_override("separation", 10)
@@ -1130,14 +1130,33 @@ func _refresh_pause_modal() -> void:
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
 	_free_children(_pause_stats)
-	var run_lab := Label.new()
-	run_lab.text = "Lv %d   처치 %d   G %d   Wave %d   %02d:%02d   %s" % [
-		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60,
-		AugmentCatalog.band_short(band),
+	var info_title := Label.new()
+	info_title.text = "정보"
+	info_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(info_title, 18, Color(1.0, 0.82, 0.55), "semibold")
+	_pause_stats.add_child(info_title)
+	var info_rows: Array = [
+		["레벨", "%d" % int(player.level)],
+		["처치", "%d" % Game.kills],
+		["골드", "%d" % int(player.get("gold"))],
+		["웨이브", "%d" % Game.wave],
+		["시간", "%02d:%02d" % [t / 60, t % 60]],
+		["메타", AugmentCatalog.band_short(band)],
 	]
-	run_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	UiTheme.apply_font(run_lab, 16, UiTheme.C_TEXT, "semibold")
-	_pause_stats.add_child(run_lab)
+	for row in info_rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var k := Label.new()
+		k.text = str(row[0])
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiTheme.apply_font(k, 15, Color(0.82, 0.72, 0.66), "medium")
+		var v := Label.new()
+		v.text = str(row[1])
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiTheme.apply_font(v, 15, UiTheme.C_TEXT, "semibold")
+		line.add_child(k)
+		line.add_child(v)
+		_pause_stats.add_child(line)
 	_refresh_pause_combat_stats()
 	if _pause_weapon_row != null:
 		_free_children(_pause_weapon_row)

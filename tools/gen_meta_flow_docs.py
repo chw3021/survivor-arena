@@ -2,7 +2,7 @@
 """Generate per-weapon / per-support meta flow docs from catalogs."""
 from __future__ import annotations
 
-import html
+import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -14,7 +14,7 @@ AUG = (ROOT / "scripts" / "augment_catalog.gd").read_text(encoding="utf-8")
 WEAP = (ROOT / "scripts" / "weapon_catalog.gd").read_text(encoding="utf-8")
 PASS = (ROOT / "scripts" / "passive_catalog.gd").read_text(encoding="utf-8")
 OUT_MD = ROOT / "docs" / "meta-progress-flow.md"
-OUT_HTML = ROOT / "site" / "docs" / "meta-progress-flow.html"
+OUT_JSON = ROOT / "site" / "docs" / "meta-progress-data.json"
 OUT_PNG = ROOT / "docs" / "meta-progress-flow.png"
 OUT_PNG_W = ROOT / "docs" / "meta-progress-flow-weapons.png"
 OUT_PNG_S = ROOT / "docs" / "meta-progress-flow-supports.png"
@@ -233,172 +233,86 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
     return "\n".join(parts).rstrip() + "\n"
 
 
-def md_to_html_body(md: str) -> str:
-    """Minimal markdown -> HTML for headings/tables/mermaid/paragraphs."""
-    out: list[str] = []
-    lines = md.splitlines()
-    i = 0
-    in_table = False
-    while i < len(lines):
-        line = lines[i]
-        if line.startswith("```mermaid"):
-            i += 1
-            block: list[str] = []
-            while i < len(lines) and lines[i].strip() != "```":
-                block.append(lines[i])
-                i += 1
-            i += 1  # closing fence
-            code = html.escape("\n".join(block))
-            out.append(f'<pre class="mermaid">{code}</pre>')
-            in_table = False
+def _web_icon(rel: str) -> str | None:
+    disk = ROOT / "assets" / "icons" / rel
+    if disk.exists():
+        return f"icons/{rel.replace(chr(92), '/')}"
+    return None
+
+
+def icon_for_item(item_id: str, kind: str, parent_id: str = "") -> str:
+    """Resolve a browser-relative icon path under docs/icons/."""
+    if kind == "weapon":
+        return _web_icon(f"held/{item_id}.png") or _web_icon(f"{item_id}.png") or ""
+    if kind == "support":
+        return _web_icon(f"augments/{item_id}.png") or _web_icon(f"{item_id}.png") or ""
+    # trait / augment
+    exact = _web_icon(f"augments/{item_id}.png")
+    if exact:
+        return exact
+    if parent_id:
+        return icon_for_item(parent_id, "weapon" if kind == "augment" else "support")
+    return ""
+
+
+def trait_payload(traits: dict[str, list], parent_id: str, trait_kind: str) -> dict:
+    out = {}
+    for band in BANDS:
+        rows = []
+        for o in traits.get(band, []):
+            rows.append({
+                "id": o["id"],
+                "name": o["name"],
+                "desc": o.get("desc", ""),
+                "mutex": o.get("mutex", ""),
+                "icon": icon_for_item(o["id"], trait_kind, parent_id),
+            })
+        out[band] = rows
+    return out
+
+
+def write_json(wnames, pnames, wtraits, straits, worder) -> None:
+    weapons = []
+    for wid in worder:
+        name = wnames.get(wid, wid)
+        stats = [s for s in WSTAT if not (wid == "sniper" and s[0] in SNIPER_SKIP)]
+        weapons.append({
+            "id": wid,
+            "name": name,
+            "kind": "weapon",
+            "icon": icon_for_item(wid, "weapon"),
+            "stats": [{"id": sid, "name": sname} for sid, sname in stats],
+            "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+            "bands": trait_payload(wtraits[wid], wid, "augment"),
+        })
+    supports = []
+    for pid, pname in pnames.items():
+        if pid not in straits:
             continue
-        if line.startswith("```"):
-            i += 1
-            block = []
-            while i < len(lines) and lines[i].strip() != "```":
-                block.append(html.escape(lines[i]))
-                i += 1
-            i += 1
-            out.append("<pre><code>" + "\n".join(block) + "</code></pre>")
-            in_table = False
-            continue
-        if line.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s\-:|]+\|$", lines[i + 1]):
-            headers = [c.strip() for c in line.strip("|").split("|")]
-            i += 2
-            rows = []
-            while i < len(lines) and lines[i].startswith("|"):
-                rows.append([c.strip() for c in lines[i].strip("|").split("|")])
-                i += 1
-            out.append("<table><thead><tr>" + "".join(f"<th>{_inline(h)}</th>" for h in headers) + "</tr></thead><tbody>")
-            for row in rows:
-                out.append("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in row) + "</tr>")
-            out.append("</tbody></table>")
-            in_table = False
-            continue
-        if line.startswith("### "):
-            out.append(f"<h3 id=\"{html.escape(_slug(line[4:]))}\">{_inline(line[4:])}</h3>")
-        elif line.startswith("## "):
-            out.append(f"<h2 id=\"{html.escape(_slug(line[3:]))}\">{_inline(line[3:])}</h2>")
-        elif line.startswith("# "):
-            out.append(f"<h1>{_inline(line[2:])}</h1>")
-        elif line.startswith("> "):
-            out.append(f'<p class="note">{_inline(line[2:])}</p>')
-        elif line.strip() == "":
-            pass
-        else:
-            out.append(f"<p>{_inline(line)}</p>")
-        i += 1
-        _ = in_table
-    return "\n".join(out)
-
-
-def _slug(text: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9가-힣_-]+", "-", text).strip("-").lower()
-
-
-def _inline(text: str) -> str:
-    text = html.escape(text)
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
-    text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(
-        r"\[([^\]]+)\]\(([^)]+)\)",
-        r'<a class="ext" href="\2">\1</a>',
-        text,
-    )
-    text = text.replace("&lt;br/&gt;", "<br/>").replace("&lt;br&gt;", "<br/>")
-    return text
-
-
-def write_html(md: str) -> None:
-    body = md_to_html_body(md)
-    page = f"""<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>메타 진행 흐름 · Survivor Arena</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {{
-      --bg: #0e1216; --panel: #161c23; --panel-2: #1b232c; --line: #2a3440;
-      --text: #e8eef4; --muted: #9aa8b6; --accent: #3ecf8e; --accent-2: #5ec8ff;
-    }}
-    * {{ box-sizing: border-box; }}
-    body {{
-      margin: 0; font-family: "IBM Plex Sans KR", system-ui, sans-serif; color: var(--text);
-      background: radial-gradient(1000px 520px at 0% -5%, #1a2834 0%, transparent 55%), var(--bg);
-      line-height: 1.65;
-    }}
-    .wrap {{ width: min(980px, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 4rem; }}
-    header.top {{
-      display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: baseline;
-      justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid var(--line);
-      margin-bottom: 1.5rem;
-    }}
-    .brand {{ font-family: Syne, sans-serif; font-weight: 800; font-size: 1.5rem; margin: 0; }}
-    .brand span {{ color: var(--accent-2); }}
-    .links a {{ color: var(--muted); text-decoration: none; margin-left: 0.85rem; font-size: 0.92rem; }}
-    .links a:hover {{ color: var(--text); }}
-    article {{
-      background: linear-gradient(180deg, var(--panel-2), var(--panel));
-      border: 1px solid var(--line); border-radius: 14px; padding: 1.35rem 1.4rem 1.5rem;
-    }}
-    h1, h2, h3 {{ font-family: Syne, sans-serif; letter-spacing: -0.02em; }}
-    h1 {{ margin-top: 0; }}
-    h2 {{ margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }}
-    h3 {{ margin-top: 1.6rem; color: var(--accent-2); }}
-    p.note {{
-      background: #141a14; border: 1px solid #2a4032; border-radius: 10px;
-      padding: 0.85rem 1rem; color: #c7e6d3; font-size: 0.92rem;
-    }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0 1rem; }}
-    th, td {{ border-top: 1px solid var(--line); padding: 0.55rem; vertical-align: top; text-align: left; }}
-    th {{ color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }}
-    code {{
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em;
-      background: #0b0f13; border: 1px solid var(--line); border-radius: 5px; padding: 0.05rem 0.35rem;
-    }}
-    a.ext {{ color: var(--accent-2); text-decoration: none; }}
-    a.ext:hover {{ text-decoration: underline; }}
-    .mermaid {{
-      background: #0b0f13; border: 1px solid var(--line); border-radius: 10px;
-      padding: 0.8rem; overflow-x: auto; margin: 0.6rem 0 1rem;
-    }}
-    .preview {{ display: grid; gap: 0.75rem; margin: 1rem 0; }}
-    .preview img {{ width: 100%; border-radius: 10px; border: 1px solid var(--line); }}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <header class="top">
-      <h1 class="brand">Survivor Arena <span>Meta Flow</span></h1>
-      <div class="links">
-        <a href="../">홈</a>
-        <a href="../play.html">플레이</a>
-        <a href="./">설계 레퍼런스</a>
-      </div>
-    </header>
-    <div class="preview">
-      <a class="ext" href="./meta-progress-flow-weapons.png">무기 흐름 PNG</a>
-      <a class="ext" href="./meta-progress-flow-supports.png">지원 흐름 PNG</a>
-      <a class="ext" href="./meta-progress-flow.png">전체 PNG</a>
-    </div>
-    <article>
-{body}
-    </article>
-  </div>
-  <script type="module">
-    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-    mermaid.initialize({{ startOnLoad: true, theme: "dark", securityLevel: "loose" }});
-  </script>
-</body>
-</html>
-"""
-    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
-    OUT_HTML.write_text(page, encoding="utf-8")
-    print(f"wrote {OUT_HTML}")
+        supports.append({
+            "id": pid,
+            "name": pname,
+            "kind": "support",
+            "icon": icon_for_item(pid, "support"),
+            "stats": [{"id": key, "name": sname} for key, sname in PSTAT],
+            "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+            "bands": trait_payload(straits[pid], pid, "passive_augment"),
+        })
+    payload = {
+        "rules": [
+            "무기/지원 장착 1회 = 실버 메타 젬 자동 채움 (기본 형태)",
+            "밴드 = 메타 1 + 능력치 3",
+            "같은 밴드에서 능력치 중복 선택 불가",
+            "실버에서 고른 능력치 3종만 골드/프리즘에서 상승",
+            "능력치 %: 실버 +4 / 골드 +8 / 프리즘 +12",
+        ],
+        "stat_pct": STAT_PCT,
+        "weapons": weapons,
+        "supports": supports,
+    }
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {OUT_JSON}")
 
 
 def find_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -546,7 +460,7 @@ def main() -> None:
     md = build_md(wnames, pnames, wtraits, straits, worder)
     OUT_MD.write_text(md, encoding="utf-8")
     print(f"wrote {OUT_MD} ({len(md)} chars)")
-    write_html(md)
+    write_json(wnames, pnames, wtraits, straits, worder)
 
     weapon_items = []
     for wid in worder:

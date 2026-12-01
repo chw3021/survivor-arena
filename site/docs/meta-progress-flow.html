@@ -3,401 +3,430 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>메타 진행 흐름 · Survivor Arena</title>
+  <title>증강 트리 · Survivor Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0e1216; --panel: #161c23; --panel-2: #1b232c; --line: #2a3440;
-      --text: #e8eef4; --muted: #9aa8b6; --accent: #3ecf8e; --accent-2: #5ec8ff;
+      --bg: #0c0809;
+      --panel: #161012;
+      --panel-2: #1c1416;
+      --line: rgba(212, 137, 110, 0.28);
+      --text: #f3e9df;
+      --muted: #b79f93;
+      --accent: #d24545;
+      --gold: #e0b35a;
+      --silver: #c7ced8;
+      --prism: #c9a0ff;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; font-family: "IBM Plex Sans KR", system-ui, sans-serif; color: var(--text);
-      background: radial-gradient(1000px 520px at 0% -5%, #1a2834 0%, transparent 55%), var(--bg);
-      line-height: 1.65;
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "IBM Plex Sans KR", system-ui, sans-serif;
+      background:
+        radial-gradient(900px 520px at 12% -10%, #3a171b 0%, transparent 55%),
+        radial-gradient(700px 420px at 90% 10%, #241018 0%, transparent 50%),
+        linear-gradient(180deg, #140c0e, var(--bg));
     }
-    .wrap { width: min(980px, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 4rem; }
+    .wrap {
+      width: min(1120px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 1.5rem 0 3rem;
+    }
     header.top {
-      display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: baseline;
-      justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid var(--line);
-      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 1.25rem;
     }
-    .brand { font-family: Syne, sans-serif; font-weight: 800; font-size: 1.5rem; margin: 0; }
-    .brand span { color: var(--accent-2); }
-    .links a { color: var(--muted); text-decoration: none; margin-left: 0.85rem; font-size: 0.92rem; }
+    .brand {
+      font-family: Syne, sans-serif;
+      font-weight: 800;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .brand span { color: var(--accent); }
+    .links a {
+      color: var(--muted);
+      text-decoration: none;
+      margin-left: 0.85rem;
+      font-size: 0.92rem;
+    }
     .links a:hover { color: var(--text); }
-    article {
+    .lead {
+      color: var(--muted);
+      margin: 0 0 1.1rem;
+      max-width: 42rem;
+      line-height: 1.6;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .tab {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      padding: 0.55rem 1rem;
+      border-radius: 4px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      color: #fff;
+      background: linear-gradient(180deg, #d24b4b, #9e2d31);
+      border-color: #f0a0a0;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(240px, 320px) 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .picker, .detail {
       background: linear-gradient(180deg, var(--panel-2), var(--panel));
-      border: 1px solid var(--line); border-radius: 14px; padding: 1.35rem 1.4rem 1.5rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.9rem;
+      min-height: 420px;
     }
-    h1, h2, h3 { font-family: Syne, sans-serif; letter-spacing: -0.02em; }
-    h1 { margin-top: 0; }
-    h2 { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
-    h3 { margin-top: 1.6rem; color: var(--accent-2); }
-    p.note {
-      background: #141a14; border: 1px solid #2a4032; border-radius: 10px;
-      padding: 0.85rem 1rem; color: #c7e6d3; font-size: 0.92rem;
+    .picker-title, .detail-empty, .band-title {
+      margin: 0 0 0.75rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 600;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0 1rem; }
-    th, td { border-top: 1px solid var(--line); padding: 0.55rem; vertical-align: top; text-align: left; }
-    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em;
-      background: #0b0f13; border: 1px solid var(--line); border-radius: 5px; padding: 0.05rem 0.35rem;
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+      gap: 0.55rem;
     }
-    a.ext { color: var(--accent-2); text-decoration: none; }
-    a.ext:hover { text-decoration: underline; }
-    .mermaid {
-      background: #0b0f13; border: 1px solid var(--line); border-radius: 10px;
-      padding: 0.8rem; overflow-x: auto; margin: 0.6rem 0 1rem;
+    .equip {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #120d0e;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0.55rem 0.4rem 0.45rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
     }
-    .preview { display: grid; gap: 0.75rem; margin: 1rem 0; }
-    .preview img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+    .equip:hover { border-color: rgba(210, 75, 75, 0.7); transform: translateY(-1px); }
+    .equip.active {
+      border-color: #f0a0a0;
+      background: #2a1518;
+      box-shadow: 0 0 0 1px rgba(210, 75, 75, 0.25);
+    }
+    .equip img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    .equip .name {
+      font-size: 0.72rem;
+      text-align: center;
+      line-height: 1.25;
+      color: var(--muted);
+    }
+    .equip.active .name { color: var(--text); }
+    .detail-head {
+      display: flex;
+      gap: 0.85rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .detail-head img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #100c0d;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px;
+    }
+    .detail-head h2 {
+      margin: 0 0 0.25rem;
+      font-family: Syne, sans-serif;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+    .detail-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .rules {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0 0 1rem;
+    }
+    .chip {
+      font-size: 0.75rem;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.2rem 0.55rem;
+    }
+    .band {
+      margin-bottom: 1rem;
+      border-top: 1px solid var(--line);
+      padding-top: 0.85rem;
+    }
+    .band-title.silver { color: var(--silver); }
+    .band-title.gold { color: var(--gold); }
+    .band-title.prism { color: var(--prism); }
+    .band-note {
+      margin: -0.35rem 0 0.65rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .opts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 0.55rem;
+    }
+    .opt {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      gap: 0.55rem;
+      align-items: start;
+      background: #120d0e;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.55rem;
+    }
+    .opt img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    .opt strong {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 0.15rem;
+    }
+    .opt span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+    .opt .mutex {
+      margin-top: 0.25rem;
+      color: var(--gold);
+      font-size: 0.72rem;
+    }
+    .stats-box {
+      margin-top: 0.35rem;
+      padding: 0.7rem 0.8rem;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .stats-box strong { color: var(--text); }
+    .hidden { display: none !important; }
+    .loading, .error {
+      color: var(--muted);
+      padding: 2rem 0.5rem;
+    }
+    .error { color: #ff8e8e; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header class="top">
-      <h1 class="brand">Survivor Arena <span>Meta Flow</span></h1>
+      <h1 class="brand">Survivor Arena <span>증강 트리</span></h1>
       <div class="links">
         <a href="../">홈</a>
         <a href="../play.html">플레이</a>
         <a href="./">설계 레퍼런스</a>
       </div>
     </header>
-    <div class="preview">
-      <a class="ext" href="./meta-progress-flow-weapons.png">무기 흐름 PNG</a>
-      <a class="ext" href="./meta-progress-flow-supports.png">지원 흐름 PNG</a>
-      <a class="ext" href="./meta-progress-flow.png">전체 PNG</a>
+    <p class="lead">무기나 지원 장비를 고르면 실버/골드/프리즘 증강 트리를 바로 볼 수 있습니다. 장착 1회가 실버 메타를 채우고, 이후 능력치와 상위 메타를 고릅니다.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab active" type="button" data-tab="weapons" id="tab-weapons">무기</button>
+      <button class="tab" type="button" data-tab="supports" id="tab-supports">지원</button>
     </div>
-    <article>
-<h1>무기 / 지원 메타 진행 흐름 (전수)</h1>
-<p>소스: <code>scripts/augment_catalog.gd</code>, <code>weapon_catalog.gd</code>, <code>passive_catalog.gd</code></p>
-<p>미리보기 이미지: <a class="ext" href="meta-progress-flow-weapons.png">weapons</a> / <a class="ext" href="meta-progress-flow-supports.png">supports</a> / <a class="ext" href="meta-progress-flow.png">all</a></p>
-<h2 id="공통-규칙">공통 규칙</h2>
-<table><thead><tr><th>구분</th><th>규칙</th></tr></thead><tbody>
-<tr><td>밴드</td><td>실버 -&gt; 골드 -&gt; 프리즘</td></tr>
-<tr><td>밴드 구성</td><td>메타특성 1 + 능력치 3 = 젬 4</td></tr>
-<tr><td>실버 메타</td><td>무기/지원 <strong>장착 1회 = 실버 메타 젬 자동</strong> (기본 형태). 카탈로그 silver 특성은 런타임 미롤</td></tr>
-<tr><td>골드/프리즘 메타</td><td>레벨업 카드에서 해당 티어 메타 1택</td></tr>
-<tr><td>능력치 중복</td><td>같은 밴드 안 동일 능력치 재선택 불가</td></tr>
-<tr><td>티어 승급 후</td><td>실버에서 고른 능력치 3종만 계속 상승</td></tr>
-<tr><td>능력치 %</td><td>실버 +4% / 골드 +8% / 프리즘 +12% - 동일 키 합산</td></tr>
-<tr><td>무기 골드 메타</td><td><code>mutex: gold_form</code> 무기당 1개</td></tr>
-<tr><td>지원 메타</td><td>지원별 <code>*_gold</code> / <code>*_prism</code> mutex</td></tr>
-<tr><td>제외</td><td>낡은 권총(pistol), 각성 <code>aw_*</code></td></tr>
-</tbody></table>
-<p class="note">무기와 지원 모두 동일: 첫 장착이 실버 메타 슬롯을 채운다. 그 다음 레벨업부터 능력치 3칸, 이후 골드/프리즘 메타.</p>
-<h2 id="능력치-풀">능력치 풀</h2>
-<h3 id="무기">무기</h3>
-<table><thead><tr><th>id</th><th>이름</th><th>비고</th></tr></thead><tbody>
-<tr><td><code>stat_damage</code></td><td>데미지</td><td></td></tr>
-<tr><td><code>stat_aspeed</code></td><td>공격속도</td><td>저격총 제외</td></tr>
-<tr><td><code>stat_ammo</code></td><td>장탄수</td><td>저격총 제외</td></tr>
-<tr><td><code>stat_reload</code></td><td>장전속도</td><td></td></tr>
-<tr><td><code>stat_range</code></td><td>사거리/범위</td><td></td></tr>
-<tr><td><code>stat_crit_dmg</code></td><td>치명타 데미지</td><td></td></tr>
-</tbody></table>
-<h3 id="지원---모든-지원-동일">지원 - 모든 지원 동일</h3>
-<table><thead><tr><th>key</th><th>이름</th></tr></thead><tbody>
-<tr><td><code>dmg</code></td><td>피해</td></tr>
-<tr><td><code>cd</code></td><td>쿨타임</td></tr>
-<tr><td><code>area</code></td><td>범위</td></tr>
-</tbody></table>
-<h2 id="무기별-흐름">무기별 흐름</h2>
-<h3 id="관통-권총-pierce_pistol">관통 권총 (<code>pierce_pistol</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_pierce_pistol[&quot;장착: 관통 권총&quot;] --&gt; silver_meta_w_pierce_pistol
-  silver_meta_w_pierce_pistol[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_pierce_pistol
-  silver_stats_w_pierce_pistol[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_pierce_pistol
-  gold_meta_w_pierce_pistol[&quot;골드 메타 1택: 쌍권총 / 대구경탄환 권총 / 속사 리볼버 / 황금총&quot;] --&gt; gold_stats_w_pierce_pistol
-  gold_stats_w_pierce_pistol[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_pierce_pistol
-  prism_meta_w_pierce_pistol[&quot;프리즘 메타 1택: 회피 사격 / 본질보다는 스타일 / 비장의 한발 / 작열 탄환&quot;] --&gt; prism_stats_w_pierce_pistol
-  prism_stats_w_pierce_pistol[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_pierce_pistol
-  done_w_pierce_pistol[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 관통 권총</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>도비탄</strong> (<code>pp_ricochet</code>)<br/>명중 시 다른 적으로 튕김 (피해 감소)<br/><br/><strong>정밀장전</strong> (<code>pp_precise_load</code>)<br/>장전 후 첫 공격 치명타<br/><br/><strong>집중 사격</strong> (<code>pp_focus_fire</code>)<br/>동일 적 연속 명중 시 피해 증가<br/><br/><strong>전술 재장전</strong> (<code>pp_tactical_reload</code>)<br/>구르기 쿨 감소, 구르기 시 장전</td></tr>
-<tr><td>골드</td><td><strong>쌍권총</strong> (<code>pp_dual</code>) <code>[mutex:gold_form]</code><br/>탄환이 소범위 폭발로 변경<br/><br/><strong>대구경탄환 권총</strong> (<code>pp_magnum</code>) <code>[mutex:gold_form]</code><br/>장탄 -6, 한 발 피해 대폭 상승<br/><br/><strong>속사 리볼버</strong> (<code>pp_revolver</code>) <code>[mutex:gold_form]</code><br/>탄창 빌 때까지 연사, 공격속도 상승<br/><br/><strong>황금총</strong> (<code>pp_golden</code>) <code>[mutex:gold_form]</code><br/>약한 적/보스를 추적하는 마법탄</td></tr>
-<tr><td>프리즘</td><td><strong>회피 사격</strong> (<code>pp_dodge_shot</code>)<br/>구르기 시 전방 사격<br/><br/><strong>본질보다는 스타일</strong> (<code>pp_style</code>)<br/>구르기 후 다음 공격 확정 치명타<br/><br/><strong>비장의 한발</strong> (<code>pp_last_round</code>)<br/>마지막 탄이 치명타 폭발<br/><br/><strong>작열 탄환</strong> (<code>pp_incendiary</code>)<br/>명중 시 주변 화염 피해</td></tr>
-</tbody></table>
-<h3 id="화염방사기-flamethrower">화염방사기 (<code>flamethrower</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_flamethrower[&quot;장착: 화염방사기&quot;] --&gt; silver_meta_w_flamethrower
-  silver_meta_w_flamethrower[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_flamethrower
-  silver_stats_w_flamethrower[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_flamethrower
-  gold_meta_w_flamethrower[&quot;골드 메타 1택: 과압 사출 / 지옥의 심장 / 슈퍼차저 / 연쇄 연소&quot;] --&gt; gold_stats_w_flamethrower
-  gold_stats_w_flamethrower[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_flamethrower
-  prism_meta_w_flamethrower[&quot;프리즘 메타 1택: 고열 용해 장치 / 멸화 프로토콜 / 임계 과부화 / 아마겟돈&quot;] --&gt; prism_stats_w_flamethrower
-  prism_stats_w_flamethrower[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_flamethrower
-  done_w_flamethrower[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 화염방사기</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>진공 흡기노즐</strong> (<code>ft_vacuum</code>)<br/>화염에 적을 끌어당김<br/><br/><strong>압축공기분사</strong> (<code>ft_blast</code>)<br/>화염에 적 넉백<br/><br/><strong>전술연료탱크</strong> (<code>ft_reserve</code>)<br/>미사용 시 연료 서서히 충전<br/><br/><strong>고효율 분사노즐</strong> (<code>ft_efficient</code>)<br/>연료 소모 감소(확률 무료)</td></tr>
-<tr><td>골드</td><td><strong>과압 사출</strong> (<code>ft_jet</code>) <code>[mutex:gold_form]</code><br/>좁고 긴 화염줄기, 피해 상승<br/><br/><strong>지옥의 심장</strong> (<code>ft_heart</code>) <code>[mutex:gold_form]</code><br/>발밑 원형 화염 추가<br/><br/><strong>슈퍼차저</strong> (<code>ft_super</code>) <code>[mutex:gold_form]</code><br/>연료 소모 증가, 피해 대폭 상승<br/><br/><strong>연쇄 연소</strong> (<code>ft_chain</code>) <code>[mutex:gold_form]</code><br/>화염 처치 시 폭발</td></tr>
-<tr><td>프리즘</td><td><strong>고열 용해 장치</strong> (<code>ft_melt</code>)<br/>연속 피격 적 피해 대폭 증가<br/><br/><strong>멸화 프로토콜</strong> (<code>ft_protocol</code>)<br/>장착 8초 후 피해 2배<br/><br/><strong>임계 과부화</strong> (<code>ft_overload</code>)<br/>연료 소진 시 대폭발<br/><br/><strong>아마겟돈</strong> (<code>ft_armageddon</code>)<br/>화염 범위에 불장판 생성</td></tr>
-</tbody></table>
-<h3 id="샷건-shotgun">샷건 (<code>shotgun</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_shotgun[&quot;장착: 샷건&quot;] --&gt; silver_meta_w_shotgun
-  silver_meta_w_shotgun[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_shotgun
-  silver_stats_w_shotgun[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_shotgun
-  gold_meta_w_shotgun[&quot;골드 메타 1택: 더블배럴 / 슬러그 샷건 / 자동 샷건 / 진압용 샷건&quot;] --&gt; gold_stats_w_shotgun
-  gold_stats_w_shotgun[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_shotgun
-  prism_meta_w_shotgun[&quot;프리즘 메타 1택: 과도한 반동 / 분리탄 / 소이탄 샷건 / 피의 갈증&quot;] --&gt; prism_stats_w_shotgun
-  prism_stats_w_shotgun[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_shotgun
-  done_w_shotgun[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 샷건</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>폭발 산탄</strong> (<code>sg_explosive</code>)<br/>명중 시 소폭발<br/><br/><strong>습관성 장전</strong> (<code>sg_auto_reload</code>)<br/>미공격 중 자동 장전<br/><br/><strong>파편탄</strong> (<code>sg_frag</code>)<br/>피격 적에게 취약 표식<br/><br/><strong>중탄두</strong> (<code>sg_heavy</code>)<br/>탄 크기/피해 상승, 탄수/속도 감소</td></tr>
-<tr><td>골드</td><td><strong>더블배럴</strong> (<code>sg_double</code>) <code>[mutex:gold_form]</code><br/>2발 고정, 피해 대폭 상승<br/><br/><strong>슬러그 샷건</strong> (<code>sg_slug</code>) <code>[mutex:gold_form]</code><br/>단발 고화력, 사거리 증가<br/><br/><strong>자동 샷건</strong> (<code>sg_auto</code>) <code>[mutex:gold_form]</code><br/>연사 + 장탄 +10<br/><br/><strong>진압용 샷건</strong> (<code>sg_riot</code>) <code>[mutex:gold_form]</code><br/>확산 극대, 근거리 피해 증가, 사거리 감소</td></tr>
-<tr><td>프리즘</td><td><strong>과도한 반동</strong> (<code>sg_recoil</code>)<br/>피해 대폭 상승, 발사 시 뒤로 밀림<br/><br/><strong>분리탄</strong> (<code>sg_split</code>)<br/>명중 시 2개로 갈라짐<br/><br/><strong>소이탄 샷건</strong> (<code>sg_dragon</code>)<br/>마지막 탄이 강력한 화염탄<br/><br/><strong>피의 갈증</strong> (<code>sg_lifesteal</code>)<br/>입힌 피해의 1% 회복</td></tr>
-</tbody></table>
-<h3 id="자동화기-assault_rifle">자동화기 (<code>assault_rifle</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_assault_rifle[&quot;장착: 자동화기&quot;] --&gt; silver_meta_w_assault_rifle
-  silver_meta_w_assault_rifle[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_assault_rifle
-  silver_stats_w_assault_rifle[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_assault_rifle
-  gold_meta_w_assault_rifle[&quot;골드 메타 1택: AK 모잠비크 드릴 / MP5 정밀 제압형 / P90 과열탄창 / MAC10 납탄 분무기&quot;] --&gt; gold_stats_w_assault_rifle
-  gold_stats_w_assault_rifle[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_assault_rifle
-  prism_meta_w_assault_rifle[&quot;프리즘 메타 1택: 럭키7 / 불릿타임 / 폭주 기관차&quot;] --&gt; prism_stats_w_assault_rifle
-  prism_stats_w_assault_rifle[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_assault_rifle
-  done_w_assault_rifle[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 자동화기</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>러시안 룰렛</strong> (<code>ar_roulette</code>)<br/>장전마다 탄창 수 무작위<br/><br/><strong>경량화</strong> (<code>ar_light</code>)<br/>잔탄이 적을수록 이동속도 증가<br/><br/><strong>기선제압</strong> (<code>ar_opening</code>)<br/>꺼낸 직후 2초 공/이속 증가<br/><br/><strong>아드레날린 러쉬</strong> (<code>ar_adrenaline</code>)<br/>구르기 후 공/이속 상승</td></tr>
-<tr><td>골드</td><td><strong>AK 모잠비크 드릴</strong> (<code>ar_ak</code>) <code>[mutex:gold_form]</code><br/>3점사, 동일 적 3히트 시 폭발<br/><br/><strong>MP5 정밀 제압형</strong> (<code>ar_mp5</code>) <code>[mutex:gold_form]</code><br/>처치 시 정밀 스택(빗나가면 초기화)<br/><br/><strong>P90 과열탄창</strong> (<code>ar_p90</code>) <code>[mutex:gold_form]</code><br/>연사 지속 시 과열, 최대시 화상<br/><br/><strong>MAC10 납탄 분무기</strong> (<code>ar_mac10</code>) <code>[mutex:gold_form]</code><br/>초고속 연사, 구르기 시 재장전</td></tr>
-<tr><td>프리즘</td><td><strong>럭키7</strong> (<code>ar_lucky7</code>)<br/>7번째 탄창마다 공격력 7배 탄<br/><br/><strong>불릿타임</strong> (<code>ar_bullettime</code>)<br/>구르기 시 확률로 적 정지 + 무탄 치명타<br/><br/><strong>폭주 기관차</strong> (<code>ar_momentum</code>)<br/>이동 지속 시 관성 스택(공/장전)</td></tr>
-</tbody></table>
-<h3 id="저격총-sniper">저격총 (<code>sniper</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_sniper[&quot;장착: 저격총&quot;] --&gt; silver_meta_w_sniper
-  silver_meta_w_sniper[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_sniper
-  silver_stats_w_sniper[&quot;실버 능력치 3칸 / 데미지/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_sniper
-  gold_meta_w_sniper[&quot;골드 메타 1택: 대물 저격 / 반자동 저격 / 레일 저격 / 유령탄&quot;] --&gt; gold_stats_w_sniper
-  gold_stats_w_sniper[&quot;골드 능력치 3칸 / 데미지/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_sniper
-  prism_meta_w_sniper[&quot;프리즘 메타 1택: 처형 조준 / 충격파 탄두 / 오버워치 / 관통 궤도&quot;] --&gt; prism_stats_w_sniper
-  prism_stats_w_sniper[&quot;프리즘 능력치 3칸 / 데미지/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_sniper
-  done_w_sniper[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 저격총</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>안정 개머리판</strong> (<code>sn_steady</code>)<br/>충전 시간 감소<br/><br/><strong>스팟터</strong> (<code>sn_spotter</code>)<br/>조준 중 가까운 적 표식/감속<br/><br/><strong>철갑탄</strong> (<code>sn_ap</code>)<br/>관통 +2<br/><br/><strong>신속 볼트</strong> (<code>sn_quick</code>)<br/>재장전 속도 상승</td></tr>
-<tr><td>골드</td><td><strong>대물 저격</strong> (<code>sn_antimater</code>) <code>[mutex:gold_form]</code><br/>단발 피해 대폭, 장전 더 김<br/><br/><strong>반자동 저격</strong> (<code>sn_semi</code>) <code>[mutex:gold_form]</code><br/>장탄 3, 충전 짧음, 피해 소폭↓<br/><br/><strong>레일 저격</strong> (<code>sn_rail</code>) <code>[mutex:gold_form]</code><br/>명중 경로에 잔류 레이저<br/><br/><strong>유령탄</strong> (<code>sn_ghost</code>) <code>[mutex:gold_form]</code><br/>탄이 약적을 추적</td></tr>
-<tr><td>프리즘</td><td><strong>처형 조준</strong> (<code>sn_execute</code>)<br/>체력 25% 이하 적 즉사급 피해<br/><br/><strong>충격파 탄두</strong> (<code>sn_shockwave</code>)<br/>명중 시 주변 폭발<br/><br/><strong>오버워치</strong> (<code>sn_overwatch</code>)<br/>미공격 시 자동 저격 지원<br/><br/><strong>관통 궤도</strong> (<code>sn_pierce_all</code>)<br/>관통 무한, 거리당 피해↑</td></tr>
-</tbody></table>
-<h3 id="기관총-machine_gun">기관총 (<code>machine_gun</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_machine_gun[&quot;장착: 기관총&quot;] --&gt; silver_meta_w_machine_gun
-  silver_meta_w_machine_gun[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_machine_gun
-  silver_stats_w_machine_gun[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_machine_gun
-  gold_meta_w_machine_gun[&quot;골드 메타 1택: 개틀링 전환 / 제압 사격 / 철갑 기관총 / 소이 기관총&quot;] --&gt; gold_stats_w_machine_gun
-  gold_stats_w_machine_gun[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_machine_gun
-  prism_meta_w_machine_gun[&quot;프리즘 메타 1택: 탄막 폭풍 / 과열 방출 / 고정포대 / 납비 세례&quot;] --&gt; prism_stats_w_machine_gun
-  prism_stats_w_machine_gun[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_machine_gun
-  done_w_machine_gun[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 기관총</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>연장 탄띠</strong> (<code>mg_belt</code>)<br/>장탄 +20<br/><br/><strong>냉각 재킷</strong> (<code>mg_cool</code>)<br/>재장전 속도 상승<br/><br/><strong>견착 자세</strong> (<code>mg_brace</code>)<br/>정지 시 명중/피해 상승<br/><br/><strong>예광탄</strong> (<code>mg_tracer</code>)<br/>연속 명중 시 치명타 확률↑</td></tr>
-<tr><td>골드</td><td><strong>개틀링 전환</strong> (<code>mg_gatling</code>) <code>[mutex:gold_form]</code><br/>연사 가속, 이동속도↓<br/><br/><strong>제압 사격</strong> (<code>mg_suppress</code>) <code>[mutex:gold_form]</code><br/>피격 적 감속<br/><br/><strong>철갑 기관총</strong> (<code>mg_ap</code>) <code>[mutex:gold_form]</code><br/>관통 +2, 연사 소폭↓<br/><br/><strong>소이 기관총</strong> (<code>mg_incendiary</code>) <code>[mutex:gold_form]</code><br/>명중 시 화상 도트</td></tr>
-<tr><td>프리즘</td><td><strong>탄막 폭풍</strong> (<code>mg_storm</code>)<br/>탄이 2갈래로 추가 발사<br/><br/><strong>과열 방출</strong> (<code>mg_overheat</code>)<br/>탄창 소진 시 전방 화염 폭발<br/><br/><strong>고정포대</strong> (<code>mg_anchor</code>)<br/>구르기 후 3초 무적급 연사 버프<br/><br/><strong>납비 세례</strong> (<code>mg_lead</code>)<br/>처치 시 탄약 +3</td></tr>
-</tbody></table>
-<h3 id="레이저-소총-taser">레이저 소총 (<code>taser</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_taser[&quot;장착: 레이저 소총&quot;] --&gt; silver_meta_w_taser
-  silver_meta_w_taser[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_taser
-  silver_stats_w_taser[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_taser
-  gold_meta_w_taser[&quot;골드 메타 1택: 레이저 리피터 / 집광 렌즈 / 고출력 레이저 / 반발 레이저&quot;] --&gt; gold_stats_w_taser
-  gold_stats_w_taser[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_taser
-  prism_meta_w_taser[&quot;프리즘 메타 1택: 이온 잔류 / 플라즈마 폭발 / 작열 궤적 / 분광 렌즈&quot;] --&gt; prism_stats_w_taser
-  prism_stats_w_taser[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_taser
-  done_w_taser[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 레이저 소총</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>급속냉각 파츠</strong> (<code>lz_cool</code>)<br/>충전 시간 감소<br/><br/><strong>중력 광선</strong> (<code>lz_gravity</code>)<br/>충전 공격 시 적을 사선으로 끌기<br/><br/><strong>공명 표식</strong> (<code>lz_mark</code>)<br/>재명중 시 입힌 피해만큼 전격 폭발<br/><br/><strong>유도 분사</strong> (<code>lz_homing</code>)<br/>공격 시 유도 레이저 추가</td></tr>
-<tr><td>골드</td><td><strong>레이저 리피터</strong> (<code>lz_repeater</code>) <code>[mutex:gold_form]</code><br/>충전 없이 연사, 충전시간 대폭 감소<br/><br/><strong>집광 렌즈</strong> (<code>lz_focus</code>) <code>[mutex:gold_form]</code><br/>빔 폭 감소, 피해 증가<br/><br/><strong>고출력 레이저</strong> (<code>lz_high</code>) <code>[mutex:gold_form]</code><br/>충전 증가, 충전 피해 대폭 상승<br/><br/><strong>반발 레이저</strong> (<code>lz_push</code>) <code>[mutex:gold_form]</code><br/>충전 공격이 적을 강하게 밀어냄</td></tr>
-<tr><td>프리즘</td><td><strong>이온 잔류</strong> (<code>lz_afterimage</code>)<br/>발사 경로에 잔상 추가 피해<br/><br/><strong>플라즈마 폭발</strong> (<code>lz_plasma</code>)<br/>충전 공격 끝에서 대폭발<br/><br/><strong>작열 궤적</strong> (<code>lz_trail</code>)<br/>충전 레이저 경로에 장판<br/><br/><strong>분광 렌즈</strong> (<code>lz_split</code>)<br/>명중 시 주변으로 작은 레이저</td></tr>
-</tbody></table>
-<h3 id="emp발사기-emp_launcher">EMP발사기 (<code>emp_launcher</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_emp_launcher[&quot;장착: EMP발사기&quot;] --&gt; silver_meta_w_emp_launcher
-  silver_meta_w_emp_launcher[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_emp_launcher
-  silver_stats_w_emp_launcher[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_emp_launcher
-  gold_meta_w_emp_launcher[&quot;골드 메타 1택: 연쇄 EMP / 지연 구체 / EMP 지뢰 / 집속 EMP&quot;] --&gt; gold_stats_w_emp_launcher
-  gold_stats_w_emp_launcher[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_emp_launcher
-  prism_meta_w_emp_launcher[&quot;프리즘 메타 1택: 블랙아웃 / 피드백 루프 / 이온 폭풍 / 과충전&quot;] --&gt; prism_stats_w_emp_launcher
-  prism_stats_w_emp_launcher[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_emp_launcher
-  done_w_emp_launcher[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: EMP발사기</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>고속 커패시터</strong> (<code>em_fast</code>)<br/>발사속도 상승<br/><br/><strong>광역 코일</strong> (<code>em_wide</code>)<br/>폭발 범위 증가<br/><br/><strong>마비 펄스</strong> (<code>em_stun</code>)<br/>명중 적 경직 강화<br/><br/><strong>여분 전지</strong> (<code>em_cell</code>)<br/>장탄 +3</td></tr>
-<tr><td>골드</td><td><strong>연쇄 EMP</strong> (<code>em_chain</code>) <code>[mutex:gold_form]</code><br/>폭발이 근처 적으로 한번 더 전이<br/><br/><strong>지연 구체</strong> (<code>em_orb_slow</code>) <code>[mutex:gold_form]</code><br/>늦게 터지며 피해/범위↑<br/><br/><strong>EMP 지뢰</strong> (<code>em_mine</code>) <code>[mutex:gold_form]</code><br/>궤도에 잔류 지뢰 생성<br/><br/><strong>집속 EMP</strong> (<code>em_focus</code>) <code>[mutex:gold_form]</code><br/>범위↓ 피해↑</td></tr>
-<tr><td>프리즘</td><td><strong>블랙아웃</strong> (<code>em_blackout</code>)<br/>폭발 시 광역 경직<br/><br/><strong>피드백 루프</strong> (<code>em_feedback</code>)<br/>처치 시 EMP 재장전 단축<br/><br/><strong>이온 폭풍</strong> (<code>em_storm</code>)<br/>폭발 후 추가 전격 장판<br/><br/><strong>과충전</strong> (<code>em_overcharge</code>)<br/>마지막 탄 EMP 피해 3배</td></tr>
-</tbody></table>
-<h3 id="유탄발사기-grenade_launcher">유탄발사기 (<code>grenade_launcher</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_w_grenade_launcher[&quot;장착: 유탄발사기&quot;] --&gt; silver_meta_w_grenade_launcher
-  silver_meta_w_grenade_launcher[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_w_grenade_launcher
-  silver_stats_w_grenade_launcher[&quot;실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_w_grenade_launcher
-  gold_meta_w_grenade_launcher[&quot;골드 메타 1택: 네이팜 유탄 / 중력장 유탄 / 열압력 유탄 / 고밀도 소형탄&quot;] --&gt; gold_stats_w_grenade_launcher
-  gold_stats_w_grenade_launcher[&quot;골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_w_grenade_launcher
-  prism_meta_w_grenade_launcher[&quot;프리즘 메타 1택: 철갑 직사탄 / 확산 집속탄 / 융단 폭격 프로토콜 / 연쇄 기폭&quot;] --&gt; prism_stats_w_grenade_launcher
-  prism_stats_w_grenade_launcher[&quot;프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 / +12% / 실버 3종만 상승&quot;] --&gt; done_w_grenade_launcher
-  done_w_grenade_launcher[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 유탄발사기</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>충격 신관</strong> (<code>gl_impact</code>)<br/>즉시 폭발, 투사체 속도 대폭 상승<br/><br/><strong>지연 신관</strong> (<code>gl_delay</code>)<br/>늦게 터지는 대신 피해 상승<br/><br/><strong>예비 탄띠</strong> (<code>gl_belt</code>)<br/>자동 탄약 충전<br/><br/><strong>고속급탄 시스템</strong> (<code>gl_fast</code>)<br/>발사/재장전 속도 상승</td></tr>
-<tr><td>골드</td><td><strong>네이팜 유탄</strong> (<code>gl_napalm</code>) <code>[mutex:gold_form]</code><br/>폭발 범위에 화염 지속 피해<br/><br/><strong>중력장 유탄</strong> (<code>gl_gravity</code>) <code>[mutex:gold_form]</code><br/>폭발 전 적을 중심으로 끌기<br/><br/><strong>열압력 유탄</strong> (<code>gl_thermobaric</code>) <code>[mutex:gold_form]</code><br/>폭발 넉백 강화, 피해 상승<br/><br/><strong>고밀도 소형탄</strong> (<code>gl_cluster_small</code>) <code>[mutex:gold_form]</code><br/>장탄 +20, 폭발범위 축소</td></tr>
-<tr><td>프리즘</td><td><strong>철갑 직사탄</strong> (<code>gl_ap</code>)<br/>직선 즉시폭발, 범위↓ 피해↑<br/><br/><strong>확산 집속탄</strong> (<code>gl_spread</code>)<br/>발사 시 추가 자탄<br/><br/><strong>융단 폭격 프로토콜</strong> (<code>gl_barrage</code>)<br/>탄약 소진까지 무차별 연사<br/><br/><strong>연쇄 기폭</strong> (<code>gl_chain</code>)<br/>유탄 처치 시 추가 폭발</td></tr>
-</tbody></table>
-<h2 id="지원별-흐름">지원별 흐름</h2>
-<h3 id="폭격-지원-bomb_support">폭격 지원 (<code>bomb_support</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_bomb_support[&quot;장착: 폭격 지원&quot;] --&gt; silver_meta_s_bomb_support
-  silver_meta_s_bomb_support[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_bomb_support
-  silver_stats_s_bomb_support[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_bomb_support
-  gold_meta_s_bomb_support[&quot;골드 메타 1택: 네이팜 / 융단 투하 / 충격 폭격&quot;] --&gt; gold_stats_s_bomb_support
-  gold_stats_s_bomb_support[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_bomb_support
-  prism_meta_s_bomb_support[&quot;프리즘 메타 1택: 종말 투하 / 궤도 폭격 / 정밀 유도&quot;] --&gt; prism_stats_s_bomb_support
-  prism_stats_s_bomb_support[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_bomb_support
-  done_s_bomb_support[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 폭격 지원</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>쌍투하</strong> (<code>bs_dual</code>)<br/>폭격을 한 번 더 떨어뜨린다<br/><br/><strong>표적 레이저</strong> (<code>bs_mark</code>)<br/>탄착 전 십자선이 더 선명하고 피해 보너스<br/><br/><strong>긴급 폭격</strong> (<code>bs_fast</code>)<br/>폭격 쿨이 짧아진다</td></tr>
-<tr><td>골드</td><td><strong>네이팜</strong> (<code>bs_napalm</code>) <code>[mutex:bs_gold]</code><br/>탄착 후 잔화 폭발이 한 번 더<br/><br/><strong>융단 투하</strong> (<code>bs_carpet</code>) <code>[mutex:bs_gold]</code><br/>탄착점 주변에 소형 폭격 3발<br/><br/><strong>충격 폭격</strong> (<code>bs_shock</code>) <code>[mutex:bs_gold]</code><br/>탄착 반경과 넉백 강화</td></tr>
-<tr><td>프리즘</td><td><strong>종말 투하</strong> (<code>bs_doomsday</code>) <code>[mutex:bs_prism]</code><br/>초대형 폭심과 충격파<br/><br/><strong>궤도 폭격</strong> (<code>bs_orbit</code>) <code>[mutex:bs_prism]</code><br/>폭격 피해가 대폭 상승<br/><br/><strong>정밀 유도</strong> (<code>bs_precision</code>) <code>[mutex:bs_prism]</code><br/>쿨 감소와 피해 보너스</td></tr>
-</tbody></table>
-<h3 id="자동-지뢰-auto_mine">자동 지뢰 (<code>auto_mine</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_auto_mine[&quot;장착: 자동 지뢰&quot;] --&gt; silver_meta_s_auto_mine
-  silver_meta_s_auto_mine[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_auto_mine
-  silver_stats_s_auto_mine[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_auto_mine
-  gold_meta_s_auto_mine[&quot;골드 메타 1택: 집속 지뢰 / 추적 지뢰 / 광역 지뢰&quot;] --&gt; gold_stats_s_auto_mine
-  gold_stats_s_auto_mine[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_auto_mine
-  prism_meta_s_auto_mine[&quot;프리즘 메타 1택: 전술핵 지뢰 / 지뢰 포화 / 함정망&quot;] --&gt; prism_stats_s_auto_mine
-  prism_stats_s_auto_mine[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_auto_mine
-  done_s_auto_mine[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 자동 지뢰</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>연쇄 기폭</strong> (<code>am_chain</code>)<br/>지뢰 폭발 시 주변에 2차 파편 폭발<br/><br/><strong>미끼 매설</strong> (<code>am_decoy</code>)<br/>지뢰를 하나 더 심는다<br/><br/><strong>급속 매설</strong> (<code>am_quick</code>)<br/>지뢰 재사용 대기 감소</td></tr>
-<tr><td>골드</td><td><strong>집속 지뢰</strong> (<code>am_cluster</code>) <code>[mutex:am_gold]</code><br/>폭발이 짧게 3연타로 갈라진다<br/><br/><strong>추적 지뢰</strong> (<code>am_seek</code>) <code>[mutex:am_gold]</code><br/>매설 후 가까운 적 쪽으로 끌어당긴다<br/><br/><strong>광역 지뢰</strong> (<code>am_wide</code>) <code>[mutex:am_gold]</code><br/>폭발 반경이 커진다</td></tr>
-<tr><td>프리즘</td><td><strong>전술핵 지뢰</strong> (<code>am_nuke</code>) <code>[mutex:am_prism]</code><br/>폭발 반경이 크게 커지고 화염 잔광<br/><br/><strong>지뢰 포화</strong> (<code>am_barrage</code>) <code>[mutex:am_prism]</code><br/>폭발 피해가 크게 증가<br/><br/><strong>함정망</strong> (<code>am_trapnet</code>) <code>[mutex:am_prism]</code><br/>매설 개수와 재사용이 강화</td></tr>
-</tbody></table>
-<h3 id="폭발탄약-보급-explosive_rounds">폭발탄약 보급 (<code>explosive_rounds</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_explosive_rounds[&quot;장착: 폭발탄약 보급&quot;] --&gt; silver_meta_s_explosive_rounds
-  silver_meta_s_explosive_rounds[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_explosive_rounds
-  silver_stats_s_explosive_rounds[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_explosive_rounds
-  gold_meta_s_explosive_rounds[&quot;골드 메타 1택: 연발 뇌관 / 충격 폭약 / 고열 탄두&quot;] --&gt; gold_stats_s_explosive_rounds
-  gold_stats_s_explosive_rounds[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_explosive_rounds
-  prism_meta_s_explosive_rounds[&quot;프리즘 메타 1택: 대격변 탄 / 폭염 폭풍 / 고폭 코어&quot;] --&gt; prism_stats_s_explosive_rounds
-  prism_stats_s_explosive_rounds[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_explosive_rounds
-  done_s_explosive_rounds[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 폭발탄약 보급</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>도비 폭약</strong> (<code>er_ricochet</code>)<br/>폭발탄이 근처 적에게 한 번 더 튀김<br/><br/><strong>작열 궤적</strong> (<code>er_trail</code>)<br/>폭발 위치에 잔화 장판<br/><br/><strong>폭약 보급</strong> (<code>er_pack</code>)<br/>폭발탄 발동 주기 단축</td></tr>
-<tr><td>골드</td><td><strong>연발 뇌관</strong> (<code>er_burst</code>) <code>[mutex:er_gold]</code><br/>폭발탄이 짧은 2연폭<br/><br/><strong>충격 폭약</strong> (<code>er_shock</code>) <code>[mutex:er_gold]</code><br/>폭발 시 강한 넉백<br/><br/><strong>고열 탄두</strong> (<code>er_heat</code>) <code>[mutex:er_gold]</code><br/>폭발 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>대격변 탄</strong> (<code>er_cataclysm</code>) <code>[mutex:er_prism]</code><br/>폭발 반경과 화염이 대폭 강화<br/><br/><strong>폭염 폭풍</strong> (<code>er_storm</code>) <code>[mutex:er_prism]</code><br/>폭발 범위가 크게 넓어진다<br/><br/><strong>고폭 코어</strong> (<code>er_core</code>) <code>[mutex:er_prism]</code><br/>피해와 쿨 모두 강화</td></tr>
-</tbody></table>
-<h3 id="저격-지원-sniper_support">저격 지원 (<code>sniper_support</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_sniper_support[&quot;장착: 저격 지원&quot;] --&gt; silver_meta_s_sniper_support
-  silver_meta_s_sniper_support[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_sniper_support
-  silver_stats_s_sniper_support[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_sniper_support
-  gold_meta_s_sniper_support[&quot;골드 메타 1택: 지원 연사 / 처형 조준 / 집중 조준&quot;] --&gt; gold_stats_s_sniper_support
-  gold_stats_s_sniper_support[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_sniper_support
-  prism_meta_s_sniper_support[&quot;프리즘 메타 1택: 레일 지원 / 지평선 사격 / 유령 탄도&quot;] --&gt; prism_stats_s_sniper_support
-  prism_stats_s_sniper_support[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_sniper_support
-  done_s_sniper_support[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 저격 지원</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>표적 마킹</strong> (<code>ss_mark</code>)<br/>저격 지원 명중 적에게 추가 표식 피해<br/><br/><strong>관통 지원</strong> (<code>ss_pierce</code>)<br/>지원탄이 적을 관통해 뒤쪽도 타격<br/><br/><strong>속사 조준</strong> (<code>ss_cool</code>)<br/>저격 지원 쿨 감소</td></tr>
-<tr><td>골드</td><td><strong>지원 연사</strong> (<code>ss_volley</code>) <code>[mutex:ss_gold]</code><br/>저격 지원이 2연발<br/><br/><strong>처형 조준</strong> (<code>ss_exec</code>) <code>[mutex:ss_gold]</code><br/>체력 낮은 적에게 추가 피해<br/><br/><strong>집중 조준</strong> (<code>ss_focus</code>) <code>[mutex:ss_gold]</code><br/>지원 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>레일 지원</strong> (<code>ss_rail</code>) <code>[mutex:ss_prism]</code><br/>레이저 궤적과 함께 고위력 일격<br/><br/><strong>지평선 사격</strong> (<code>ss_horizon</code>) <code>[mutex:ss_prism]</code><br/>사거리/범위 대폭 증가<br/><br/><strong>유령 탄도</strong> (<code>ss_ghost</code>) <code>[mutex:ss_prism]</code><br/>쿨 감소와 피해 보너스</td></tr>
-</tbody></table>
-<h3 id="자동포탑-auto_turret">자동포탑 (<code>auto_turret</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_auto_turret[&quot;장착: 자동포탑&quot;] --&gt; silver_meta_s_auto_turret
-  silver_meta_s_auto_turret[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_auto_turret
-  silver_stats_s_auto_turret[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_auto_turret
-  gold_meta_s_auto_turret[&quot;골드 메타 1택: 개틀링 / 장갑 파쇄 / 중포탑&quot;] --&gt; gold_stats_s_auto_turret
-  gold_stats_s_auto_turret[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_auto_turret
-  prism_meta_s_auto_turret[&quot;프리즘 메타 1택: 요새 포탑 / 포대 증설 / 공성 포탑&quot;] --&gt; prism_stats_s_auto_turret
-  prism_stats_s_auto_turret[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_auto_turret
-  done_s_auto_turret[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 자동포탑</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>이중 총열</strong> (<code>at_twin</code>)<br/>포탑이 한 번에 두 발을 쏜다<br/><br/><strong>광역 스캔</strong> (<code>at_scan</code>)<br/>포탑이 가장 먼 적도 우선 견제<br/><br/><strong>급속 배치</strong> (<code>at_cool</code>)<br/>포탑 재배치 쿨 감소</td></tr>
-<tr><td>골드</td><td><strong>개틀링</strong> (<code>at_gatling</code>) <code>[mutex:at_gold]</code><br/>포탑 연사가 폭주한다<br/><br/><strong>장갑 파쇄</strong> (<code>at_shred</code>) <code>[mutex:at_gold]</code><br/>명중 시 짧은 약화 폭발을 남긴다<br/><br/><strong>중포탑</strong> (<code>at_heavy</code>) <code>[mutex:at_gold]</code><br/>포탑 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>요새 포탑</strong> (<code>at_bastion</code>) <code>[mutex:at_prism]</code><br/>포탑 수명과 화력이 크게 증가<br/><br/><strong>포대 증설</strong> (<code>at_battery</code>) <code>[mutex:at_prism]</code><br/>배치 쿨과 범위 강화<br/><br/><strong>공성 포탑</strong> (<code>at_siege</code>) <code>[mutex:at_prism]</code><br/>포탑 피해 대폭 상승</td></tr>
-</tbody></table>
-<h3 id="궤도-레이저-orbit_laser">궤도 레이저 (<code>orbit_laser</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_orbit_laser[&quot;장착: 궤도 레이저&quot;] --&gt; silver_meta_s_orbit_laser
-  silver_meta_s_orbit_laser[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_orbit_laser
-  silver_stats_s_orbit_laser[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_orbit_laser
-  gold_meta_s_orbit_laser[&quot;골드 메타 1택: 소탕 스윕 / 궤도 랜스 / 작열 궤도&quot;] --&gt; gold_stats_s_orbit_laser
-  gold_stats_s_orbit_laser[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_orbit_laser
-  prism_meta_s_orbit_laser[&quot;프리즘 메타 1택: 태양창 / 헤일로 / 펄스 궤도&quot;] --&gt; prism_stats_s_orbit_laser
-  prism_stats_s_orbit_laser[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_orbit_laser
-  done_s_orbit_laser[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 궤도 레이저</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>분광 빔</strong> (<code>ol_split</code>)<br/>궤도 레이저가 갈라져 추가 타격<br/><br/><strong>잔광</strong> (<code>ol_linger</code>)<br/>빔 경로에 짧은 잔열 피해<br/><br/><strong>궤도 가속</strong> (<code>ol_cool</code>)<br/>궤도 레이저 쿨 감소</td></tr>
-<tr><td>골드</td><td><strong>소탕 스윕</strong> (<code>ol_sweep</code>) <code>[mutex:ol_gold]</code><br/>빔이 호를 그리며 쓸어버린다<br/><br/><strong>궤도 랜스</strong> (<code>ol_lance</code>) <code>[mutex:ol_gold]</code><br/>빔이 더 길고 날카로워진다<br/><br/><strong>작열 궤도</strong> (<code>ol_burn</code>) <code>[mutex:ol_gold]</code><br/>궤도 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>태양창</strong> (<code>ol_sun</code>) <code>[mutex:ol_prism]</code><br/>거대한 섬광과 함께 궤도를 불태운다<br/><br/><strong>헤일로</strong> (<code>ol_halo</code>) <code>[mutex:ol_prism]</code><br/>궤도 범위 대폭 증가<br/><br/><strong>펄스 궤도</strong> (<code>ol_pulse</code>) <code>[mutex:ol_prism]</code><br/>쿨과 피해 동시 강화</td></tr>
-</tbody></table>
-<h3 id="전투드론-combat_drone">전투드론 (<code>combat_drone</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_combat_drone[&quot;장착: 전투드론&quot;] --&gt; silver_meta_s_combat_drone
-  silver_meta_s_combat_drone[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_combat_drone
-  silver_stats_s_combat_drone[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_combat_drone
-  gold_meta_s_combat_drone[&quot;골드 메타 1택: 마이크로 미사일 / 호위 드론 / 증폭 드론&quot;] --&gt; gold_stats_s_combat_drone
-  gold_stats_s_combat_drone[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_combat_drone
-  prism_meta_s_combat_drone[&quot;프리즘 메타 1택: 오버클럭 / 드론 군집 / 습격 드론&quot;] --&gt; prism_stats_s_combat_drone
-  prism_stats_s_combat_drone[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_combat_drone
-  done_s_combat_drone[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 전투드론</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>이중 사격</strong> (<code>cd_twin</code>)<br/>드론이 두 번째 적에게도 사격<br/><br/><strong>전격 탄두</strong> (<code>cd_zap</code>)<br/>명중 시 전격 스플래시<br/><br/><strong>드론 가속</strong> (<code>cd_cool</code>)<br/>드론 사격 주기 단축</td></tr>
-<tr><td>골드</td><td><strong>마이크로 미사일</strong> (<code>cd_missile</code>) <code>[mutex:cd_gold]</code><br/>주기적으로 소형 미사일 폭격<br/><br/><strong>호위 드론</strong> (<code>cd_guard</code>) <code>[mutex:cd_gold]</code><br/>드론이 더 가까이 돌며 연사<br/><br/><strong>증폭 드론</strong> (<code>cd_amp</code>) <code>[mutex:cd_gold]</code><br/>드론 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>오버클럭</strong> (<code>cd_overclock</code>) <code>[mutex:cd_prism]</code><br/>드론 사격이 폭주하며 궤적 이펙트 강화<br/><br/><strong>드론 군집</strong> (<code>cd_swarm</code>) <code>[mutex:cd_prism]</code><br/>범위와 연사 강화<br/><br/><strong>습격 드론</strong> (<code>cd_raider</code>) <code>[mutex:cd_prism]</code><br/>드론 피해 대폭 상승</td></tr>
-</tbody></table>
-<h3 id="테슬라코일-tesla_coil">테슬라코일 (<code>tesla_coil</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_tesla_coil[&quot;장착: 테슬라코일&quot;] --&gt; silver_meta_s_tesla_coil
-  silver_meta_s_tesla_coil[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_tesla_coil
-  silver_stats_s_tesla_coil[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_tesla_coil
-  gold_meta_s_tesla_coil[&quot;골드 메타 1택: 뇌우 펄스 / 과전압 / 광역 코일&quot;] --&gt; gold_stats_s_tesla_coil
-  gold_stats_s_tesla_coil[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_tesla_coil
-  prism_meta_s_tesla_coil[&quot;프리즘 메타 1택: 뇌신 회로 / 초월 아크 / 반응로&quot;] --&gt; prism_stats_s_tesla_coil
-  prism_stats_s_tesla_coil[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_tesla_coil
-  done_s_tesla_coil[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 테슬라코일</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>분기 전격</strong> (<code>tc_fork</code>)<br/>테슬라가 두 번째 적에게 갈라진다<br/><br/><strong>잔류 전장</strong> (<code>tc_linger</code>)<br/>방전 위치에 짧은 전격 장판<br/><br/><strong>급속 충전</strong> (<code>tc_cool</code>)<br/>테슬라 쿨 감소</td></tr>
-<tr><td>골드</td><td><strong>뇌우 펄스</strong> (<code>tc_storm</code>) <code>[mutex:tc_gold]</code><br/>방전마다 주변 번개 난사<br/><br/><strong>과전압</strong> (<code>tc_over</code>) <code>[mutex:tc_gold]</code><br/>방전 피해가 크게 뛰고 섬광<br/><br/><strong>광역 코일</strong> (<code>tc_wide</code>) <code>[mutex:tc_gold]</code><br/>방전 반경 증가</td></tr>
-<tr><td>프리즘</td><td><strong>뇌신 회로</strong> (<code>tc_god</code>) <code>[mutex:tc_prism]</code><br/>초대형 전격 기둥<br/><br/><strong>초월 아크</strong> (<code>tc_arc</code>) <code>[mutex:tc_prism]</code><br/>피해와 범위 동시 강화<br/><br/><strong>반응로</strong> (<code>tc_reactor</code>) <code>[mutex:tc_prism]</code><br/>쿨 감소와 피해 보너스</td></tr>
-</tbody></table>
-<h3 id="emp충격파-emp_shockwave">EMP충격파 (<code>emp_shockwave</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_emp_shockwave[&quot;장착: EMP충격파&quot;] --&gt; silver_meta_s_emp_shockwave
-  silver_meta_s_emp_shockwave[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_emp_shockwave
-  silver_stats_s_emp_shockwave[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_emp_shockwave
-  gold_meta_s_emp_shockwave[&quot;골드 메타 1택: 잔류 방전 / EMP 노바 / 고출력 EMP&quot;] --&gt; gold_stats_s_emp_shockwave
-  gold_stats_s_emp_shockwave[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_emp_shockwave
-  prism_meta_s_emp_shockwave[&quot;프리즘 메타 1택: 블랙아웃 / 펄스 폭풍 / EMP 코어&quot;] --&gt; prism_stats_s_emp_shockwave
-  prism_stats_s_emp_shockwave[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_emp_shockwave
-  done_s_emp_shockwave[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: EMP충격파</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>연쇄 EMP</strong> (<code>es_chain</code>)<br/>EMP가 근처 적에게 한 번 더 튀김<br/><br/><strong>마비 파동</strong> (<code>es_stun</code>)<br/>EMP 적중 적에게 강한 넉백<br/><br/><strong>급속 EMP</strong> (<code>es_cool</code>)<br/>EMP 발동 주기 단축</td></tr>
-<tr><td>골드</td><td><strong>잔류 방전</strong> (<code>es_after</code>) <code>[mutex:es_gold]</code><br/>EMP 후 짧은 2차 파동<br/><br/><strong>EMP 노바</strong> (<code>es_nova</code>) <code>[mutex:es_gold]</code><br/>파동 반경과 이펙트 강화<br/><br/><strong>고출력 EMP</strong> (<code>es_amp</code>) <code>[mutex:es_gold]</code><br/>EMP 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>블랙아웃</strong> (<code>es_blackout</code>) <code>[mutex:es_prism]</code><br/>전장을 덮는 초대형 EMP<br/><br/><strong>펄스 폭풍</strong> (<code>es_pulse</code>) <code>[mutex:es_prism]</code><br/>범위와 쿨 강화<br/><br/><strong>EMP 코어</strong> (<code>es_core</code>) <code>[mutex:es_prism]</code><br/>피해 대폭 상승</td></tr>
-</tbody></table>
-<h3 id="박격포-지원-mortar_support">박격포 지원 (<code>mortar_support</code>)</h3>
-<pre class="mermaid">flowchart TD
-  acq_s_mortar_support[&quot;장착: 박격포 지원&quot;] --&gt; silver_meta_s_mortar_support
-  silver_meta_s_mortar_support[&quot;실버 메타: 기본 형태 자동 채움&quot;] --&gt; silver_stats_s_mortar_support
-  silver_stats_s_mortar_support[&quot;실버 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +4% / 서로 다른 3종 고정&quot;] --&gt; gold_meta_s_mortar_support
-  gold_meta_s_mortar_support[&quot;골드 메타 1택: 지진 탄착 / 집속 포탄 / 중포탄&quot;] --&gt; gold_stats_s_mortar_support
-  gold_stats_s_mortar_support[&quot;골드 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +8% / 실버 3종만 상승&quot;] --&gt; prism_meta_s_mortar_support
-  prism_meta_s_mortar_support[&quot;프리즘 메타 1택: 공성 포격 / 포격 포화 / 정점 포탄&quot;] --&gt; prism_stats_s_mortar_support
-  prism_stats_s_mortar_support[&quot;프리즘 능력치 3칸 / 피해/쿨타임/범위 3종 - 실버에서 고정 / +12% / 실버 3종만 상승&quot;] --&gt; done_s_mortar_support
-  done_s_mortar_support[&quot;프리즘 밴드 완료&quot;]</pre>
-<table><thead><tr><th>티어</th><th>선택지</th></tr></thead><tbody>
-<tr><td>실버</td><td><strong>기본 형태: 박격포 지원</strong> - 장착 1회로 실버 메타 젬 자동 채움<br/><br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/><strong>공중폭발</strong> (<code>ms_airburst</code>)<br/>탄착 전 공중에서 한 번 더 터진다<br/><br/><strong>3연장 포격</strong> (<code>ms_salvo</code>)<br/>박격포가 3발로 갈라진다<br/><br/><strong>속사 포격</strong> (<code>ms_cool</code>)<br/>박격포 쿨 감소</td></tr>
-<tr><td>골드</td><td><strong>지진 탄착</strong> (<code>ms_quake</code>) <code>[mutex:ms_gold]</code><br/>탄착 시 넓은 충격파<br/><br/><strong>집속 포탄</strong> (<code>ms_cluster</code>) <code>[mutex:ms_gold]</code><br/>탄착 후 소형 자탄 폭발<br/><br/><strong>중포탄</strong> (<code>ms_heavy</code>) <code>[mutex:ms_gold]</code><br/>박격포 피해 증가</td></tr>
-<tr><td>프리즘</td><td><strong>공성 포격</strong> (<code>ms_siege</code>) <code>[mutex:ms_prism]</code><br/>초대형 낙하와 화염 폭풍<br/><br/><strong>포격 포화</strong> (<code>ms_barrage</code>) <code>[mutex:ms_prism]</code><br/>범위와 쿨 강화<br/><br/><strong>정점 포탄</strong> (<code>ms_apex</code>) <code>[mutex:ms_prism]</code><br/>피해 대폭 상승</td></tr>
-</tbody></table>
-    </article>
+    <div class="layout">
+      <aside class="picker">
+        <p class="picker-title" id="picker-title">무기 선택</p>
+        <div class="grid" id="equip-grid"><p class="loading">불러오는 중...</p></div>
+      </aside>
+      <section class="detail" id="detail">
+        <p class="detail-empty">왼쪽에서 장비를 선택하세요.</p>
+      </section>
+    </div>
   </div>
-  <script type="module">
-    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-    mermaid.initialize({ startOnLoad: true, theme: "dark", securityLevel: "loose" });
+  <script>
+    let DATA = null;
+    let currentTab = "weapons";
+    let selectedKey = null;
+
+    const grid = document.getElementById("equip-grid");
+    const detail = document.getElementById("detail");
+    const pickerTitle = document.getElementById("picker-title");
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function iconTag(src, alt, size) {
+      const px = size || 48;
+      if (!src) {
+        return `<div style="width:${px}px;height:${px}px;border-radius:6px;background:#2a1a1c;border:1px solid var(--line)"></div>`;
+      }
+      return `<img src="${esc(src)}" alt="${esc(alt)}" width="${px}" height="${px}" loading="lazy" onerror="this.style.opacity=0.15">`;
+    }
+
+    function listForTab() {
+      return currentTab === "weapons" ? DATA.weapons : DATA.supports;
+    }
+
+    function renderGrid() {
+      const list = listForTab();
+      pickerTitle.textContent = currentTab === "weapons" ? "무기 선택" : "지원 선택";
+      grid.innerHTML = list.map((item) => {
+        const key = `${item.kind}:${item.id}`;
+        const active = selectedKey === key ? " active" : "";
+        return `<button type="button" class="equip${active}" data-key="${esc(key)}">
+          ${iconTag(item.icon, item.name)}
+          <span class="name">${esc(item.name)}</span>
+        </button>`;
+      }).join("");
+      grid.querySelectorAll(".equip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedKey = btn.getAttribute("data-key");
+          renderGrid();
+          renderDetail();
+        });
+      });
+    }
+
+    function bandLabel(band) {
+      return ({ silver: "실버", gold: "골드", prism: "프리즘" })[band] || band;
+    }
+
+    function renderBand(item, band) {
+      const pct = DATA.stat_pct[band] || "";
+      if (band === "silver") {
+        return `<div class="band">
+          <p class="band-title silver">실버</p>
+          <p class="band-note">장착 시 기본 형태로 메타 젬 자동 채움 · 능력치 ${esc(pct)}</p>
+          <div class="opts">
+            <div class="opt">
+              ${iconTag(item.icon, item.name)}
+              <div>
+                <strong>${esc(item.name)} (기본)</strong>
+                <span>첫 장착이 실버 메타 슬롯을 채웁니다. 카탈로그 silver 특성은 런타임에 따로 고르지 않습니다.</span>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+      const opts = (item.bands[band] || []).map((o) => {
+        const mutex = o.mutex ? `<div class="mutex">mutex: ${esc(o.mutex)}</div>` : "";
+        return `<div class="opt">
+          ${iconTag(o.icon || item.icon, o.name)}
+          <div>
+            <strong>${esc(o.name)}</strong>
+            <span>${esc(o.desc)}</span>
+            ${mutex}
+          </div>
+        </div>`;
+      }).join("");
+      return `<div class="band">
+        <p class="band-title ${esc(band)}">${bandLabel(band)} · 메타 1택</p>
+        <p class="band-note">선택 후 능력치 3칸 ${esc(pct)} · 실버에서 고정한 3종만 상승</p>
+        <div class="opts">${opts || "<p class='band-note'>후보 없음</p>"}</div>
+      </div>`;
+    }
+
+    function renderDetail() {
+      if (!selectedKey) {
+        detail.innerHTML = `<p class="detail-empty">왼쪽에서 장비를 선택하세요.</p>`;
+        return;
+      }
+      const [kind, id] = selectedKey.split(":");
+      const list = kind === "weapon" ? DATA.weapons : DATA.supports;
+      const item = list.find((x) => x.id === id);
+      if (!item) {
+        detail.innerHTML = `<p class="error">항목을 찾지 못했습니다.</p>`;
+        return;
+      }
+      const rules = (DATA.rules || []).map((r) => `<span class="chip">${esc(r)}</span>`).join("");
+      const stats = (item.stats || []).map((s) => esc(s.name)).join(" / ");
+      detail.innerHTML = `
+        <div class="detail-head">
+          ${iconTag(item.icon, item.name, 64)}
+          <div>
+            <h2>${esc(item.name)}</h2>
+            <p>${esc(item.kind === "weapon" ? "무기 트랙" : "지원 트랙")} · ${esc(item.id)}</p>
+          </div>
+        </div>
+        <div class="rules">${rules}</div>
+        ${renderBand(item, "silver")}
+        ${renderBand(item, "gold")}
+        ${renderBand(item, "prism")}
+        <div class="stats-box">
+          <strong>능력치 풀</strong><br>
+          ${stats}<br>
+          ${esc(item.stats_note || "")}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        currentTab = tab.getAttribute("data-tab");
+        document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+        const list = listForTab();
+        selectedKey = list.length ? `${list[0].kind}:${list[0].id}` : null;
+        renderGrid();
+        renderDetail();
+      });
+    });
+
+    fetch("./meta-progress-data.json")
+      .then((r) => {
+        if (!r.ok) throw new Error("data load failed");
+        return r.json();
+      })
+      .then((data) => {
+        DATA = data;
+        selectedKey = data.weapons.length ? `weapon:${data.weapons[0].id}` : null;
+        renderGrid();
+        renderDetail();
+      })
+      .catch((err) => {
+        grid.innerHTML = `<p class="error">데이터를 불러오지 못했습니다.</p>`;
+        detail.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+      });
   </script>
 </body>
 </html>

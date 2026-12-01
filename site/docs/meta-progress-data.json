@@ -1,0 +1,2048 @@
+{
+  "rules": [
+    "무기/지원 장착 1회 = 실버 메타 젬 자동 채움 (기본 형태)",
+    "밴드 = 메타 1 + 능력치 3",
+    "같은 밴드에서 능력치 중복 선택 불가",
+    "실버에서 고른 능력치 3종만 골드/프리즘에서 상승",
+    "능력치 %: 실버 +4 / 골드 +8 / 프리즘 +12"
+  ],
+  "stat_pct": {
+    "silver": "+4%",
+    "gold": "+8%",
+    "prism": "+12%"
+  },
+  "weapons": [
+    {
+      "id": "pierce_pistol",
+      "name": "관통 권총",
+      "kind": "weapon",
+      "icon": "icons/held/pierce_pistol.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "pp_ricochet",
+            "name": "도비탄",
+            "desc": "명중 시 다른 적으로 튕김 (피해 감소)",
+            "mutex": "",
+            "icon": "icons/augments/pp_ricochet.png"
+          },
+          {
+            "id": "pp_precise_load",
+            "name": "정밀장전",
+            "desc": "장전 후 첫 공격 치명타",
+            "mutex": "",
+            "icon": "icons/augments/pp_precise_load.png"
+          },
+          {
+            "id": "pp_focus_fire",
+            "name": "집중 사격",
+            "desc": "동일 적 연속 명중 시 피해 증가",
+            "mutex": "",
+            "icon": "icons/augments/pp_focus_fire.png"
+          },
+          {
+            "id": "pp_tactical_reload",
+            "name": "전술 재장전",
+            "desc": "구르기 쿨 감소, 구르기 시 장전",
+            "mutex": "",
+            "icon": "icons/augments/pp_tactical_reload.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "pp_dual",
+            "name": "쌍권총",
+            "desc": "탄환이 소범위 폭발로 변경",
+            "mutex": "gold_form",
+            "icon": "icons/augments/pp_dual.png"
+          },
+          {
+            "id": "pp_magnum",
+            "name": "대구경탄환 권총",
+            "desc": "장탄 -6, 한 발 피해 대폭 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/pp_magnum.png"
+          },
+          {
+            "id": "pp_revolver",
+            "name": "속사 리볼버",
+            "desc": "탄창 빌 때까지 연사, 공격속도 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/pp_revolver.png"
+          },
+          {
+            "id": "pp_golden",
+            "name": "황금총",
+            "desc": "약한 적/보스를 추적하는 마법탄",
+            "mutex": "gold_form",
+            "icon": "icons/augments/pp_golden.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "pp_dodge_shot",
+            "name": "회피 사격",
+            "desc": "구르기 시 전방 사격",
+            "mutex": "",
+            "icon": "icons/augments/pp_dodge_shot.png"
+          },
+          {
+            "id": "pp_style",
+            "name": "본질보다는 스타일",
+            "desc": "구르기 후 다음 공격 확정 치명타",
+            "mutex": "",
+            "icon": "icons/augments/pp_style.png"
+          },
+          {
+            "id": "pp_last_round",
+            "name": "비장의 한발",
+            "desc": "마지막 탄이 치명타 폭발",
+            "mutex": "",
+            "icon": "icons/augments/pp_last_round.png"
+          },
+          {
+            "id": "pp_incendiary",
+            "name": "작열 탄환",
+            "desc": "명중 시 주변 화염 피해",
+            "mutex": "",
+            "icon": "icons/augments/pp_incendiary.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flamethrower",
+      "name": "화염방사기",
+      "kind": "weapon",
+      "icon": "icons/held/flamethrower.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "ft_vacuum",
+            "name": "진공 흡기노즐",
+            "desc": "화염에 적을 끌어당김",
+            "mutex": "",
+            "icon": "icons/augments/ft_vacuum.png"
+          },
+          {
+            "id": "ft_blast",
+            "name": "압축공기분사",
+            "desc": "화염에 적 넉백",
+            "mutex": "",
+            "icon": "icons/augments/ft_blast.png"
+          },
+          {
+            "id": "ft_reserve",
+            "name": "전술연료탱크",
+            "desc": "미사용 시 연료 서서히 충전",
+            "mutex": "",
+            "icon": "icons/augments/ft_reserve.png"
+          },
+          {
+            "id": "ft_efficient",
+            "name": "고효율 분사노즐",
+            "desc": "연료 소모 감소(확률 무료)",
+            "mutex": "",
+            "icon": "icons/augments/ft_efficient.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "ft_jet",
+            "name": "과압 사출",
+            "desc": "좁고 긴 화염줄기, 피해 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ft_jet.png"
+          },
+          {
+            "id": "ft_heart",
+            "name": "지옥의 심장",
+            "desc": "발밑 원형 화염 추가",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ft_heart.png"
+          },
+          {
+            "id": "ft_super",
+            "name": "슈퍼차저",
+            "desc": "연료 소모 증가, 피해 대폭 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ft_super.png"
+          },
+          {
+            "id": "ft_chain",
+            "name": "연쇄 연소",
+            "desc": "화염 처치 시 폭발",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ft_chain.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "ft_melt",
+            "name": "고열 용해 장치",
+            "desc": "연속 피격 적 피해 대폭 증가",
+            "mutex": "",
+            "icon": "icons/augments/ft_melt.png"
+          },
+          {
+            "id": "ft_protocol",
+            "name": "멸화 프로토콜",
+            "desc": "장착 8초 후 피해 2배",
+            "mutex": "",
+            "icon": "icons/augments/ft_protocol.png"
+          },
+          {
+            "id": "ft_overload",
+            "name": "임계 과부화",
+            "desc": "연료 소진 시 대폭발",
+            "mutex": "",
+            "icon": "icons/augments/ft_overload.png"
+          },
+          {
+            "id": "ft_armageddon",
+            "name": "아마겟돈",
+            "desc": "화염 범위에 불장판 생성",
+            "mutex": "",
+            "icon": "icons/augments/ft_armageddon.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shotgun",
+      "name": "샷건",
+      "kind": "weapon",
+      "icon": "icons/held/shotgun.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "sg_explosive",
+            "name": "폭발 산탄",
+            "desc": "명중 시 소폭발",
+            "mutex": "",
+            "icon": "icons/augments/sg_explosive.png"
+          },
+          {
+            "id": "sg_auto_reload",
+            "name": "습관성 장전",
+            "desc": "미공격 중 자동 장전",
+            "mutex": "",
+            "icon": "icons/augments/sg_auto_reload.png"
+          },
+          {
+            "id": "sg_frag",
+            "name": "파편탄",
+            "desc": "피격 적에게 취약 표식",
+            "mutex": "",
+            "icon": "icons/augments/sg_frag.png"
+          },
+          {
+            "id": "sg_heavy",
+            "name": "중탄두",
+            "desc": "탄 크기/피해 상승, 탄수/속도 감소",
+            "mutex": "",
+            "icon": "icons/augments/sg_heavy.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "sg_double",
+            "name": "더블배럴",
+            "desc": "2발 고정, 피해 대폭 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sg_double.png"
+          },
+          {
+            "id": "sg_slug",
+            "name": "슬러그 샷건",
+            "desc": "단발 고화력, 사거리 증가",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sg_slug.png"
+          },
+          {
+            "id": "sg_auto",
+            "name": "자동 샷건",
+            "desc": "연사 + 장탄 +10",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sg_auto.png"
+          },
+          {
+            "id": "sg_riot",
+            "name": "진압용 샷건",
+            "desc": "확산 극대, 근거리 피해 증가, 사거리 감소",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sg_riot.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "sg_recoil",
+            "name": "과도한 반동",
+            "desc": "피해 대폭 상승, 발사 시 뒤로 밀림",
+            "mutex": "",
+            "icon": "icons/augments/sg_recoil.png"
+          },
+          {
+            "id": "sg_split",
+            "name": "분리탄",
+            "desc": "명중 시 2개로 갈라짐",
+            "mutex": "",
+            "icon": "icons/augments/sg_split.png"
+          },
+          {
+            "id": "sg_dragon",
+            "name": "소이탄 샷건",
+            "desc": "마지막 탄이 강력한 화염탄",
+            "mutex": "",
+            "icon": "icons/augments/sg_dragon.png"
+          },
+          {
+            "id": "sg_lifesteal",
+            "name": "피의 갈증",
+            "desc": "입힌 피해의 1% 회복",
+            "mutex": "",
+            "icon": "icons/augments/sg_lifesteal.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assault_rifle",
+      "name": "자동화기",
+      "kind": "weapon",
+      "icon": "icons/held/assault_rifle.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "ar_roulette",
+            "name": "러시안 룰렛",
+            "desc": "장전마다 탄창 수 무작위",
+            "mutex": "",
+            "icon": "icons/augments/ar_roulette.png"
+          },
+          {
+            "id": "ar_light",
+            "name": "경량화",
+            "desc": "잔탄이 적을수록 이동속도 증가",
+            "mutex": "",
+            "icon": "icons/augments/ar_light.png"
+          },
+          {
+            "id": "ar_opening",
+            "name": "기선제압",
+            "desc": "꺼낸 직후 2초 공/이속 증가",
+            "mutex": "",
+            "icon": "icons/augments/ar_opening.png"
+          },
+          {
+            "id": "ar_adrenaline",
+            "name": "아드레날린 러쉬",
+            "desc": "구르기 후 공/이속 상승",
+            "mutex": "",
+            "icon": "icons/augments/ar_adrenaline.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "ar_ak",
+            "name": "AK 모잠비크 드릴",
+            "desc": "3점사, 동일 적 3히트 시 폭발",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ar_ak.png"
+          },
+          {
+            "id": "ar_mp5",
+            "name": "MP5 정밀 제압형",
+            "desc": "처치 시 정밀 스택(빗나가면 초기화)",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ar_mp5.png"
+          },
+          {
+            "id": "ar_p90",
+            "name": "P90 과열탄창",
+            "desc": "연사 지속 시 과열, 최대시 화상",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ar_p90.png"
+          },
+          {
+            "id": "ar_mac10",
+            "name": "MAC10 납탄 분무기",
+            "desc": "초고속 연사, 구르기 시 재장전",
+            "mutex": "gold_form",
+            "icon": "icons/augments/ar_mac10.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "ar_lucky7",
+            "name": "럭키7",
+            "desc": "7번째 탄창마다 공격력 7배 탄",
+            "mutex": "",
+            "icon": "icons/augments/ar_lucky7.png"
+          },
+          {
+            "id": "ar_bullettime",
+            "name": "불릿타임",
+            "desc": "구르기 시 확률로 적 정지 + 무탄 치명타",
+            "mutex": "",
+            "icon": "icons/augments/ar_bullettime.png"
+          },
+          {
+            "id": "ar_momentum",
+            "name": "폭주 기관차",
+            "desc": "이동 지속 시 관성 스택(공/장전)",
+            "mutex": "",
+            "icon": "icons/augments/ar_momentum.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sniper",
+      "name": "저격총",
+      "kind": "weapon",
+      "icon": "icons/held/sniper.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "sn_steady",
+            "name": "안정 개머리판",
+            "desc": "충전 시간 감소",
+            "mutex": "",
+            "icon": "icons/augments/sn_steady.png"
+          },
+          {
+            "id": "sn_spotter",
+            "name": "스팟터",
+            "desc": "조준 중 가까운 적 표식/감속",
+            "mutex": "",
+            "icon": "icons/augments/sn_spotter.png"
+          },
+          {
+            "id": "sn_ap",
+            "name": "철갑탄",
+            "desc": "관통 +2",
+            "mutex": "",
+            "icon": "icons/augments/sn_ap.png"
+          },
+          {
+            "id": "sn_quick",
+            "name": "신속 볼트",
+            "desc": "재장전 속도 상승",
+            "mutex": "",
+            "icon": "icons/augments/sn_quick.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "sn_antimater",
+            "name": "대물 저격",
+            "desc": "단발 피해 대폭, 장전 더 김",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sn_antimater.png"
+          },
+          {
+            "id": "sn_semi",
+            "name": "반자동 저격",
+            "desc": "장탄 3, 충전 짧음, 피해 소폭↓",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sn_semi.png"
+          },
+          {
+            "id": "sn_rail",
+            "name": "레일 저격",
+            "desc": "명중 경로에 잔류 레이저",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sn_rail.png"
+          },
+          {
+            "id": "sn_ghost",
+            "name": "유령탄",
+            "desc": "탄이 약적을 추적",
+            "mutex": "gold_form",
+            "icon": "icons/augments/sn_ghost.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "sn_execute",
+            "name": "처형 조준",
+            "desc": "체력 25% 이하 적 즉사급 피해",
+            "mutex": "",
+            "icon": "icons/augments/sn_execute.png"
+          },
+          {
+            "id": "sn_shockwave",
+            "name": "충격파 탄두",
+            "desc": "명중 시 주변 폭발",
+            "mutex": "",
+            "icon": "icons/augments/sn_shockwave.png"
+          },
+          {
+            "id": "sn_overwatch",
+            "name": "오버워치",
+            "desc": "미공격 시 자동 저격 지원",
+            "mutex": "",
+            "icon": "icons/augments/sn_overwatch.png"
+          },
+          {
+            "id": "sn_pierce_all",
+            "name": "관통 궤도",
+            "desc": "관통 무한, 거리당 피해↑",
+            "mutex": "",
+            "icon": "icons/augments/sn_pierce_all.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "machine_gun",
+      "name": "기관총",
+      "kind": "weapon",
+      "icon": "icons/held/machine_gun.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "mg_belt",
+            "name": "연장 탄띠",
+            "desc": "장탄 +20",
+            "mutex": "",
+            "icon": "icons/augments/mg_belt.png"
+          },
+          {
+            "id": "mg_cool",
+            "name": "냉각 재킷",
+            "desc": "재장전 속도 상승",
+            "mutex": "",
+            "icon": "icons/augments/mg_cool.png"
+          },
+          {
+            "id": "mg_brace",
+            "name": "견착 자세",
+            "desc": "정지 시 명중/피해 상승",
+            "mutex": "",
+            "icon": "icons/augments/mg_brace.png"
+          },
+          {
+            "id": "mg_tracer",
+            "name": "예광탄",
+            "desc": "연속 명중 시 치명타 확률↑",
+            "mutex": "",
+            "icon": "icons/augments/mg_tracer.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "mg_gatling",
+            "name": "개틀링 전환",
+            "desc": "연사 가속, 이동속도↓",
+            "mutex": "gold_form",
+            "icon": "icons/augments/mg_gatling.png"
+          },
+          {
+            "id": "mg_suppress",
+            "name": "제압 사격",
+            "desc": "피격 적 감속",
+            "mutex": "gold_form",
+            "icon": "icons/augments/mg_suppress.png"
+          },
+          {
+            "id": "mg_ap",
+            "name": "철갑 기관총",
+            "desc": "관통 +2, 연사 소폭↓",
+            "mutex": "gold_form",
+            "icon": "icons/augments/mg_ap.png"
+          },
+          {
+            "id": "mg_incendiary",
+            "name": "소이 기관총",
+            "desc": "명중 시 화상 도트",
+            "mutex": "gold_form",
+            "icon": "icons/augments/mg_incendiary.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "mg_storm",
+            "name": "탄막 폭풍",
+            "desc": "탄이 2갈래로 추가 발사",
+            "mutex": "",
+            "icon": "icons/augments/mg_storm.png"
+          },
+          {
+            "id": "mg_overheat",
+            "name": "과열 방출",
+            "desc": "탄창 소진 시 전방 화염 폭발",
+            "mutex": "",
+            "icon": "icons/augments/mg_overheat.png"
+          },
+          {
+            "id": "mg_anchor",
+            "name": "고정포대",
+            "desc": "구르기 후 3초 무적급 연사 버프",
+            "mutex": "",
+            "icon": "icons/augments/mg_anchor.png"
+          },
+          {
+            "id": "mg_lead",
+            "name": "납비 세례",
+            "desc": "처치 시 탄약 +3",
+            "mutex": "",
+            "icon": "icons/augments/mg_lead.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "taser",
+      "name": "레이저 소총",
+      "kind": "weapon",
+      "icon": "icons/held/taser.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "lz_cool",
+            "name": "급속냉각 파츠",
+            "desc": "충전 시간 감소",
+            "mutex": "",
+            "icon": "icons/augments/lz_cool.png"
+          },
+          {
+            "id": "lz_gravity",
+            "name": "중력 광선",
+            "desc": "충전 공격 시 적을 사선으로 끌기",
+            "mutex": "",
+            "icon": "icons/augments/lz_gravity.png"
+          },
+          {
+            "id": "lz_mark",
+            "name": "공명 표식",
+            "desc": "재명중 시 입힌 피해만큼 전격 폭발",
+            "mutex": "",
+            "icon": "icons/augments/lz_mark.png"
+          },
+          {
+            "id": "lz_homing",
+            "name": "유도 분사",
+            "desc": "공격 시 유도 레이저 추가",
+            "mutex": "",
+            "icon": "icons/augments/lz_homing.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "lz_repeater",
+            "name": "레이저 리피터",
+            "desc": "충전 없이 연사, 충전시간 대폭 감소",
+            "mutex": "gold_form",
+            "icon": "icons/augments/lz_repeater.png"
+          },
+          {
+            "id": "lz_focus",
+            "name": "집광 렌즈",
+            "desc": "빔 폭 감소, 피해 증가",
+            "mutex": "gold_form",
+            "icon": "icons/augments/lz_focus.png"
+          },
+          {
+            "id": "lz_high",
+            "name": "고출력 레이저",
+            "desc": "충전 증가, 충전 피해 대폭 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/lz_high.png"
+          },
+          {
+            "id": "lz_push",
+            "name": "반발 레이저",
+            "desc": "충전 공격이 적을 강하게 밀어냄",
+            "mutex": "gold_form",
+            "icon": "icons/augments/lz_push.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "lz_afterimage",
+            "name": "이온 잔류",
+            "desc": "발사 경로에 잔상 추가 피해",
+            "mutex": "",
+            "icon": "icons/augments/lz_afterimage.png"
+          },
+          {
+            "id": "lz_plasma",
+            "name": "플라즈마 폭발",
+            "desc": "충전 공격 끝에서 대폭발",
+            "mutex": "",
+            "icon": "icons/augments/lz_plasma.png"
+          },
+          {
+            "id": "lz_trail",
+            "name": "작열 궤적",
+            "desc": "충전 레이저 경로에 장판",
+            "mutex": "",
+            "icon": "icons/augments/lz_trail.png"
+          },
+          {
+            "id": "lz_split",
+            "name": "분광 렌즈",
+            "desc": "명중 시 주변으로 작은 레이저",
+            "mutex": "",
+            "icon": "icons/augments/lz_split.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "emp_launcher",
+      "name": "EMP발사기",
+      "kind": "weapon",
+      "icon": "icons/held/emp_launcher.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "em_fast",
+            "name": "고속 커패시터",
+            "desc": "발사속도 상승",
+            "mutex": "",
+            "icon": "icons/augments/em_fast.png"
+          },
+          {
+            "id": "em_wide",
+            "name": "광역 코일",
+            "desc": "폭발 범위 증가",
+            "mutex": "",
+            "icon": "icons/augments/em_wide.png"
+          },
+          {
+            "id": "em_stun",
+            "name": "마비 펄스",
+            "desc": "명중 적 경직 강화",
+            "mutex": "",
+            "icon": "icons/augments/em_stun.png"
+          },
+          {
+            "id": "em_cell",
+            "name": "여분 전지",
+            "desc": "장탄 +3",
+            "mutex": "",
+            "icon": "icons/augments/em_cell.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "em_chain",
+            "name": "연쇄 EMP",
+            "desc": "폭발이 근처 적으로 한번 더 전이",
+            "mutex": "gold_form",
+            "icon": "icons/augments/em_chain.png"
+          },
+          {
+            "id": "em_orb_slow",
+            "name": "지연 구체",
+            "desc": "늦게 터지며 피해/범위↑",
+            "mutex": "gold_form",
+            "icon": "icons/augments/em_orb_slow.png"
+          },
+          {
+            "id": "em_mine",
+            "name": "EMP 지뢰",
+            "desc": "궤도에 잔류 지뢰 생성",
+            "mutex": "gold_form",
+            "icon": "icons/augments/em_mine.png"
+          },
+          {
+            "id": "em_focus",
+            "name": "집속 EMP",
+            "desc": "범위↓ 피해↑",
+            "mutex": "gold_form",
+            "icon": "icons/augments/em_focus.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "em_blackout",
+            "name": "블랙아웃",
+            "desc": "폭발 시 광역 경직",
+            "mutex": "",
+            "icon": "icons/augments/em_blackout.png"
+          },
+          {
+            "id": "em_feedback",
+            "name": "피드백 루프",
+            "desc": "처치 시 EMP 재장전 단축",
+            "mutex": "",
+            "icon": "icons/augments/em_feedback.png"
+          },
+          {
+            "id": "em_storm",
+            "name": "이온 폭풍",
+            "desc": "폭발 후 추가 전격 장판",
+            "mutex": "",
+            "icon": "icons/augments/em_storm.png"
+          },
+          {
+            "id": "em_overcharge",
+            "name": "과충전",
+            "desc": "마지막 탄 EMP 피해 3배",
+            "mutex": "",
+            "icon": "icons/augments/em_overcharge.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "grenade_launcher",
+      "name": "유탄발사기",
+      "kind": "weapon",
+      "icon": "icons/held/grenade_launcher.png",
+      "stats": [
+        {
+          "id": "stat_damage",
+          "name": "데미지"
+        },
+        {
+          "id": "stat_aspeed",
+          "name": "공격속도"
+        },
+        {
+          "id": "stat_ammo",
+          "name": "장탄수"
+        },
+        {
+          "id": "stat_reload",
+          "name": "장전속도"
+        },
+        {
+          "id": "stat_range",
+          "name": "사거리/범위"
+        },
+        {
+          "id": "stat_crit_dmg",
+          "name": "치명타 데미지"
+        }
+      ],
+      "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+      "bands": {
+        "silver": [
+          {
+            "id": "gl_impact",
+            "name": "충격 신관",
+            "desc": "즉시 폭발, 투사체 속도 대폭 상승",
+            "mutex": "",
+            "icon": "icons/augments/gl_impact.png"
+          },
+          {
+            "id": "gl_delay",
+            "name": "지연 신관",
+            "desc": "늦게 터지는 대신 피해 상승",
+            "mutex": "",
+            "icon": "icons/augments/gl_delay.png"
+          },
+          {
+            "id": "gl_belt",
+            "name": "예비 탄띠",
+            "desc": "자동 탄약 충전",
+            "mutex": "",
+            "icon": "icons/augments/gl_belt.png"
+          },
+          {
+            "id": "gl_fast",
+            "name": "고속급탄 시스템",
+            "desc": "발사/재장전 속도 상승",
+            "mutex": "",
+            "icon": "icons/augments/gl_fast.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "gl_napalm",
+            "name": "네이팜 유탄",
+            "desc": "폭발 범위에 화염 지속 피해",
+            "mutex": "gold_form",
+            "icon": "icons/augments/gl_napalm.png"
+          },
+          {
+            "id": "gl_gravity",
+            "name": "중력장 유탄",
+            "desc": "폭발 전 적을 중심으로 끌기",
+            "mutex": "gold_form",
+            "icon": "icons/augments/gl_gravity.png"
+          },
+          {
+            "id": "gl_thermobaric",
+            "name": "열압력 유탄",
+            "desc": "폭발 넉백 강화, 피해 상승",
+            "mutex": "gold_form",
+            "icon": "icons/augments/gl_thermobaric.png"
+          },
+          {
+            "id": "gl_cluster_small",
+            "name": "고밀도 소형탄",
+            "desc": "장탄 +20, 폭발범위 축소",
+            "mutex": "gold_form",
+            "icon": "icons/augments/gl_cluster_small.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "gl_ap",
+            "name": "철갑 직사탄",
+            "desc": "직선 즉시폭발, 범위↓ 피해↑",
+            "mutex": "",
+            "icon": "icons/augments/gl_ap.png"
+          },
+          {
+            "id": "gl_spread",
+            "name": "확산 집속탄",
+            "desc": "발사 시 추가 자탄",
+            "mutex": "",
+            "icon": "icons/augments/gl_spread.png"
+          },
+          {
+            "id": "gl_barrage",
+            "name": "융단 폭격 프로토콜",
+            "desc": "탄약 소진까지 무차별 연사",
+            "mutex": "",
+            "icon": "icons/augments/gl_barrage.png"
+          },
+          {
+            "id": "gl_chain",
+            "name": "연쇄 기폭",
+            "desc": "유탄 처치 시 추가 폭발",
+            "mutex": "",
+            "icon": "icons/augments/gl_chain.png"
+          }
+        ]
+      }
+    }
+  ],
+  "supports": [
+    {
+      "id": "bomb_support",
+      "name": "폭격 지원",
+      "kind": "support",
+      "icon": "icons/augments/bomb_support.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "bs_dual",
+            "name": "쌍투하",
+            "desc": "폭격을 한 번 더 떨어뜨린다",
+            "mutex": "",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_mark",
+            "name": "표적 레이저",
+            "desc": "탄착 전 십자선이 더 선명하고 피해 보너스",
+            "mutex": "",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_fast",
+            "name": "긴급 폭격",
+            "desc": "폭격 쿨이 짧아진다",
+            "mutex": "",
+            "icon": "icons/augments/bomb_support.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "bs_napalm",
+            "name": "네이팜",
+            "desc": "탄착 후 잔화 폭발이 한 번 더",
+            "mutex": "bs_gold",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_carpet",
+            "name": "융단 투하",
+            "desc": "탄착점 주변에 소형 폭격 3발",
+            "mutex": "bs_gold",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_shock",
+            "name": "충격 폭격",
+            "desc": "탄착 반경과 넉백 강화",
+            "mutex": "bs_gold",
+            "icon": "icons/augments/bomb_support.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "bs_doomsday",
+            "name": "종말 투하",
+            "desc": "초대형 폭심과 충격파",
+            "mutex": "bs_prism",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_orbit",
+            "name": "궤도 폭격",
+            "desc": "폭격 피해가 대폭 상승",
+            "mutex": "bs_prism",
+            "icon": "icons/augments/bomb_support.png"
+          },
+          {
+            "id": "bs_precision",
+            "name": "정밀 유도",
+            "desc": "쿨 감소와 피해 보너스",
+            "mutex": "bs_prism",
+            "icon": "icons/augments/bomb_support.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "auto_mine",
+      "name": "자동 지뢰",
+      "kind": "support",
+      "icon": "icons/augments/auto_mine.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "am_chain",
+            "name": "연쇄 기폭",
+            "desc": "지뢰 폭발 시 주변에 2차 파편 폭발",
+            "mutex": "",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_decoy",
+            "name": "미끼 매설",
+            "desc": "지뢰를 하나 더 심는다",
+            "mutex": "",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_quick",
+            "name": "급속 매설",
+            "desc": "지뢰 재사용 대기 감소",
+            "mutex": "",
+            "icon": "icons/augments/auto_mine.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "am_cluster",
+            "name": "집속 지뢰",
+            "desc": "폭발이 짧게 3연타로 갈라진다",
+            "mutex": "am_gold",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_seek",
+            "name": "추적 지뢰",
+            "desc": "매설 후 가까운 적 쪽으로 끌어당긴다",
+            "mutex": "am_gold",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_wide",
+            "name": "광역 지뢰",
+            "desc": "폭발 반경이 커진다",
+            "mutex": "am_gold",
+            "icon": "icons/augments/auto_mine.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "am_nuke",
+            "name": "전술핵 지뢰",
+            "desc": "폭발 반경이 크게 커지고 화염 잔광",
+            "mutex": "am_prism",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_barrage",
+            "name": "지뢰 포화",
+            "desc": "폭발 피해가 크게 증가",
+            "mutex": "am_prism",
+            "icon": "icons/augments/auto_mine.png"
+          },
+          {
+            "id": "am_trapnet",
+            "name": "함정망",
+            "desc": "매설 개수와 재사용이 강화",
+            "mutex": "am_prism",
+            "icon": "icons/augments/auto_mine.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "explosive_rounds",
+      "name": "폭발탄약 보급",
+      "kind": "support",
+      "icon": "icons/augments/explosive_rounds.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "er_ricochet",
+            "name": "도비 폭약",
+            "desc": "폭발탄이 근처 적에게 한 번 더 튀김",
+            "mutex": "",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_trail",
+            "name": "작열 궤적",
+            "desc": "폭발 위치에 잔화 장판",
+            "mutex": "",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_pack",
+            "name": "폭약 보급",
+            "desc": "폭발탄 발동 주기 단축",
+            "mutex": "",
+            "icon": "icons/augments/explosive_rounds.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "er_burst",
+            "name": "연발 뇌관",
+            "desc": "폭발탄이 짧은 2연폭",
+            "mutex": "er_gold",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_shock",
+            "name": "충격 폭약",
+            "desc": "폭발 시 강한 넉백",
+            "mutex": "er_gold",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_heat",
+            "name": "고열 탄두",
+            "desc": "폭발 피해 증가",
+            "mutex": "er_gold",
+            "icon": "icons/augments/explosive_rounds.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "er_cataclysm",
+            "name": "대격변 탄",
+            "desc": "폭발 반경과 화염이 대폭 강화",
+            "mutex": "er_prism",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_storm",
+            "name": "폭염 폭풍",
+            "desc": "폭발 범위가 크게 넓어진다",
+            "mutex": "er_prism",
+            "icon": "icons/augments/explosive_rounds.png"
+          },
+          {
+            "id": "er_core",
+            "name": "고폭 코어",
+            "desc": "피해와 쿨 모두 강화",
+            "mutex": "er_prism",
+            "icon": "icons/augments/explosive_rounds.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sniper_support",
+      "name": "저격 지원",
+      "kind": "support",
+      "icon": "icons/augments/sniper_support.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "ss_mark",
+            "name": "표적 마킹",
+            "desc": "저격 지원 명중 적에게 추가 표식 피해",
+            "mutex": "",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_pierce",
+            "name": "관통 지원",
+            "desc": "지원탄이 적을 관통해 뒤쪽도 타격",
+            "mutex": "",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_cool",
+            "name": "속사 조준",
+            "desc": "저격 지원 쿨 감소",
+            "mutex": "",
+            "icon": "icons/augments/sniper_support.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "ss_volley",
+            "name": "지원 연사",
+            "desc": "저격 지원이 2연발",
+            "mutex": "ss_gold",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_exec",
+            "name": "처형 조준",
+            "desc": "체력 낮은 적에게 추가 피해",
+            "mutex": "ss_gold",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_focus",
+            "name": "집중 조준",
+            "desc": "지원 피해 증가",
+            "mutex": "ss_gold",
+            "icon": "icons/augments/sniper_support.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "ss_rail",
+            "name": "레일 지원",
+            "desc": "레이저 궤적과 함께 고위력 일격",
+            "mutex": "ss_prism",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_horizon",
+            "name": "지평선 사격",
+            "desc": "사거리/범위 대폭 증가",
+            "mutex": "ss_prism",
+            "icon": "icons/augments/sniper_support.png"
+          },
+          {
+            "id": "ss_ghost",
+            "name": "유령 탄도",
+            "desc": "쿨 감소와 피해 보너스",
+            "mutex": "ss_prism",
+            "icon": "icons/augments/sniper_support.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "auto_turret",
+      "name": "자동포탑",
+      "kind": "support",
+      "icon": "icons/augments/auto_turret.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "at_twin",
+            "name": "이중 총열",
+            "desc": "포탑이 한 번에 두 발을 쏜다",
+            "mutex": "",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_scan",
+            "name": "광역 스캔",
+            "desc": "포탑이 가장 먼 적도 우선 견제",
+            "mutex": "",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_cool",
+            "name": "급속 배치",
+            "desc": "포탑 재배치 쿨 감소",
+            "mutex": "",
+            "icon": "icons/augments/auto_turret.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "at_gatling",
+            "name": "개틀링",
+            "desc": "포탑 연사가 폭주한다",
+            "mutex": "at_gold",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_shred",
+            "name": "장갑 파쇄",
+            "desc": "명중 시 짧은 약화 폭발을 남긴다",
+            "mutex": "at_gold",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_heavy",
+            "name": "중포탑",
+            "desc": "포탑 피해 증가",
+            "mutex": "at_gold",
+            "icon": "icons/augments/auto_turret.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "at_bastion",
+            "name": "요새 포탑",
+            "desc": "포탑 수명과 화력이 크게 증가",
+            "mutex": "at_prism",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_battery",
+            "name": "포대 증설",
+            "desc": "배치 쿨과 범위 강화",
+            "mutex": "at_prism",
+            "icon": "icons/augments/auto_turret.png"
+          },
+          {
+            "id": "at_siege",
+            "name": "공성 포탑",
+            "desc": "포탑 피해 대폭 상승",
+            "mutex": "at_prism",
+            "icon": "icons/augments/auto_turret.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orbit_laser",
+      "name": "궤도 레이저",
+      "kind": "support",
+      "icon": "icons/augments/orbit_laser.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "ol_split",
+            "name": "분광 빔",
+            "desc": "궤도 레이저가 갈라져 추가 타격",
+            "mutex": "",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_linger",
+            "name": "잔광",
+            "desc": "빔 경로에 짧은 잔열 피해",
+            "mutex": "",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_cool",
+            "name": "궤도 가속",
+            "desc": "궤도 레이저 쿨 감소",
+            "mutex": "",
+            "icon": "icons/augments/orbit_laser.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "ol_sweep",
+            "name": "소탕 스윕",
+            "desc": "빔이 호를 그리며 쓸어버린다",
+            "mutex": "ol_gold",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_lance",
+            "name": "궤도 랜스",
+            "desc": "빔이 더 길고 날카로워진다",
+            "mutex": "ol_gold",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_burn",
+            "name": "작열 궤도",
+            "desc": "궤도 피해 증가",
+            "mutex": "ol_gold",
+            "icon": "icons/augments/orbit_laser.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "ol_sun",
+            "name": "태양창",
+            "desc": "거대한 섬광과 함께 궤도를 불태운다",
+            "mutex": "ol_prism",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_halo",
+            "name": "헤일로",
+            "desc": "궤도 범위 대폭 증가",
+            "mutex": "ol_prism",
+            "icon": "icons/augments/orbit_laser.png"
+          },
+          {
+            "id": "ol_pulse",
+            "name": "펄스 궤도",
+            "desc": "쿨과 피해 동시 강화",
+            "mutex": "ol_prism",
+            "icon": "icons/augments/orbit_laser.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "combat_drone",
+      "name": "전투드론",
+      "kind": "support",
+      "icon": "icons/augments/combat_drone.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "cd_twin",
+            "name": "이중 사격",
+            "desc": "드론이 두 번째 적에게도 사격",
+            "mutex": "",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_zap",
+            "name": "전격 탄두",
+            "desc": "명중 시 전격 스플래시",
+            "mutex": "",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_cool",
+            "name": "드론 가속",
+            "desc": "드론 사격 주기 단축",
+            "mutex": "",
+            "icon": "icons/augments/combat_drone.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "cd_missile",
+            "name": "마이크로 미사일",
+            "desc": "주기적으로 소형 미사일 폭격",
+            "mutex": "cd_gold",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_guard",
+            "name": "호위 드론",
+            "desc": "드론이 더 가까이 돌며 연사",
+            "mutex": "cd_gold",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_amp",
+            "name": "증폭 드론",
+            "desc": "드론 피해 증가",
+            "mutex": "cd_gold",
+            "icon": "icons/augments/combat_drone.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "cd_overclock",
+            "name": "오버클럭",
+            "desc": "드론 사격이 폭주하며 궤적 이펙트 강화",
+            "mutex": "cd_prism",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_swarm",
+            "name": "드론 군집",
+            "desc": "범위와 연사 강화",
+            "mutex": "cd_prism",
+            "icon": "icons/augments/combat_drone.png"
+          },
+          {
+            "id": "cd_raider",
+            "name": "습격 드론",
+            "desc": "드론 피해 대폭 상승",
+            "mutex": "cd_prism",
+            "icon": "icons/augments/combat_drone.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tesla_coil",
+      "name": "테슬라코일",
+      "kind": "support",
+      "icon": "icons/augments/tesla_coil.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "tc_fork",
+            "name": "분기 전격",
+            "desc": "테슬라가 두 번째 적에게 갈라진다",
+            "mutex": "",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_linger",
+            "name": "잔류 전장",
+            "desc": "방전 위치에 짧은 전격 장판",
+            "mutex": "",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_cool",
+            "name": "급속 충전",
+            "desc": "테슬라 쿨 감소",
+            "mutex": "",
+            "icon": "icons/augments/tesla_coil.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "tc_storm",
+            "name": "뇌우 펄스",
+            "desc": "방전마다 주변 번개 난사",
+            "mutex": "tc_gold",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_over",
+            "name": "과전압",
+            "desc": "방전 피해가 크게 뛰고 섬광",
+            "mutex": "tc_gold",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_wide",
+            "name": "광역 코일",
+            "desc": "방전 반경 증가",
+            "mutex": "tc_gold",
+            "icon": "icons/augments/tesla_coil.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "tc_god",
+            "name": "뇌신 회로",
+            "desc": "초대형 전격 기둥",
+            "mutex": "tc_prism",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_arc",
+            "name": "초월 아크",
+            "desc": "피해와 범위 동시 강화",
+            "mutex": "tc_prism",
+            "icon": "icons/augments/tesla_coil.png"
+          },
+          {
+            "id": "tc_reactor",
+            "name": "반응로",
+            "desc": "쿨 감소와 피해 보너스",
+            "mutex": "tc_prism",
+            "icon": "icons/augments/tesla_coil.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "emp_shockwave",
+      "name": "EMP충격파",
+      "kind": "support",
+      "icon": "icons/augments/emp_shockwave.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "es_chain",
+            "name": "연쇄 EMP",
+            "desc": "EMP가 근처 적에게 한 번 더 튀김",
+            "mutex": "",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_stun",
+            "name": "마비 파동",
+            "desc": "EMP 적중 적에게 강한 넉백",
+            "mutex": "",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_cool",
+            "name": "급속 EMP",
+            "desc": "EMP 발동 주기 단축",
+            "mutex": "",
+            "icon": "icons/augments/emp_shockwave.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "es_after",
+            "name": "잔류 방전",
+            "desc": "EMP 후 짧은 2차 파동",
+            "mutex": "es_gold",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_nova",
+            "name": "EMP 노바",
+            "desc": "파동 반경과 이펙트 강화",
+            "mutex": "es_gold",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_amp",
+            "name": "고출력 EMP",
+            "desc": "EMP 피해 증가",
+            "mutex": "es_gold",
+            "icon": "icons/augments/emp_shockwave.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "es_blackout",
+            "name": "블랙아웃",
+            "desc": "전장을 덮는 초대형 EMP",
+            "mutex": "es_prism",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_pulse",
+            "name": "펄스 폭풍",
+            "desc": "범위와 쿨 강화",
+            "mutex": "es_prism",
+            "icon": "icons/augments/emp_shockwave.png"
+          },
+          {
+            "id": "es_core",
+            "name": "EMP 코어",
+            "desc": "피해 대폭 상승",
+            "mutex": "es_prism",
+            "icon": "icons/augments/emp_shockwave.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mortar_support",
+      "name": "박격포 지원",
+      "kind": "support",
+      "icon": "icons/augments/mortar_support.png",
+      "stats": [
+        {
+          "id": "dmg",
+          "name": "피해"
+        },
+        {
+          "id": "cd",
+          "name": "쿨타임"
+        },
+        {
+          "id": "area",
+          "name": "범위"
+        }
+      ],
+      "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+      "bands": {
+        "silver": [
+          {
+            "id": "ms_airburst",
+            "name": "공중폭발",
+            "desc": "탄착 전 공중에서 한 번 더 터진다",
+            "mutex": "",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_salvo",
+            "name": "3연장 포격",
+            "desc": "박격포가 3발로 갈라진다",
+            "mutex": "",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_cool",
+            "name": "속사 포격",
+            "desc": "박격포 쿨 감소",
+            "mutex": "",
+            "icon": "icons/augments/mortar_support.png"
+          }
+        ],
+        "gold": [
+          {
+            "id": "ms_quake",
+            "name": "지진 탄착",
+            "desc": "탄착 시 넓은 충격파",
+            "mutex": "ms_gold",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_cluster",
+            "name": "집속 포탄",
+            "desc": "탄착 후 소형 자탄 폭발",
+            "mutex": "ms_gold",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_heavy",
+            "name": "중포탄",
+            "desc": "박격포 피해 증가",
+            "mutex": "ms_gold",
+            "icon": "icons/augments/mortar_support.png"
+          }
+        ],
+        "prism": [
+          {
+            "id": "ms_siege",
+            "name": "공성 포격",
+            "desc": "초대형 낙하와 화염 폭풍",
+            "mutex": "ms_prism",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_barrage",
+            "name": "포격 포화",
+            "desc": "범위와 쿨 강화",
+            "mutex": "ms_prism",
+            "icon": "icons/augments/mortar_support.png"
+          },
+          {
+            "id": "ms_apex",
+            "name": "정점 포탄",
+            "desc": "피해 대폭 상승",
+            "mutex": "ms_prism",
+            "icon": "icons/augments/mortar_support.png"
+          }
+        ]
+      }
+    }
+  ]
+}
