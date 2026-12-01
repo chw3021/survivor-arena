@@ -360,7 +360,8 @@ static func get_by_id(id: String) -> Dictionary:
 static func weapon_stat_pool(weapon_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for sid in WEAPON_STAT_IDS:
-		if weapon_id == "sniper" and (sid == "stat_aspeed" or sid == "stat_ammo"):
+		# 저격은 장탄 고정(반자동 제외)이라 ammo만 제외. 연사력은 충전/조준 속도에 반영.
+		if weapon_id == "sniper" and sid == "stat_ammo":
 			continue
 		out.append(sid)
 	return out
@@ -826,16 +827,13 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			if tids.size() >= META_STAT_SLOTS:
 				continue
 			var locked_w: Array = tr.get("locked_stat_ids", [])
+			# 같은 밴드 안 능력치 중복 허용. 승급 후에는 locked 트랙만.
 			for sid2 in weapon_stat_pool(twid):
-				if tids.has(sid2):
-					continue
 				if locked_w.size() > 0 and not locked_w.has(sid2):
 					continue
 				stat_pool.append(wstat_id(twid, sid2))
 	elif weapon_id != "" and weapon_id != "pistol" and trait_taken and band_stat_ids.size() < META_STAT_SLOTS:
 		for sid3 in weapon_stat_pool(weapon_id):
-			if band_stat_ids.has(sid3):
-				continue
 			stat_pool.append(wstat_id(weapon_id, sid3))
 	stat_pool.shuffle()
 	for sid4 in stat_pool:
@@ -863,9 +861,8 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			for i in range(1, smetas.size()):
 				fillers.append(str(smetas[i]))
 		elif s_stats.size() < META_STAT_SLOTS:
+			# 같은 밴드 안 능력치 중복 허용. 승급 후에는 locked 트랙만.
 			for key in SUPPORT_STAT_KEYS:
-				if s_stats.has(key):
-					continue
 				if s_locked.size() > 0 and not s_locked.has(key):
 					continue
 				fillers.append(pstat_id(sid, key))

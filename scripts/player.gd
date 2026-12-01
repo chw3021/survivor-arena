@@ -893,8 +893,6 @@ func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
 	_save_active_weapon_bag()
 	var bag := _ensure_weapon_bag(wid)
 	var ids: Array = bag.get("stat_ids", [])
-	if ids.has(stat_id):
-		return
 	var locked: Array = bag.get("locked_stat_ids", [])
 	if locked.size() > 0 and not locked.has(stat_id):
 		return
@@ -1035,6 +1033,9 @@ func _charge_time() -> float:
 			t *= 0.55
 		if has_aug("sn_antimater"):
 			t *= 1.2
+	# 연사력 상승 = 충전/조준 좁힘 속도 상승 (저격·레이저 공통)
+	var aspd := 1.0 + _stat_bonus("stat_aspeed")
+	t /= maxf(0.25, aspd)
 	return maxf(0.15, t)
 
 
@@ -2161,8 +2162,6 @@ func _hard_fallback_options() -> Array[String]:
 		for sid in AugmentCatalog.weapon_stat_pool(w):
 			if out.size() >= 3:
 				break
-			if ids.has(sid):
-				continue
 			if locked_fb.size() > 0 and not locked_fb.has(sid):
 				continue
 			out.append(AugmentCatalog.wstat_id(w, sid))
@@ -2355,9 +2354,7 @@ func apply_passive(id: String) -> void:
 				var st := _ensure_support_meta(sid)
 				var picks: Array = st.get("stat_picks", [])
 				var locked: Array = st.get("locked_stats", [])
-				if picks.has(key):
-					pass
-				elif locked.size() > 0 and not locked.has(key):
+				if locked.size() > 0 and not locked.has(key):
 					pass
 				elif picks.size() < AugmentCatalog.META_STAT_SLOTS:
 					var pband := AugmentCatalog.meta_band(int(st.get("completed", 0)))

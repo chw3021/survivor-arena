@@ -31,7 +31,7 @@ WSTAT = [
     ("stat_range", "사거리/범위"),
     ("stat_crit_dmg", "치명타 데미지"),
 ]
-SNIPER_SKIP = {"stat_aspeed", "stat_ammo"}
+SNIPER_SKIP = {"stat_ammo"}
 PSTAT = [("dmg", "피해"), ("cd", "쿨타임"), ("area", "범위")]
 
 
@@ -156,8 +156,8 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         "| 밴드 구성 | 메타특성 1 + 능력치 3 = 젬 4 |",
         "| 실버 메타 | 미보유 무기/지원은 **실버 특성 카드**로 등장. 고르면 장비+실버 메타 동시 획득 |",
         "| 골드/프리즘 메타 | 레벨업 카드에서 해당 티어 메타 1택 |",
-        "| 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 불가 |",
-        "| 티어 승급 후 | 실버에서 고른 능력치 3종만 계속 상승 |",
+        "| 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 가능 |",
+        "| 티어 승급 후 | 실버에서 고른 능력치 슬롯 3개(중복 포함)만 계속 상승 |",
         "| 능력치 % | 실버 +4% / 골드 +8% / 프리즘 +12% - 동일 키 합산 |",
         "| 무기 골드 메타 | `mutex: gold_form` 무기당 1개 |",
         "| 지원 메타 | 지원별 `*_gold` / `*_prism` mutex |",
@@ -173,7 +173,9 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         "|----|------|------|",
     ]
     for sid, sname in WSTAT:
-        note = "저격총 제외" if sid in SNIPER_SKIP else ""
+        note = "저격총 제외 (장탄 고정)" if sid in SNIPER_SKIP else ""
+        if sid == "stat_aspeed":
+            note = "저격/레이저는 충전·조준 속도에 반영"
         parts.append(f"| `{sid}` | {sname} | {note} |")
     parts += [
         "",
@@ -190,9 +192,9 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         name = wnames.get(wid, wid)
         traits = wtraits[wid]
         if wid == "sniper":
-            stats_label = "데미지/장전/사거리/치명 중 3"
+            stats_label = "데미지/공속/장전/사거리/치명 중 3 - 중복 가능"
         else:
-            stats_label = "데미지/공속/장탄/장전/사거리/치명 중 3"
+            stats_label = "데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능"
         parts.append(f"### {name} (`{wid}`)")
         parts.append("")
         parts.append(mermaid_item(f"w_{wid}", name, traits, stats_label))
@@ -206,7 +208,7 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
             continue
         name = pnames[pid]
         traits = straits[pid]
-        stats_label = "피해/쿨타임/범위 3종 - 실버에서 고정"
+        stats_label = "피해/쿨타임/범위 - 중복 가능 - 실버에서 고정"
         parts.append(f"### {name} (`{pid}`)")
         parts.append("")
         parts.append(mermaid_item(f"s_{pid}", name, traits, stats_label))
@@ -266,7 +268,11 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
             "kind": "weapon",
             "icon": icon_for_item(wid, "weapon"),
             "stats": [{"id": sid, "name": sname} for sid, sname in stats],
-            "stats_note": "저격은 4풀 중 3 / 그 외 6풀 중 3. 실버에서 서로 다른 3종 고정.",
+            "stats_note": (
+                "저격 5풀 중 3 / 그 외 6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정."
+                if wid == "sniper"
+                else "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정."
+            ),
             "bands": trait_payload(wtraits[wid], wid, "augment"),
         })
     supports = []
@@ -279,7 +285,7 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
             "kind": "support",
             "icon": icon_for_item(pid, "support"),
             "stats": [{"id": key, "name": sname} for key, sname in PSTAT],
-            "stats_note": "피해/쿨타임/범위 3종. 실버에서 고정 후 골드/프리즘은 그 3종만 상승.",
+            "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
             "bands": trait_payload(straits[pid], pid, "passive_augment"),
         })
     payload = {
@@ -287,8 +293,8 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
             "미보유 무기/지원은 실버 메타 카드로 등장 - 고르면 장비+실버 메타 동시 획득",
             "장비별 실버 후보 중 랜덤 1장이 카드풀에 섞임",
             "밴드 = 메타 1 + 능력치 3",
-            "같은 밴드에서 능력치 중복 선택 불가",
-            "실버에서 고른 능력치 3종만 골드/프리즘에서 상승",
+            "같은 밴드에서 능력치 중복 선택 가능",
+            "실버에서 고른 능력치 슬롯 3개(중복 포함)만 골드/프리즘에서 상승",
             "능력치 %: 실버 +4 / 골드 +8 / 프리즘 +12",
         ],
         "stat_pct": STAT_PCT,
@@ -378,7 +384,7 @@ def render_section_png(
     y += 44
     draw.text(
         (pad, y),
-        "실버카드=장비+메타 동시 | 밴드=메타1+능력치3 | 능력치 중복금지 | 실버 3종 고정 후 골드/프리즘 상승",
+        "실버카드=장비+메타 동시 | 밴드=메타1+능력치3 | 능력치 중복가능 | 실버 슬롯3 고정 후 골드/프리즘 상승",
         font=small_font,
         fill=(160, 170, 185),
     )
@@ -440,7 +446,7 @@ def main() -> None:
 
     weapon_items = []
     for wid in worder:
-        stats_note = "4풀 중 3" if wid == "sniper" else "6풀 중 3"
+        stats_note = "5풀 중 3(중복가능)" if wid == "sniper" else "6풀 중 3(중복가능)"
         weapon_items.append((wnames.get(wid, wid), wid, wtraits[wid], stats_note))
     support_items = []
     for pid, pname in pnames.items():
