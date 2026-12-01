@@ -3,9 +3,12 @@ extends Node
 ## 도트/링/머즐 + SVG 투사체 + Line2D 트레일.
 
 const PROJ_DIR := "res://assets/projectiles/"
+const VFX_DIR := "res://assets/vfx/"
+const MINE_ICON := "res://assets/icons/augments/auto_mine.png"
 const MAX_ACTIVE_FLYERS := 48
 
 var _proj_tex: Dictionary = {}
+var _vfx_tex: Dictionary = {}
 var _active_flyers: int = 0
 # Untyped trail jobs: avoid await-per-trail under bullet spam (web funcref).
 var _trails: Array = []
@@ -80,20 +83,61 @@ func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 2
 
 
 func sky_beam(from: Vector2, to: Vector2, color: Color, life: float = 0.4) -> void:
+	var laser_tex := _vfx_texture("laser_beam")
+	if laser_tex != null:
+		var spr := Sprite2D.new()
+		spr.texture = laser_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(color.r, color.g, color.b, 0.95).lerp(Color(1, 1, 1, 1), 0.25)
+		var delta := to - from
+		var dist := maxf(8.0, delta.length())
+		var tw := float(laser_tex.get_width())
+		var th := float(laser_tex.get_height())
+		spr.scale = Vector2(maxf(0.35, 10.0 / maxf(1.0, tw)), dist / maxf(1.0, th))
+		spr.rotation = delta.angle() + PI * 0.5
+		if _add_to_scene(spr):
+			spr.global_position = from.lerp(to, 0.5)
+			_fade_out(spr, life)
 	var line := Line2D.new()
-	line.width = 6.0
-	line.default_color = Color(color.r, color.g, color.b, 0.85)
+	line.width = 5.0
+	line.default_color = Color(color.r, color.g, color.b, 0.75)
 	line.points = PackedVector2Array([from, to])
 	if not _add_to_scene(line):
 		return
 	var bloom := Line2D.new()
-	bloom.width = 14.0
-	bloom.default_color = Color(color.r, color.g, color.b, 0.28)
+	bloom.width = 12.0
+	bloom.default_color = Color(color.r, color.g, color.b, 0.22)
 	bloom.points = PackedVector2Array([from, to])
 	if _add_to_scene(bloom):
 		_fade_out(bloom, life * 0.9)
 	_fade_out(line, life)
 	burst(to, color, 10, 110.0, 0.22)
+
+
+func mine_marker(at: Vector2, life: float, radius: float = 20.0) -> void:
+	## Planted mine: real icon + soft warn ring until detonation.
+	var root := Node2D.new()
+	if not _add_to_scene(root):
+		return
+	root.global_position = at
+	var rim := Polygon2D.new()
+	rim.color = Color(0.85, 0.35, 0.18, 0.22)
+	rim.polygon = _ring_band(radius * 0.78, radius, 20)
+	root.add_child(rim)
+	var tex: Texture2D = load(MINE_ICON) if ResourceLoader.exists(MINE_ICON) else null
+	if tex != null:
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		var long_axis := maxf(tex.get_size().x, tex.get_size().y)
+		var s := 36.0 / maxf(1.0, long_axis)
+		spr.scale = Vector2(s, s)
+		root.add_child(spr)
+	else:
+		root.add_child(_make_poly(Color(0.75, 0.35, 0.2, 0.95), 7.0, 1.0))
+	_pulse_then_free(root, life)
 
 
 func muzzle_flash(at: Vector2, dir: Vector2, color: Color) -> void:
@@ -119,6 +163,19 @@ func hit_spark(at: Vector2, color: Color) -> void:
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
+	var boom_tex := _vfx_texture("explosion")
+	if boom_tex != null:
+		var spr := Sprite2D.new()
+		spr.texture = boom_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(1, 1, 1, 0.95).lerp(color, 0.35)
+		var long_axis := maxf(boom_tex.get_size().x, boom_tex.get_size().y)
+		var s := (radius * 2.2) / maxf(1.0, long_axis)
+		spr.scale = Vector2(s, s)
+		if _add_to_scene(spr):
+			spr.global_position = at
+			_fade_scale(spr, 1.35, 0.22)
 	burst(at, color, 14, radius * 2.4, 0.28)
 	burst(at, Color(1, 0.92, 0.55).lerp(color, 0.35), 8, radius * 1.5, 0.18)
 	ring(at, Color(color.r, color.g, color.b, 0.9), radius, 0.28)
@@ -256,6 +313,17 @@ func _physics_process(_delta: float) -> void:
 			job["pts"] = pts
 			trail.points = pts
 		i += 1
+
+
+func _vfx_texture(key: String) -> Texture2D:
+	if _vfx_tex.has(key):
+		return _vfx_tex[key]
+	var path := VFX_DIR + key + ".png"
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	_vfx_tex[key] = tex
+	return tex
 
 
 func _projectile_texture(dtype: int, kind: String) -> Texture2D:

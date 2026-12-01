@@ -1435,7 +1435,9 @@ func _fire_orbit_laser(rank: int) -> void:
 	var dir := facing
 	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
 	var area_ol := support_area_scale("orbit_laser")
+	var end_pos := origin + dir * float(7 + rank) * 36.0
 	Sfx.play("support_laser", 0.85, -5.0, 70)
+	Vfx.sky_beam(origin, end_pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.4)
 	for i in range(8 + rank):
 		var pos := origin + dir * float(i) * 36.0
 		_explode_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 5.0, false)
@@ -1465,8 +1467,8 @@ func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> 
 
 
 func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
-	Vfx.telegraph_strike(pos, Color(0.85, 0.45, 0.2), delay, radius * 0.4)
-	Sfx.play("support_mine", 1.0, -7.0, 50)
+	Vfx.mine_marker(pos, delay, radius * 0.4)
+	Sfx.play("support_deploy", 1.05, -8.0, 50)
 	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine")
 
 

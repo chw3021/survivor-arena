@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(r"c:\Users\chw3021\survivor-arena\assets\sfx")
+ROOT = Path(__file__).resolve().parents[1] / "assets" / "sfx"
 SR = 44100
 # Mortar: volume only (keep synth character). ~0.5-0.65 of prior peak.
 MORTAR_GAIN = 0.55
@@ -104,39 +104,82 @@ def _scrape(dur: float = 0.1, vol: float = 0.35, seed: int = 1) -> np.ndarray:
 
 
 def mechanical_reload(style: str = "rifle") -> np.ndarray:
-	"""Battlefield mag/bolt sequence: heavy clacks, not cartoon clicks."""
-	seed_base = abs(hash(style)) % (2**31)
+	"""Mag-out / mag-in / bolt-back / bolt-forward. Plain mechanical, not click spam."""
+	seed_base = abs(hash("reload_" + style)) % (2**31)
 	rng = np.random.default_rng(seed_base)
-	times = {
-		"pistol": [0.0, 0.16, 0.36],
-		"shotgun": [0.0, 0.2, 0.4, 0.58],
-		"rifle": [0.0, 0.14, 0.32, 0.5],
-		"heavy": [0.0, 0.18, 0.38, 0.58, 0.78],
-		"energy": [0.0, 0.22, 0.48],
-		"flame": [0.0, 0.18, 0.42],
-		"default": [0.0, 0.16, 0.38],
-	}.get(style if style in ("pistol", "shotgun", "rifle", "heavy", "energy", "flame") else "default", [0.0, 0.16, 0.38])
-	bright = {"pistol": 0.95, "shotgun": 1.2, "rifle": 1.05, "heavy": 1.35, "energy": 0.75, "flame": 0.9}.get(style, 1.0)
+	bright = {"pistol": 0.9, "shotgun": 1.15, "rifle": 1.0, "heavy": 1.25, "energy": 0.7, "flame": 0.85}.get(style, 1.0)
 	acc = np.zeros(1)
-	for i, tm in enumerate(times):
-		dur = 0.032 + 0.012 * (i % 3)
-		c = _metal_clack(dur, bright * (0.85 + 0.08 * (i % 4)), seed_base + i * 17)
-		acc = _place(acc, c, tm)
-		if style in ("shotgun", "heavy", "rifle") and i == 1:
-			acc = _place(acc, _scrape(0.09, 0.28 * bright, seed_base + 99), tm + 0.02)
+
+	def mag_out(t0: float) -> None:
+		nonlocal acc
+		# Release latch + plastic/metal scrape as mag drops.
+		acc = _place(acc, _metal_clack(0.028, 0.7 * bright, seed_base + 1), t0)
+		acc = _place(acc, _scrape(0.11, 0.38 * bright, seed_base + 2), t0 + 0.02)
+		acc = _place(acc, _metal_clack(0.035, 0.55 * bright, seed_base + 3), t0 + 0.12)
+
+	def mag_in(t0: float) -> None:
+		nonlocal acc
+		# Mag seat scrape then hard lock clack.
+		acc = _place(acc, _scrape(0.09, 0.42 * bright, seed_base + 11), t0)
+		acc = _place(acc, _metal_clack(0.045, 1.15 * bright, seed_base + 12), t0 + 0.08)
+		thud_n = int(0.06 * SR)
+		tt = np.arange(thud_n) / SR
+		thud = np.sin(2 * math.pi * 62.0 * tt) * np.exp(-tt * 38.0) * 0.55 * bright
+		acc = _place(acc, thud, t0 + 0.09)
+
+	def bolt_cycle(t0: float, heavy: bool = False) -> None:
+		nonlocal acc
+		# Pull back (longer scrape) then slam forward.
+		pull = 0.14 if heavy else 0.11
+		acc = _place(acc, _scrape(pull, 0.48 * bright, seed_base + 21), t0)
+		acc = _place(acc, _metal_clack(0.04, 0.85 * bright, seed_base + 22), t0 + 0.02)
+		fwd = t0 + pull + 0.02
+		acc = _place(acc, _metal_clack(0.05, 1.25 * bright, seed_base + 23), fwd)
+		acc = _place(acc, _scrape(0.04, 0.22 * bright, seed_base + 24), fwd + 0.01)
+
+	if style == "pistol":
+		mag_out(0.0)
+		mag_in(0.28)
+		bolt_cycle(0.52, False)
+	elif style == "shotgun":
+		# Pump: back then forward (no mag).
+		acc = _place(acc, _scrape(0.12, 0.55 * bright, seed_base + 31), 0.0)
+		acc = _place(acc, _metal_clack(0.04, 1.1 * bright, seed_base + 32), 0.04)
+		acc = _place(acc, _scrape(0.1, 0.5 * bright, seed_base + 33), 0.22)
+		acc = _place(acc, _metal_clack(0.05, 1.3 * bright, seed_base + 34), 0.3)
+		acc = _place(acc, _metal_clack(0.035, 0.9 * bright, seed_base + 35), 0.48)
+	elif style == "heavy":
+		mag_out(0.0)
+		mag_in(0.34)
+		bolt_cycle(0.62, True)
+	elif style == "energy":
+		# Capsule seat + charge latch (no cute chirp).
+		acc = _place(acc, _scrape(0.1, 0.3 * bright, seed_base + 41), 0.0)
+		acc = _place(acc, _metal_clack(0.04, 0.8 * bright, seed_base + 42), 0.1)
+		acc = _place(acc, _metal_clack(0.05, 1.0 * bright, seed_base + 43), 0.34)
+		n_tmp = int(0.55 * SR)
+		hiss = _one_pole_hp(rng.standard_normal(n_tmp), 2000.0) * env(n_tmp, 0.02, 0.12, 0.35, 0.2) * 0.16
+		growl = np.tanh(np.sin(2 * math.pi * 48.0 * np.arange(n_tmp) / SR) * 2.2) * env(n_tmp, 0.03, 0.15, 0.35, 0.18) * 0.18
+		acc = _place(acc, hiss + growl, 0.0)
+	elif style == "flame":
+		mag_out(0.0)
+		mag_in(0.3)
+		acc = _place(acc, _metal_clack(0.04, 0.9 * bright, seed_base + 51), 0.55)
+		n_tmp = int(0.5 * SR)
+		hiss = _one_pole_lp(_one_pole_hp(rng.standard_normal(n_tmp), 350.0), 3200.0)
+		acc = _place(acc, hiss * env(n_tmp, 0.04, 0.1, 0.35, 0.2) * 0.2, 0.05)
+	else:
+		# rifle / default
+		mag_out(0.0)
+		mag_in(0.3)
+		bolt_cycle(0.58, False)
+
 	n = len(acc)
+	if n < 8:
+		return _norm(acc, 0.9)
 	t = np.arange(n) / SR
-	# Low metallic bed under the sequence.
-	thud = np.sin(2 * math.pi * 78.0 * t) * env(n, 0.01, 0.08, 0.15, 0.4) * 0.22
-	acc += thud
-	if style == "energy":
-		# Harsh charge bed (noise + mains growl), no melodic chirp.
-		hiss = _one_pole_hp(rng.standard_normal(n), 2200.0) * env(n, 0.02, 0.12, 0.35, 0.2) * 0.18
-		growl = np.tanh(np.sin(2 * math.pi * 55.0 * t) * 2.5) * env(n, 0.03, 0.15, 0.4, 0.2) * 0.2
-		acc += hiss + growl
-	if style == "flame":
-		hiss = _one_pole_lp(_one_pole_hp(rng.standard_normal(n), 400.0), 3500.0)
-		acc += hiss * env(n, 0.05, 0.1, 0.4, 0.25) * 0.22
+	bed = np.sin(2 * math.pi * 70.0 * t) * env(n, 0.01, 0.08, 0.12, 0.45) * 0.12
+	acc += bed
 	return _norm(acc, 0.9)
 
 
@@ -308,6 +351,101 @@ def mortar_incoming() -> np.ndarray:
 	return out / peak * 0.95
 
 
+def support_laser_beam() -> np.ndarray:
+	"""Orbit laser: capacitor snap + short HF sizzle. No melodic beep."""
+	rng = np.random.default_rng(1204)
+	dur = 0.28
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	# Opening thump / capacitor dump
+	thump = np.sin(2 * math.pi * 55.0 * t) * np.exp(-t * 28.0) * 0.85
+	thump += np.sin(2 * math.pi * 28.0 * t) * np.exp(-t * 18.0) * 0.55
+	snap_n = min(n, int(0.035 * SR))
+	snap = np.tanh(_one_pole_hp(rng.standard_normal(snap_n), 1600.0) * 3.0) * env(snap_n, 0.0, 0.004, 0.12, 0.02)
+	# Beam body: filtered noise bed, slight pitch drop
+	hiss = _one_pole_hp(_one_pole_lp(rng.standard_normal(n), 4200.0), 900.0)
+	hiss *= env(n, 0.01, 0.05, 0.45, 0.12) * 0.55
+	# Harsh mid grit (not a tone sweep)
+	grit = _one_pole_lp(rng.standard_normal(n), 1800.0) * env(n, 0.008, 0.04, 0.35, 0.1) * 0.28
+	out = thump + hiss + grit
+	out[:snap_n] += snap * 0.95
+	return _norm(np.tanh(out * 1.35), 0.9)
+
+
+def support_deploy_thunk() -> np.ndarray:
+	"""Gear drop / plant: soft thud + short metal scrape. Plain."""
+	rng = np.random.default_rng(1301)
+	dur = 0.22
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	thud = np.sin(2 * math.pi * 68.0 * t) * np.exp(-t * 22.0) * 0.9
+	thud += np.sin(2 * math.pi * 36.0 * t) * np.exp(-t * 16.0) * 0.55
+	clack = _metal_clack(0.04, 0.85, 44)
+	scrap = _scrape(0.08, 0.32, 45)
+	out = thud
+	out = _place(out, clack, 0.02)
+	out = _place(out, scrap, 0.04)
+	dust = _one_pole_lp(rng.standard_normal(n), 500.0) * env(n, 0.0, 0.03, 0.25, 0.12) * 0.22
+	out = out[:n] if len(out) >= n else np.pad(out, (0, n - len(out)))
+	out += dust
+	return _norm(np.tanh(out * 1.25), 0.88)
+
+
+def dash_whoosh() -> np.ndarray:
+	rng = np.random.default_rng(1402)
+	dur = 0.18
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	air = _one_pole_hp(_one_pole_lp(rng.standard_normal(n), 2800.0), 200.0)
+	air *= env(n, 0.005, 0.04, 0.35, 0.08) * 0.75
+	body = np.sin(2 * math.pi * (90.0 + 40.0 * (1.0 - t / dur)) * t) * env(n, 0.0, 0.03, 0.25, 0.08) * 0.35
+	return _norm(air + body, 0.85)
+
+
+def hurt_impact() -> np.ndarray:
+	rng = np.random.default_rng(1503)
+	dur = 0.2
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	thump = np.sin(2 * math.pi * 70.0 * t) * np.exp(-t * 18.0) * 0.9
+	thump += np.sin(2 * math.pi * 42.0 * t) * np.exp(-t * 14.0) * 0.5
+	grit = _one_pole_lp(_one_pole_hp(rng.standard_normal(n), 300.0), 1800.0)
+	grit *= env(n, 0.0, 0.03, 0.25, 0.1) * 0.4
+	return _norm(thump + grit, 0.88)
+
+
+def hit_tick() -> np.ndarray:
+	rng = np.random.default_rng(1604)
+	dur = 0.06
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	tick = _one_pole_hp(rng.standard_normal(n), 1200.0) * env(n, 0.0, 0.008, 0.1, 0.03)
+	body = np.sin(2 * math.pi * 180.0 * t) * np.exp(-t * 55.0) * 0.45
+	return _norm(np.tanh(tick * 2.2 + body), 0.82)
+
+
+def weapon_switch_clack() -> np.ndarray:
+	"""Two plain metal seats, no musical arpeggio."""
+	acc = np.zeros(1)
+	acc = _place(acc, _metal_clack(0.035, 0.9, 71), 0.0)
+	acc = _place(acc, _scrape(0.05, 0.25, 72), 0.03)
+	acc = _place(acc, _metal_clack(0.04, 1.05, 73), 0.12)
+	return _norm(acc, 0.85)
+
+
+def pickup_clink() -> np.ndarray:
+	"""Short metal pocket clink, not a chime ladder."""
+	rng = np.random.default_rng(1705)
+	acc = np.zeros(1)
+	acc = _place(acc, _metal_clack(0.03, 0.75, 81), 0.0)
+	acc = _place(acc, _metal_clack(0.025, 0.55, 82), 0.07)
+	n = max(len(acc), int(0.18 * SR))
+	if len(acc) < n:
+		acc = np.pad(acc, (0, n - len(acc)))
+	dust = _one_pole_hp(rng.standard_normal(n), 2500.0) * env(n, 0.0, 0.02, 0.1, 0.08) * 0.12
+	return _norm(acc + dust, 0.8)
+
+
 def electric_crackle(dur: float = 0.45) -> np.ndarray:
 	"""Harsh HV arc: irregular noise crackles, HF sizzle, bass thump. No cute sine chirps."""
 	rng = np.random.default_rng(911)
@@ -377,8 +515,17 @@ def main() -> None:
 	write_wav(ROOT / "support_mine.wav", support_mine())
 	# Mortar: same synth, volume-only scale
 	write_wav(ROOT / "support_mortar.wav", mortar_incoming(), gain=MORTAR_GAIN)
+	# Orbit laser + deploy (were leftover cute beeps)
+	write_wav(ROOT / "support_laser.wav", support_laser_beam())
+	write_wav(ROOT / "support_deploy.wav", support_deploy_thunk())
 	# Electric (already war crackle)
 	write_wav(ROOT / "electric.wav", electric_crackle(0.5))
+	# Plain combat UI leftovers
+	write_wav(ROOT / "dash.wav", dash_whoosh())
+	write_wav(ROOT / "hurt.wav", hurt_impact())
+	write_wav(ROOT / "hit.wav", hit_tick())
+	write_wav(ROOT / "weapon_switch.wav", weapon_switch_clack())
+	write_wav(ROOT / "pickup.wav", pickup_clink())
 	print("done combat sfx (mortar gain=%.2f)" % MORTAR_GAIN)
 
 

@@ -488,9 +488,14 @@ func _refresh_equip_page() -> void:
 
 
 func _icon_for(weapon_id: String) -> Texture2D:
-	var path := ICON_DIR + weapon_id + ".svg"
-	if ResourceLoader.exists(path):
-		return load(path)
+	var candidates := [
+		ICON_DIR + "held/" + weapon_id + ".png",
+		ICON_DIR + weapon_id + ".png",
+		ICON_DIR + weapon_id + ".svg",
+	]
+	for path in candidates:
+		if ResourceLoader.exists(path):
+			return load(path)
 	return null
 
 

@@ -14,6 +14,7 @@ var _arena_center: Vector2 = Vector2.ZERO
 var _arena_half: Vector2 = ARENA_HALF
 var _wall_root: Node2D
 var _boss_started: bool = false
+var _bush_ground: Node2D
 
 
 func _ready() -> void:
@@ -23,6 +24,7 @@ func _ready() -> void:
 	spawner.setup(player)
 	hud.setup(player)
 	camera.make_current()
+	_setup_bush_ground()
 	_keep_floor_under_player()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
@@ -132,6 +134,24 @@ func _add_wall_poly(rect: Rect2) -> void:
 	_wall_root.add_child(poly)
 
 
+func _setup_bush_ground() -> void:
+	# Solid floor becomes grass underlay; bush tiles stream above it.
+	floor_poly.color = Color(0.545, 0.639, 0.478, 1.0)
+	floor_poly.z_index = -10
+	var script := load("res://scripts/bush_ground.gd")
+	if script == null:
+		return
+	_bush_ground = Node2D.new()
+	_bush_ground.set_script(script)
+	_bush_ground.name = "BushGround"
+	$Arena.add_child(_bush_ground)
+
+
+func _sync_bush_ground(center: Vector2, half: Vector2) -> void:
+	if _bush_ground != null and is_instance_valid(_bush_ground) and _bush_ground.has_method("sync_cover"):
+		_bush_ground.call("sync_cover", center, half, 7)
+
+
 func _keep_floor_under_player() -> void:
 	if player == null or not is_instance_valid(player):
 		return
@@ -143,6 +163,7 @@ func _keep_floor_under_player() -> void:
 		p + Vector2(half.x, half.y),
 		p + Vector2(-half.x, half.y),
 	])
+	_sync_bush_ground(p, half)
 
 
 func _keep_floor_on_arena() -> void:
@@ -154,6 +175,9 @@ func _keep_floor_on_arena() -> void:
 		Vector2(amax.x, amax.y),
 		Vector2(amin.x, amax.y),
 	])
+	var center := (amin + amax) * 0.5
+	var half := (amax - amin) * 0.5
+	_sync_bush_ground(center, half)
 
 
 func _cover_half() -> Vector2:

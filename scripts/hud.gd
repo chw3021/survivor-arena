@@ -665,7 +665,7 @@ func _build_pause_modal() -> void:
 	scroll.add_child(outer)
 
 	var weapon_title := Label.new()
-	weapon_title.text = "무기 젬묶음 (메타1+능력치3 x 실버/골드/프리즘)"
+	weapon_title.text = "무기 젬묶음 (현재 등급 슬롯만 표시)"
 	weapon_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(weapon_title, 15, Color(0.95, 0.78, 0.42), "semibold")
 	outer.add_child(weapon_title)
@@ -823,7 +823,7 @@ func _refresh_pause_modal() -> void:
 	var band: String = "silver"
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
-	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n슬롯 = 메타1 + 능력치3 젬묶음 (실버/골드/프리즘)" % [
+	_pause_summary.text = "Lv %d  |  처치 %d  |  G %d  |  Wave %d  |  %02d:%02d\n슬롯 = 메타1 + 능력치3 (현재 등급 젬만)" % [
 		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60
 	]
 	if _pause_weapon_row != null:
@@ -882,7 +882,7 @@ func _make_bundle_slot(kind_text: String, id: String, current_band: String, fill
 		"weapon":
 			border = Color(0.85, 0.3, 0.3)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(196, 210)
+	panel.custom_minimum_size = Vector2(196, 168)
 	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.11, 0.08, 0.09, 0.97), border, 2, 10))
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -903,10 +903,16 @@ func _make_bundle_slot(kind_text: String, id: String, current_band: String, fill
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.apply_font(title, 13, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
-	var bands := ["silver", "gold", "prism"]
-	for i in range(3):
-		var n := int(fills[i]) if i < fills.size() else 0
-		col.add_child(_make_band_gem_row(n, bands[i]))
+	# 승급 후에는 현재 밴드(실버/골드/프리즘) 슬롯 4칸만 표시
+	var band := current_band if current_band in AugmentCatalog.BANDS else "silver"
+	var bi := AugmentCatalog.BANDS.find(band)
+	var n := int(fills[bi]) if bi >= 0 and bi < fills.size() else 0
+	var band_l := Label.new()
+	band_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	band_l.text = AugmentCatalog.band_short(band)
+	UiTheme.apply_font(band_l, 12, AugmentCatalog.band_star_color(band), "semibold")
+	col.add_child(band_l)
+	col.add_child(_make_band_gem_row(n, band))
 	return panel
 
 
