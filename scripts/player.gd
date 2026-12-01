@@ -2593,21 +2593,42 @@ func weapon_meta_entries(wid: String) -> Array:
 	var augs: Dictionary = weapon_augments_for(wid) if has_method("weapon_augments_for") else {}
 	if augs.is_empty() and wid == weapon_id:
 		augs = augments
+	var has_silver := false
 	for aid in augs.keys():
 		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
 		if str(def.get("kind", "")) != "augment":
 			continue
+		var tier := str(def.get("tier", "silver"))
+		if tier == "silver":
+			has_silver = true
 		out.append({
 			"id": str(aid),
 			"name": str(def.get("name", aid)),
-			"tier": str(def.get("tier", "silver")),
+			"tier": tier,
 			"desc": str(def.get("desc", "")),
 		})
+	# First weapon pick fills the silver meta gem without a catalog trait.
+	# Surface the base weapon name so gem-1 tip is not empty.
+	var completed := meta_completed_bands if wid == weapon_id else int(_ensure_weapon_bag(wid).get("meta_completed", 0))
+	var trait_taken := meta_band_trait_taken if wid == weapon_id else bool(_ensure_weapon_bag(wid).get("trait_taken", false))
+	var silver_filled := completed >= 1 or (completed == 0 and trait_taken)
+	if not has_silver and silver_filled:
+		var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
+		out.push_front({
+			"id": "weapon:%s" % wid,
+			"name": str(wdef.get("name", wid)),
+			"tier": "silver",
+			"desc": str(wdef.get("note", "")),
+		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return AugmentCatalog.BANDS.find(str(a.get("tier", ""))) < AugmentCatalog.BANDS.find(str(b.get("tier", "")))
+	)
 	return out
 
 
 func support_meta_entries(support_id: String) -> Array:
 	var out: Array = []
+	var has_silver := false
 	for aid in passive_augments.keys():
 		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
 		if str(def.get("kind", "")) != "passive_augment":
@@ -2616,12 +2637,31 @@ func support_meta_entries(support_id: String) -> Array:
 			continue
 		if str(def.get("support", "")) != support_id:
 			continue
+		var tier := str(def.get("tier", "silver"))
+		if tier == "silver":
+			has_silver = true
 		out.append({
 			"id": str(aid),
 			"name": str(def.get("name", aid)),
-			"tier": str(def.get("tier", "silver")),
+			"tier": tier,
 			"desc": str(def.get("desc", "")),
 		})
+	# First support pick fills silver meta without a catalog trait.
+	var st := _ensure_support_meta(support_id)
+	var completed := int(st.get("completed", 0))
+	var trait_taken := bool(st.get("trait_taken", false))
+	var silver_filled := completed >= 1 or (completed == 0 and trait_taken)
+	if not has_silver and silver_filled:
+		var sdef: Dictionary = PassiveCatalog.get_by_id(support_id)
+		out.push_front({
+			"id": support_id,
+			"name": str(sdef.get("name", support_id)),
+			"tier": "silver",
+			"desc": str(sdef.get("desc", "")),
+		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return AugmentCatalog.BANDS.find(str(a.get("tier", ""))) < AugmentCatalog.BANDS.find(str(b.get("tier", "")))
+	)
 	return out
 
 

@@ -54,6 +54,11 @@ jobs:
           sed -i "s#\\./play\\.html#./play.html?v=${BUILD_ID}#g" build/web/index.html
           mkdir -p build/web/docs
           cp -r site/docs/. build/web/docs/
+          # Meta flow docs + PNGs for the public docs hub
+          cp -f docs/meta-progress-flow.md build/web/docs/
+          cp -f docs/meta-progress-flow.png build/web/docs/
+          cp -f docs/meta-progress-flow-weapons.png build/web/docs/
+          cp -f docs/meta-progress-flow-supports.png build/web/docs/
           # HTML5 BGM outside PCK (see CompanyDefense godot-web-audio.md)
           mkdir -p build/web/bgm
           cp -f assets/bgm/*.wav build/web/bgm/
