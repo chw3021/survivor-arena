@@ -141,6 +141,20 @@ func mine_marker(at: Vector2, life: float, radius: float = 20.0) -> void:
 
 
 func muzzle_flash(at: Vector2, dir: Vector2, color: Color) -> void:
+	var muz := _vfx_texture("muzzle")
+	if muz != null:
+		var spr := Sprite2D.new()
+		spr.texture = muz
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(1, 1, 1, 0.95).lerp(color, 0.35)
+		spr.rotation = dir.angle()
+		var long_axis := maxf(muz.get_size().x, muz.get_size().y)
+		var s := 28.0 / maxf(1.0, long_axis)
+		spr.scale = Vector2(s, s)
+		if _add_to_scene(spr):
+			spr.global_position = at
+			_fade_out(spr, 0.07)
 	var flash := Polygon2D.new()
 	flash.color = Color(1, 1, 1, 0.95).lerp(color, 0.4)
 	flash.polygon = PackedVector2Array([
@@ -158,12 +172,29 @@ func muzzle_flash(at: Vector2, dir: Vector2, color: Color) -> void:
 
 
 func hit_spark(at: Vector2, color: Color) -> void:
+	var spark := _vfx_texture("hit_spark")
+	if spark != null:
+		var spr := Sprite2D.new()
+		spr.texture = spark
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(1, 1, 1, 0.95).lerp(color, 0.4)
+		spr.rotation = randf() * TAU
+		var s := 22.0 / maxf(1.0, maxf(spark.get_size().x, spark.get_size().y))
+		spr.scale = Vector2(s, s)
+		if _add_to_scene(spr):
+			spr.global_position = at
+			_fade_scale(spr, 1.4, 0.12)
 	burst(at, color, 5, 90.0, 0.16)
 	ring(at, color, 10.0, 0.1)
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
-	var boom_tex := _vfx_texture("explosion")
+	var is_emp := color.b > color.r + 0.15 and color.b > 0.55
+	var key := "emp_burst" if is_emp else "explosion"
+	var boom_tex := _vfx_texture(key)
+	if boom_tex == null and key != "explosion":
+		boom_tex = _vfx_texture("explosion")
 	if boom_tex != null:
 		var spr := Sprite2D.new()
 		spr.texture = boom_tex
@@ -186,7 +217,46 @@ func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
 		_fade_scale(core, 2.1, 0.14)
 
 
+func flame_burst(at: Vector2, dir: Vector2, color: Color, reach: float = 80.0) -> void:
+	## Flamethrower cone: a few chunky flame sprites along the stream.
+	var flame_tex := _vfx_texture("flame")
+	if flame_tex == null:
+		burst(at + dir * 40.0, color, 4, 90.0, 0.14)
+		return
+	var n := clampi(int(reach / 36.0), 2, 4)
+	for i in range(n):
+		var t := (float(i) + 0.55) / float(n)
+		var spr := Sprite2D.new()
+		spr.texture = flame_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(1, 1, 1, 0.9 - t * 0.35).lerp(color, 0.25)
+		spr.rotation = dir.angle() + PI * 0.5 + randf_range(-0.12, 0.12)
+		var long_axis := maxf(flame_tex.get_size().x, flame_tex.get_size().y)
+		var s := (28.0 + t * 18.0) / maxf(1.0, long_axis)
+		spr.scale = Vector2(s * randf_range(0.85, 1.1), s * randf_range(0.9, 1.15))
+		if _add_to_scene(spr):
+			spr.global_position = at + dir * (reach * t) + dir.orthogonal() * randf_range(-8.0, 8.0)
+			_fade_out(spr, 0.12 + t * 0.06)
+
+
 func lightning(from: Vector2, to: Vector2, color: Color = Color(0.55, 0.85, 1.0), life: float = 0.16) -> void:
+	var bolt := _vfx_texture("lightning")
+	if bolt != null:
+		var spr := Sprite2D.new()
+		spr.texture = bolt
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(color.r, color.g, color.b, 0.95)
+		var delta := to - from
+		var dist := maxf(8.0, delta.length())
+		spr.rotation = delta.angle() + PI * 0.5
+		var tw := float(bolt.get_width())
+		var th := float(bolt.get_height())
+		spr.scale = Vector2(maxf(0.4, 14.0 / maxf(1.0, tw)), dist / maxf(1.0, th))
+		if _add_to_scene(spr):
+			spr.global_position = from.lerp(to, 0.5)
+			_fade_out(spr, life)
 	var line := Line2D.new()
 	line.width = 3.5
 	line.default_color = Color(color.r, color.g, color.b, 0.95)

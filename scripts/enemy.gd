@@ -153,7 +153,7 @@ func take_damage(
 		global_position += knock
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
-		Vfx.burst(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), 2, 45.0, 0.1)
+		Vfx.hit_spark(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
 	if hp <= 0.0:
 		Game.add_kill()
 		_drop_loot()

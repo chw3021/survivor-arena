@@ -2,12 +2,14 @@ extends Node
 
 ## 저비용 플로팅 데미지. Label 풀 + 스로틀.
 ## Web WASM: await-per-number blows funcref under flamethrower fire rate - drive via _process.
+## Keep labels on our own CanvasLayer (no Main reparent mid physics).
 
-const POOL := 28
-const MAX_PER_FRAME := 10
-const LIFE := 0.45
+const POOL := 36
+const MAX_PER_FRAME := 14
+const LIFE := 0.55
 
 var pending_crit: bool = false
+var _layer: CanvasLayer
 var _pool: Array[Label] = []
 var _busy: Array[bool] = []
 var _spawned_this_frame: int = 0
@@ -17,13 +19,18 @@ var _anims: Array = []
 
 
 func _ready() -> void:
+	_layer = CanvasLayer.new()
+	_layer.layer = 40
+	_layer.name = "DmgNumberLayer"
+	add_child(_layer)
 	for i in range(POOL):
 		var l := Label.new()
 		l.visible = false
 		l.z_index = 80
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		add_child(l)
+		l.top_level = false
+		_layer.add_child(l)
 		_pool.append(l)
 		_busy.append(false)
 
@@ -46,7 +53,10 @@ func _process(delta: float) -> void:
 			continue
 		var u := clampf(t / LIFE, 0.0, 1.0)
 		var start: Vector2 = a["start"]
-		l.global_position = start + Vector2(0.0, -28.0 * u)
+		# Follow world point if camera moved this frame.
+		var world: Vector2 = a.get("world", start)
+		var screen := _world_to_screen(world) + Vector2(0.0, -28.0 * u)
+		l.global_position = screen
 		l.modulate.a = 1.0 - u * u
 		i += 1
 
@@ -64,7 +74,7 @@ func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit
 	if idx < 0:
 		return
 	_spawned_this_frame += 1
-	# Defer reparent: physics body_entered must not remove/add_child into Main mid-flush.
+	# Defer apply so body_entered physics flush is not mid-tree-edit.
 	call_deferred("_spawn_apply", idx, at, amount, color, crit)
 
 
@@ -75,13 +85,6 @@ func _spawn_apply(idx: int, at: Vector2, amount: float, color: Color, crit: bool
 	if not is_instance_valid(l):
 		_busy[idx] = false
 		return
-	var parent := get_tree().current_scene
-	if parent == null or not is_instance_valid(parent):
-		_busy[idx] = false
-		return
-	if not _ensure_under(l, parent):
-		_busy[idx] = false
-		return
 	var shown := int(round(amount))
 	l.text = str(shown)
 	var size_px := 18 if crit else 14
@@ -89,28 +92,22 @@ func _spawn_apply(idx: int, at: Vector2, amount: float, color: Color, crit: bool
 	UiTheme.apply_font(l, size_px, col, "semibold")
 	l.visible = true
 	l.modulate = Color(1, 1, 1, 1)
-	l.global_position = at + Vector2(randf_range(-10.0, 10.0), -18.0)
+	var jitter := Vector2(randf_range(-10.0, 10.0), -18.0)
+	var world := at + jitter
+	var screen := _world_to_screen(world)
+	l.global_position = screen
 	_anims.append({
 		"idx": idx,
 		"label": l,
-		"start": l.global_position,
+		"start": screen,
+		"world": world,
 		"t": 0.0,
 	})
 
 
-func _ensure_under(l: Label, parent: Node) -> bool:
-	var cur := l.get_parent()
-	if cur == parent:
-		return true
-	if cur != null:
-		# reparent avoids "already has a parent" if remove/add races
-		if is_instance_valid(cur):
-			l.reparent(parent)
-		else:
-			parent.add_child(l)
-	else:
-		parent.add_child(l)
-	return l.get_parent() == parent
+func _world_to_screen(world: Vector2) -> Vector2:
+	var xf := get_viewport().get_canvas_transform()
+	return xf * world
 
 
 func _acquire() -> int:

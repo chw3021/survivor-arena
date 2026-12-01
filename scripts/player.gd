@@ -1021,8 +1021,8 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		damage *= 1.35
 	# Lite VFX: high firerate cone must not spawn await/Tween storms (web null function).
 	Vfx.muzzle_flash(global_position + dir * 20.0, dir, color)
+	Vfx.flame_burst(global_position + dir * 12.0, dir, color, reach)
 	Vfx.trail_streak(global_position + dir * (reach * 0.45), dir, color, reach * 0.7)
-	Vfx.burst(global_position + dir * 40.0, color, 3, 90.0, 0.14)
 	if has_aug("ft_heart"):
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
 	if has_aug("ft_armageddon"):
@@ -1053,9 +1053,9 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		beam_spread = 0.18
 		damage *= 1.4
 	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
-	Vfx.trail_streak(global_position + dir * (reach * 0.55), dir, color, reach * 0.9)
-	# One streak + light burst: continuous beam must stay funcref-light on web.
-	Vfx.burst(global_position + dir * (reach * 0.5), color, 3, 55.0, 0.12)
+	Vfx.sky_beam(global_position + dir * 10.0, global_position + dir * reach, color, 0.12)
+	# One beam sprite + light burst: continuous beam must stay funcref-light on web.
+	Vfx.burst(global_position + dir * (reach * 0.5), color, 2, 45.0, 0.1)
 	if charged and has_aug("lz_plasma"):
 		_explode_at(global_position + dir * reach, 70.0, damage * 1.6, dtype, 35.0, false)
 	if charged and has_aug("lz_trail"):
