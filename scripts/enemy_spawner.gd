@@ -106,7 +106,22 @@ func _spawn_one(rank: String = "normal") -> void:
 	get_parent().add_child(enemy)
 	if enemy.has_method("setup"):
 		var difficulty := (1.0 + float(_wave - 1) * 0.18 + Game.elapsed / 50.0) * Loadout.difficulty_mult()
-		enemy.setup(player, difficulty, -1, rank)
+		var archetype := _pick_archetype(rank)
+		enemy.setup(player, difficulty, -1, rank, archetype)
+
+
+func _pick_archetype(rank: String) -> String:
+	if rank != "normal":
+		return "bruiser"
+	# wave가 오를수록 폭격/브루저 비중 증가
+	var r := randf()
+	var bomber_w := 0.0 if _wave < 2 else clampf(0.08 + float(_wave - 2) * 0.025, 0.08, 0.22)
+	var bruiser_w := clampf(0.28 + float(_wave - 1) * 0.02, 0.28, 0.42)
+	if r < bomber_w:
+		return "bomber"
+	if r < bomber_w + bruiser_w:
+		return "bruiser"
+	return "runner"
 
 
 func _spawn_pos_outside_view() -> Vector2:

@@ -189,6 +189,90 @@ func hit_spark(at: Vector2, color: Color) -> void:
 	ring(at, color, 10.0, 0.1)
 
 
+func laser_blast(at: Vector2, color: Color, radius: float = 28.0) -> void:
+	## Orbit / pierce laser impact - thin beam flash, not an explosion blob.
+	var laser_tex := _vfx_texture("laser_beam")
+	if laser_tex != null:
+		var spr := Sprite2D.new()
+		spr.texture = laser_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = true
+		spr.modulate = Color(color.r, color.g, color.b, 0.95).lerp(Color(1, 1, 1, 1), 0.35)
+		var tw := float(laser_tex.get_width())
+		var th := float(laser_tex.get_height())
+		spr.scale = Vector2(maxf(0.2, (radius * 0.35) / maxf(1.0, tw)), maxf(0.55, (radius * 2.4) / maxf(1.0, th)))
+		spr.rotation = randf_range(-0.2, 0.2)
+		if _add_to_scene(spr):
+			spr.global_position = at
+			_fade_scale(spr, 1.15, 0.12)
+		var cross := Sprite2D.new()
+		cross.texture = laser_tex
+		cross.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cross.centered = true
+		cross.modulate = Color(1, 1, 1, 0.7).lerp(color, 0.45)
+		cross.scale = spr.scale * Vector2(0.7, 0.55)
+		cross.rotation = spr.rotation + PI * 0.5
+		if _add_to_scene(cross):
+			cross.global_position = at
+			_fade_out(cross, 0.1)
+	hit_spark(at, color)
+	ring(at, Color(color.r, color.g, color.b, 0.75), radius * 0.55, 0.12)
+	burst(at, color, 4, radius * 1.4, 0.1)
+
+
+func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, spread: float = 0.55) -> void:
+	## Wide conical flamethrower spray (not projectile streaks).
+	var ang := dir.angle()
+	var half := clampf(spread, 0.2, 1.2)
+	var wedge := Polygon2D.new()
+	wedge.color = Color(color.r, color.g, color.b, 0.22).lerp(Color(1.0, 0.55, 0.15, 0.28), 0.5)
+	var pts := PackedVector2Array([Vector2.ZERO])
+	var steps := 7
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var a := ang - half + half * 2.0 * t
+		pts.append(Vector2(cos(a), sin(a)) * reach)
+	wedge.polygon = pts
+	if _add_to_scene(wedge):
+		wedge.global_position = at
+		_fade_out(wedge, 0.1)
+	var core := Polygon2D.new()
+	core.color = Color(1.0, 0.92, 0.55, 0.35)
+	var cpts := PackedVector2Array([Vector2.ZERO])
+	for i in range(steps + 1):
+		var t2 := float(i) / float(steps)
+		var a2 := ang - half * 0.55 + half * 1.1 * t2
+		cpts.append(Vector2(cos(a2), sin(a2)) * (reach * 0.62))
+	core.polygon = cpts
+	if _add_to_scene(core):
+		core.global_position = at
+		_fade_out(core, 0.08)
+	var flame_tex := _vfx_texture("flame")
+	var rows := clampi(int(reach / 34.0), 3, 5)
+	var fans := clampi(int(half / 0.18) + 2, 3, 6)
+	for row in range(rows):
+		var rt := (float(row) + 0.45) / float(rows)
+		for f in range(fans):
+			var ft := float(f) / float(maxi(1, fans - 1))
+			var a3 := ang - half + half * 2.0 * ft + randf_range(-0.05, 0.05)
+			var p := at + Vector2(cos(a3), sin(a3)) * (reach * rt)
+			if flame_tex != null:
+				var spr := Sprite2D.new()
+				spr.texture = flame_tex
+				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				spr.centered = true
+				spr.modulate = Color(1, 1, 1, 0.85 - rt * 0.4).lerp(color, 0.3)
+				spr.rotation = a3 + PI * 0.5 + randf_range(-0.2, 0.2)
+				var long_axis := maxf(flame_tex.get_size().x, flame_tex.get_size().y)
+				var s := (22.0 + rt * 26.0) / maxf(1.0, long_axis)
+				spr.scale = Vector2(s * randf_range(0.9, 1.25), s * randf_range(0.95, 1.3))
+				if _add_to_scene(spr):
+					spr.global_position = p
+					_fade_out(spr, 0.1 + rt * 0.08)
+			else:
+				burst(p, color, 2, 40.0, 0.08)
+
+
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
 	var is_emp := color.b > color.r + 0.15 and color.b > 0.55
 	var key := "emp_burst" if is_emp else "explosion"

@@ -15,6 +15,12 @@ signal passive_choice_offered(options: Array, title: String)
 
 var hp: float = 100.0
 var weapon_id: String = "pistol"
+const WEAPON_SLOT_COUNT := 2
+var weapon_slots: Array[String] = ["pistol", ""]
+var active_weapon_slot: int = 0
+var weapons_picked_count: int = 0
+# 슬롯별 저장: ammo/meta/augments/stats (활성 무기는 아래 flat 필드와 동기화)
+var weapon_bags: Dictionary = {}
 var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
@@ -77,6 +83,7 @@ var resonance_marks: Dictionary = {} # enemy id -> last damage
 var bullet_time_left: float = 0.0
 var protocol_timer: float = 0.0
 var auto_reload_idle: float = 0.0
+var _er_armed: bool = false
 
 # 패시브 타이머
 var _bomb_support_cd: float = 0.0
@@ -105,12 +112,18 @@ var weapon_visual: Sprite2D
 func _ready() -> void:
 	hp = max_hp
 	weapon_id = "pistol"
+	weapon_slots = ["pistol", ""]
+	active_weapon_slot = 0
+	weapons_picked_count = 0
+	weapon_bags.clear()
+	_ensure_weapon_bag("pistol")
 	attack_area.monitoring = false
 	attack_shape.disabled = true
 	_setup_ammo_label()
 	_setup_aim_overlay()
 	_setup_weapon_visual()
 	_reset_ammo()
+	_save_active_weapon_bag()
 	_update_visual()
 	_refresh_ammo_label()
 	stats_changed.emit()
@@ -313,6 +326,8 @@ func _ensure_combat_drone() -> void:
 func _handle_actions(delta: float) -> void:
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
+	if Input.is_action_just_pressed("weapon_next"):
+		_try_switch_weapon()
 
 	_tick_weapon_idle(delta)
 
@@ -470,6 +485,146 @@ func has_awakened(_id: String) -> bool:
 
 func has_aug(id: String) -> bool:
 	return augments.has(id)
+
+
+func _empty_weapon_bag() -> Dictionary:
+	return {
+		"ammo_left": -1,
+		"reload_left": 0.0,
+		"reload_total": 0.0,
+		"sniper_charge": 0.0,
+		"laser_charge": 0.0,
+		"auto_reload_idle": 0.0,
+		"meta_completed": 0,
+		"trait_taken": false,
+		"stat_ids": [],
+		"augments": {},
+		"stats_ranks": {},
+		"stat_bonus_pct": {},
+	}
+
+
+func _ensure_weapon_bag(wid: String) -> Dictionary:
+	if wid == "":
+		return _empty_weapon_bag()
+	if not weapon_bags.has(wid):
+		weapon_bags[wid] = _empty_weapon_bag()
+	return weapon_bags[wid]
+
+
+func _save_active_weapon_bag() -> void:
+	if weapon_id == "":
+		return
+	var b := _ensure_weapon_bag(weapon_id)
+	b["ammo_left"] = ammo_left
+	b["reload_left"] = reload_left
+	b["reload_total"] = reload_total
+	b["sniper_charge"] = sniper_charge
+	b["laser_charge"] = laser_charge
+	b["auto_reload_idle"] = auto_reload_idle
+	b["meta_completed"] = meta_completed_bands
+	b["trait_taken"] = meta_band_trait_taken
+	b["stat_ids"] = meta_band_stat_ids.duplicate()
+	b["augments"] = augments.duplicate()
+	b["stats_ranks"] = stats_ranks.duplicate()
+	b["stat_bonus_pct"] = stat_bonus_pct.duplicate()
+	weapon_bags[weapon_id] = b
+
+
+func _load_weapon_bag(wid: String) -> void:
+	var b := _ensure_weapon_bag(wid)
+	weapon_id = wid
+	meta_completed_bands = int(b.get("meta_completed", 0))
+	meta_band_trait_taken = bool(b.get("trait_taken", false))
+	var ids: Array = b.get("stat_ids", [])
+	meta_band_stat_ids.clear()
+	for sid in ids:
+		meta_band_stat_ids.append(str(sid))
+	augments = (b.get("augments", {}) as Dictionary).duplicate()
+	stats_ranks = (b.get("stats_ranks", {}) as Dictionary).duplicate()
+	stat_bonus_pct = (b.get("stat_bonus_pct", {}) as Dictionary).duplicate()
+	reload_left = float(b.get("reload_left", 0.0))
+	reload_total = float(b.get("reload_total", 0.0))
+	sniper_charge = float(b.get("sniper_charge", 0.0))
+	laser_charge = float(b.get("laser_charge", 0.0))
+	auto_reload_idle = float(b.get("auto_reload_idle", 0.0))
+	var saved_ammo := int(b.get("ammo_left", -1))
+	_refresh_weapon_visual()
+	if saved_ammo < 0:
+		_reset_ammo()
+	else:
+		ammo_left = saved_ammo
+		_refresh_ammo_label()
+
+
+func equipped_weapon_ids() -> Array:
+	var out: Array = []
+	for i in range(WEAPON_SLOT_COUNT):
+		var wid := str(weapon_slots[i]) if i < weapon_slots.size() else ""
+		if wid != "":
+			out.append(wid)
+	return out
+
+
+func weapon_slot_id(slot: int) -> String:
+	if slot < 0 or slot >= weapon_slots.size():
+		return ""
+	return str(weapon_slots[slot])
+
+
+func _try_switch_weapon() -> void:
+	if choosing_passive or not alive:
+		return
+	var other := 1 - active_weapon_slot
+	var other_id := weapon_slot_id(other)
+	if other_id == "" or other_id == weapon_id:
+		return
+	_save_active_weapon_bag()
+	active_weapon_slot = other
+	_load_weapon_bag(other_id)
+	attack_cooldown_left = maxf(attack_cooldown_left, 0.08)
+	Sfx.play("pickup", 1.25, -8.0)
+	stats_changed.emit()
+
+
+func weapon_meta_band_for(wid: String) -> String:
+	if wid == "" or wid == weapon_id:
+		return current_meta_band()
+	var b: Dictionary = weapon_bags.get(wid, {})
+	return AugmentCatalog.meta_band(int(b.get("meta_completed", 0)))
+
+
+func weapon_band_fills_for(wid: String) -> Array:
+	if wid == "" or wid == weapon_id:
+		return weapon_band_fills()
+	var b: Dictionary = weapon_bags.get(wid, {})
+	var ids: Array = b.get("stat_ids", [])
+	var fills: Array = AugmentCatalog.band_fills(
+		int(b.get("meta_completed", 0)),
+		bool(b.get("trait_taken", false)),
+		ids.size()
+	)
+	return fills
+
+
+func weapon_augments_for(wid: String) -> Dictionary:
+	if wid == "" or wid == weapon_id:
+		return augments.duplicate()
+	var b: Dictionary = weapon_bags.get(wid, {})
+	return (b.get("augments", {}) as Dictionary).duplicate()
+
+
+func weapon_stats_for(wid: String) -> Dictionary:
+	if wid == "" or wid == weapon_id:
+		return {
+			"ranks": stats_ranks.duplicate(),
+			"bonus": stat_bonus_pct.duplicate(),
+		}
+	var b: Dictionary = weapon_bags.get(wid, {})
+	return {
+		"ranks": (b.get("stats_ranks", {}) as Dictionary).duplicate(),
+		"bonus": (b.get("stat_bonus_pct", {}) as Dictionary).duplicate(),
+	}
 
 
 func has_support(id: String) -> bool:
@@ -632,7 +787,15 @@ func _slot_rank(id: String) -> int:
 func _can_gain_new_slot_item(id: String) -> bool:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
-	if kind == "stat" or kind == "pstat" or kind == "weapon" or kind == "heal":
+	if kind == "heal" or kind == "pstat" or kind == "stat":
+		return true
+	if kind == "weapon":
+		if weapons_picked_count >= WEAPON_SLOT_COUNT:
+			return false
+		var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
+		for owned in equipped_weapon_ids():
+			if str(owned) == wid:
+				return false
 		return true
 	if kind == "support":
 		if passives.has(id):
@@ -814,18 +977,12 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			gap = 32
 	Sfx.play(shot_key, pitch, vol_db, gap)
 
-	# 폭발탄약 / EMP충격파
+	# 폭발탄약: N회마다 장전, 실제 폭발은 총알 첫 피격 위치에서
 	if has_support("explosive_rounds"):
 		var er_rank := support_rank("explosive_rounds")
-		var pow_er := support_power("explosive_rounds") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("explosive_rounds")))
-		var area_er := support_area_scale("explosive_rounds")
 		var every := maxi(1, int(ceil(float(8 - er_rank) * support_cd_scale("explosive_rounds"))))
 		if attack_count % every == 0:
-			var boom_pos := global_position + facing * 70.0
-			_explode_at(boom_pos, 55.0 * area_er, (18.0 + 6.0 * float(er_rank)) * pow_er, DamageTypes.Type.EXPLOSION, 30.0, false)
-			Sfx.play("support_bomb", 1.15, -5.0, 50)
-			if has_awakened("awaken_ordnance_grid"):
-				_call_mortar(boom_pos + facing * 90.0, 48.0 * area_er, (14.0 + 4.0 * float(er_rank)) * pow_er, 0.7)
+			_er_armed = true
 	if has_support("emp_shockwave"):
 		var es_rank := support_rank("emp_shockwave")
 		var pow_es := support_power("emp_shockwave") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("emp_shockwave")))
@@ -974,6 +1131,7 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var dtype := int(bolt.get_meta("dtype"))
 	var weapon: Dictionary = bolt.get_meta("weapon")
 	_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
+	_try_consume_er_at(bolt.global_position)
 	var split_depth := int(bolt.get_meta("split_depth"))
 	var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
 	var move_dir: Vector2 = bolt.get_meta("move_dir")
@@ -1019,15 +1177,16 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		spread *= 0.35
 		reach *= 1.45
 		damage *= 1.35
-	# Lite VFX: high firerate cone must not spawn await/Tween storms (web null function).
-	Vfx.muzzle_flash(global_position + dir * 20.0, dir, color)
-	Vfx.flame_burst(global_position + dir * 12.0, dir, color, reach)
-	Vfx.trail_streak(global_position + dir * (reach * 0.45), dir, color, reach * 0.7)
+	# Cone spray VFX (no bullet streaks). Keep particle count low for web.
+	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
+	Vfx.flame_cone(global_position + dir * 8.0, dir, color, reach, spread)
 	if has_aug("ft_heart"):
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
 	if has_aug("ft_armageddon"):
 		_explode_at(global_position + dir * (reach * 0.6), 40.0, damage * 0.5, dtype, 10.0, false)
 	var weapon := _current_weapon()
+	var er_pos := Vector2.ZERO
+	var er_hit := false
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -1043,7 +1202,12 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		var knock := 18.0
 		if has_aug("ft_blast"):
 			knock = 42.0
+		if not er_hit:
+			er_hit = true
+			er_pos = e.global_position
 		_deal_weapon_hit(e, damage, dtype, false, knock, weapon)
+	if er_hit:
+		_try_consume_er_at(er_pos)
 
 
 func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false) -> void:
@@ -1074,6 +1238,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 			_deal_weapon_hit(n, damage * 0.55, dtype, false, 8.0, _current_weapon())
 			Vfx.trail_streak(n.global_position, dir, color, 40.0)
 	var weapon := _current_weapon()
+	var er_pos := Vector2.ZERO
+	var er_hit := false
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -1089,6 +1255,9 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		var knock := 12.0
 		if charged and has_aug("lz_push"):
 			knock = 55.0
+		if not er_hit:
+			er_hit = true
+			er_pos = e.global_position
 		var dealt := _deal_weapon_hit(e, damage, dtype, false, knock, weapon)
 		if has_aug("lz_mark"):
 			var eid := e.get_instance_id()
@@ -1103,6 +1272,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 					_deal_to(other, damage * 0.35, dtype, false, 6.0)
 		if e.has_method("apply_stun"):
 			e.apply_stun(stun)
+	if er_hit:
+		_try_consume_er_at(er_pos)
 
 
 func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float) -> void:
@@ -1214,6 +1385,7 @@ func _detonate_grenade(
 	if has_aug("gl_thermobaric"):
 		knock = 70.0
 	_explode_at(pos, aoe, damage, dtype, knock, false)
+	_try_consume_er_at(pos)
 	if has_aug("gl_napalm"):
 		_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false)
 	if leave_path_fire:
@@ -1436,28 +1608,77 @@ func _fire_orbit_laser(rank: int) -> void:
 	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
 	var area_ol := support_area_scale("orbit_laser")
 	var end_pos := origin + dir * float(7 + rank) * 36.0
+	var col := DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE]
 	Sfx.play("support_laser", 0.85, -5.0, 70)
-	Vfx.sky_beam(origin, end_pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.4)
+	Vfx.sky_beam(origin, end_pos, col, 0.4)
 	for i in range(8 + rank):
 		var pos := origin + dir * float(i) * 36.0
-		_explode_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 5.0, false)
-		Vfx.burst(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 2, 20.0, 0.1)
+		_laser_aoe_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, 5.0)
 		await get_tree().create_timer(0.05).timeout
 
 
 func _fire_orbit_laser_at(target: Vector2, rank: int) -> void:
 	var origin := target + Vector2(0, -220)
-	var dir := (target - origin).normalized()
 	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
 	var area_ol := support_area_scale("orbit_laser")
+	var col := DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE]
 	Sfx.play("support_laser", 1.1, -3.0, 50)
-	Vfx.sky_beam(origin, target, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.45)
+	Vfx.sky_beam(origin, target, col, 0.45)
 	for i in range(6 + rank):
 		var t := float(i) / float(maxi(1, 5 + rank))
 		var pos := origin.lerp(target, t)
-		_explode_at(pos, 26.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 6.0, false)
+		_laser_aoe_at(pos, 26.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, 6.0)
 		await get_tree().create_timer(0.04).timeout
-	_explode_at(target, 48.0 * area_ol, (18.0 + 5.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 18.0, false)
+	_laser_aoe_at(target, 48.0 * area_ol, (18.0 + 5.0 * float(rank)) * pow_ol, 18.0)
+
+
+func _laser_aoe_at(pos: Vector2, radius: float, dmg: float, knock: float) -> void:
+	Vfx.laser_blast(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], radius)
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body):
+			continue
+		var e := body as Node2D
+		if e.global_position.distance_to(pos) > radius:
+			continue
+		_deal_weapon_hit(e, dmg, DamageTypes.Type.PIERCE, false, knock, {"no_proc": true})
+
+
+func _try_consume_er_at(pos: Vector2) -> void:
+	if not _er_armed:
+		return
+	_er_armed = false
+	if not has_support("explosive_rounds"):
+		return
+	var er_rank := support_rank("explosive_rounds")
+	var pow_er := support_power("explosive_rounds") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("explosive_rounds")))
+	var area_er := support_area_scale("explosive_rounds")
+	if has_support_effect("explosive_rounds", "er_big"):
+		area_er *= 1.5
+	var knock := 55.0 if has_support_effect("explosive_rounds", "er_knock") else 30.0
+	var radius := 55.0 * area_er
+	var dmg := (18.0 + 6.0 * float(er_rank)) * pow_er
+	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false)
+	Sfx.play("support_bomb", 1.15, -5.0, 50)
+	if has_support_effect("explosive_rounds", "er_double"):
+		_delayed_explode(pos, radius * 0.75, dmg * 0.55, DamageTypes.Type.EXPLOSION, 0.14)
+	if has_support_effect("explosive_rounds", "er_trail"):
+		_delayed_explode(pos, radius * 0.55, dmg * 0.35, DamageTypes.Type.EXPLOSION, 0.32)
+	if has_support_effect("explosive_rounds", "er_bounce"):
+		var bounce_to: Node2D = null
+		var best_d := 170.0 * 170.0
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body):
+				continue
+			var e := body as Node2D
+			var d := e.global_position.distance_squared_to(pos)
+			if d < 36.0 or d > best_d:
+				continue
+			best_d = d
+			bounce_to = e
+		if bounce_to != null:
+			_delayed_explode(bounce_to.global_position, radius * 0.7, dmg * 0.6, DamageTypes.Type.EXPLOSION, 0.12)
+	if has_awakened("awaken_ordnance_grid"):
+		_call_mortar(pos + facing * 40.0, 48.0 * area_er, (14.0 + 4.0 * float(er_rank)) * pow_er, 0.7)
 
 
 func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
@@ -1666,8 +1887,16 @@ func peek_offer_title() -> String:
 
 
 func _mixed_offer_ctx() -> Dictionary:
+	var owned_ids: Array = []
+	if weapons_picked_count > 0:
+		for wid in equipped_weapon_ids():
+			var w := str(wid)
+			if w != "" and w != "pistol":
+				owned_ids.append(w)
 	return {
 		"weapon_picked": weapon_picked,
+		"weapons_picked_count": weapons_picked_count,
+		"owned_weapon_ids": owned_ids,
 		"weapon_id": weapon_id,
 		"band": current_meta_band(),
 		"trait_taken": meta_band_trait_taken,
@@ -1682,20 +1911,29 @@ func _mixed_offer_ctx() -> Dictionary:
 
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
-	if not weapon_picked:
+	if weapons_picked_count < WEAPON_SLOT_COUNT:
 		for wid in WeaponCatalog.pickable_ids():
 			if out.size() >= 3:
 				break
+			var skip := false
+			for owned in equipped_weapon_ids():
+				if str(owned) == wid and weapons_picked_count > 0:
+					skip = true
+					break
+			if skip:
+				continue
 			out.append("weapon:%s" % wid)
-		return _pad_with_heal(out, 3)
-	for id in AugmentCatalog.weapon_stat_pool(weapon_id):
-		if out.size() >= 3:
-			break
-		if meta_band_stat_ids.has(id):
-			continue
-		if meta_band_stat_ids.size() >= AugmentCatalog.META_STAT_SLOTS:
-			break
-		out.append(id)
+		if weapons_picked_count == 0:
+			return _pad_with_heal(out, 3)
+	if weapon_id != "" and weapon_id != "pistol":
+		for id in AugmentCatalog.weapon_stat_pool(weapon_id):
+			if out.size() >= 3:
+				break
+			if meta_band_stat_ids.has(id):
+				continue
+			if meta_band_stat_ids.size() >= AugmentCatalog.META_STAT_SLOTS:
+				break
+			out.append(id)
 	if out.size() < 3:
 		var support_pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
 		for id in support_pool:
@@ -1728,8 +1966,19 @@ func _offer_passive_choice_if_needed() -> void:
 
 
 func _offer_title_for(options: Array) -> String:
-	if not weapon_picked:
-		return "무기 / 지원 / 능력치"
+	if weapons_picked_count == 0:
+		return "주무기 선택"
+	if weapons_picked_count < WEAPON_SLOT_COUNT:
+		var only_weapons := true
+		for oid0 in options:
+			var k0 := str(AugmentCatalog.get_by_id(str(oid0)).get("kind", ""))
+			if str(oid0) == AugmentCatalog.heal_choice_id():
+				continue
+			if k0 != "weapon":
+				only_weapons = false
+				break
+		if only_weapons:
+			return "보조무기 선택"
 	var only_heal := true
 	var has_weapon_track := false
 	var has_support_track := false
@@ -1804,11 +2053,12 @@ func apply_passive(id: String) -> void:
 		"weapon":
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
-			weapon_picked = true
-			# 첫 무기 선택이 실버 메타 슬롯(특성1)을 채움
+			weapon_picked = weapons_picked_count >= 1
+			# 무기 선택이 해당 무기 실버 메타 슬롯(특성1)을 채움
 			if not meta_band_trait_taken:
 				meta_band_trait_taken = true
 				_advance_meta_band_if_ready()
+			_save_active_weapon_bag()
 		"stat":
 			var band := current_meta_band()
 			var bonus := AugmentCatalog.stat_bonus_pct(band)
@@ -1817,6 +2067,7 @@ func apply_passive(id: String) -> void:
 			if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not meta_band_stat_ids.has(id):
 				meta_band_stat_ids.append(id)
 				_advance_meta_band_if_ready()
+			_save_active_weapon_bag()
 		"pstat":
 			var sid := str(def.get("support", ""))
 			var key := str(def.get("stat_key", "dmg"))
@@ -1843,6 +2094,7 @@ func apply_passive(id: String) -> void:
 			if not meta_band_trait_taken:
 				meta_band_trait_taken = true
 				_advance_meta_band_if_ready()
+			_save_active_weapon_bag()
 		"passive_augment":
 			passive_augments[id] = 1
 			var psid := str(def.get("support", ""))
@@ -1885,16 +2137,30 @@ func apply_passive(id: String) -> void:
 func _equip_run_weapon(id: String) -> void:
 	if WeaponCatalog.get_by_id(id).is_empty():
 		return
-	weapon_id = id
+	_save_active_weapon_bag()
+	var target_slot := 0
+	if weapons_picked_count == 0:
+		target_slot = 0
+	elif weapons_picked_count == 1 and str(weapon_slots[1]) == "":
+		target_slot = 1
+	else:
+		target_slot = active_weapon_slot
+	weapon_slots[target_slot] = id
+	active_weapon_slot = target_slot
+	weapons_picked_count = mini(WEAPON_SLOT_COUNT, weapons_picked_count + 1)
+	weapon_picked = weapons_picked_count >= 1
+	# 새 무기는 전용 백으로 시작
+	weapon_bags[id] = _empty_weapon_bag()
 	protocol_timer = 0.0
 	overheat_stacks = 0
 	precision_stacks = 0
 	momentum_stacks = 0
 	magazine_count = 0
+	_load_weapon_bag(id)
 	sniper_charge = 0.0
 	laser_charge = 0.0
-	_refresh_weapon_visual()
 	_reset_ammo()
+	_save_active_weapon_bag()
 
 
 func _on_augment_gained(id: String) -> void:

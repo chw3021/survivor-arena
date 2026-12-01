@@ -4,14 +4,16 @@ signal kills_changed(value: int)
 signal time_changed(seconds: float)
 signal wave_changed(value: int)
 signal boss_phase_started
+signal stage_cleared
 
-const BOSS_TIME_SEC := 1800.0 # 30분
+const BOSS_TIME_SEC := 1800.0 # 30분 후 보스
 
 var kills: int = 0
 var elapsed: float = 0.0
 var wave: int = 1
 var running: bool = true
 var boss_phase: bool = false
+var cleared: bool = false
 
 
 func _process(delta: float) -> void:
@@ -36,11 +38,19 @@ func set_wave(value: int) -> void:
 
 ## 관리자용: 즉시 보스 페이즈 진입
 func force_boss_phase() -> void:
-	if boss_phase:
+	if boss_phase or cleared:
 		return
 	elapsed = maxf(elapsed, BOSS_TIME_SEC)
 	boss_phase = true
 	boss_phase_started.emit()
+
+
+func notify_stage_clear() -> void:
+	if cleared:
+		return
+	cleared = true
+	running = false
+	stage_cleared.emit()
 
 
 func reset() -> void:
@@ -49,6 +59,7 @@ func reset() -> void:
 	wave = 1
 	running = true
 	boss_phase = false
+	cleared = false
 	kills_changed.emit(kills)
 	time_changed.emit(elapsed)
 	wave_changed.emit(wave)

@@ -27,6 +27,9 @@ var _settings_layer: ColorRect
 var _support_tray: HBoxContainer
 var _pause_weapon_row: HBoxContainer
 var _pause_passive_row: HFlowContainer
+var _pause_tip_layer: ColorRect
+var _pause_tip_title: Label
+var _pause_tip_list: VBoxContainer
 
 var _top_xp: ProgressBar
 var _top_lv: Label
@@ -36,6 +39,7 @@ var _top_gold: Label
 var _reroll_btn: Button
 var _passive_tray: HBoxContainer
 var _weapon_tray: HBoxContainer
+var _clear_pending: bool = false
 
 const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
@@ -49,6 +53,8 @@ func setup(p: Node) -> void:
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
 		player.passive_choice_offered.connect(_on_passive_choice_offered)
+	if not Game.stage_cleared.is_connected(_on_stage_cleared):
+		Game.stage_cleared.connect(_on_stage_cleared)
 	Game.kills_changed.connect(_refresh_text)
 	Game.time_changed.connect(_refresh_text)
 	Game.wave_changed.connect(_refresh_text)
@@ -490,10 +496,9 @@ func _refresh_text(_arg: Variant = null) -> void:
 	var t: int = int(Game.elapsed)
 	if _top_timer:
 		if Game.boss_phase:
-			_top_timer.text = "BOSS"
+			_top_timer.text = "BOSS %02d:%02d" % [t / 60, t % 60]
 		else:
-			var left: int = maxi(0, int(Game.BOSS_TIME_SEC) - t)
-			_top_timer.text = "%02d : %02d" % [left / 60, left % 60]
+			_top_timer.text = "%02d : %02d" % [t / 60, t % 60]
 	if _top_kills:
 		_top_kills.text = "처치 %d" % Game.kills
 	if _top_gold:
@@ -579,15 +584,33 @@ func _refresh_passive_weapon_tray() -> void:
 	for id in player.passives.keys():
 		var tier: String = str(tiers.get(id, "silver"))
 		_passive_tray.add_child(_make_tray_icon(str(id), "", tier))
-	_weapon_tray.add_child(_make_tray_icon("weapon:%s" % str(player.weapon_id), "", "weapon"))
-	for id in player.augments.keys():
-		var def: Dictionary = AugmentCatalog.get_by_id(str(id))
-		_weapon_tray.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
+	var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
+	for slot_i in range(2):
+		var wid := ""
+		if player.has_method("weapon_slot_id"):
+			wid = str(player.call("weapon_slot_id", slot_i))
+		elif slot_i == 0:
+			wid = str(player.weapon_id)
+		var is_active := slot_i == active_slot and wid != ""
+		if wid == "":
+			_weapon_tray.add_child(_make_tray_icon("weapon:pistol", "-", "empty"))
+			continue
+		var caption := "Q" if is_active else str(slot_i + 1)
+		_weapon_tray.add_child(_make_tray_icon("weapon:%s" % wid, caption, "weapon_active" if is_active else "weapon"))
+		if not is_active:
+			continue
+		var augs: Dictionary = player.augments
+		if player.has_method("weapon_augments_for"):
+			augs = player.call("weapon_augments_for", wid) as Dictionary
+		for id in augs.keys():
+			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
+			_weapon_tray.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
 
 
 func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var border := Color(0.5, 0.5, 0.55)
+	var bg := Color(0.1, 0.08, 0.1, 0.95)
 	match tier:
 		"silver":
 			border = Color(0.7, 0.72, 0.78)
@@ -596,8 +619,14 @@ func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContaine
 		"prism":
 			border = Color(0.7, 0.45, 0.9)
 		"weapon":
-			border = Color(0.85, 0.3, 0.3)
-	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.1, 0.08, 0.1, 0.95), border, 2))
+			border = Color(0.55, 0.28, 0.28)
+		"weapon_active":
+			border = Color(0.95, 0.45, 0.35)
+			bg = Color(0.18, 0.1, 0.1, 0.96)
+		"empty":
+			border = Color(0.35, 0.32, 0.34)
+			bg = Color(0.07, 0.06, 0.07, 0.75)
+	panel.add_theme_stylebox_override("panel", _pixel_panel(bg, border, 2 if tier != "weapon_active" else 3))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	panel.add_child(col)
@@ -607,6 +636,8 @@ func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContaine
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.texture = AugmentCatalog.icon_texture(id)
+	if tier == "empty":
+		icon.modulate = Color(1, 1, 1, 0.25)
 	col.add_child(icon)
 	if caption != "":
 		var lab := Label.new()
@@ -623,44 +654,81 @@ func _build_pause_modal() -> void:
 	_pause_layer.z_index = 28
 	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pause_layer.color = Color(0.04, 0.02, 0.03, 0.9)
+	_pause_layer.color = Color(0.03, 0.02, 0.04, 0.82)
 	root.add_child(_pause_layer)
+
+	var bg := TextureRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.modulate = Color(1, 1, 1, 0.28)
+	var bg_path := str(UiTheme.bg_path)
+	if bg_path != "" and ResourceLoader.exists(bg_path):
+		bg.texture = load(bg_path)
+	elif ResourceLoader.exists("res://assets/ui/menu_bg_cult.jpg"):
+		bg.texture = load("res://assets/ui/menu_bg_cult.jpg")
+	_pause_layer.add_child(bg)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.add_child(center)
 
 	_pause_panel = PanelContainer.new()
-	_pause_panel.custom_minimum_size = Vector2(880, 520)
-	_pause_panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.98), Color(0.55, 0.25, 0.25), 4))
+	_pause_panel.custom_minimum_size = Vector2(920, 560)
+	_pause_panel.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.1, 0.07, 0.09, 0.94), Color(0.72, 0.38, 0.34), 3, 16)
+	)
+	UiTheme.apply_panel(_pause_panel)
 	center.add_child(_pause_panel)
+	UiTheme.decorate_panel(_pause_panel)
 
-	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 12)
+	var shell := MarginContainer.new()
+	shell.add_theme_constant_override("margin_left", 18)
+	shell.add_theme_constant_override("margin_right", 18)
+	shell.add_theme_constant_override("margin_top", 16)
+	shell.add_theme_constant_override("margin_bottom", 14)
 	_pause_panel.add_child(shell)
+
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	shell.add_child(body)
 
 	# Top: stats (left) + weapon (right)
 	var top := HBoxContainer.new()
 	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_theme_constant_override("separation", 16)
-	shell.add_child(top)
+	top.add_theme_constant_override("separation", 14)
+	body.add_child(top)
 
 	var stats_panel := PanelContainer.new()
 	stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stats_panel.custom_minimum_size = Vector2(280, 180)
-	stats_panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.1, 0.08, 0.09, 0.96), Color(0.45, 0.28, 0.28), 2, 12))
+	stats_panel.custom_minimum_size = Vector2(300, 200)
+	stats_panel.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+	)
 	top.add_child(stats_panel)
+	var stats_pad := MarginContainer.new()
+	stats_pad.add_theme_constant_override("margin_left", 14)
+	stats_pad.add_theme_constant_override("margin_right", 14)
+	stats_pad.add_theme_constant_override("margin_top", 12)
+	stats_pad.add_theme_constant_override("margin_bottom", 12)
+	stats_panel.add_child(stats_pad)
 	_pause_stats = VBoxContainer.new()
-	_pause_stats.add_theme_constant_override("separation", 8)
+	_pause_stats.add_theme_constant_override("separation", 7)
 	_pause_stats.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats_panel.add_child(_pause_stats)
+	stats_pad.add_child(_pause_stats)
 
 	var weapon_panel := PanelContainer.new()
 	weapon_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	weapon_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	weapon_panel.custom_minimum_size = Vector2(280, 180)
-	weapon_panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.1, 0.08, 0.09, 0.96), Color(0.45, 0.28, 0.28), 2, 12))
+	weapon_panel.custom_minimum_size = Vector2(300, 200)
+	weapon_panel.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+	)
 	top.add_child(weapon_panel)
 	_pause_weapon_row = HBoxContainer.new()
 	_pause_weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -668,37 +736,47 @@ func _build_pause_modal() -> void:
 	_pause_weapon_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	weapon_panel.add_child(_pause_weapon_row)
 
-	# Bottom: passive / support icons
+	# Bottom: support bundles with gem slots
 	var bottom := PanelContainer.new()
 	bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom.custom_minimum_size = Vector2(0, 160)
-	bottom.add_theme_stylebox_override("panel", _pixel_panel(Color(0.1, 0.08, 0.09, 0.96), Color(0.45, 0.28, 0.28), 2, 12))
-	shell.add_child(bottom)
-	var bottom_wrap := VBoxContainer.new()
-	bottom_wrap.add_theme_constant_override("separation", 8)
-	bottom.add_child(bottom_wrap)
+	bottom.custom_minimum_size = Vector2(0, 190)
+	bottom.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+	)
+	body.add_child(bottom)
+	var bottom_pad := MarginContainer.new()
+	bottom_pad.add_theme_constant_override("margin_left", 10)
+	bottom_pad.add_theme_constant_override("margin_right", 10)
+	bottom_pad.add_theme_constant_override("margin_top", 10)
+	bottom_pad.add_theme_constant_override("margin_bottom", 10)
+	bottom.add_child(bottom_pad)
+	var bottom_scroll := ScrollContainer.new()
+	bottom_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bottom_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bottom_pad.add_child(bottom_scroll)
 	_pause_passive_row = HFlowContainer.new()
 	_pause_passive_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_pause_passive_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pause_passive_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_pause_passive_row.add_theme_constant_override("h_separation", 10)
-	_pause_passive_row.add_theme_constant_override("v_separation", 10)
-	bottom_wrap.add_child(_pause_passive_row)
+	_pause_passive_row.add_theme_constant_override("h_separation", 12)
+	_pause_passive_row.add_theme_constant_override("v_separation", 12)
+	bottom_scroll.add_child(_pause_passive_row)
 
 	_pause_grid = GridContainer.new()
 	_pause_grid.columns = 3
 	_pause_grid.visible = false
-	shell.add_child(_pause_grid)
+	body.add_child(_pause_grid)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 12)
-	shell.add_child(btn_row)
+	btn_row.add_theme_constant_override("separation", 10)
+	body.add_child(btn_row)
 
 	var resume_btn := Button.new()
 	resume_btn.text = "계속하기"
-	resume_btn.custom_minimum_size = Vector2(140, 42)
+	resume_btn.custom_minimum_size = Vector2(130, 42)
 	UiTheme.style_button(resume_btn, true)
 	resume_btn.pressed.connect(func() -> void:
 		if _pause_open:
@@ -708,23 +786,95 @@ func _build_pause_modal() -> void:
 
 	var settings_btn := Button.new()
 	settings_btn.text = "설정"
-	settings_btn.custom_minimum_size = Vector2(140, 42)
+	settings_btn.custom_minimum_size = Vector2(120, 42)
 	UiTheme.style_button(settings_btn, false)
 	settings_btn.pressed.connect(_open_settings_modal)
 	btn_row.add_child(settings_btn)
 
+	var level_btn := Button.new()
+	level_btn.text = "레벨업"
+	level_btn.custom_minimum_size = Vector2(120, 42)
+	UiTheme.style_button(level_btn, false)
+	level_btn.pressed.connect(_admin_force_level_up)
+	btn_row.add_child(level_btn)
+
 	var menu_btn := Button.new()
 	menu_btn.text = "메인 메뉴"
-	menu_btn.custom_minimum_size = Vector2(140, 42)
+	menu_btn.custom_minimum_size = Vector2(130, 42)
 	UiTheme.style_button(menu_btn, false)
 	menu_btn.pressed.connect(_go_menu)
 	btn_row.add_child(menu_btn)
 
 	_pause_help = Label.new()
-	_pause_help.text = "Esc - 복귀"
+	_pause_help.text = "Esc - 복귀 / Q - 무기 전환 / 슬롯 클릭 - 상세"
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_help, 13, Color(0.8, 0.68, 0.62), "medium")
-	shell.add_child(_pause_help)
+	body.add_child(_pause_help)
+
+	_build_pause_tip_layer()
+
+
+func _build_pause_tip_layer() -> void:
+	_pause_tip_layer = ColorRect.new()
+	_pause_tip_layer.visible = false
+	_pause_tip_layer.z_index = 40
+	_pause_tip_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_tip_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_tip_layer.color = Color(0.02, 0.01, 0.03, 0.72)
+	_pause_tip_layer.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_hide_pause_tip()
+	)
+	_pause_layer.add_child(_pause_tip_layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_tip_layer.add_child(center)
+
+	var tip := PanelContainer.new()
+	tip.custom_minimum_size = Vector2(460, 360)
+	tip.mouse_filter = Control.MOUSE_FILTER_STOP
+	tip.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.11, 0.08, 0.1, 0.98), Color(0.72, 0.42, 0.36), 3, 14)
+	)
+	center.add_child(tip)
+
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 16)
+	pad.add_theme_constant_override("margin_right", 16)
+	pad.add_theme_constant_override("margin_top", 14)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	tip.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	pad.add_child(col)
+
+	_pause_tip_title = Label.new()
+	_pause_tip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_tip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(_pause_tip_title, 20, Color(0.96, 0.88, 0.8), "semibold")
+	col.add_child(_pause_tip_title)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 240)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+
+	_pause_tip_list = VBoxContainer.new()
+	_pause_tip_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_tip_list.add_theme_constant_override("separation", 8)
+	scroll.add_child(_pause_tip_list)
+
+	var close := Button.new()
+	close.text = "닫기"
+	close.custom_minimum_size = Vector2(120, 40)
+	UiTheme.style_button(close, true)
+	close.pressed.connect(_hide_pause_tip)
+	col.add_child(close)
 
 
 func _build_settings_modal() -> void:
@@ -826,14 +976,44 @@ func _refresh_pause_modal() -> void:
 		lab.text = str(lines[i])
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var col := UiTheme.C_TEXT if i < 5 else AugmentCatalog.band_star_color(band)
-		UiTheme.apply_font(lab, 18 if i == 0 else 16, col, "semibold" if i == 0 else "medium")
+		UiTheme.apply_font(lab, 20 if i == 0 else 16, col, "semibold" if i == 0 else "medium")
 		_pause_stats.add_child(lab)
 	if _pause_weapon_row != null:
 		_free_children(_pause_weapon_row)
-		var wfills: Array = [0, 0, 0]
-		if player.has_method("weapon_band_fills"):
-			wfills = player.call("weapon_band_fills") as Array
-		_pause_weapon_row.add_child(_make_bundle_slot(str(player.weapon_id), "weapon:%s" % str(player.weapon_id), band, wfills))
+		var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
+		for slot_i in range(2):
+			var wid := ""
+			if player.has_method("weapon_slot_id"):
+				wid = str(player.call("weapon_slot_id", slot_i))
+			elif slot_i == 0:
+				wid = str(player.weapon_id)
+			if wid == "":
+				var empty := _make_bundle_slot("weapon:pistol", "silver", [0, 0, 0], "빈 슬롯")
+				empty.modulate = Color(1, 1, 1, 0.45)
+				_pause_weapon_row.add_child(empty)
+				continue
+			var wband := band
+			if player.has_method("weapon_meta_band_for"):
+				wband = str(player.call("weapon_meta_band_for", wid))
+			var wfills: Array = [0, 0, 0]
+			if player.has_method("weapon_band_fills_for"):
+				wfills = player.call("weapon_band_fills_for", wid) as Array
+			elif player.has_method("weapon_band_fills") and slot_i == active_slot:
+				wfills = player.call("weapon_band_fills") as Array
+			var wtitle := _weapon_meta_title_for(wid, wband)
+			var captured_wid := wid
+			var slot := _make_bundle_slot(
+				"weapon:%s" % wid,
+				wband,
+				wfills,
+				wtitle,
+				func() -> void: _show_weapon_detail(captured_wid)
+			)
+			if slot_i == active_slot:
+				slot.modulate = Color(1.05, 1.02, 1.0, 1.0)
+			else:
+				slot.modulate = Color(0.85, 0.85, 0.88, 0.92)
+			_pause_weapon_row.add_child(slot)
 	if _pause_passive_row != null:
 		_free_children(_pause_passive_row)
 		for id in player.passives.keys():
@@ -841,28 +1021,99 @@ func _refresh_pause_modal() -> void:
 			var sband := "silver"
 			if player.has_method("_support_band_for"):
 				sband = str(player.call("_support_band_for", sid))
-			var pct := 0
-			if player.has_method("support_power"):
-				pct = int(round((float(player.call("support_power", sid)) - 1.0) * 100.0))
-			_pause_passive_row.add_child(_make_tray_icon(sid, ("+%d%%" % pct) if pct > 0 else "", sband))
-		for id in player.augments.keys():
+			var sfills: Array = [0, 0, 0]
+			if player.has_method("support_band_fills"):
+				sfills = player.call("support_band_fills", sid) as Array
+			var stitle := _support_meta_title(sid, sband)
+			var captured_sid := sid
+			_pause_passive_row.add_child(
+				_make_bundle_slot(
+					sid,
+					sband,
+					sfills,
+					stitle,
+					func() -> void: _show_support_detail(captured_sid)
+				)
+			)
+
+
+func _weapon_meta_title(band: String) -> String:
+	return _weapon_meta_title_for(str(player.weapon_id), band)
+
+
+func _weapon_meta_title_for(wid: String, band: String) -> String:
+	var augs: Dictionary = {}
+	if player.has_method("weapon_augments_for"):
+		augs = player.call("weapon_augments_for", wid) as Dictionary
+	else:
+		augs = player.get("augments") if player.get("augments") != null else {}
+	var found := _owned_meta_name_for_bands(augs, "augment", "weapon", wid, band)
+	if found != "":
+		return found
+	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
+	return str(wdef.get("name", wid))
+
+
+func _support_meta_title(support_id: String, band: String) -> String:
+	var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
+	var found := _owned_meta_name_for_bands(paugs, "passive_augment", "support", support_id, band)
+	if found != "":
+		return found
+	var sdef: Dictionary = AugmentCatalog.get_by_id(support_id)
+	return str(sdef.get("name", support_id))
+
+
+func _owned_meta_name_for_bands(
+	owned: Dictionary,
+	kind: String,
+	link_key: String,
+	link_id: String,
+	prefer_band: String
+) -> String:
+	# Current band first, then previous completed bands.
+	var order: Array = [prefer_band]
+	var pi := AugmentCatalog.BANDS.find(prefer_band)
+	for i in range(pi - 1, -1, -1):
+		order.append(str(AugmentCatalog.BANDS[i]))
+	for b in order:
+		for id in owned.keys():
 			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
-			_pause_passive_row.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
-		var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
-		for id in paugs.keys():
-			var pdef: Dictionary = AugmentCatalog.get_by_id(str(id))
-			_pause_passive_row.add_child(_make_tray_icon(str(id), "", str(pdef.get("tier", "silver"))))
+			if str(def.get("kind", "")) != kind:
+				continue
+			if kind == "passive_augment" and AugmentCatalog.is_percent_passive(def):
+				continue
+			if str(def.get(link_key, "")) != link_id:
+				continue
+			if str(def.get("tier", "")) != b:
+				continue
+			return str(def.get("name", id))
+	return ""
+
+
+func _admin_force_level_up() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if not player.has_method("add_xp"):
+		return
+	var need := maxi(1, int(player.xp_to_next) - int(player.xp))
+	if _pause_open:
+		_toggle_pause_modal()
+	player.add_xp(need)
+	Sfx.play("pickup", 1.05, -4.0)
 
 
 func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	for i in range(4):
 		var hold := Control.new()
 		hold.custom_minimum_size = Vector2(26, 26)
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon := _make_gem_icon(26.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_set_gem_icon(icon, i < filled, band, false)
 		hold.add_child(icon)
@@ -870,7 +1121,13 @@ func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
 	return row
 
 
-func _make_bundle_slot(_kind_text: String, id: String, current_band: String, fills: Array) -> PanelContainer:
+func _make_bundle_slot(
+	id: String,
+	current_band: String,
+	fills: Array,
+	display_title: String = "",
+	on_click: Callable = Callable()
+) -> PanelContainer:
 	var border := Color(0.7, 0.72, 0.78)
 	match current_band:
 		"gold":
@@ -880,32 +1137,197 @@ func _make_bundle_slot(_kind_text: String, id: String, current_band: String, fil
 		"weapon":
 			border = Color(0.85, 0.3, 0.3)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(200, 160)
-	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.11, 0.08, 0.09, 0.97), border, 2, 10))
+	panel.custom_minimum_size = Vector2(168, 168)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.12, 0.09, 0.1, 0.92), border, 2, 12)
+	)
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 6)
 	panel.add_child(col)
+	var icon_frame := PanelContainer.new()
+	icon_frame.custom_minimum_size = Vector2(78, 78)
+	icon_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_frame.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.07, 0.05, 0.06, 0.95), Color(0.38, 0.22, 0.2), 2, 10)
+	)
+	col.add_child(icon_frame)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(72, 72)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.custom_minimum_size = Vector2(64, 64)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.texture = AugmentCatalog.icon_texture(id)
-	col.add_child(icon)
-	var def := AugmentCatalog.get_by_id(id)
+	icon_frame.add_child(icon)
 	var title := Label.new()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.text = str(def.get("name", id))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if display_title != "":
+		title.text = display_title
+	else:
+		title.text = str(AugmentCatalog.get_by_id(id).get("name", id))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(title, 14, UiTheme.C_TEXT, "semibold")
+	UiTheme.apply_font(title, 13, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
 	var band := current_band if current_band in AugmentCatalog.BANDS else "silver"
 	var bi := AugmentCatalog.BANDS.find(band)
 	var n := int(fills[bi]) if bi >= 0 and bi < fills.size() else 0
-	col.add_child(_make_band_gem_row(n, band))
+	var gems := _make_band_gem_row(n, band)
+	gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(gems)
+	if on_click.is_valid():
+		panel.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				on_click.call()
+		)
 	return panel
+
+
+func _hide_pause_tip() -> void:
+	if _pause_tip_layer != null:
+		_pause_tip_layer.visible = false
+
+
+func _show_pause_tip(title_text: String, entries: Array) -> void:
+	if _pause_tip_layer == null or _pause_tip_title == null or _pause_tip_list == null:
+		return
+	_pause_tip_title.text = title_text
+	_free_children(_pause_tip_list)
+	if entries.is_empty():
+		_add_tip_line("선택한 성흔이 없습니다.", UiTheme.C_MUTED, false)
+	else:
+		for entry in entries:
+			var e: Dictionary = entry
+			_add_tip_line(str(e.get("title", "")), AugmentCatalog.band_star_color(str(e.get("tier", "silver"))), true)
+			var desc := str(e.get("desc", ""))
+			if desc != "":
+				_add_tip_line(desc, UiTheme.C_MUTED, false)
+	_pause_tip_layer.visible = true
+
+
+func _add_tip_line(text: String, color: Color, bold: bool) -> void:
+	var lab := Label.new()
+	lab.text = text
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.apply_font(lab, 15 if bold else 13, color, "semibold" if bold else "medium")
+	_pause_tip_list.add_child(lab)
+
+
+func _show_weapon_detail(wid: String) -> void:
+	if player == null or wid == "":
+		return
+	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
+	var title := str(wdef.get("name", wid))
+	var entries: Array = []
+	var note := str(wdef.get("note", ""))
+	if note != "":
+		entries.append({"title": "기본", "desc": note, "tier": "weapon"})
+	var band := "silver"
+	if player.has_method("weapon_meta_band_for"):
+		band = str(player.call("weapon_meta_band_for", wid))
+	entries.append({
+		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
+		"desc": "활성 무기 기준으로 해당 슬롯 메타가 진행됩니다.",
+		"tier": band,
+	})
+	var augs: Dictionary = {}
+	if player.has_method("weapon_augments_for"):
+		augs = player.call("weapon_augments_for", wid) as Dictionary
+	var ordered := _sort_ids_by_band(augs.keys(), "augment")
+	for aid in ordered:
+		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
+		entries.append({
+			"title": "[%s] %s" % [AugmentCatalog.band_short(str(def.get("tier", "silver"))), str(def.get("name", aid))],
+			"desc": str(def.get("desc", "")),
+			"tier": str(def.get("tier", "silver")),
+		})
+	var stats: Dictionary = {"ranks": {}, "bonus": {}}
+	if player.has_method("weapon_stats_for"):
+		stats = player.call("weapon_stats_for", wid) as Dictionary
+	var ranks: Dictionary = stats.get("ranks", {})
+	var bonus: Dictionary = stats.get("bonus", {})
+	for sid in ranks.keys():
+		var sdef: Dictionary = AugmentCatalog.get_by_id(str(sid))
+		var pct := int(round(float(bonus.get(sid, 0.0)) * 100.0))
+		entries.append({
+			"title": "능력치 - %s +%d%%" % [str(sdef.get("name", sid)), pct],
+			"desc": str(sdef.get("desc", "")),
+			"tier": "silver",
+		})
+	_show_pause_tip(title, entries)
+
+
+func _show_support_detail(sid: String) -> void:
+	if player == null or sid == "":
+		return
+	var sdef: Dictionary = AugmentCatalog.get_by_id(sid)
+	var title := str(sdef.get("name", sid))
+	var entries: Array = []
+	var base_desc := str(sdef.get("desc", ""))
+	if base_desc != "":
+		entries.append({"title": "기본", "desc": base_desc, "tier": "support"})
+	var band := "silver"
+	if player.has_method("_support_band_for"):
+		band = str(player.call("_support_band_for", sid))
+	entries.append({
+		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
+		"desc": "지원 장비 메타 진행 상태입니다.",
+		"tier": band,
+	})
+	var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
+	var owned: Array = []
+	for aid in paugs.keys():
+		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
+		if str(def.get("support", "")) != sid:
+			continue
+		owned.append(str(aid))
+	owned = _sort_ids_by_band(owned, "passive_augment")
+	for aid2 in owned:
+		var pdef: Dictionary = AugmentCatalog.get_by_id(str(aid2))
+		entries.append({
+			"title": "[%s] %s" % [AugmentCatalog.band_short(str(pdef.get("tier", "silver"))), str(pdef.get("name", aid2))],
+			"desc": str(pdef.get("desc", "")),
+			"tier": str(pdef.get("tier", "silver")),
+		})
+	var bag: Dictionary = {}
+	if player.get("support_stat_bonus") != null:
+		bag = (player.get("support_stat_bonus") as Dictionary).get(sid, {})
+	for key in ["dmg", "cd", "area"]:
+		var v := float(bag.get(key, 0.0))
+		if v <= 0.0:
+			continue
+		var label := "피해"
+		match key:
+			"cd":
+				label = "쿨다운 감소"
+			"area":
+				label = "범위"
+		entries.append({
+			"title": "능력치 - %s +%d%%" % [label, int(round(v * 100.0))],
+			"desc": "",
+			"tier": band,
+		})
+	_show_pause_tip(title, entries)
+
+
+func _sort_ids_by_band(ids: Array, _kind: String) -> Array:
+	var out: Array = []
+	for b in AugmentCatalog.BANDS:
+		for id in ids:
+			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
+			if str(def.get("tier", "")) == str(b):
+				out.append(str(id))
+	for id2 in ids:
+		if not out.has(str(id2)):
+			out.append(str(id2))
+	return out
 
 
 func _make_pause_slot(kind_text: String, id: String, caption: String, tier: String) -> PanelContainer:
@@ -951,6 +1373,9 @@ func _make_pause_slot(kind_text: String, id: String, caption: String, tier: Stri
 func _toggle_pause_modal() -> void:
 	if overlay.visible or passive_select.visible:
 		return
+	if _pause_tip_layer != null and _pause_tip_layer.visible:
+		_hide_pause_tip()
+		return
 	if _settings_layer != null and _settings_layer.visible:
 		_settings_layer.visible = false
 		Loadout.save_settings()
@@ -960,8 +1385,10 @@ func _toggle_pause_modal() -> void:
 	Game.running = not _pause_open
 	if _pause_open:
 		_refresh_pause_modal()
-	elif _settings_layer != null:
-		_settings_layer.visible = false
+	else:
+		_hide_pause_tip()
+		if _settings_layer != null:
+			_settings_layer.visible = false
 
 
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
@@ -1111,13 +1538,46 @@ func _select_card(index: int) -> void:
 
 
 func _on_player_died() -> void:
+	if Game.cleared:
+		return
 	Game.running = false
 	passive_select.visible = false
 	overlay.visible = true
 	overlay_label.text = "의식이 끊겼습니다\n처치: %d  /  G %d\nR 재시작  /  M 성소" % [Game.kills, int(player.get("gold")) if player else 0]
 
 
+func _on_stage_cleared() -> void:
+	_clear_pending = true
+	Game.running = false
+	passive_select.visible = false
+	_hide_pause_tip()
+	if _pause_open:
+		_pause_open = false
+		if _pause_layer != null:
+			_pause_layer.visible = false
+	var t: int = int(Game.elapsed)
+	overlay.visible = true
+	overlay_label.text = "스테이지 클리어\n처치 %d  /  생존 %02d:%02d  /  G %d\n잠시 후 성소로 이동합니다\n(Enter / M - 바로 이동)" % [
+		Game.kills,
+		t / 60,
+		t % 60,
+		int(player.get("gold")) if player else 0,
+	]
+	Sfx.play("pickup", 0.75, -2.0)
+	await get_tree().create_timer(2.8).timeout
+	if is_inside_tree() and _clear_pending:
+		_finish_stage_clear()
+
+
+func _finish_stage_clear() -> void:
+	if not _clear_pending:
+		return
+	_clear_pending = false
+	_go_menu()
+
+
 func _go_menu() -> void:
+	_clear_pending = false
 	get_tree().paused = false
 	Game.reset()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
@@ -1144,14 +1604,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if overlay.visible:
-			_go_menu()
+			if _clear_pending:
+				_finish_stage_clear()
+			else:
+				_go_menu()
 		else:
 			_toggle_pause_modal()
 		get_viewport().set_input_as_handled()
 		return
 
 	if overlay.visible and event is InputEventKey and event.pressed:
-		if event.keycode == KEY_R:
+		if _clear_pending and event.keycode in [KEY_M, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_finish_stage_clear()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_R and not _clear_pending:
 			get_tree().paused = false
 			get_tree().reload_current_scene()
 			Game.reset()

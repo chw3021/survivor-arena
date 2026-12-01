@@ -695,11 +695,16 @@ static func heal_choice_id() -> String:
 	return "heal_pack"
 
 
-## ctx: weapon_picked, weapon_id, band, trait_taken, band_stat_ids, augments,
+## ctx: weapon_picked, weapons_picked_count, owned_weapon_ids,
+##      weapon_id, band, trait_taken, band_stat_ids, augments,
 ##      passives, passive_augments, passive_meta (support -> {completed,trait_taken,stat_picks}),
 ##      passive_slot_full
 static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
-	var weapon_picked := bool(ctx.get("weapon_picked", false))
+	var weapons_picked_count := int(ctx.get("weapons_picked_count", 0))
+	if weapons_picked_count <= 0 and not bool(ctx.get("weapon_picked", false)):
+		weapons_picked_count = 0
+	elif weapons_picked_count <= 0 and bool(ctx.get("weapon_picked", false)):
+		weapons_picked_count = 1
 	var weapon_id := str(ctx.get("weapon_id", ""))
 	var band := str(ctx.get("band", "silver"))
 	var trait_taken := bool(ctx.get("trait_taken", false))
@@ -709,8 +714,9 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
 	var passive_meta: Dictionary = ctx.get("passive_meta", {})
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
+	var owned_weapon_ids: Array = ctx.get("owned_weapon_ids", [])
 
-	if not weapon_picked:
+	if weapons_picked_count <= 0:
 		var weapons: Array[String] = []
 		for wid in WeaponCatalog.pickable_ids():
 			weapons.append("weapon:%s" % wid)
@@ -725,7 +731,25 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var guaranteed: Array[String] = []
 	var fillers: Array[String] = []
 
-	# --- 무기 트랙: 메타 미선택이면 메타만, 선택 후면 능력치만 ---
+	# --- 두 번째 무기 슬롯 ---
+	if weapons_picked_count < 2:
+		var seconds: Array[String] = []
+		for wid in WeaponCatalog.pickable_ids():
+			var already := false
+			for owned in owned_weapon_ids:
+				if str(owned) == wid:
+					already = true
+					break
+			if already:
+				continue
+			seconds.append("weapon:%s" % wid)
+		seconds.shuffle()
+		if not seconds.is_empty():
+			guaranteed.append(str(seconds[0]))
+			for i in range(1, seconds.size()):
+				fillers.append(str(seconds[i]))
+
+	# --- 활성 무기 트랙: 메타 미선택이면 메타만, 선택 후면 능력치만 ---
 	if weapon_id != "" and weapon_id != "pistol":
 		if not trait_taken:
 			var wmetas := _filter_augments(weapon_id, band, owned_augments)

@@ -10,12 +10,22 @@ var hp: float = 30.0
 var target: Node2D
 var armor: int = DamageTypes.Armor.NONE
 var rank: String = "normal" # normal | elite | boss
+## runner=빠른 저체력 / bruiser=느린 고체력 / bomber=고정 원거리
+var archetype: String = "runner"
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
 var _hit_vfx_cd: float = 0.0
 var _flash_left: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
+
+var _bomb_cd: float = 0.0
+var _bomb_interval: float = 2.4
+var _bomb_delay: float = 0.9
+var _bomb_radius: float = 52.0
+var _bomb_damage: float = 16.0
+var _hold_range: float = 300.0
+var _approach_range: float = 360.0
 
 @onready var body_visual: Polygon2D = $BodyVisual
 
@@ -26,9 +36,16 @@ func _ready() -> void:
 	_apply_armor_visual()
 
 
-func setup(player: Node2D, difficulty: float = 1.0, forced_armor: int = -1, enemy_rank: String = "normal") -> void:
+func setup(
+	player: Node2D,
+	difficulty: float = 1.0,
+	forced_armor: int = -1,
+	enemy_rank: String = "normal",
+	enemy_archetype: String = ""
+) -> void:
 	target = player
 	rank = enemy_rank
+	archetype = enemy_archetype if enemy_archetype != "" else "runner"
 	if rank == "normal":
 		armor = DamageTypes.Armor.NONE
 	elif forced_armor >= 0:
@@ -43,50 +60,84 @@ func setup(player: Node2D, difficulty: float = 1.0, forced_armor: int = -1, enem
 			move_speed = 88.0 + difficulty * 7.0
 			touch_damage = 14.0
 			cultist_title = "엘리트 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
+			archetype = "bruiser"
 		"boss":
 			max_hp *= 8.0
 			move_speed = 70.0 + difficulty * 4.0
 			touch_damage = 22.0
 			cultist_title = "보스 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
+			archetype = "bruiser"
 		_:
-			match armor:
-				DamageTypes.Armor.HEAVY:
-					max_hp *= 1.35
-					move_speed = 80.0 + difficulty * 6.0
-					cultist_title = "중장 집행자"
-				DamageTypes.Armor.SPECIAL:
-					max_hp *= 0.95
-					move_speed = 110.0 + difficulty * 9.0
-					cultist_title = "이능 사제"
-				_:
-					move_speed = 95.0 + difficulty * 8.0
-					cultist_title = "경무장 신도"
+			_apply_normal_archetype(difficulty)
 	hp = max_hp
+	_bomb_cd = randf_range(0.4, 1.2)
 	_apply_armor_visual()
+
+
+func _apply_normal_archetype(difficulty: float) -> void:
+	match archetype:
+		"bruiser":
+			max_hp *= 1.85
+			move_speed = 52.0 + difficulty * 4.0
+			touch_damage = 13.0
+			cultist_title = "중장 신도"
+		"bomber":
+			max_hp *= 0.95
+			move_speed = 48.0 + difficulty * 3.0
+			touch_damage = 8.0
+			_bomb_interval = maxf(1.6, 2.6 - difficulty * 0.08)
+			_bomb_delay = 0.85
+			_bomb_radius = 50.0 + difficulty * 2.0
+			_bomb_damage = 14.0 + difficulty * 3.5
+			_hold_range = 290.0
+			_approach_range = 350.0
+			cultist_title = "폭격 사제"
+		_:
+			archetype = "runner"
+			max_hp *= 0.55
+			move_speed = 138.0 + difficulty * 11.0
+			touch_damage = 9.0
+			cultist_title = "돌진 광신도"
 
 
 func _apply_armor_visual() -> void:
 	base_color = DamageTypes.ARMOR_COLORS[armor]
+	var scale_mul := 1.0
 	if rank == "normal":
-		base_color = Color(0.72, 0.22, 0.28)
+		match archetype:
+			"bruiser":
+				base_color = Color(0.42, 0.18, 0.22)
+				scale_mul = 1.35
+			"bomber":
+				base_color = Color(0.55, 0.28, 0.55)
+				scale_mul = 1.05
+			_:
+				base_color = Color(0.85, 0.28, 0.22)
+				scale_mul = 0.78
 	elif rank == "elite":
 		base_color = base_color.lightened(0.15)
+		scale_mul = 1.35
 	elif rank == "boss":
 		base_color = base_color.darkened(0.1)
+		scale_mul = 2.1
 	if body_visual:
 		body_visual.color = base_color
-		var scale_mul := 1.0
-		if rank == "elite":
-			scale_mul = 1.35
-		elif rank == "boss":
-			scale_mul = 2.1
-		body_visual.polygon = PackedVector2Array([
-			Vector2(0, -16) * scale_mul,
-			Vector2(11, -5) * scale_mul,
-			Vector2(9, 13) * scale_mul,
-			Vector2(-9, 13) * scale_mul,
-			Vector2(-11, -5) * scale_mul,
-		])
+		if archetype == "bomber" and rank == "normal":
+			# 고정포 느낌: 납작한 사각형
+			body_visual.polygon = PackedVector2Array([
+				Vector2(-12, -10) * scale_mul,
+				Vector2(12, -10) * scale_mul,
+				Vector2(14, 10) * scale_mul,
+				Vector2(-14, 10) * scale_mul,
+			])
+		else:
+			body_visual.polygon = PackedVector2Array([
+				Vector2(0, -16) * scale_mul,
+				Vector2(11, -5) * scale_mul,
+				Vector2(9, 13) * scale_mul,
+				Vector2(-9, 13) * scale_mul,
+				Vector2(-11, -5) * scale_mul,
+			])
 
 
 func _physics_process(delta: float) -> void:
@@ -106,11 +157,57 @@ func _physics_process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
-	var dir := (target.global_position - global_position).normalized()
-	velocity = dir * move_speed
-	move_and_slide()
+	if archetype == "bomber" and rank == "normal":
+		_tick_bomber(delta)
+	else:
+		var dir := (target.global_position - global_position).normalized()
+		velocity = dir * move_speed
+		move_and_slide()
 	if Game.boss_phase:
 		_clamp_boss_arena()
+
+
+func _tick_bomber(delta: float) -> void:
+	var to_player := target.global_position - global_position
+	var dist := to_player.length()
+	if dist > _approach_range:
+		velocity = to_player.normalized() * move_speed
+		move_and_slide()
+	elif dist < _hold_range * 0.55:
+		# 너무 가까우면 살짝 뒤로 물러나 사거리 유지
+		velocity = -to_player.normalized() * (move_speed * 0.7)
+		move_and_slide()
+	else:
+		velocity = Vector2.ZERO
+		move_and_slide()
+	_bomb_cd = maxf(0.0, _bomb_cd - delta)
+	if _bomb_cd <= 0.0:
+		_bomb_cd = _bomb_interval
+		_fire_bombard()
+
+
+func _fire_bombard() -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	var aim := target.global_position + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
+	var col := Color(0.85, 0.35, 0.75)
+	Vfx.telegraph_strike(aim, col, _bomb_delay, _bomb_radius * 0.55)
+	Sfx.play("support_mortar", 0.85, -10.0, 55)
+	_delayed_enemy_bomb(aim, _bomb_delay, _bomb_radius, _bomb_damage)
+
+
+func _delayed_enemy_bomb(pos: Vector2, delay: float, radius: float, dmg: float) -> void:
+	await get_tree().create_timer(delay).timeout
+	if not is_instance_valid(self):
+		return
+	Vfx.explosion(pos, Color(0.9, 0.4, 0.7), radius)
+	Sfx.play("explosion", 0.95, -6.0, 40)
+	if target == null or not is_instance_valid(target):
+		return
+	if target.global_position.distance_to(pos) > radius:
+		return
+	if target.has_method("take_damage"):
+		target.take_damage(dmg)
 
 
 func _clamp_boss_arena() -> void:
@@ -150,6 +247,14 @@ func take_damage(
 		_flash_left = 0.05
 	if from_pos != Vector2.ZERO and knock_force > 0.0:
 		var knock := (global_position - from_pos).normalized() * knock_force
+		# 브루저는 덜 밀림, 러너는 더 밀림
+		match archetype:
+			"bruiser":
+				knock *= 0.55
+			"runner":
+				knock *= 1.15
+			"bomber":
+				knock *= 0.35
 		global_position += knock
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
@@ -158,6 +263,8 @@ func take_damage(
 		Game.add_kill()
 		_drop_loot()
 		Vfx.burst(global_position, base_color, 6, 80.0, 0.22)
+		if rank == "boss":
+			Game.notify_stage_clear()
 		call_deferred("queue_free")
 
 
