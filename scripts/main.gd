@@ -4,10 +4,11 @@ const FLOOR_MARGIN := 160.0
 const ARENA_HALF := Vector2(480, 360)
 const WALL_THICK := 28.0
 
-@onready var player: CharacterBody2D = $Player
+@onready var entities: Node2D = $Entities
+@onready var player: CharacterBody2D = $Entities/Player
 @onready var spawner: Node2D = $EnemySpawner
 @onready var hud: CanvasLayer = $HUD
-@onready var camera: Camera2D = $Player/Camera2D
+@onready var camera: Camera2D = $Entities/Player/Camera2D
 @onready var floor_poly: Polygon2D = $Arena/Floor
 
 var _arena_center: Vector2 = Vector2.ZERO
@@ -21,10 +22,13 @@ func _ready() -> void:
 	Game.reset()
 	Sfx.ensure_web_unlocked()
 	Sfx.play_bgm(Sfx.BGM_ARENA, true)
+	if entities:
+		entities.y_sort_enabled = true
 	spawner.setup(player)
 	hud.setup(player)
 	camera.make_current()
 	_setup_bush_ground()
+	_spawn_world_props()
 	_keep_floor_under_player()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
@@ -145,6 +149,17 @@ func _setup_bush_ground() -> void:
 	_bush_ground.set_script(script)
 	_bush_ground.name = "BushGround"
 	$Arena.add_child(_bush_ground)
+
+
+func _spawn_world_props() -> void:
+	if entities == null:
+		return
+	var field := Node2D.new()
+	field.set_script(load("res://scripts/prop_field.gd"))
+	field.name = "PropField"
+	add_child(field)
+	if field.has_method("ensure_props"):
+		field.call("ensure_props", entities, Vector2.ZERO)
 
 
 func _sync_bush_ground(center: Vector2, half: Vector2) -> void:

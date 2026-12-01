@@ -242,9 +242,9 @@ func take_damage(
 	DmgNumbers.pending_crit = false
 	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), crit)
 	if body_visual:
-		body_visual.color = Color(1.0, 0.85, 0.85)
-		# Web WASM: per-hit await coroutines blow the funcref table under fire rate.
-		_flash_left = 0.05
+		# Bright flash on hit (no await - WASM funcref safety under fire rate).
+		body_visual.color = Color(1.35, 1.35, 1.35)
+		_flash_left = 0.08
 	if from_pos != Vector2.ZERO and knock_force > 0.0:
 		var knock := (global_position - from_pos).normalized() * knock_force
 		# 브루저는 덜 밀림, 러너는 더 밀림

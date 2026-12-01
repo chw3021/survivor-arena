@@ -109,6 +109,7 @@ var _drone_node: Node2D = null
 var ammo_label: Label
 var aim_overlay: Node2D
 var weapon_visual: Sprite2D
+var _weapon_recoil: float = 0.0
 
 
 func _ready() -> void:
@@ -198,6 +199,7 @@ func _tick_timers(delta: float) -> void:
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
 	dash_cd_left = maxf(0.0, dash_cd_left - delta)
 	invincible_left = maxf(0.0, invincible_left - delta)
+	_weapon_recoil = move_toward(_weapon_recoil, 0.0, delta * 24.0)
 	reload_left = maxf(0.0, reload_left - delta)
 	awaken_left = maxf(0.0, awaken_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
@@ -287,9 +289,14 @@ func _update_weapon_visual() -> void:
 	var dir := get_aim_dir()
 	if dir == Vector2.ZERO:
 		dir = facing
-	weapon_visual.position = dir * 20.0 + Vector2(0, -2)
+	# Kick weapon back along aim (1~2px), then settle.
+	weapon_visual.position = dir * (20.0 - _weapon_recoil) + Vector2(0, -2)
 	weapon_visual.rotation = dir.angle()
 	weapon_visual.flip_v = absf(dir.angle()) > PI * 0.5
+
+
+func _kick_weapon_recoil() -> void:
+	_weapon_recoil = 2.0
 
 
 func _deploy_turret(rank: int) -> void:
@@ -500,6 +507,7 @@ func _empty_weapon_bag() -> Dictionary:
 		"meta_completed": 0,
 		"trait_taken": false,
 		"stat_ids": [],
+		"locked_stat_ids": [],
 		"augments": {},
 		"stats_ranks": {},
 		"stat_bonus_pct": {},
@@ -511,7 +519,21 @@ func _ensure_weapon_bag(wid: String) -> Dictionary:
 		return _empty_weapon_bag()
 	if not weapon_bags.has(wid):
 		weapon_bags[wid] = _empty_weapon_bag()
-	return weapon_bags[wid]
+	var bag: Dictionary = weapon_bags[wid]
+	if not bag.has("locked_stat_ids"):
+		bag["locked_stat_ids"] = []
+	# Migrate older saves that already promoted without a lock list.
+	if int(bag.get("meta_completed", 0)) > 0 and (bag.get("locked_stat_ids", []) as Array).is_empty():
+		var ranks: Dictionary = bag.get("stats_ranks", {})
+		var keys: Array = ranks.keys()
+		var locked: Array = []
+		for k in keys:
+			if locked.size() >= AugmentCatalog.META_STAT_SLOTS:
+				break
+			locked.append(str(k))
+		bag["locked_stat_ids"] = locked
+	weapon_bags[wid] = bag
+	return bag
 
 
 func _save_active_weapon_bag() -> void:
@@ -668,8 +690,21 @@ func _ensure_support_meta(support_id: String) -> Dictionary:
 			"completed": 0,
 			"trait_taken": false,
 			"stat_picks": [],
+			"locked_stats": [],
 		}
-	return passive_meta[support_id]
+	var st: Dictionary = passive_meta[support_id]
+	if not st.has("locked_stats"):
+		st["locked_stats"] = []
+	if int(st.get("completed", 0)) > 0 and (st.get("locked_stats", []) as Array).is_empty():
+		var bag: Dictionary = support_stat_bonus.get(support_id, {})
+		var locked: Array = []
+		for k in bag.keys():
+			if locked.size() >= AugmentCatalog.META_STAT_SLOTS:
+				break
+			locked.append(str(k))
+		st["locked_stats"] = locked
+	passive_meta[support_id] = st
+	return st
 
 
 func _support_band_for(id: String) -> String:
@@ -811,17 +846,13 @@ func _can_gain_new_slot_item(id: String) -> bool:
 
 
 func _advance_meta_band_if_ready() -> void:
-	if meta_completed_bands >= AugmentCatalog.BANDS.size():
+	if weapon_id == "":
 		return
-	if not meta_band_trait_taken:
-		return
-	if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS:
-		return
-	meta_completed_bands += 1
-	if meta_completed_bands >= AugmentCatalog.BANDS.size():
-		return
-	meta_band_trait_taken = false
-	meta_band_stat_ids.clear()
+	_save_active_weapon_bag()
+	var bag := _ensure_weapon_bag(weapon_id)
+	_advance_weapon_bag_if_ready(bag)
+	weapon_bags[weapon_id] = bag
+	_load_weapon_bag(weapon_id)
 
 
 func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
@@ -829,6 +860,14 @@ func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
 		return
 	_save_active_weapon_bag()
 	var bag := _ensure_weapon_bag(wid)
+	var ids: Array = bag.get("stat_ids", [])
+	if ids.has(stat_id):
+		return
+	var locked: Array = bag.get("locked_stat_ids", [])
+	if locked.size() > 0 and not locked.has(stat_id):
+		return
+	if ids.size() >= AugmentCatalog.META_STAT_SLOTS:
+		return
 	var band := AugmentCatalog.meta_band(int(bag.get("meta_completed", 0)))
 	var bonus := AugmentCatalog.stat_bonus_pct(band)
 	var ranks: Dictionary = (bag.get("stats_ranks", {}) as Dictionary).duplicate()
@@ -837,17 +876,12 @@ func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
 	ranks[stat_id] = int(ranks.get(stat_id, 0)) + 1
 	bag["stats_ranks"] = ranks
 	bag["stat_bonus_pct"] = bonuses
-	var ids: Array = bag.get("stat_ids", [])
-	if ids.size() < AugmentCatalog.META_STAT_SLOTS and not ids.has(stat_id):
-		ids.append(stat_id)
-		bag["stat_ids"] = ids
+	ids.append(stat_id)
+	bag["stat_ids"] = ids
 	_advance_weapon_bag_if_ready(bag)
 	weapon_bags[wid] = bag
 	if wid == weapon_id:
 		_load_weapon_bag(wid)
-	else:
-		# keep active flat fields; bag already saved
-		pass
 
 
 func _advance_weapon_bag_if_ready(bag: Dictionary) -> void:
@@ -859,6 +893,9 @@ func _advance_weapon_bag_if_ready(bag: Dictionary) -> void:
 	var ids: Array = bag.get("stat_ids", [])
 	if ids.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
+	var locked: Array = bag.get("locked_stat_ids", [])
+	if locked.is_empty():
+		bag["locked_stat_ids"] = ids.duplicate()
 	bag["meta_completed"] = completed + 1
 	if int(bag["meta_completed"]) >= AugmentCatalog.BANDS.size():
 		return
@@ -931,6 +968,9 @@ func _advance_support_band_if_ready(support_id: String) -> void:
 	var picks: Array = st.get("stat_picks", [])
 	if picks.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
+	var locked: Array = st.get("locked_stats", [])
+	if locked.is_empty():
+		st["locked_stats"] = picks.duplicate()
 	st["completed"] = completed + 1
 	st["trait_taken"] = false
 	st["stat_picks"] = []
@@ -994,6 +1034,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	attack_cooldown_left = cd
 	attack_count += 1
 	_on_attack_fired(weapon)
+	_kick_weapon_recoil()
 
 	var damage := float(weapon["damage"])
 	if charged:
@@ -1142,7 +1183,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 
 	var bolt := Area2D.new()
 	bolt.collision_layer = 0
-	bolt.collision_mask = 2
+	bolt.collision_mask = 2 | 16 # enemy + world props
 	bolt.monitoring = true
 	bolt.monitorable = false
 	var shape := CollisionShape2D.new()
@@ -1219,7 +1260,11 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	if not is_instance_valid(bolt) or not bool(bolt.get_meta("alive", false)):
 		return
-	if not is_instance_valid(body) or not body.is_in_group("enemies"):
+	if not is_instance_valid(body):
+		return
+	var is_enemy := body.is_in_group("enemies")
+	var is_prop := body.is_in_group("world_props")
+	if not is_enemy and not is_prop:
 		return
 	var hit_ids: Dictionary = bolt.get_meta("hit_ids")
 	var id := body.get_instance_id()
@@ -1229,7 +1274,16 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var damage := float(bolt.get_meta("damage"))
 	var dtype := int(bolt.get_meta("dtype"))
 	var weapon: Dictionary = bolt.get_meta("weapon")
-	_deal_weapon_hit(body, damage, dtype, false, 28.0, weapon)
+	_deal_weapon_hit(body, damage, dtype, false, 28.0 if is_enemy else 0.0, weapon)
+	if is_prop:
+		# Props block non-pierce shots; no split/ricochet branching.
+		var pierce_left_prop := int(bolt.get_meta("pierce_left"))
+		if pierce_left_prop <= 0:
+			bolt.set_meta("alive", false)
+			_retire_area(bolt)
+		else:
+			bolt.set_meta("pierce_left", pierce_left_prop - 1)
+		return
 	_try_consume_er_at(bolt.global_position)
 	var split_depth := int(bolt.get_meta("split_depth"))
 	var max_split := 2 if has_awakened("awaken_scatter_mass") else 1
@@ -1305,6 +1359,7 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 			er_hit = true
 			er_pos = e.global_position
 		_deal_weapon_hit(e, damage, dtype, false, knock, weapon)
+	_damage_props_in_wedge(dir, reach, spread, damage, dtype)
 	if er_hit:
 		_try_consume_er_at(er_pos)
 
@@ -1371,6 +1426,7 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 					_deal_to(other, damage * 0.35, dtype, false, 6.0)
 		if e.has_method("apply_stun"):
 			e.apply_stun(stun)
+	_damage_props_in_wedge(dir, reach, beam_spread, damage, dtype)
 	if er_hit:
 		_try_consume_er_at(er_pos)
 
@@ -1404,7 +1460,7 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	var dtype: int = int(weapon["dmg_type"])
 	var orb := Area2D.new()
 	orb.collision_layer = 0
-	orb.collision_mask = 2
+	orb.collision_mask = 2 | 16
 	orb.monitoring = true
 	orb.monitorable = false
 	var shape := CollisionShape2D.new()
@@ -1455,7 +1511,9 @@ func _on_grenade_body_entered(
 	leave_path_fire: bool,
 	impact_detonate: bool
 ) -> void:
-	if not impact_detonate or not is_instance_valid(body) or not body.is_in_group("enemies"):
+	if not impact_detonate or not is_instance_valid(body):
+		return
+	if not body.is_in_group("enemies") and not body.is_in_group("world_props"):
 		return
 	_detonate_grenade(orb, damage, aoe, dtype, trail_pts, leave_path_fire)
 
@@ -1499,7 +1557,7 @@ func _detonate_grenade(
 func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int) -> void:
 	var orb := Area2D.new()
 	orb.collision_layer = 0
-	orb.collision_mask = 2
+	orb.collision_mask = 2 | 16
 	orb.monitoring = true
 	orb.monitorable = false
 	var shape := CollisionShape2D.new()
@@ -1529,7 +1587,9 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 
 
 func _on_emp_orb_body_entered(body: Node, orb: Area2D, damage: float, aoe: float, dtype: int) -> void:
-	if not is_instance_valid(body) or not body.is_in_group("enemies"):
+	if not is_instance_valid(body):
+		return
+	if not body.is_in_group("enemies") and not body.is_in_group("world_props"):
 		return
 	_detonate_emp_orb(orb, damage, aoe, dtype)
 
@@ -1847,10 +1907,31 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 			continue
 		# no_proc: AOE must not re-enter on-hit explode traits (stack overflow)
 		_deal_weapon_hit(e, dmg, dtype, is_emp, knock, {"no_proc": true})
+	for prop in get_tree().get_nodes_in_group("world_props"):
+		if not is_instance_valid(prop):
+			continue
+		var p := prop as Node2D
+		if p.global_position.distance_to(pos) > radius:
+			continue
+		_deal_weapon_hit(p, dmg, dtype, is_emp, 0.0, {"no_proc": true})
 
 
 func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float) -> void:
 	_deal_weapon_hit(body, amount, dtype, is_emp, knock, {})
+
+
+func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: float, dtype: int) -> void:
+	for body in get_tree().get_nodes_in_group("world_props"):
+		if not is_instance_valid(body):
+			continue
+		var p := body as Node2D
+		var to := p.global_position - global_position
+		var dist := to.length()
+		if dist > reach or dist < 0.001:
+			continue
+		if absf(dir.angle_to(to / dist)) > spread:
+			continue
+		_deal_weapon_hit(p, damage, dtype, false, 0.0, {"no_proc": true})
 
 
 func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
@@ -1900,8 +1981,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 
 	var before_hp := float(body.hp) if "hp" in body else 0.0
 	DmgNumbers.pending_crit = is_crit
-	# Enemy take_damage is 5-arg; player.take_damage is 2-arg. Never cross-call.
-	if body.is_in_group("enemies"):
+	# Enemy/prop take_damage is 5-arg; player.take_damage is 2-arg. Never cross-call.
+	if body.is_in_group("enemies") or body.is_in_group("world_props"):
 		body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
@@ -1997,11 +2078,13 @@ func _mixed_offer_ctx() -> Dictionary:
 			owned_ids.append(w)
 			var bag := _ensure_weapon_bag(w)
 			var ids: Array = bag.get("stat_ids", [])
+			var locked: Array = bag.get("locked_stat_ids", [])
 			tracks.append({
 				"id": w,
 				"band": AugmentCatalog.meta_band(int(bag.get("meta_completed", 0))),
 				"trait_taken": bool(bag.get("trait_taken", false)),
 				"band_stat_ids": ids.duplicate(),
+				"locked_stat_ids": locked.duplicate(),
 				"augments": (bag.get("augments", {}) as Dictionary).duplicate(),
 			})
 	return {
@@ -2048,10 +2131,13 @@ func _hard_fallback_options() -> Array[String]:
 		var ids: Array = bag.get("stat_ids", [])
 		if ids.size() >= AugmentCatalog.META_STAT_SLOTS:
 			continue
+		var locked_fb: Array = bag.get("locked_stat_ids", [])
 		for sid in AugmentCatalog.weapon_stat_pool(w):
 			if out.size() >= 3:
 				break
 			if ids.has(sid):
+				continue
+			if locked_fb.size() > 0 and not locked_fb.has(sid):
 				continue
 			out.append(AugmentCatalog.wstat_id(w, sid))
 		if out.size() >= 3:
@@ -2192,13 +2278,18 @@ func apply_passive(id: String) -> void:
 			var key := str(def.get("stat_key", "dmg"))
 			if sid != "" and passives.has(sid):
 				var st := _ensure_support_meta(sid)
-				var pband := AugmentCatalog.meta_band(int(st.get("completed", 0)))
-				var pbonus := AugmentCatalog.stat_bonus_pct(pband)
-				var bag: Dictionary = support_stat_bonus.get(sid, {})
-				bag[key] = float(bag.get(key, 0.0)) + pbonus
-				support_stat_bonus[sid] = bag
 				var picks: Array = st.get("stat_picks", [])
-				if picks.size() < AugmentCatalog.META_STAT_SLOTS:
+				var locked: Array = st.get("locked_stats", [])
+				if picks.has(key):
+					pass
+				elif locked.size() > 0 and not locked.has(key):
+					pass
+				elif picks.size() < AugmentCatalog.META_STAT_SLOTS:
+					var pband := AugmentCatalog.meta_band(int(st.get("completed", 0)))
+					var pbonus := AugmentCatalog.stat_bonus_pct(pband)
+					var bag: Dictionary = support_stat_bonus.get(sid, {})
+					bag[key] = float(bag.get(key, 0.0)) + pbonus
+					support_stat_bonus[sid] = bag
 					picks.append(key)
 					st["stat_picks"] = picks
 					passive_meta[sid] = st
@@ -2466,6 +2557,82 @@ func take_damage(amount: float, from_self: bool = false) -> void:
 		alive = false
 		velocity = Vector2.ZERO
 		died.emit()
+
+
+func get_pause_combat_stats() -> Dictionary:
+	var w := _current_weapon()
+	var cd := float(w.get("cooldown", 0.35)) / maxf(0.2, attack_speed_mul)
+	return {
+		"max_hp": max_hp,
+		"recovery": 8.0,
+		"move_speed": move_speed * move_speed_mul,
+		"damage_pct": _stat_bonus("stat_damage"),
+		"range_pct": _stat_bonus("stat_range"),
+		"cooldown": cd,
+	}
+
+
+func weapon_locked_stat_ids(wid: String) -> Array:
+	var bag := _ensure_weapon_bag(wid)
+	var locked: Array = bag.get("locked_stat_ids", [])
+	if not locked.is_empty():
+		return locked.duplicate()
+	return (bag.get("stat_ids", []) as Array).duplicate()
+
+
+func support_locked_stat_keys(support_id: String) -> Array:
+	var st := _ensure_support_meta(support_id)
+	var locked: Array = st.get("locked_stats", [])
+	if not locked.is_empty():
+		return locked.duplicate()
+	return (st.get("stat_picks", []) as Array).duplicate()
+
+
+func weapon_meta_entries(wid: String) -> Array:
+	var out: Array = []
+	var augs: Dictionary = weapon_augments_for(wid) if has_method("weapon_augments_for") else {}
+	if augs.is_empty() and wid == weapon_id:
+		augs = augments
+	for aid in augs.keys():
+		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
+		if str(def.get("kind", "")) != "augment":
+			continue
+		out.append({
+			"id": str(aid),
+			"name": str(def.get("name", aid)),
+			"tier": str(def.get("tier", "silver")),
+			"desc": str(def.get("desc", "")),
+		})
+	return out
+
+
+func support_meta_entries(support_id: String) -> Array:
+	var out: Array = []
+	for aid in passive_augments.keys():
+		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
+		if str(def.get("kind", "")) != "passive_augment":
+			continue
+		if AugmentCatalog.is_percent_passive(def):
+			continue
+		if str(def.get("support", "")) != support_id:
+			continue
+		out.append({
+			"id": str(aid),
+			"name": str(def.get("name", aid)),
+			"tier": str(def.get("tier", "silver")),
+			"desc": str(def.get("desc", "")),
+		})
+	return out
+
+
+func weapon_stat_total_pct(wid: String, stat_id: String) -> float:
+	var bag := _ensure_weapon_bag(wid)
+	var bonuses: Dictionary = bag.get("stat_bonus_pct", {})
+	return float(bonuses.get(stat_id, 0.0))
+
+
+func support_stat_total_pct(support_id: String, key: String) -> float:
+	return _support_stat_bonus(support_id, key)
 
 
 func get_weapon_name() -> String:

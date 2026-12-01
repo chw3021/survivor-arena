@@ -20,16 +20,19 @@ var _card_roots: Array[Control] = []
 var _pause_layer: ColorRect
 var _pause_panel: PanelContainer
 var _pause_stats: VBoxContainer
+var _pause_combat_stats: VBoxContainer
 var _pause_grid: GridContainer
 var _pause_help: Label
 var _pause_open: bool = false
 var _settings_layer: ColorRect
 var _support_tray: HBoxContainer
 var _pause_weapon_row: HBoxContainer
-var _pause_passive_row: HFlowContainer
+var _pause_passive_row: GridContainer
 var _pause_tip_layer: ColorRect
 var _pause_tip_title: Label
 var _pause_tip_list: VBoxContainer
+var _gem_balloon: PanelContainer
+var _gem_balloon_list: VBoxContainer
 
 var _top_xp: ProgressBar
 var _top_lv: Label
@@ -565,17 +568,25 @@ func _update_support_cd_overlays() -> void:
 
 func _refresh_all(_arg: Variant = null) -> void:
 	_refresh_text()
-	_refresh_stat_tray()
+	_hide_stat_tray()
 	_refresh_passive_weapon_tray()
 	_refresh_reroll_btn()
 	if _pause_open:
 		_refresh_pause_modal()
 
 
+func _hide_stat_tray() -> void:
+	# Combat stats live in the pause modal now; keep center-bottom clear.
+	if _support_tray != null and is_instance_valid(_support_tray):
+		_support_tray.visible = false
+		_free_children(_support_tray)
+
+
 func _ensure_stat_tray() -> void:
 	if _support_tray != null:
 		return
 	_support_tray = HBoxContainer.new()
+	_support_tray.visible = false
 	_support_tray.alignment = BoxContainer.ALIGNMENT_CENTER
 	_support_tray.add_theme_constant_override("separation", 8)
 	_support_tray.anchor_left = 0.5
@@ -621,15 +632,7 @@ func _ensure_bottom_trays() -> void:
 
 
 func _refresh_stat_tray() -> void:
-	_ensure_stat_tray()
-	_free_children(_support_tray)
-	if player == null:
-		return
-	for id in player.stats_ranks.keys():
-		var pct: int = 0
-		if player.has_method("_stat_bonus"):
-			pct = int(round(float(player._stat_bonus(str(id))) * 100.0))
-		_support_tray.add_child(_make_tray_icon(str(id), "+%d%%" % pct, "silver"))
+	_hide_stat_tray()
 
 
 func _refresh_passive_weapon_tray() -> void:
@@ -762,7 +765,7 @@ func _build_pause_modal() -> void:
 	_pause_layer.add_child(center)
 
 	_pause_panel = PanelContainer.new()
-	_pause_panel.custom_minimum_size = Vector2(960, 720)
+	_pause_panel.custom_minimum_size = Vector2(1000, 640)
 	_pause_panel.add_theme_stylebox_override(
 		"panel",
 		_pixel_panel(Color(0.1, 0.07, 0.09, 0.94), Color(0.72, 0.38, 0.34), 3, 16)
@@ -772,84 +775,98 @@ func _build_pause_modal() -> void:
 	UiTheme.decorate_panel(_pause_panel)
 
 	var shell := MarginContainer.new()
-	shell.add_theme_constant_override("margin_left", 18)
-	shell.add_theme_constant_override("margin_right", 18)
-	shell.add_theme_constant_override("margin_top", 16)
-	shell.add_theme_constant_override("margin_bottom", 14)
+	shell.add_theme_constant_override("margin_left", 16)
+	shell.add_theme_constant_override("margin_right", 16)
+	shell.add_theme_constant_override("margin_top", 14)
+	shell.add_theme_constant_override("margin_bottom", 12)
 	_pause_panel.add_child(shell)
 
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
+	body.add_theme_constant_override("separation", 12)
 	shell.add_child(body)
 
-	# Top: stats (left) + weapon (right)
-	var top := HBoxContainer.new()
-	top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_theme_constant_override("separation", 14)
-	body.add_child(top)
+	# Main: left combat stats, right weapons/supports
+	var main_row := HBoxContainer.new()
+	main_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_row.add_theme_constant_override("separation", 12)
+	body.add_child(main_row)
 
-	var stats_panel := PanelContainer.new()
-	stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stats_panel.custom_minimum_size = Vector2(300, 200)
-	stats_panel.add_theme_stylebox_override(
+	var combat_panel := PanelContainer.new()
+	combat_panel.custom_minimum_size = Vector2(240, 0)
+	combat_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	combat_panel.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
 	)
-	top.add_child(stats_panel)
-	var stats_pad := MarginContainer.new()
-	stats_pad.add_theme_constant_override("margin_left", 14)
-	stats_pad.add_theme_constant_override("margin_right", 14)
-	stats_pad.add_theme_constant_override("margin_top", 12)
-	stats_pad.add_theme_constant_override("margin_bottom", 12)
-	stats_panel.add_child(stats_pad)
+	main_row.add_child(combat_panel)
+	var combat_pad := MarginContainer.new()
+	combat_pad.add_theme_constant_override("margin_left", 14)
+	combat_pad.add_theme_constant_override("margin_right", 14)
+	combat_pad.add_theme_constant_override("margin_top", 12)
+	combat_pad.add_theme_constant_override("margin_bottom", 12)
+	combat_panel.add_child(combat_pad)
+	var combat_col := VBoxContainer.new()
+	combat_col.add_theme_constant_override("separation", 10)
+	combat_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	combat_pad.add_child(combat_col)
 	_pause_stats = VBoxContainer.new()
-	_pause_stats.add_theme_constant_override("separation", 7)
-	_pause_stats.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats_pad.add_child(_pause_stats)
+	_pause_stats.add_theme_constant_override("separation", 2)
+	combat_col.add_child(_pause_stats)
+	_pause_combat_stats = VBoxContainer.new()
+	_pause_combat_stats.add_theme_constant_override("separation", 10)
+	_pause_combat_stats.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pause_combat_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	combat_col.add_child(_pause_combat_stats)
+
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 10)
+	main_row.add_child(right_col)
 
 	var weapon_panel := PanelContainer.new()
 	weapon_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weapon_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	weapon_panel.custom_minimum_size = Vector2(300, 200)
 	weapon_panel.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
 	)
-	top.add_child(weapon_panel)
+	right_col.add_child(weapon_panel)
+	var weapon_pad := MarginContainer.new()
+	weapon_pad.add_theme_constant_override("margin_left", 8)
+	weapon_pad.add_theme_constant_override("margin_right", 8)
+	weapon_pad.add_theme_constant_override("margin_top", 8)
+	weapon_pad.add_theme_constant_override("margin_bottom", 8)
+	weapon_panel.add_child(weapon_pad)
 	_pause_weapon_row = HBoxContainer.new()
 	_pause_weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_pause_weapon_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pause_weapon_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	weapon_panel.add_child(_pause_weapon_row)
+	_pause_weapon_row.add_theme_constant_override("separation", 10)
+	weapon_pad.add_child(_pause_weapon_row)
 
-	# Bottom: support bundles with gem slots
-	var bottom := PanelContainer.new()
-	bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom.custom_minimum_size = Vector2(0, 260)
-	bottom.add_theme_stylebox_override(
+	var support_panel := PanelContainer.new()
+	support_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	support_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	support_panel.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
 	)
-	body.add_child(bottom)
-	var bottom_pad := MarginContainer.new()
-	bottom_pad.add_theme_constant_override("margin_left", 10)
-	bottom_pad.add_theme_constant_override("margin_right", 10)
-	bottom_pad.add_theme_constant_override("margin_top", 10)
-	bottom_pad.add_theme_constant_override("margin_bottom", 10)
-	bottom.add_child(bottom_pad)
-	var bottom_center := CenterContainer.new()
-	bottom_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom_pad.add_child(bottom_center)
-	_pause_passive_row = HFlowContainer.new()
-	_pause_passive_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	_pause_passive_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_pause_passive_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_pause_passive_row.add_theme_constant_override("h_separation", 12)
-	_pause_passive_row.add_theme_constant_override("v_separation", 12)
-	bottom_center.add_child(_pause_passive_row)
+	right_col.add_child(support_panel)
+	var support_pad := MarginContainer.new()
+	support_pad.add_theme_constant_override("margin_left", 8)
+	support_pad.add_theme_constant_override("margin_right", 8)
+	support_pad.add_theme_constant_override("margin_top", 8)
+	support_pad.add_theme_constant_override("margin_bottom", 8)
+	support_panel.add_child(support_pad)
+	var support_center := CenterContainer.new()
+	support_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	support_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	support_pad.add_child(support_center)
+	_pause_passive_row = GridContainer.new()
+	_pause_passive_row.columns = 2
+	_pause_passive_row.add_theme_constant_override("h_separation", 10)
+	_pause_passive_row.add_theme_constant_override("v_separation", 10)
+	support_center.add_child(_pause_passive_row)
 
 	_pause_grid = GridContainer.new()
 	_pause_grid.columns = 3
@@ -886,12 +903,82 @@ func _build_pause_modal() -> void:
 	btn_row.add_child(menu_btn)
 
 	_pause_help = Label.new()
-	_pause_help.text = "Esc - 복귀 / Q - 무기 전환 / 슬롯 클릭 - 상세"
+	_pause_help.text = "Esc - 복귀 / Q - 무기 전환 / 보석에 커서 - 상세"
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_help, 13, Color(0.8, 0.68, 0.62), "medium")
 	body.add_child(_pause_help)
 
 	_build_pause_tip_layer()
+	_build_gem_balloon()
+
+
+func _build_gem_balloon() -> void:
+	_gem_balloon = PanelContainer.new()
+	_gem_balloon.visible = false
+	_gem_balloon.z_index = 50
+	_gem_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gem_balloon.custom_minimum_size = Vector2(220, 40)
+	_gem_balloon.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.96), Color(0.85, 0.55, 0.4), 2, 10)
+	)
+	_pause_layer.add_child(_gem_balloon)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_right", 10)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gem_balloon.add_child(pad)
+	_gem_balloon_list = VBoxContainer.new()
+	_gem_balloon_list.add_theme_constant_override("separation", 6)
+	_gem_balloon_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(_gem_balloon_list)
+
+
+func _hide_gem_balloon() -> void:
+	if _gem_balloon != null:
+		_gem_balloon.visible = false
+
+
+func _show_gem_balloon_at(screen_pos: Vector2, rows: Array) -> void:
+	if _gem_balloon == null or _gem_balloon_list == null:
+		return
+	_free_children(_gem_balloon_list)
+	if rows.is_empty():
+		var empty := Label.new()
+		empty.text = "아직 비어 있습니다."
+		UiTheme.apply_font(empty, 13, UiTheme.C_MUTED, "medium")
+		_gem_balloon_list.add_child(empty)
+	else:
+		for row_v in rows:
+			var row_data: Dictionary = row_v
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var icon_id := str(row_data.get("icon", ""))
+			if icon_id != "":
+				var icon := TextureRect.new()
+				icon.custom_minimum_size = Vector2(22, 22)
+				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				icon.texture = AugmentCatalog.icon_texture(icon_id)
+				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				row.add_child(icon)
+			var lab := Label.new()
+			lab.text = str(row_data.get("text", ""))
+			lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			UiTheme.apply_font(lab, 13, UiTheme.C_TEXT, "medium")
+			row.add_child(lab)
+			_gem_balloon_list.add_child(row)
+	_gem_balloon.visible = true
+	_gem_balloon.reset_size()
+	var tip_size := _gem_balloon.get_combined_minimum_size()
+	var local := _pause_layer.get_global_transform_with_canvas().affine_inverse() * screen_pos
+	var x := clampf(local.x + 14.0, 8.0, maxf(8.0, _pause_layer.size.x - tip_size.x - 8.0))
+	var y := clampf(local.y - tip_size.y - 10.0, 8.0, maxf(8.0, _pause_layer.size.y - tip_size.y - 8.0))
+	_gem_balloon.position = Vector2(x, y)
 
 
 func _build_pause_tip_layer() -> void:
@@ -1043,21 +1130,15 @@ func _refresh_pause_modal() -> void:
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
 	_free_children(_pause_stats)
-	var lines := [
-		"Lv %d" % int(player.level),
-		"처치 %d" % Game.kills,
-		"G %d" % int(player.get("gold")),
-		"Wave %d" % Game.wave,
-		"%02d:%02d" % [t / 60, t % 60],
+	var run_lab := Label.new()
+	run_lab.text = "Lv %d   처치 %d   G %d   Wave %d   %02d:%02d   %s" % [
+		int(player.level), Game.kills, int(player.get("gold")), Game.wave, t / 60, t % 60,
 		AugmentCatalog.band_short(band),
 	]
-	for i in range(lines.size()):
-		var lab := Label.new()
-		lab.text = str(lines[i])
-		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var col := UiTheme.C_TEXT if i < 5 else AugmentCatalog.band_star_color(band)
-		UiTheme.apply_font(lab, 20 if i == 0 else 16, col, "semibold" if i == 0 else "medium")
-		_pause_stats.add_child(lab)
+	run_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.apply_font(run_lab, 16, UiTheme.C_TEXT, "semibold")
+	_pause_stats.add_child(run_lab)
+	_refresh_pause_combat_stats()
 	if _pause_weapon_row != null:
 		_free_children(_pause_weapon_row)
 		var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
@@ -1068,7 +1149,7 @@ func _refresh_pause_modal() -> void:
 			elif slot_i == 0:
 				wid = str(player.weapon_id)
 			if wid == "":
-				var empty := _make_bundle_slot("weapon:pistol", "silver", [0, 0, 0], "빈 슬롯")
+				var empty := _make_bundle_slot("weapon:pistol", "silver", [0, 0, 0], "빈 슬롯", Callable(), 118.0)
 				empty.modulate = Color(1, 1, 1, 0.45)
 				_pause_weapon_row.add_child(empty)
 				continue
@@ -1081,13 +1162,14 @@ func _refresh_pause_modal() -> void:
 			elif player.has_method("weapon_band_fills") and slot_i == active_slot:
 				wfills = player.call("weapon_band_fills") as Array
 			var wtitle := _weapon_meta_title_for(wid, wband)
-			var captured_wid := wid
 			var slot := _make_bundle_slot(
 				"weapon:%s" % wid,
 				wband,
 				wfills,
 				wtitle,
-				func() -> void: _show_weapon_detail(captured_wid)
+				Callable(),
+				118.0,
+				{"kind": "weapon", "id": wid}
 			)
 			if slot_i == active_slot:
 				slot.modulate = Color(1.05, 1.02, 1.0, 1.0)
@@ -1109,20 +1191,57 @@ func _refresh_pause_modal() -> void:
 				if player.has_method("support_band_fills"):
 					sfills = player.call("support_band_fills", sid) as Array
 				var stitle := _support_meta_title(sid, sband)
-				var captured_sid := sid
 				_pause_passive_row.add_child(
 					_make_bundle_slot(
 						sid,
 						sband,
 						sfills,
 						stitle,
-						func() -> void: _show_support_detail(captured_sid)
+						Callable(),
+						118.0,
+						{"kind": "support", "id": sid}
 					)
 				)
 			else:
-				var empty := _make_bundle_slot("heal_pack", "silver", [0, 0, 0], "빈 슬롯 %d" % (slot_i + 1))
-				empty.modulate = Color(1, 1, 1, 0.4)
-				_pause_passive_row.add_child(empty)
+				var empty2 := _make_bundle_slot("heal_pack", "silver", [0, 0, 0], "빈 슬롯 %d" % (slot_i + 1), Callable(), 118.0)
+				empty2.modulate = Color(1, 1, 1, 0.4)
+				_pause_passive_row.add_child(empty2)
+
+
+func _refresh_pause_combat_stats() -> void:
+	if _pause_combat_stats == null:
+		return
+	_free_children(_pause_combat_stats)
+	var title := Label.new()
+	title.text = "능력치"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(title, 18, Color(1.0, 0.82, 0.55), "semibold")
+	_pause_combat_stats.add_child(title)
+	var snap: Dictionary = {}
+	if player != null and player.has_method("get_pause_combat_stats"):
+		snap = player.call("get_pause_combat_stats") as Dictionary
+	var rows: Array = [
+		["최대체력", "%d" % int(snap.get("max_hp", 0))],
+		["회복", "+%d/Lv" % int(snap.get("recovery", 0))],
+		["이동속도", "%d" % int(round(float(snap.get("move_speed", 0.0))))],
+		["피해량", "%+d%%" % int(round(float(snap.get("damage_pct", 0.0)) * 100.0))],
+		["공격범위", "%+d%%" % int(round(float(snap.get("range_pct", 0.0)) * 100.0))],
+		["쿨타임", "%.2fs" % float(snap.get("cooldown", 0.0))],
+	]
+	for row in rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var k := Label.new()
+		k.text = str(row[0])
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiTheme.apply_font(k, 15, Color(0.82, 0.72, 0.66), "medium")
+		var v := Label.new()
+		v.text = str(row[1])
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiTheme.apply_font(v, 15, UiTheme.C_TEXT, "semibold")
+		line.add_child(k)
+		line.add_child(v)
+		_pause_combat_stats.add_child(line)
 
 
 func _weapon_meta_title(band: String) -> String:
@@ -1190,21 +1309,91 @@ func _admin_force_level_up() -> void:
 	Sfx.play("pickup", 1.05, -4.0)
 
 
-func _make_band_gem_row(filled: int, band: String) -> HBoxContainer:
+func _stat_label_for(stat_id: String) -> String:
+	match stat_id:
+		"stat_damage", "dmg":
+			return "피해량"
+		"stat_aspeed":
+			return "공격속도"
+		"stat_ammo":
+			return "장탄수"
+		"stat_reload":
+			return "장전속도"
+		"stat_range", "area":
+			return "공격범위"
+		"stat_crit_dmg":
+			return "치명 피해"
+		"cd":
+			return "쿨타임"
+		_:
+			return stat_id
+
+
+func _gem_rows_for(owner: Dictionary, gem_index: int) -> Array:
+	if player == null or not is_instance_valid(player):
+		return []
+	var kind := str(owner.get("kind", ""))
+	var oid := str(owner.get("id", ""))
+	if oid == "":
+		return []
+	if gem_index <= 0:
+		var metas: Array = []
+		if kind == "weapon" and player.has_method("weapon_meta_entries"):
+			metas = player.call("weapon_meta_entries", oid) as Array
+		elif kind == "support" and player.has_method("support_meta_entries"):
+			metas = player.call("support_meta_entries", oid) as Array
+		var rows: Array = []
+		for m_v in metas:
+			var m: Dictionary = m_v
+			rows.append({
+				"icon": str(m.get("id", "")),
+				"text": "[%s] %s" % [AugmentCatalog.band_short(str(m.get("tier", "silver"))), str(m.get("name", ""))],
+			})
+		return rows
+	var locked: Array = []
+	if kind == "weapon" and player.has_method("weapon_locked_stat_ids"):
+		locked = player.call("weapon_locked_stat_ids", oid) as Array
+	elif kind == "support" and player.has_method("support_locked_stat_keys"):
+		locked = player.call("support_locked_stat_keys", oid) as Array
+	var si := gem_index - 1
+	if si < 0 or si >= locked.size():
+		return []
+	var sid := str(locked[si])
+	var pct := 0.0
+	if kind == "weapon" and player.has_method("weapon_stat_total_pct"):
+		pct = float(player.call("weapon_stat_total_pct", oid, sid))
+	elif kind == "support" and player.has_method("support_stat_total_pct"):
+		pct = float(player.call("support_stat_total_pct", oid, sid))
+	var icon_key := sid if kind == "weapon" else ("pstat:%s:%s" % [oid, sid])
+	return [{
+		"icon": icon_key,
+		"text": "%s %+d%%" % [_stat_label_for(sid), int(round(pct * 100.0))],
+	}]
+
+
+func _make_band_gem_row(filled: int, band: String, owner: Dictionary = {}) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_theme_constant_override("separation", 6)
 	for i in range(4):
 		var hold := Control.new()
 		hold.custom_minimum_size = Vector2(26, 26)
-		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.mouse_filter = Control.MOUSE_FILTER_STOP
 		var icon := _make_gem_icon(26.0)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_set_gem_icon(icon, i < filled, band, false)
 		hold.add_child(icon)
+		if not owner.is_empty():
+			var gi := i
+			hold.mouse_entered.connect(func() -> void:
+				_show_gem_balloon_at(hold.get_global_rect().position, _gem_rows_for(owner, gi))
+			)
+			hold.mouse_exited.connect(func() -> void:
+				_hide_gem_balloon()
+			)
 		row.add_child(hold)
 	return row
 
@@ -1214,7 +1403,9 @@ func _make_bundle_slot(
 	current_band: String,
 	fills: Array,
 	display_title: String = "",
-	on_click: Callable = Callable()
+	on_click: Callable = Callable(),
+	size_px: float = 168.0,
+	gem_owner: Dictionary = {}
 ) -> PanelContainer:
 	var border := Color(0.7, 0.72, 0.78)
 	match current_band:
@@ -1225,7 +1416,7 @@ func _make_bundle_slot(
 		"weapon":
 			border = Color(0.85, 0.3, 0.3)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(168, 168)
+	panel.custom_minimum_size = Vector2(size_px, size_px)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_theme_stylebox_override(
 		"panel",
@@ -1234,10 +1425,11 @@ func _make_bundle_slot(
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4 if size_px < 140.0 else 6)
 	panel.add_child(col)
+	var icon_box := size_px * 0.46
 	var icon_frame := PanelContainer.new()
-	icon_frame.custom_minimum_size = Vector2(78, 78)
+	icon_frame.custom_minimum_size = Vector2(icon_box, icon_box)
 	icon_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_frame.add_theme_stylebox_override(
@@ -1246,7 +1438,7 @@ func _make_bundle_slot(
 	)
 	col.add_child(icon_frame)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(64, 64)
+	icon.custom_minimum_size = Vector2(icon_box - 10.0, icon_box - 10.0)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1261,13 +1453,12 @@ func _make_bundle_slot(
 	else:
 		title.text = str(AugmentCatalog.get_by_id(id).get("name", id))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(title, 13, UiTheme.C_TEXT, "semibold")
+	UiTheme.apply_font(title, 12 if size_px < 140.0 else 13, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
 	var band := current_band if current_band in AugmentCatalog.BANDS else "silver"
 	var bi := AugmentCatalog.BANDS.find(band)
 	var n := int(fills[bi]) if bi >= 0 and bi < fills.size() else 0
-	var gems := _make_band_gem_row(n, band)
-	gems.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gems := _make_band_gem_row(n, band, gem_owner)
 	col.add_child(gems)
 	if on_click.is_valid():
 		panel.gui_input.connect(func(ev: InputEvent) -> void:

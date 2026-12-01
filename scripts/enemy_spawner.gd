@@ -68,7 +68,8 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 		return null
 	var enemy := enemy_scene.instantiate() as Node2D
 	enemy.global_position = pos
-	get_parent().add_child(enemy)
+	_entities_root().add_child(enemy)
+	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
 		var difficulty := (1.0 + float(_wave - 1) * 0.18 + Game.elapsed / 50.0) * Loadout.difficulty_mult()
 		enemy.setup(player, difficulty, -1, "boss")
@@ -103,11 +104,20 @@ func _spawn_one(rank: String = "normal") -> void:
 		return
 	var enemy := enemy_scene.instantiate() as Node2D
 	enemy.global_position = _spawn_pos_outside_view()
-	get_parent().add_child(enemy)
+	_entities_root().add_child(enemy)
+	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
 		var difficulty := (1.0 + float(_wave - 1) * 0.18 + Game.elapsed / 50.0) * Loadout.difficulty_mult()
 		var archetype := _pick_archetype(rank)
 		enemy.setup(player, difficulty, -1, rank, archetype)
+
+
+func _entities_root() -> Node:
+	var root := get_parent()
+	if root == null:
+		return self
+	var entities := root.get_node_or_null("Entities")
+	return entities if entities != null else root
 
 
 func _pick_archetype(rank: String) -> String:
