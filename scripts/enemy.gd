@@ -272,7 +272,22 @@ func _drop_loot() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
-	_spawn_pickup(parent, "xp", 1 if rank == "normal" else (3 if rank == "elite" else 8))
+	var lv := 1
+	if target != null and is_instance_valid(target) and "level" in target:
+		lv = int(target.level)
+	var xp_tier := 0
+	var xp_mul := 1
+	if lv >= 15:
+		xp_tier = 3
+		xp_mul = 3
+	elif lv >= 10:
+		xp_tier = 2
+		xp_mul = 2
+	elif lv >= 5:
+		xp_tier = 1
+		xp_mul = 2
+	var base_xp := 1 if rank == "normal" else (3 if rank == "elite" else 8)
+	_spawn_pickup(parent, "xp", maxi(1, base_xp * xp_mul), xp_tier)
 	# 골드
 	var gold_amt := 0
 	if rank == "boss":
@@ -295,12 +310,12 @@ func _drop_loot() -> void:
 		_spawn_pickup(parent, "heart", 1)
 
 
-func _spawn_pickup(parent: Node, kind: String, amount: int) -> void:
+func _spawn_pickup(parent: Node, kind: String, amount: int, tier: int = 0) -> void:
 	# Death often happens inside projectile body_entered; defer Area2D enter-tree.
 	var gem := XP_GEM_SCENE.instantiate() as Node2D
 	var pos := global_position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
 	if gem.has_method("setup_loot"):
-		gem.setup_loot(target, kind, amount)
+		gem.setup_loot(target, kind, amount, tier)
 	elif gem.has_method("setup"):
 		gem.setup(target, amount)
 	gem.position = pos

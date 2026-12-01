@@ -253,6 +253,24 @@ static func get_by_id(id: String) -> Dictionary:
 			"dmg_type": int(w.get("dmg_type", DamageTypes.Type.NONE)),
 			"weapon_id": wid,
 		}
+	if id.begins_with("wstat:"):
+		# wstat:<weapon_id>:<stat_id>
+		var wparts := id.split(":")
+		if wparts.size() >= 3:
+			var wid := str(wparts[1])
+			var sid := str(wparts[2])
+			var base := get_by_id(sid)
+			if base.is_empty():
+				return {}
+			var wname := str(WeaponCatalog.get_by_id(wid).get("name", wid))
+			var out := base.duplicate()
+			out["id"] = id
+			out["kind"] = "stat"
+			out["stat_id"] = sid
+			out["weapon_target"] = wid
+			out["name"] = "%s - %s" % [wname, str(base.get("name", sid))]
+			out["desc"] = "%s 전용: %s" % [wname, str(base.get("desc", ""))]
+			return out
 	if id.begins_with("pstat:"):
 		var parts := id.split(":")
 		if parts.size() >= 3:
@@ -312,6 +330,10 @@ static func pstat_id(support_id: String, key: String) -> String:
 	return "pstat:%s:%s" % [support_id, key]
 
 
+static func wstat_id(weapon_id: String, stat_id: String) -> String:
+	return "wstat:%s:%s" % [weapon_id, stat_id]
+
+
 static func band_fills(completed: int, trait_taken: bool, stat_count: int) -> Array[int]:
 	var out: Array[int] = [0, 0, 0]
 	for i in range(BANDS.size()):
@@ -363,6 +385,10 @@ static func icon_path(id: String) -> String:
 		if ResourceLoader.exists(svg):
 			return svg
 		return ""
+	if id.begins_with("wstat:"):
+		var wparts := id.split(":")
+		if wparts.size() >= 3:
+			return icon_path(str(wparts[2]))
 	if id.begins_with("pstat:"):
 		var parts := id.split(":")
 		if parts.size() >= 3:
@@ -749,7 +775,8 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			for i in range(1, seconds.size()):
 				fillers.append(str(seconds[i]))
 
-	# --- 활성 무기 트랙: 메타 미선택이면 메타만, 선택 후면 능력치만 ---
+	# --- 무기 트랙: 메타는 활성 무기, 능력치는 장착 무기 중 랜덤 대상 ---
+	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
 	if weapon_id != "" and weapon_id != "pistol":
 		if not trait_taken:
 			var wmetas := _filter_augments(weapon_id, band, owned_augments)
@@ -757,11 +784,30 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				guaranteed.append(str(wmetas[0]))
 				for i in range(1, wmetas.size()):
 					fillers.append(str(wmetas[i]))
-		elif band_stat_ids.size() < META_STAT_SLOTS:
-			for sid in weapon_stat_pool(weapon_id):
-				if band_stat_ids.has(sid):
+	var stat_pool: Array[String] = []
+	if not weapon_tracks.is_empty():
+		for tr_v in weapon_tracks:
+			var tr: Dictionary = tr_v
+			var twid := str(tr.get("id", ""))
+			if twid == "" or twid == "pistol":
+				continue
+			if not bool(tr.get("trait_taken", false)):
+				continue
+			var tids: Array = tr.get("band_stat_ids", [])
+			if tids.size() >= META_STAT_SLOTS:
+				continue
+			for sid2 in weapon_stat_pool(twid):
+				if tids.has(sid2):
 					continue
-				fillers.append(sid)
+				stat_pool.append(wstat_id(twid, sid2))
+	elif weapon_id != "" and weapon_id != "pistol" and trait_taken and band_stat_ids.size() < META_STAT_SLOTS:
+		for sid3 in weapon_stat_pool(weapon_id):
+			if band_stat_ids.has(sid3):
+				continue
+			stat_pool.append(wstat_id(weapon_id, sid3))
+	stat_pool.shuffle()
+	for sid4 in stat_pool:
+		fillers.append(sid4)
 
 	# --- 패시브 장비별 트랙 ---
 	var support_ids: Array = owned_passives.keys()

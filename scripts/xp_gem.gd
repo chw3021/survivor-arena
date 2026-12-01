@@ -2,17 +2,22 @@ extends Area2D
 
 ## 필드 드랍: xp / gold / magnet / heart
 
+const LOOT_DIR := "res://assets/icons/loot/"
+
 @export var amount: int = 1
 @export var attract_radius: float = 110.0
 @export var collect_radius: float = 26.0
 @export var attract_speed: float = 320.0
 
 var kind: String = "xp" # xp | gold | magnet | heart
+var xp_tier: int = 0 # 0 common .. 3 epic
 var _player: Node2D
 var _pulse: float = 0.0
 var _collecting: bool = false
 
 @onready var visual: Polygon2D = $Visual
+@onready var glow: Polygon2D = $Glow
+var _sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -22,17 +27,20 @@ func _ready() -> void:
 	monitorable = false
 	body_entered.connect(_on_body_entered)
 	add_to_group("xp_gems")
+	_ensure_sprite()
 	_apply_visual()
 
 
 func setup(player: Node2D, xp_amount: int = 1) -> void:
-	setup_loot(player, "xp", xp_amount)
+	setup_loot(player, "xp", xp_amount, 0)
 
 
-func setup_loot(player: Node2D, loot_kind: String, loot_amount: int = 1) -> void:
+func setup_loot(player: Node2D, loot_kind: String, loot_amount: int = 1, tier: int = 0) -> void:
 	_player = player
 	kind = loot_kind
 	amount = maxi(1, loot_amount)
+	xp_tier = clampi(tier, 0, 3)
+	_ensure_sprite()
 	_apply_visual()
 
 
@@ -43,26 +51,104 @@ func force_collect(player: Node2D) -> void:
 	_collect()
 
 
+func _ensure_sprite() -> void:
+	if _sprite != null and is_instance_valid(_sprite):
+		return
+	_sprite = Sprite2D.new()
+	_sprite.name = "LootSprite"
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.centered = true
+	_sprite.z_index = 1
+	add_child(_sprite)
+
+
+func _loot_tex_path() -> String:
+	match kind:
+		"gold":
+			return LOOT_DIR + "coin.png"
+		"heart":
+			return LOOT_DIR + "heart.png"
+		"magnet":
+			return LOOT_DIR + "magnet.png"
+		_:
+			match xp_tier:
+				1:
+					return LOOT_DIR + "xp_uncommon.png"
+				2:
+					return LOOT_DIR + "xp_rare.png"
+				3:
+					return LOOT_DIR + "xp_epic.png"
+				_:
+					return LOOT_DIR + "xp_common.png"
+
+
 func _apply_visual() -> void:
+	_ensure_sprite()
+	var path := _loot_tex_path()
+	if ResourceLoader.exists(path):
+		_sprite.texture = load(path)
+		_sprite.visible = true
+		if visual:
+			visual.visible = false
+		if glow:
+			glow.visible = false
+		var scale_mul := 0.85 + 0.12 * float(xp_tier) if kind == "xp" else 0.95
+		_sprite.scale = Vector2(scale_mul, scale_mul)
+		return
+	# fallback polygons
+	if _sprite:
+		_sprite.visible = false
 	if visual == null:
 		return
+	visual.visible = true
+	if glow:
+		glow.visible = true
 	match kind:
 		"gold":
 			visual.color = Color(1.0, 0.82, 0.25, 0.95)
+			visual.polygon = _circle_poly(8.0, 12)
 		"magnet":
 			visual.color = Color(0.45, 0.75, 1.0, 0.95)
+			visual.polygon = PackedVector2Array([
+				Vector2(-7, -8), Vector2(-3, -8), Vector2(-3, 2), Vector2(3, 2), Vector2(3, -8), Vector2(7, -8),
+				Vector2(7, 6), Vector2(3, 9), Vector2(-3, 9), Vector2(-7, 6),
+			])
 		"heart":
 			visual.color = Color(1.0, 0.35, 0.45, 0.95)
+			visual.polygon = PackedVector2Array([
+				Vector2(0, 8), Vector2(8, 0), Vector2(6, -5), Vector2(3, -7), Vector2(0, -4),
+				Vector2(-3, -7), Vector2(-6, -5), Vector2(-8, 0),
+			])
 		_:
-			visual.color = Color(0.35, 0.95, 0.7, 0.95)
+			match xp_tier:
+				1:
+					visual.color = Color(0.4, 0.7, 1.0, 0.95)
+				2:
+					visual.color = Color(0.75, 0.45, 1.0, 0.95)
+				3:
+					visual.color = Color(1.0, 0.75, 0.25, 0.95)
+				_:
+					visual.color = Color(0.35, 0.95, 0.7, 0.95)
+			visual.polygon = PackedVector2Array([Vector2(0, -9), Vector2(7, 0), Vector2(0, 9), Vector2(-7, 0)])
+
+
+func _circle_poly(radius: float, segments: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a), sin(a)) * radius)
+	return pts
 
 
 func _process(delta: float) -> void:
 	if not Game.running:
 		return
 	_pulse += delta * 6.0
-	if visual:
-		var s := 1.0 + sin(_pulse) * 0.08
+	var s := 1.0 + sin(_pulse) * 0.08
+	if _sprite and _sprite.visible:
+		var base := 0.85 + 0.12 * float(xp_tier) if kind == "xp" else 0.95
+		_sprite.scale = Vector2(base * s, base * s)
+	elif visual:
 		visual.scale = Vector2(s, s)
 	if _player == null or not is_instance_valid(_player):
 		return
@@ -112,7 +198,15 @@ func _collect() -> void:
 			if _player.has_method("add_xp"):
 				_player.add_xp(amount)
 			Sfx.play("pickup", randf_range(1.05, 1.2), -8.0)
-			Vfx.burst(global_position, Color(0.4, 1.0, 0.75), 6, 70.0, 0.2)
+			var col := Color(0.4, 1.0, 0.75)
+			match xp_tier:
+				1:
+					col = Color(0.45, 0.75, 1.0)
+				2:
+					col = Color(0.8, 0.5, 1.0)
+				3:
+					col = Color(1.0, 0.8, 0.3)
+			Vfx.burst(global_position, col, 6, 70.0, 0.2)
 	call_deferred("queue_free")
 
 

@@ -503,6 +503,23 @@ func _refresh_text(_arg: Variant = null) -> void:
 		_top_kills.text = "처치 %d" % Game.kills
 	if _top_gold:
 		_top_gold.text = "G %d" % int(player.get("gold"))
+	_update_support_cd_overlays()
+
+
+func _update_support_cd_overlays() -> void:
+	if _passive_tray == null or player == null or not is_instance_valid(player):
+		return
+	if not player.has_method("support_cd_ratio"):
+		return
+	for child in _passive_tray.get_children():
+		var ov: Control = child.find_child("CdOverlay", true, false)
+		if ov == null:
+			continue
+		var sid := str(ov.get_meta("support_id", ""))
+		if sid == "":
+			continue
+		ov.set("ratio", float(player.call("support_cd_ratio", sid)))
+		ov.queue_redraw()
 
 
 func _refresh_all(_arg: Variant = null) -> void:
@@ -581,9 +598,19 @@ func _refresh_passive_weapon_tray() -> void:
 	if player == null:
 		return
 	var tiers: Dictionary = player.get("passive_tiers") if player.get("passive_tiers") != null else {}
+	var owned_supports: Array = []
 	for id in player.passives.keys():
-		var tier: String = str(tiers.get(id, "silver"))
-		_passive_tray.add_child(_make_tray_icon(str(id), "", tier))
+		owned_supports.append(str(id))
+	for slot_i in range(AugmentCatalog.PASSIVE_SLOT_LIMIT):
+		if slot_i < owned_supports.size():
+			var sid := str(owned_supports[slot_i])
+			var tier: String = str(tiers.get(sid, "silver"))
+			var cd := 0.0
+			if player.has_method("support_cd_ratio"):
+				cd = float(player.call("support_cd_ratio", sid))
+			_passive_tray.add_child(_make_tray_icon(sid, "", tier, cd, sid))
+		else:
+			_passive_tray.add_child(_make_tray_icon("weapon:pistol", "-", "empty"))
 	var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
 	for slot_i in range(2):
 		var wid := ""
@@ -607,7 +634,13 @@ func _refresh_passive_weapon_tray() -> void:
 			_weapon_tray.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
 
 
-func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContainer:
+func _make_tray_icon(
+	id: String,
+	caption: String,
+	tier: String,
+	cd_ratio: float = 0.0,
+	support_id: String = ""
+) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var border := Color(0.5, 0.5, 0.55)
 	var bg := Color(0.1, 0.08, 0.1, 0.95)
@@ -630,15 +663,28 @@ func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContaine
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	panel.add_child(col)
+	var icon_wrap := Control.new()
+	icon_wrap.custom_minimum_size = Vector2(36, 36)
+	icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(icon_wrap)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(36, 36)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.texture = AugmentCatalog.icon_texture(id)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tier == "empty":
 		icon.modulate = Color(1, 1, 1, 0.25)
-	col.add_child(icon)
+	icon_wrap.add_child(icon)
+	if support_id != "":
+		var cd := _CooldownOverlay.new()
+		cd.name = "CdOverlay"
+		cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd.ratio = cd_ratio
+		cd.set_meta("support_id", support_id)
+		icon_wrap.add_child(cd)
 	if caption != "":
 		var lab := Label.new()
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -646,6 +692,25 @@ func _make_tray_icon(id: String, caption: String, tier: String) -> PanelContaine
 		UiTheme.apply_font(lab, 11, Color(1.0, 0.82, 0.35), "medium")
 		col.add_child(lab)
 	return panel
+
+
+class _CdOverlay extends Control:
+	var ratio: float = 0.0
+
+	func _draw() -> void:
+		if ratio <= 0.001:
+			return
+		var r := mini(size.x, size.y) * 0.5
+		var center := size * 0.5
+		var start := -PI * 0.5
+		var sweep := TAU * clampf(ratio, 0.0, 1.0)
+		var pts := PackedVector2Array([center])
+		var steps := maxi(8, int(sweep / 0.2))
+		for i in range(steps + 1):
+			var a := start + sweep * (float(i) / float(steps))
+			pts.append(center + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, Color(0.02, 0.02, 0.05, 0.62))
+		draw_arc(center, r * 0.92, start, start + sweep, steps, Color(1.0, 0.85, 0.45, 0.85), 2.0, true)
 
 
 func _build_pause_modal() -> void:
@@ -675,7 +740,7 @@ func _build_pause_modal() -> void:
 	_pause_layer.add_child(center)
 
 	_pause_panel = PanelContainer.new()
-	_pause_panel.custom_minimum_size = Vector2(920, 560)
+	_pause_panel.custom_minimum_size = Vector2(960, 720)
 	_pause_panel.add_theme_stylebox_override(
 		"panel",
 		_pixel_panel(Color(0.1, 0.07, 0.09, 0.94), Color(0.72, 0.38, 0.34), 3, 16)
@@ -740,7 +805,7 @@ func _build_pause_modal() -> void:
 	var bottom := PanelContainer.new()
 	bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom.custom_minimum_size = Vector2(0, 190)
+	bottom.custom_minimum_size = Vector2(0, 260)
 	bottom.add_theme_stylebox_override(
 		"panel",
 		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 14)
@@ -756,6 +821,7 @@ func _build_pause_modal() -> void:
 	bottom_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bottom_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bottom_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bottom_pad.add_child(bottom_scroll)
 	_pause_passive_row = HFlowContainer.new()
 	_pause_passive_row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1016,25 +1082,33 @@ func _refresh_pause_modal() -> void:
 			_pause_weapon_row.add_child(slot)
 	if _pause_passive_row != null:
 		_free_children(_pause_passive_row)
+		var owned_supports: Array = []
 		for id in player.passives.keys():
-			var sid := str(id)
-			var sband := "silver"
-			if player.has_method("_support_band_for"):
-				sband = str(player.call("_support_band_for", sid))
-			var sfills: Array = [0, 0, 0]
-			if player.has_method("support_band_fills"):
-				sfills = player.call("support_band_fills", sid) as Array
-			var stitle := _support_meta_title(sid, sband)
-			var captured_sid := sid
-			_pause_passive_row.add_child(
-				_make_bundle_slot(
-					sid,
-					sband,
-					sfills,
-					stitle,
-					func() -> void: _show_support_detail(captured_sid)
+			owned_supports.append(str(id))
+		for slot_i in range(AugmentCatalog.PASSIVE_SLOT_LIMIT):
+			if slot_i < owned_supports.size():
+				var sid := str(owned_supports[slot_i])
+				var sband := "silver"
+				if player.has_method("_support_band_for"):
+					sband = str(player.call("_support_band_for", sid))
+				var sfills: Array = [0, 0, 0]
+				if player.has_method("support_band_fills"):
+					sfills = player.call("support_band_fills", sid) as Array
+				var stitle := _support_meta_title(sid, sband)
+				var captured_sid := sid
+				_pause_passive_row.add_child(
+					_make_bundle_slot(
+						sid,
+						sband,
+						sfills,
+						stitle,
+						func() -> void: _show_support_detail(captured_sid)
+					)
 				)
-			)
+			else:
+				var empty := _make_bundle_slot("heal_pack", "silver", [0, 0, 0], "빈 슬롯 %d" % (slot_i + 1))
+				empty.modulate = Color(1, 1, 1, 0.4)
+				_pause_passive_row.add_child(empty)
 
 
 func _weapon_meta_title(band: String) -> String:
@@ -1200,24 +1274,41 @@ func _show_pause_tip(title_text: String, entries: Array) -> void:
 	_pause_tip_title.text = title_text
 	_free_children(_pause_tip_list)
 	if entries.is_empty():
-		_add_tip_line("선택한 성흔이 없습니다.", UiTheme.C_MUTED, false)
+		_add_tip_entry("선택한 성흔이 없습니다.", "", UiTheme.C_MUTED, false)
 	else:
 		for entry in entries:
 			var e: Dictionary = entry
-			_add_tip_line(str(e.get("title", "")), AugmentCatalog.band_star_color(str(e.get("tier", "silver"))), true)
+			_add_tip_entry(
+				str(e.get("title", "")),
+				str(e.get("icon", "")),
+				AugmentCatalog.band_star_color(str(e.get("tier", "silver"))),
+				true
+			)
 			var desc := str(e.get("desc", ""))
 			if desc != "":
-				_add_tip_line(desc, UiTheme.C_MUTED, false)
+				_add_tip_entry(desc, "", UiTheme.C_MUTED, false)
 	_pause_tip_layer.visible = true
 
 
-func _add_tip_line(text: String, color: Color, bold: bool) -> void:
+func _add_tip_entry(text: String, icon_id: String, color: Color, bold: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if icon_id != "":
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(28, 28)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.texture = AugmentCatalog.icon_texture(icon_id)
+		row.add_child(icon)
 	var lab := Label.new()
 	lab.text = text
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.apply_font(lab, 15 if bold else 13, color, "semibold" if bold else "medium")
-	_pause_tip_list.add_child(lab)
+	row.add_child(lab)
+	_pause_tip_list.add_child(row)
 
 
 func _show_weapon_detail(wid: String) -> void:
@@ -1228,14 +1319,15 @@ func _show_weapon_detail(wid: String) -> void:
 	var entries: Array = []
 	var note := str(wdef.get("note", ""))
 	if note != "":
-		entries.append({"title": "기본", "desc": note, "tier": "weapon"})
+		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % wid})
 	var band := "silver"
 	if player.has_method("weapon_meta_band_for"):
 		band = str(player.call("weapon_meta_band_for", wid))
 	entries.append({
 		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
-		"desc": "활성 무기 기준으로 해당 슬롯 메타가 진행됩니다.",
+		"desc": "이 슬롯의 메타 진행 상태입니다.",
 		"tier": band,
+		"icon": "weapon:%s" % wid,
 	})
 	var augs: Dictionary = {}
 	if player.has_method("weapon_augments_for"):
@@ -1247,6 +1339,7 @@ func _show_weapon_detail(wid: String) -> void:
 			"title": "[%s] %s" % [AugmentCatalog.band_short(str(def.get("tier", "silver"))), str(def.get("name", aid))],
 			"desc": str(def.get("desc", "")),
 			"tier": str(def.get("tier", "silver")),
+			"icon": str(aid),
 		})
 	var stats: Dictionary = {"ranks": {}, "bonus": {}}
 	if player.has_method("weapon_stats_for"):
@@ -1260,6 +1353,7 @@ func _show_weapon_detail(wid: String) -> void:
 			"title": "능력치 - %s +%d%%" % [str(sdef.get("name", sid)), pct],
 			"desc": str(sdef.get("desc", "")),
 			"tier": "silver",
+			"icon": str(sid),
 		})
 	_show_pause_tip(title, entries)
 
@@ -1272,7 +1366,7 @@ func _show_support_detail(sid: String) -> void:
 	var entries: Array = []
 	var base_desc := str(sdef.get("desc", ""))
 	if base_desc != "":
-		entries.append({"title": "기본", "desc": base_desc, "tier": "support"})
+		entries.append({"title": "기본", "desc": base_desc, "tier": "support", "icon": sid})
 	var band := "silver"
 	if player.has_method("_support_band_for"):
 		band = str(player.call("_support_band_for", sid))
@@ -1280,6 +1374,7 @@ func _show_support_detail(sid: String) -> void:
 		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
 		"desc": "지원 장비 메타 진행 상태입니다.",
 		"tier": band,
+		"icon": sid,
 	})
 	var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
 	var owned: Array = []
@@ -1295,6 +1390,7 @@ func _show_support_detail(sid: String) -> void:
 			"title": "[%s] %s" % [AugmentCatalog.band_short(str(pdef.get("tier", "silver"))), str(pdef.get("name", aid2))],
 			"desc": str(pdef.get("desc", "")),
 			"tier": str(pdef.get("tier", "silver")),
+			"icon": str(aid2),
 		})
 	var bag: Dictionary = {}
 	if player.get("support_stat_bonus") != null:
@@ -1304,15 +1400,19 @@ func _show_support_detail(sid: String) -> void:
 		if v <= 0.0:
 			continue
 		var label := "피해"
+		var icon_key := "stat_damage"
 		match key:
 			"cd":
 				label = "쿨다운 감소"
+				icon_key = "stat_aspeed"
 			"area":
 				label = "범위"
+				icon_key = "stat_range"
 		entries.append({
 			"title": "능력치 - %s +%d%%" % [label, int(round(v * 100.0))],
 			"desc": "",
 			"tier": band,
+			"icon": icon_key,
 		})
 	_show_pause_tip(title, entries)
 
@@ -1415,6 +1515,9 @@ func _fill_card(index: int, id: String) -> void:
 	var band: String = "silver"
 	if player != null and player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
+	var weapon_target := str(def.get("weapon_target", ""))
+	if kind == "stat" and weapon_target != "" and player != null and player.has_method("weapon_meta_band_for"):
+		band = str(player.call("weapon_meta_band_for", weapon_target))
 	var support_id := str(def.get("support", ""))
 	if kind == "support":
 		support_id = id
@@ -1455,7 +1558,10 @@ func _fill_card(index: int, id: String) -> void:
 	var support_name := ""
 	if support_id != "":
 		support_name = str(AugmentCatalog.get_by_id(support_id).get("name", "지원"))
-	if kind == "passive_augment" and support_name != "":
+	if kind == "stat" and weapon_target != "":
+		var wname := str(WeaponCatalog.get_by_id(weapon_target).get("name", weapon_target))
+		meta_l.text = "%s  /  %s" % [wname, AugmentCatalog.band_short(band)]
+	elif kind == "passive_augment" and support_name != "":
 		meta_l.text = "%s  /  %s" % [type_name, support_name]
 	else:
 		meta_l.text = type_name

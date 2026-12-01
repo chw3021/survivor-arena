@@ -84,6 +84,7 @@ var bullet_time_left: float = 0.0
 var protocol_timer: float = 0.0
 var auto_reload_idle: float = 0.0
 var _er_armed: bool = false
+var _support_cd_max: Dictionary = {}
 
 # 패시브 타이머
 var _bomb_support_cd: float = 0.0
@@ -822,6 +823,103 @@ func _advance_meta_band_if_ready() -> void:
 	meta_band_stat_ids.clear()
 
 
+func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
+	if wid == "" or stat_id == "":
+		return
+	_save_active_weapon_bag()
+	var bag := _ensure_weapon_bag(wid)
+	var band := AugmentCatalog.meta_band(int(bag.get("meta_completed", 0)))
+	var bonus := AugmentCatalog.stat_bonus_pct(band)
+	var ranks: Dictionary = (bag.get("stats_ranks", {}) as Dictionary).duplicate()
+	var bonuses: Dictionary = (bag.get("stat_bonus_pct", {}) as Dictionary).duplicate()
+	bonuses[stat_id] = float(bonuses.get(stat_id, 0.0)) + bonus
+	ranks[stat_id] = int(ranks.get(stat_id, 0)) + 1
+	bag["stats_ranks"] = ranks
+	bag["stat_bonus_pct"] = bonuses
+	var ids: Array = bag.get("stat_ids", [])
+	if ids.size() < AugmentCatalog.META_STAT_SLOTS and not ids.has(stat_id):
+		ids.append(stat_id)
+		bag["stat_ids"] = ids
+	_advance_weapon_bag_if_ready(bag)
+	weapon_bags[wid] = bag
+	if wid == weapon_id:
+		_load_weapon_bag(wid)
+	else:
+		# keep active flat fields; bag already saved
+		pass
+
+
+func _advance_weapon_bag_if_ready(bag: Dictionary) -> void:
+	var completed := int(bag.get("meta_completed", 0))
+	if completed >= AugmentCatalog.BANDS.size():
+		return
+	if not bool(bag.get("trait_taken", false)):
+		return
+	var ids: Array = bag.get("stat_ids", [])
+	if ids.size() < AugmentCatalog.META_STAT_SLOTS:
+		return
+	bag["meta_completed"] = completed + 1
+	if int(bag["meta_completed"]) >= AugmentCatalog.BANDS.size():
+		return
+	bag["trait_taken"] = false
+	bag["stat_ids"] = []
+
+
+func _arm_support_cd(support_id: String, seconds: float) -> void:
+	_support_cd_max[support_id] = maxf(0.05, seconds)
+	match support_id:
+		"bomb_support":
+			_bomb_support_cd = seconds
+		"auto_mine":
+			_auto_mine_cd = seconds
+		"sniper_support":
+			_sniper_support_cd = seconds
+		"auto_turret":
+			_turret_cd = seconds
+		"orbit_laser":
+			_orbit_cd = seconds
+		"combat_drone":
+			_drone_cd = seconds
+		"tesla_coil":
+			_tesla_cd = seconds
+		"mortar_support":
+			_mortar_cd = seconds
+		_:
+			pass
+
+
+func support_cd_left(support_id: String) -> float:
+	match support_id:
+		"bomb_support":
+			return _bomb_support_cd
+		"auto_mine":
+			return _auto_mine_cd
+		"sniper_support":
+			return _sniper_support_cd
+		"auto_turret":
+			return _turret_cd
+		"orbit_laser":
+			return _orbit_cd
+		"combat_drone":
+			return _drone_cd
+		"tesla_coil":
+			return _tesla_cd
+		"mortar_support":
+			return _mortar_cd
+		"explosive_rounds", "emp_shockwave":
+			return 0.0
+		_:
+			return 0.0
+
+
+func support_cd_ratio(support_id: String) -> float:
+	var left := support_cd_left(support_id)
+	var mx := float(_support_cd_max.get(support_id, 0.0))
+	if mx <= 0.05:
+		return 0.0
+	return clampf(left / mx, 0.0, 1.0)
+
+
 func _advance_support_band_if_ready(support_id: String) -> void:
 	var st := _ensure_support_meta(support_id)
 	var completed := int(st.get("completed", 0))
@@ -1480,7 +1578,7 @@ func _tick_passives(delta: float) -> void:
 			area_bs *= 1.45
 			pow_m *= 1.35
 		var artillery := has_awakened("awaken_artillery_rite")
-		_bomb_support_cd = maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * support_cd_scale("bomb_support")
+		_arm_support_cd("bomb_support", maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * support_cd_scale("bomb_support"))
 		var pos := global_position + facing * 150.0
 		_call_air_strike(pos, 60.0 * area_bs, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
 		if has_support_effect("bomb_support", "bomb_dual"):
@@ -1504,7 +1602,7 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("auto_mine", "mine_nuke"):
 			area_am *= 1.55
 			pow2 *= 1.3
-		_auto_mine_cd = maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine")
+		_arm_support_cd("auto_mine", maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine"))
 		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
 		if has_support_effect("auto_mine", "mine_twin"):
 			_plant_mine(global_position + facing * 70.0, 40.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.15)
@@ -1516,7 +1614,7 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("mortar_support", "mortar_siege"):
 			area_ms *= 1.5
 			pow_m2 *= 1.35
-		_mortar_cd = maxf(2.0, 3.8 - 0.3 * float(rank_m)) * support_cd_scale("mortar_support")
+		_arm_support_cd("mortar_support", maxf(2.0, 3.8 - 0.3 * float(rank_m)) * support_cd_scale("mortar_support"))
 		var aim := global_position + facing * (180.0 + 20.0 * float(rank_m))
 		_call_mortar(aim, 58.0 * area_ms, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
 		if has_support_effect("mortar_support", "mortar_salvo"):
@@ -1535,7 +1633,7 @@ func _tick_passives(delta: float) -> void:
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
 		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
-		_sniper_support_cd = maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support")
+		_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
 		var enemies := get_tree().get_nodes_in_group("enemies")
 		if not enemies.is_empty():
 			var e: Node2D = enemies[randi() % enemies.size()]
@@ -1547,12 +1645,12 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("auto_turret") and _turret_cd <= 0.0:
 		var rank_t := support_rank("auto_turret")
-		_turret_cd = maxf(5.5, 10.0 - 0.8 * float(rank_t)) * support_cd_scale("auto_turret")
+		_arm_support_cd("auto_turret", maxf(5.5, 10.0 - 0.8 * float(rank_t)) * support_cd_scale("auto_turret"))
 		_deploy_turret(rank_t)
 
 	if has_support("orbit_laser") and _orbit_cd <= 0.0:
 		var rank_o := support_rank("orbit_laser")
-		_orbit_cd = maxf(3.0, 6.0 - 0.4 * float(rank_o)) * support_cd_scale("orbit_laser")
+		_arm_support_cd("orbit_laser", maxf(3.0, 6.0 - 0.4 * float(rank_o)) * support_cd_scale("orbit_laser"))
 		_fire_orbit_laser(rank_o)
 
 	if has_support("tesla_coil") and _tesla_cd <= 0.0:
@@ -1563,7 +1661,7 @@ func _tick_passives(delta: float) -> void:
 			area_tc *= 1.4
 			pow_te *= 1.3
 		var storm := has_awakened("awaken_storm_lattice") or has_support_effect("tesla_coil", "tesla_storm")
-		_tesla_cd = maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * support_cd_scale("tesla_coil")
+		_arm_support_cd("tesla_coil", maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * support_cd_scale("tesla_coil"))
 		var tesla_r := (75.0 + 8.0 * float(rank_te)) * area_tc
 		var tesla_dmg := (7.0 + 3.0 * float(rank_te)) * pow_te
 		_explode_at(global_position, tesla_r, tesla_dmg, DamageTypes.Type.ELECTRIC, 10.0, false)
@@ -1887,16 +1985,29 @@ func peek_offer_title() -> String:
 
 
 func _mixed_offer_ctx() -> Dictionary:
+	_save_active_weapon_bag()
 	var owned_ids: Array = []
+	var tracks: Array = []
 	if weapons_picked_count > 0:
 		for wid in equipped_weapon_ids():
 			var w := str(wid)
-			if w != "" and w != "pistol":
-				owned_ids.append(w)
+			if w == "" or w == "pistol":
+				continue
+			owned_ids.append(w)
+			var bag := _ensure_weapon_bag(w)
+			var ids: Array = bag.get("stat_ids", [])
+			tracks.append({
+				"id": w,
+				"band": AugmentCatalog.meta_band(int(bag.get("meta_completed", 0))),
+				"trait_taken": bool(bag.get("trait_taken", false)),
+				"band_stat_ids": ids.duplicate(),
+				"augments": (bag.get("augments", {}) as Dictionary).duplicate(),
+			})
 	return {
 		"weapon_picked": weapon_picked,
 		"weapons_picked_count": weapons_picked_count,
 		"owned_weapon_ids": owned_ids,
+		"weapon_tracks": tracks,
 		"weapon_id": weapon_id,
 		"band": current_meta_band(),
 		"trait_taken": meta_band_trait_taken,
@@ -1925,15 +2036,25 @@ func _hard_fallback_options() -> Array[String]:
 			out.append("weapon:%s" % wid)
 		if weapons_picked_count == 0:
 			return _pad_with_heal(out, 3)
-	if weapon_id != "" and weapon_id != "pistol":
-		for id in AugmentCatalog.weapon_stat_pool(weapon_id):
+	_save_active_weapon_bag()
+	for wid in equipped_weapon_ids():
+		var w := str(wid)
+		if w == "" or w == "pistol":
+			continue
+		var bag := _ensure_weapon_bag(w)
+		if not bool(bag.get("trait_taken", false)):
+			continue
+		var ids: Array = bag.get("stat_ids", [])
+		if ids.size() >= AugmentCatalog.META_STAT_SLOTS:
+			continue
+		for sid in AugmentCatalog.weapon_stat_pool(w):
 			if out.size() >= 3:
 				break
-			if meta_band_stat_ids.has(id):
+			if ids.has(sid):
 				continue
-			if meta_band_stat_ids.size() >= AugmentCatalog.META_STAT_SLOTS:
-				break
-			out.append(id)
+			out.append(AugmentCatalog.wstat_id(w, sid))
+		if out.size() >= 3:
+			break
 	if out.size() < 3:
 		var support_pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
 		for id in support_pool:
@@ -2060,14 +2181,11 @@ func apply_passive(id: String) -> void:
 				_advance_meta_band_if_ready()
 			_save_active_weapon_bag()
 		"stat":
-			var band := current_meta_band()
-			var bonus := AugmentCatalog.stat_bonus_pct(band)
-			stat_bonus_pct[id] = float(stat_bonus_pct.get(id, 0.0)) + bonus
-			stats_ranks[id] = int(stats_ranks.get(id, 0)) + 1
-			if meta_band_stat_ids.size() < AugmentCatalog.META_STAT_SLOTS and not meta_band_stat_ids.has(id):
-				meta_band_stat_ids.append(id)
-				_advance_meta_band_if_ready()
-			_save_active_weapon_bag()
+			var target_wid := str(def.get("weapon_target", ""))
+			var base_stat := str(def.get("stat_id", id))
+			if target_wid == "":
+				target_wid = weapon_id
+			_apply_weapon_stat_pick(target_wid, base_stat)
 		"pstat":
 			var sid := str(def.get("support", ""))
 			var key := str(def.get("stat_key", "dmg"))
