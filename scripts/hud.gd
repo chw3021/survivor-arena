@@ -1760,7 +1760,30 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "pstat":
 		tier = sband
 
+	var acquire_weapon := false
+	var acquire_support := false
+	var acquire_weapon_name := ""
+	var acquire_support_name := ""
+	if kind == "weapon" and player != null and player.has_method("_owns_weapon"):
+		var wid0 := str(def.get("weapon_id", id.replace("weapon:", "")))
+		acquire_weapon = not bool(player.call("_owns_weapon", wid0))
+		acquire_weapon_name = str(WeaponCatalog.get_by_id(wid0).get("name", wid0))
+	elif kind == "augment":
+		var awid0 := str(def.get("weapon", ""))
+		if awid0 != "" and player != null and player.has_method("_owns_weapon"):
+			acquire_weapon = not bool(player.call("_owns_weapon", awid0))
+			acquire_weapon_name = str(WeaponCatalog.get_by_id(awid0).get("name", awid0))
+	elif kind == "support" and player != null:
+		acquire_support = not bool(player.passives.has(id))
+		acquire_support_name = str(def.get("name", id))
+	elif kind == "passive_augment" and support_id != "" and player != null:
+		acquire_support = not bool(player.passives.has(support_id))
+		acquire_support_name = str(AugmentCatalog.get_by_id(support_id).get("name", support_id))
+	var is_acquire := acquire_weapon or acquire_support
+
 	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
+	var border_w := 2
+	var panel_bg := Color(0.12, 0.09, 0.1, 0.97)
 	match tier:
 		"silver":
 			border_col = Color(0.7, 0.72, 0.78, 1.0)
@@ -1770,14 +1793,24 @@ func _fill_card(index: int, id: String) -> void:
 			border_col = Color(0.7, 0.45, 0.9, 1.0)
 		"weapon":
 			border_col = Color(0.85, 0.3, 0.3, 1.0)
-	card.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.97), border_col, 2, 12))
+	if is_acquire:
+		border_col = Color(0.95, 0.28, 0.28, 1.0)
+		border_w = 3
+		panel_bg = Color(0.22, 0.08, 0.09, 0.98)
+	card.add_theme_stylebox_override("panel", _pixel_panel(panel_bg, border_col, border_w, 12))
+	card.modulate = Color(1.06, 1.0, 1.0, 1.0) if is_acquire else Color.WHITE
 
 	var icon: TextureRect = card.find_child("Icon", true, false)
 	icon.texture = AugmentCatalog.icon_texture(id)
 	_set_type_badge(card, dtype)
 
 	var title_l: Label = card.find_child("TitleLabel", true, false)
-	title_l.text = str(def.get("name", id))
+	if is_acquire:
+		title_l.text = "[신규] %s" % str(def.get("name", id))
+		UiTheme.apply_font(title_l, 18, Color(1.0, 0.72, 0.68), "semibold")
+	else:
+		title_l.text = str(def.get("name", id))
+		UiTheme.apply_font(title_l, 18, Color(0.96, 0.94, 0.9), "semibold")
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
 	var support_name := ""
 	if support_id != "":
@@ -1788,11 +1821,25 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "augment":
 		var awid := str(def.get("weapon", ""))
 		var aname := str(WeaponCatalog.get_by_id(awid).get("name", awid))
-		meta_l.text = "%s  /  %s" % [aname, AugmentCatalog.band_short(str(def.get("tier", band)))]
+		if acquire_weapon:
+			meta_l.text = "신규 무기  /  %s" % aname
+		else:
+			meta_l.text = "%s  /  %s" % [aname, AugmentCatalog.band_short(str(def.get("tier", band)))]
 	elif kind == "passive_augment" and support_name != "":
-		meta_l.text = "%s  /  %s" % [support_name, AugmentCatalog.band_short(str(def.get("tier", sband)))]
+		if acquire_support:
+			meta_l.text = "신규 지원  /  %s" % support_name
+		else:
+			meta_l.text = "%s  /  %s" % [support_name, AugmentCatalog.band_short(str(def.get("tier", sband)))]
+	elif kind == "weapon" and acquire_weapon:
+		meta_l.text = "신규 무기  /  %s" % acquire_weapon_name
+	elif kind == "support" and acquire_support:
+		meta_l.text = "신규 지원  /  %s" % acquire_support_name
 	else:
 		meta_l.text = type_name
+	if is_acquire:
+		UiTheme.apply_font(meta_l, 13, Color(1.0, 0.55, 0.5), "medium")
+	else:
+		UiTheme.apply_font(meta_l, 13, Color(0.78, 0.55, 0.48), "medium")
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
@@ -1800,6 +1847,9 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "pstat":
 		var pct_p := int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
 		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_p]
+	elif is_acquire:
+		var gain_name := acquire_weapon_name if acquire_weapon else acquire_support_name
+		desc_l.text = "%s\n(+ %s 획득)" % [str(def.get("desc", "")), gain_name]
 	else:
 		desc_l.text = str(def.get("desc", ""))
 
@@ -1831,7 +1881,11 @@ func _fill_card(index: int, id: String) -> void:
 		_fill_gems(gem_row, filled, gem_band)
 
 	var rank_l: Label = card.find_child("RankLabel", true, false)
-	if kind == "weapon":
+	if is_acquire and acquire_weapon:
+		rank_l.text = "NEW 무기"
+	elif is_acquire and acquire_support:
+		rank_l.text = "NEW 지원"
+	elif kind == "weapon":
 		rank_l.text = "무기"
 	elif kind == "heal":
 		rank_l.text = "회복"
@@ -1847,6 +1901,10 @@ func _fill_card(index: int, id: String) -> void:
 		rank_l.text = "지원"
 	else:
 		rank_l.text = ""
+	if is_acquire:
+		UiTheme.apply_font(rank_l, 13, Color(1.0, 0.45, 0.42), "semibold")
+	else:
+		UiTheme.apply_font(rank_l, 13, Color(0.95, 0.8, 0.45), "semibold")
 
 
 func _on_card_pressed(index: int) -> void:
