@@ -83,50 +83,91 @@ func _ready() -> void:
 	_style_hp_panel()
 
 
+var _admin_bar: VBoxContainer = null
 var _admin_btn_cache: Button = null
+var _admin_level_btn: Button = null
+var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
 
 
 func _process(_delta: float) -> void:
 	_recover_pending_offer()
+	_sync_admin_bar()
+
+
+func _sync_admin_bar() -> void:
+	if _admin_bar == null or not is_instance_valid(_admin_bar):
+		_admin_bar = root.find_child("AdminBar", true, false) as VBoxContainer
 	if _admin_btn_cache == null or not is_instance_valid(_admin_btn_cache):
 		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
-	if _admin_btn_cache == null:
+	if _admin_bar == null or _admin_btn_cache == null:
 		return
 	var want_vis := not overlay.visible and not passive_select.visible
-	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != Game.boss_phase:
+	var boss_busy := Game.boss_phase
+	var god_on := player != null and is_instance_valid(player) and bool(player.get("god_mode"))
+	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != boss_busy:
 		_admin_btn_vis = want_vis
-		_admin_btn_cache.visible = want_vis
-		_admin_btn_cache.disabled = Game.boss_phase
-		_admin_btn_cache.text = "BOSS 진행중" if Game.boss_phase else "ADMIN 보스"
+		_admin_bar.visible = want_vis
+		_admin_btn_cache.disabled = boss_busy
+		_admin_btn_cache.text = "BOSS 진행중" if boss_busy else "ADMIN 보스"
+	if _admin_god_btn != null and is_instance_valid(_admin_god_btn):
+		var want_txt := "무적 ON" if god_on else "무적 OFF"
+		if _admin_god_btn.text != want_txt:
+			_admin_god_btn.text = want_txt
+			UiTheme.style_button(_admin_god_btn, god_on)
+			UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 
 
 func _build_admin_boss_btn() -> void:
-	var btn := Button.new()
-	btn.name = "AdminBossBtn"
-	btn.text = "ADMIN 보스"
-	btn.custom_minimum_size = Vector2(120, 32)
-	btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	btn.offset_left = 12
-	btn.offset_top = 64
-	btn.offset_right = 132
-	btn.offset_bottom = 96
-	btn.z_index = 15
-	UiTheme.style_button(btn, false)
-	UiTheme.apply_font(btn, 13, Color(1.0, 0.75, 0.55), "semibold")
-	btn.pressed.connect(_on_admin_boss_pressed)
-	root.add_child(btn)
+	_admin_bar = VBoxContainer.new()
+	_admin_bar.name = "AdminBar"
+	_admin_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_admin_bar.offset_left = 12
+	_admin_bar.offset_top = 64
+	_admin_bar.offset_right = 140
+	_admin_bar.offset_bottom = 180
+	_admin_bar.z_index = 15
+	_admin_bar.add_theme_constant_override("separation", 6)
+	root.add_child(_admin_bar)
+
+	_admin_btn_cache = Button.new()
+	_admin_btn_cache.name = "AdminBossBtn"
+	_admin_btn_cache.text = "ADMIN 보스"
+	_admin_btn_cache.custom_minimum_size = Vector2(120, 32)
+	UiTheme.style_button(_admin_btn_cache, false)
+	UiTheme.apply_font(_admin_btn_cache, 13, Color(1.0, 0.75, 0.55), "semibold")
+	_admin_btn_cache.pressed.connect(_on_admin_boss_pressed)
+	_admin_bar.add_child(_admin_btn_cache)
+
+	_admin_level_btn = Button.new()
+	_admin_level_btn.name = "AdminLevelBtn"
+	_admin_level_btn.text = "레벨업"
+	_admin_level_btn.custom_minimum_size = Vector2(120, 32)
+	UiTheme.style_button(_admin_level_btn, false)
+	UiTheme.apply_font(_admin_level_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
+	_admin_level_btn.pressed.connect(_admin_force_level_up)
+	_admin_bar.add_child(_admin_level_btn)
+
+	_admin_god_btn = Button.new()
+	_admin_god_btn.name = "AdminGodBtn"
+	_admin_god_btn.text = "무적 OFF"
+	_admin_god_btn.custom_minimum_size = Vector2(120, 32)
+	UiTheme.style_button(_admin_god_btn, false)
+	UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
+	_admin_god_btn.pressed.connect(_toggle_god_mode)
+	_admin_bar.add_child(_admin_god_btn)
 
 
 func _refresh_admin_boss_btn() -> void:
-	if _admin_btn_cache == null or not is_instance_valid(_admin_btn_cache):
-		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
-	if _admin_btn_cache == null:
+	_sync_admin_bar()
+
+
+func _toggle_god_mode() -> void:
+	if player == null or not is_instance_valid(player):
 		return
-	_admin_btn_vis = not overlay.visible and not passive_select.visible
-	_admin_btn_cache.visible = _admin_btn_vis
-	_admin_btn_cache.disabled = Game.boss_phase
-	_admin_btn_cache.text = "BOSS 진행중" if Game.boss_phase else "ADMIN 보스"
+	player.god_mode = not bool(player.god_mode)
+	_sync_admin_bar()
+	Sfx.play("pickup", 1.2 if player.god_mode else 0.85, -4.0)
 
 
 func _on_admin_boss_pressed() -> void:
@@ -798,18 +839,17 @@ func _build_pause_modal() -> void:
 	bottom_pad.add_theme_constant_override("margin_top", 10)
 	bottom_pad.add_theme_constant_override("margin_bottom", 10)
 	bottom.add_child(bottom_pad)
-	var bottom_scroll := ScrollContainer.new()
-	bottom_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bottom_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bottom_pad.add_child(bottom_scroll)
+	var bottom_center := CenterContainer.new()
+	bottom_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bottom_pad.add_child(bottom_center)
 	_pause_passive_row = HFlowContainer.new()
 	_pause_passive_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	_pause_passive_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_passive_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pause_passive_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pause_passive_row.add_theme_constant_override("h_separation", 12)
 	_pause_passive_row.add_theme_constant_override("v_separation", 12)
-	bottom_scroll.add_child(_pause_passive_row)
+	bottom_center.add_child(_pause_passive_row)
 
 	_pause_grid = GridContainer.new()
 	_pause_grid.columns = 3
@@ -837,13 +877,6 @@ func _build_pause_modal() -> void:
 	UiTheme.style_button(settings_btn, false)
 	settings_btn.pressed.connect(_open_settings_modal)
 	btn_row.add_child(settings_btn)
-
-	var level_btn := Button.new()
-	level_btn.text = "레벨업"
-	level_btn.custom_minimum_size = Vector2(120, 42)
-	UiTheme.style_button(level_btn, false)
-	level_btn.pressed.connect(_admin_force_level_up)
-	btn_row.add_child(level_btn)
 
 	var menu_btn := Button.new()
 	menu_btn.text = "메인 메뉴"

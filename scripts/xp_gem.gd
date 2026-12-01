@@ -3,8 +3,8 @@ extends Area2D
 ## 필드 드랍: xp / gold / magnet / heart
 
 const LOOT_DIR := "res://assets/icons/loot/"
-## 64px loot art -> field size (~old polygon gem). Was ~0.95 (~61px).
-const SPRITE_BASE_SCALE := 0.12
+## 64px loot art -> field size. 0.12 was too small; bump to ~1/4 original.
+const SPRITE_BASE_SCALE := 0.24
 
 @export var amount: int = 1
 @export var attract_radius: float = 110.0

@@ -25,6 +25,7 @@ var attack_cooldown_left: float = 0.0
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
 var invincible_left: float = 0.0
+var god_mode: bool = false
 var facing: Vector2 = Vector2.RIGHT
 var alive: bool = true
 var gold: int = 0
@@ -2454,7 +2455,7 @@ func _tick_shield_contact(delta: float) -> void:
 func take_damage(amount: float, from_self: bool = false) -> void:
 	if not alive:
 		return
-	if not from_self and (invincible_left > 0.0 or shield_left > 0.0):
+	if not from_self and (god_mode or invincible_left > 0.0 or shield_left > 0.0):
 		return
 	hp = maxf(0.0, hp - amount)
 	if not from_self:
