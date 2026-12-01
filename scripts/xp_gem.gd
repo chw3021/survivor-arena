@@ -3,6 +3,8 @@ extends Area2D
 ## 필드 드랍: xp / gold / magnet / heart
 
 const LOOT_DIR := "res://assets/icons/loot/"
+## 64px loot art -> field size (~old polygon gem). Was ~0.95 (~61px).
+const SPRITE_BASE_SCALE := 0.12
 
 @export var amount: int = 1
 @export var attract_radius: float = 110.0
@@ -18,6 +20,12 @@ var _collecting: bool = false
 @onready var visual: Polygon2D = $Visual
 @onready var glow: Polygon2D = $Glow
 var _sprite: Sprite2D
+
+
+func _sprite_base_scale() -> float:
+	if kind == "xp":
+		return SPRITE_BASE_SCALE * (0.85 + 0.12 * float(xp_tier))
+	return SPRITE_BASE_SCALE * 0.95
 
 
 func _ready() -> void:
@@ -92,7 +100,7 @@ func _apply_visual() -> void:
 			visual.visible = false
 		if glow:
 			glow.visible = false
-		var scale_mul := 0.85 + 0.12 * float(xp_tier) if kind == "xp" else 0.95
+		var scale_mul := _sprite_base_scale()
 		_sprite.scale = Vector2(scale_mul, scale_mul)
 		return
 	# fallback polygons
@@ -146,7 +154,7 @@ func _process(delta: float) -> void:
 	_pulse += delta * 6.0
 	var s := 1.0 + sin(_pulse) * 0.08
 	if _sprite and _sprite.visible:
-		var base := 0.85 + 0.12 * float(xp_tier) if kind == "xp" else 0.95
+		var base := _sprite_base_scale()
 		_sprite.scale = Vector2(base * s, base * s)
 	elif visual:
 		visual.scale = Vector2(s, s)
