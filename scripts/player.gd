@@ -839,10 +839,42 @@ func _can_gain_new_slot_item(id: String) -> bool:
 			return false
 		return not _passive_slot_full()
 	if kind == "augment":
-		return not augments.has(id)
+		if _has_weapon_aug(id):
+			return false
+		var awid := str(def.get("weapon", ""))
+		if awid == "":
+			return false
+		if _owns_weapon(awid):
+			return true
+		return weapons_picked_count < WEAPON_SLOT_COUNT
 	if kind == "passive_augment":
-		return not passive_augments.has(id)
+		if passive_augments.has(id):
+			return false
+		var psid := str(def.get("support", ""))
+		if psid == "":
+			return false
+		if passives.has(psid):
+			return true
+		return not _passive_slot_full()
 	return true
+
+
+func _owns_weapon(wid: String) -> bool:
+	for owned in equipped_weapon_ids():
+		if str(owned) == wid:
+			return true
+	return false
+
+
+func _has_weapon_aug(aug_id: String) -> bool:
+	if augments.has(aug_id):
+		return true
+	for bag_v in weapon_bags.values():
+		var bag: Dictionary = bag_v
+		var augs: Dictionary = bag.get("augments", {})
+		if augs.has(aug_id):
+			return true
+	return false
 
 
 func _advance_meta_band_if_ready() -> void:
@@ -2107,17 +2139,11 @@ func _mixed_offer_ctx() -> Dictionary:
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
 	if weapons_picked_count < WEAPON_SLOT_COUNT:
-		for wid in WeaponCatalog.pickable_ids():
+		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids())
+		for aid in acquire:
 			if out.size() >= 3:
 				break
-			var skip := false
-			for owned in equipped_weapon_ids():
-				if str(owned) == wid and weapons_picked_count > 0:
-					skip = true
-					break
-			if skip:
-				continue
-			out.append("weapon:%s" % wid)
+			out.append(str(aid))
 		if weapons_picked_count == 0:
 			return _pad_with_heal(out, 3)
 	_save_active_weapon_bag()
@@ -2142,17 +2168,16 @@ func _hard_fallback_options() -> Array[String]:
 			out.append(AugmentCatalog.wstat_id(w, sid))
 		if out.size() >= 3:
 			break
-	if out.size() < 3:
-		var support_pool := AugmentCatalog.roll_basic_and_support(passives, stats_ranks, 12)
-		for id in support_pool:
+	if out.size() < 3 and not _passive_slot_full():
+		var support_cards := AugmentCatalog._silver_acquire_support_cards(passives, passive_augments)
+		for sid_card in support_cards:
 			if out.size() >= 3:
 				break
-			if str(AugmentCatalog.get_by_id(id).get("kind", "")) != "support":
+			var cid := str(sid_card)
+			if not _can_gain_new_slot_item(cid):
 				continue
-			if not _can_gain_new_slot_item(id):
-				continue
-			if not out.has(id):
-				out.append(id)
+			if not out.has(cid):
+				out.append(cid)
 	return _pad_with_heal(out, 3)
 
 
@@ -2179,12 +2204,20 @@ func _offer_title_for(options: Array) -> String:
 	if weapons_picked_count < WEAPON_SLOT_COUNT:
 		var only_weapons := true
 		for oid0 in options:
-			var k0 := str(AugmentCatalog.get_by_id(str(oid0)).get("kind", ""))
-			if str(oid0) == AugmentCatalog.heal_choice_id():
+			var id0 := str(oid0)
+			if id0 == AugmentCatalog.heal_choice_id():
 				continue
-			if k0 != "weapon":
-				only_weapons = false
-				break
+			var d0 := AugmentCatalog.get_by_id(id0)
+			var k0 := str(d0.get("kind", ""))
+			if k0 == "weapon":
+				continue
+			# 미보유 무기 실버 메타 카드도 무기 획득으로 취급
+			if k0 == "augment" and str(d0.get("tier", "")) == "silver":
+				var w0 := str(d0.get("weapon", ""))
+				if w0 != "" and not _owns_weapon(w0):
+					continue
+			only_weapons = false
+			break
 		if only_weapons:
 			return "보조무기 선택"
 	var only_heal := true
@@ -2254,18 +2287,60 @@ func reroll_offer() -> bool:
 	return true
 
 
+func _apply_weapon_augment_pick(id: String, def: Dictionary) -> void:
+	var wid := str(def.get("weapon", ""))
+	if wid == "":
+		return
+	if not _owns_weapon(wid):
+		if weapons_picked_count >= WEAPON_SLOT_COUNT:
+			return
+		_equip_run_weapon(wid)
+		weapon_picked = weapons_picked_count >= 1
+	if wid == weapon_id:
+		augments[id] = 1
+		_on_augment_gained(id)
+		if not meta_band_trait_taken:
+			meta_band_trait_taken = true
+			_advance_meta_band_if_ready()
+		_save_active_weapon_bag()
+		return
+	var bag := _ensure_weapon_bag(wid)
+	var augs: Dictionary = bag.get("augments", {})
+	augs[id] = 1
+	bag["augments"] = augs
+	if not bool(bag.get("trait_taken", false)):
+		bag["trait_taken"] = true
+	_advance_weapon_bag_if_ready(bag)
+	weapon_bags[wid] = bag
+
+
+func _apply_support_augment_pick(id: String, def: Dictionary) -> void:
+	var psid := str(def.get("support", ""))
+	if psid == "":
+		return
+	if not passives.has(psid):
+		if _passive_slot_full():
+			return
+		passives[psid] = 1
+		passive_tiers[psid] = "silver"
+		_ensure_support_meta(psid)
+	passive_augments[id] = 1
+	var pst := _ensure_support_meta(psid)
+	if not bool(pst.get("trait_taken", false)):
+		pst["trait_taken"] = true
+		passive_meta[psid] = pst
+		_advance_support_band_if_ready(psid)
+
+
 func apply_passive(id: String) -> void:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", "support"))
 	match kind:
 		"weapon":
+			# bare weapon 픽은 장착만. 실버 메타는 augment 카드로 같이 고른다.
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
 			weapon_picked = weapons_picked_count >= 1
-			# 무기 선택이 해당 무기 실버 메타 슬롯(특성1)을 채움
-			if not meta_band_trait_taken:
-				meta_band_trait_taken = true
-				_advance_meta_band_if_ready()
 			_save_active_weapon_bag()
 		"stat":
 			var target_wid := str(def.get("weapon_target", ""))
@@ -2299,33 +2374,18 @@ func apply_passive(id: String) -> void:
 			hp = minf(max_hp, hp + amount)
 			Vfx.burst(global_position, Color(0.45, 0.95, 0.55), 14, 110.0, 0.35)
 		"augment":
-			augments[id] = 1
-			_on_augment_gained(id)
-			if not meta_band_trait_taken:
-				meta_band_trait_taken = true
-				_advance_meta_band_if_ready()
-			_save_active_weapon_bag()
+			_apply_weapon_augment_pick(id, def)
 		"passive_augment":
-			passive_augments[id] = 1
-			var psid := str(def.get("support", ""))
-			if psid != "":
-				var pst := _ensure_support_meta(psid)
-				if not bool(pst.get("trait_taken", false)):
-					pst["trait_taken"] = true
-					passive_meta[psid] = pst
-					_advance_support_band_if_ready(psid)
+			_apply_support_augment_pick(id, def)
 		"support":
+			# bare support는 장착만. 실버 메타는 passive_augment로 같이 고른다.
 			if _passive_slot_full() or passives.has(id):
 				pass
 			else:
 				passives[id] = 1
 				var sst := _ensure_support_meta(id)
 				passive_tiers[id] = "silver"
-				# 첫 지원 장비 선택이 실버 메타 슬롯(특성1)을 채움 (무기 픽과 동일)
-				if not bool(sst.get("trait_taken", false)):
-					sst["trait_taken"] = true
-					passive_meta[id] = sst
-					_advance_support_band_if_ready(id)
+				passive_meta[id] = sst
 		_:
 			pass
 	Sfx.play("pickup", 1.15)
@@ -2593,32 +2653,15 @@ func weapon_meta_entries(wid: String) -> Array:
 	var augs: Dictionary = weapon_augments_for(wid) if has_method("weapon_augments_for") else {}
 	if augs.is_empty() and wid == weapon_id:
 		augs = augments
-	var has_silver := false
 	for aid in augs.keys():
 		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
 		if str(def.get("kind", "")) != "augment":
 			continue
-		var tier := str(def.get("tier", "silver"))
-		if tier == "silver":
-			has_silver = true
 		out.append({
 			"id": str(aid),
 			"name": str(def.get("name", aid)),
-			"tier": tier,
+			"tier": str(def.get("tier", "silver")),
 			"desc": str(def.get("desc", "")),
-		})
-	# First weapon pick fills the silver meta gem without a catalog trait.
-	# Surface the base weapon name so gem-1 tip is not empty.
-	var completed := meta_completed_bands if wid == weapon_id else int(_ensure_weapon_bag(wid).get("meta_completed", 0))
-	var trait_taken := meta_band_trait_taken if wid == weapon_id else bool(_ensure_weapon_bag(wid).get("trait_taken", false))
-	var silver_filled := completed >= 1 or (completed == 0 and trait_taken)
-	if not has_silver and silver_filled:
-		var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
-		out.push_front({
-			"id": "weapon:%s" % wid,
-			"name": str(wdef.get("name", wid)),
-			"tier": "silver",
-			"desc": str(wdef.get("note", "")),
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return AugmentCatalog.BANDS.find(str(a.get("tier", ""))) < AugmentCatalog.BANDS.find(str(b.get("tier", "")))
@@ -2628,7 +2671,6 @@ func weapon_meta_entries(wid: String) -> Array:
 
 func support_meta_entries(support_id: String) -> Array:
 	var out: Array = []
-	var has_silver := false
 	for aid in passive_augments.keys():
 		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
 		if str(def.get("kind", "")) != "passive_augment":
@@ -2637,27 +2679,11 @@ func support_meta_entries(support_id: String) -> Array:
 			continue
 		if str(def.get("support", "")) != support_id:
 			continue
-		var tier := str(def.get("tier", "silver"))
-		if tier == "silver":
-			has_silver = true
 		out.append({
 			"id": str(aid),
 			"name": str(def.get("name", aid)),
-			"tier": tier,
+			"tier": str(def.get("tier", "silver")),
 			"desc": str(def.get("desc", "")),
-		})
-	# First support pick fills silver meta without a catalog trait.
-	var st := _ensure_support_meta(support_id)
-	var completed := int(st.get("completed", 0))
-	var trait_taken := bool(st.get("trait_taken", false))
-	var silver_filled := completed >= 1 or (completed == 0 and trait_taken)
-	if not has_silver and silver_filled:
-		var sdef: Dictionary = PassiveCatalog.get_by_id(support_id)
-		out.push_front({
-			"id": support_id,
-			"name": str(sdef.get("name", support_id)),
-			"tier": "silver",
-			"desc": str(sdef.get("desc", "")),
 		})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return AugmentCatalog.BANDS.find(str(a.get("tier", ""))) < AugmentCatalog.BANDS.find(str(b.get("tier", "")))

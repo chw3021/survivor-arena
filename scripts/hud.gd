@@ -1785,8 +1785,12 @@ func _fill_card(index: int, id: String) -> void:
 	if kind == "stat" and weapon_target != "":
 		var wname := str(WeaponCatalog.get_by_id(weapon_target).get("name", weapon_target))
 		meta_l.text = "%s  /  %s" % [wname, AugmentCatalog.band_short(band)]
+	elif kind == "augment":
+		var awid := str(def.get("weapon", ""))
+		var aname := str(WeaponCatalog.get_by_id(awid).get("name", awid))
+		meta_l.text = "%s  /  %s" % [aname, AugmentCatalog.band_short(str(def.get("tier", band)))]
 	elif kind == "passive_augment" and support_name != "":
-		meta_l.text = "%s  /  %s" % [type_name, support_name]
+		meta_l.text = "%s  /  %s" % [support_name, AugmentCatalog.band_short(str(def.get("tier", sband)))]
 	else:
 		meta_l.text = type_name
 	var desc_l: Label = card.find_child("DescLabel", true, false)

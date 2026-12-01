@@ -266,7 +266,7 @@
         <a href="./">설계 레퍼런스</a>
       </div>
     </header>
-    <p class="lead">무기나 지원 장비를 고르면 실버/골드/프리즘 증강 트리를 바로 볼 수 있습니다. 장착 1회가 실버 메타를 채우고, 이후 능력치와 상위 메타를 고릅니다.</p>
+    <p class="lead">무기나 지원 장비를 고르면 실버/골드/프리즘 증강 트리를 바로 볼 수 있습니다. 레벨업에서는 장비별 실버 메타 중 랜덤 1장이 카드로 나오고, 고르면 장비와 실버 메타를 함께 얻습니다.</p>
     <div class="tabs" role="tablist">
       <button class="tab active" type="button" data-tab="weapons" id="tab-weapons">무기</button>
       <button class="tab" type="button" data-tab="supports" id="tab-supports">지원</button>
@@ -334,21 +334,6 @@
 
     function renderBand(item, band) {
       const pct = DATA.stat_pct[band] || "";
-      if (band === "silver") {
-        return `<div class="band">
-          <p class="band-title silver">실버</p>
-          <p class="band-note">장착 시 기본 형태로 메타 젬 자동 채움 · 능력치 ${esc(pct)}</p>
-          <div class="opts">
-            <div class="opt">
-              ${iconTag(item.icon, item.name)}
-              <div>
-                <strong>${esc(item.name)} (기본)</strong>
-                <span>첫 장착이 실버 메타 슬롯을 채웁니다. 카탈로그 silver 특성은 런타임에 따로 고르지 않습니다.</span>
-              </div>
-            </div>
-          </div>
-        </div>`;
-      }
       const opts = (item.bands[band] || []).map((o) => {
         const mutex = o.mutex ? `<div class="mutex">mutex: ${esc(o.mutex)}</div>` : "";
         return `<div class="opt">
@@ -360,9 +345,12 @@
           </div>
         </div>`;
       }).join("");
+      const note = band === "silver"
+        ? `레벨업 카드로 등장 · 고르면 ${esc(item.name)} + 이 메타 동시 획득 · 능력치 ${esc(pct)}`
+        : `선택 후 능력치 3칸 ${esc(pct)} · 실버에서 고정한 3종만 상승`;
       return `<div class="band">
         <p class="band-title ${esc(band)}">${bandLabel(band)} · 메타 1택</p>
-        <p class="band-note">선택 후 능력치 3칸 ${esc(pct)} · 실버에서 고정한 3종만 상승</p>
+        <p class="band-note">${note}</p>
         <div class="opts">${opts || "<p class='band-note'>후보 없음</p>"}</div>
       </div>`;
     }

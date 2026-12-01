@@ -108,26 +108,19 @@ def mmd_label(text: str) -> str:
 
 def mermaid_item(prefix: str, title: str, traits: dict[str, list], stats_label: str) -> str:
     sid = re.sub(r"[^a-zA-Z0-9_]", "_", prefix)
-    lines = [
-        "```mermaid",
-        "flowchart TD",
-        f"  acq_{sid}{mmd_label(f'장착: {title}')} --> silver_meta_{sid}",
-        f"  silver_meta_{sid}{mmd_label('실버 메타: 기본 형태 자동 채움')} --> silver_stats_{sid}",
-        (
-            f"  silver_stats_{sid}{mmd_label(f'실버 능력치 3칸 / {stats_label} / +4% / 서로 다른 3종 고정')}"
-            f" --> gold_meta_{sid}"
-        ),
-    ]
-    for band in ("gold", "prism"):
+    lines = ["```mermaid", "flowchart TD", f"  acq_{sid}{mmd_label(f'획득: {title}')} --> silver_meta_{sid}"]
+    for band in BANDS:
         opts = traits.get(band, [])
         names = " / ".join(o["name"] for o in opts) if opts else "후보 없음"
         bko = BAND_KO[band]
-        meta_id = f"{band}_meta_{sid}"
+        meta_id = f"{band}_meta_{sid}" if band != "silver" else f"silver_meta_{sid}"
         stats_id = f"{band}_stats_{sid}"
-        after_stats = f"prism_meta_{sid}" if band == "gold" else f"done_{sid}"
-        lines.append(f"  {meta_id}{mmd_label(f'{bko} 메타 1택: {names}')} --> {stats_id}")
+        after_stats = f"{BANDS[BANDS.index(band) + 1]}_meta_{sid}" if band != "prism" else f"done_{sid}"
+        note = "장비+메타 동시" if band == "silver" else "메타 1택"
+        lines.append(f"  {meta_id}{mmd_label(f'{bko} {note}: {names}')} --> {stats_id}")
+        lock = "서로 다른 3종 고정" if band == "silver" else "실버 3종만 상승"
         lines.append(
-            f"  {stats_id}{mmd_label(f'{bko} 능력치 3칸 / {stats_label} / {STAT_PCT[band]} / 실버 3종만 상승')}"
+            f"  {stats_id}{mmd_label(f'{bko} 능력치 3칸 / {stats_label} / {STAT_PCT[band]} / {lock}')}"
             f" --> {after_stats}"
         )
     lines.append(f"  done_{sid}{mmd_label('프리즘 밴드 완료')}")
@@ -136,18 +129,9 @@ def mermaid_item(prefix: str, title: str, traits: dict[str, list], stats_label: 
 
 
 def trait_table(traits: dict[str, list], base_name: str) -> str:
+    _ = base_name
     rows = ["| 티어 | 선택지 |", "|------|--------|"]
-    # Silver = mount auto-fill. Catalog silver rows are unused at runtime.
-    silver_refs = []
-    for o in traits.get("silver", []):
-        silver_refs.append(f"**{o['name']}** (`{o['id']}`)<br/>{o['desc']}")
-    silver_cell = (
-        f"**기본 형태: {base_name}** - 장착 1회로 실버 메타 젬 자동 채움<br/>"
-        f"<br/>카탈로그 silver 행은 데이터만 있고 런타임 미제공:<br/><br/>"
-        + ("<br/><br/>".join(silver_refs) if silver_refs else "-")
-    )
-    rows.append(f"| 실버 | {silver_cell} |")
-    for band in ("gold", "prism"):
+    for band in BANDS:
         cells = []
         for o in traits.get(band, []):
             mutex = f" `[mutex:{o['mutex']}]`" if o.get("mutex") else ""
@@ -170,7 +154,7 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         "|------|------|",
         "| 밴드 | 실버 -> 골드 -> 프리즘 |",
         "| 밴드 구성 | 메타특성 1 + 능력치 3 = 젬 4 |",
-        "| 실버 메타 | 무기/지원 **장착 1회 = 실버 메타 젬 자동** (기본 형태). 카탈로그 silver 특성은 런타임 미롤 |",
+        "| 실버 메타 | 미보유 무기/지원은 **실버 특성 카드**로 등장. 고르면 장비+실버 메타 동시 획득 |",
         "| 골드/프리즘 메타 | 레벨업 카드에서 해당 티어 메타 1택 |",
         "| 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 불가 |",
         "| 티어 승급 후 | 실버에서 고른 능력치 3종만 계속 상승 |",
@@ -179,7 +163,7 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         "| 지원 메타 | 지원별 `*_gold` / `*_prism` mutex |",
         "| 제외 | 낡은 권총(pistol), 각성 `aw_*` |",
         "",
-        "> 무기와 지원 모두 동일: 첫 장착이 실버 메타 슬롯을 채운다. 그 다음 레벨업부터 능력치 3칸, 이후 골드/프리즘 메타.",
+        "> 무기/지원 모두 동일: 레벨업에 장비별 실버 메타 중 랜덤 1장씩 섞여 나오고, 고르면 장비와 실버 메타를 함께 얻는다.",
         "",
         "## 능력치 풀",
         "",
@@ -300,7 +284,8 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
         })
     payload = {
         "rules": [
-            "무기/지원 장착 1회 = 실버 메타 젬 자동 채움 (기본 형태)",
+            "미보유 무기/지원은 실버 메타 카드로 등장 - 고르면 장비+실버 메타 동시 획득",
+            "장비별 실버 후보 중 랜덤 1장이 카드풀에 섞임",
             "밴드 = 메타 1 + 능력치 3",
             "같은 밴드에서 능력치 중복 선택 불가",
             "실버에서 고른 능력치 3종만 골드/프리즘에서 상승",
@@ -378,11 +363,8 @@ def render_section_png(
     for name, _wid, traits, stats_note in items:
         h += 36
         for band in BANDS:
-            if band == "silver":
-                label = "실버 메타: 기본 형태 자동 채움"
-            else:
-                opts = " / ".join(o["name"] for o in traits.get(band, []))
-                label = f"{BAND_KO[band]} 메타: {opts}"
+            opts = " / ".join(o["name"] for o in traits.get(band, []))
+            label = f"{BAND_KO[band]} 메타: {opts}"
             lines = wrap(md, label, body_font, col_w - 40)
             h += 22 * len(lines) + 18
             h += 20
@@ -396,7 +378,7 @@ def render_section_png(
     y += 44
     draw.text(
         (pad, y),
-        "장착=실버메타 자동 | 밴드=메타1+능력치3 | 능력치 중복금지 | 실버 3종 고정 후 골드/프리즘 상승",
+        "실버카드=장비+메타 동시 | 밴드=메타1+능력치3 | 능력치 중복금지 | 실버 3종 고정 후 골드/프리즘 상승",
         font=small_font,
         fill=(160, 170, 185),
     )
@@ -412,11 +394,8 @@ def render_section_png(
         box_top = y
         box_h = 30
         for band in BANDS:
-            if band == "silver":
-                label = "실버 메타: 기본 형태 자동 채움"
-            else:
-                opts = " / ".join(o["name"] for o in traits.get(band, []))
-                label = f"{BAND_KO[band]} 메타: {opts}"
+            opts = " / ".join(o["name"] for o in traits.get(band, []))
+            label = f"{BAND_KO[band]} 메타: {opts}"
             box_h += 22 * len(wrap(draw, label, body_font, col_w - 48)) + 18
             box_h += 18
         box_h += 10
@@ -429,11 +408,8 @@ def render_section_png(
         draw.text((pad + 16, y + 8), f"{name}  ({wid})", font=head_font, fill=(255, 255, 255))
         y += 36
         for band in BANDS:
-            if band == "silver":
-                label = "실버 메타: 기본 형태 자동 채움"
-            else:
-                opts = " / ".join(o["name"] for o in traits.get(band, []))
-                label = f"{BAND_KO[band]} 메타: {opts}"
+            opts = " / ".join(o["name"] for o in traits.get(band, []))
+            label = f"{BAND_KO[band]} 메타: {opts}"
             for line in wrap(draw, label, body_font, col_w - 48):
                 draw.text((pad + 20, y), line, font=body_font, fill=band_colors[band])
                 y += 22

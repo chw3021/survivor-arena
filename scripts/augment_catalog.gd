@@ -782,34 +782,23 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 	var owned_weapon_ids: Array = ctx.get("owned_weapon_ids", [])
 
+	# 미보유 무기 획득: weapon: 카드가 아니라 무기별 실버 메타 중 랜덤 1장.
+	# 그 카드를 고르면 무기 장착 + 실버 메타가 동시에 적용된다.
 	if weapons_picked_count <= 0:
-		var weapons: Array[String] = []
-		for wid in WeaponCatalog.pickable_ids():
-			weapons.append("weapon:%s" % wid)
-		weapons.shuffle()
-		var wout: Array[String] = []
-		for id in weapons:
-			if wout.size() >= count:
+		var wout: Array[String] = _silver_acquire_weapon_cards([])
+		var clipped: Array[String] = []
+		for id in wout:
+			if clipped.size() >= count:
 				break
-			wout.append(id)
-		return wout
+			clipped.append(id)
+		return clipped
 
 	var guaranteed: Array[String] = []
 	var fillers: Array[String] = []
 
-	# --- 두 번째 무기 슬롯 ---
+	# --- 두 번째 무기 슬롯: 미보유 무기의 실버 메타 1장씩 ---
 	if weapons_picked_count < 2:
-		var seconds: Array[String] = []
-		for wid in WeaponCatalog.pickable_ids():
-			var already := false
-			for owned in owned_weapon_ids:
-				if str(owned) == wid:
-					already = true
-					break
-			if already:
-				continue
-			seconds.append("weapon:%s" % wid)
-		seconds.shuffle()
+		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids)
 		if not seconds.is_empty():
 			guaranteed.append(str(seconds[0]))
 			for i in range(1, seconds.size()):
@@ -881,15 +870,11 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 					continue
 				fillers.append(pstat_id(sid, key))
 
-	# 신규 지원 장비
+	# 신규 지원: bare support 대신 지원별 실버 메타 중 랜덤 1장.
 	if not passive_slot_full:
-		for c in CHOICES:
-			if str(c.get("kind", "")) != "support":
-				continue
-			var id := str(c["id"])
-			if owned_passives.has(id):
-				continue
-			fillers.append(id)
+		var acquire_supports: Array[String] = _silver_acquire_support_cards(owned_passives, owned_passive_augs)
+		for sid_card in acquire_supports:
+			fillers.append(sid_card)
 
 	guaranteed.shuffle()
 	fillers.shuffle()
@@ -906,6 +891,42 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 		if out.has(id):
 			continue
 		out.append(id)
+	return out
+
+
+## 미보유 무기마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
+static func _silver_acquire_weapon_cards(owned_weapon_ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	for wid in WeaponCatalog.pickable_ids():
+		var already := false
+		for owned in owned_weapon_ids:
+			if str(owned) == wid:
+				already = true
+				break
+		if already:
+			continue
+		var metas := _filter_augments(wid, "silver", {})
+		if metas.is_empty():
+			continue
+		out.append(str(metas[0]))
+	out.shuffle()
+	return out
+
+
+## 미보유 지원마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
+static func _silver_acquire_support_cards(owned_passives: Dictionary, owned_traits: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for c in CHOICES:
+		if str(c.get("kind", "")) != "support":
+			continue
+		var sid := str(c["id"])
+		if owned_passives.has(sid):
+			continue
+		var metas := _filter_passive_augments_for(sid, "silver", owned_traits)
+		if metas.is_empty():
+			continue
+		out.append(str(metas[0]))
+	out.shuffle()
 	return out
 
 
