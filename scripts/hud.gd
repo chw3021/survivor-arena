@@ -678,11 +678,11 @@ func _make_tray_icon(
 		icon.modulate = Color(1, 1, 1, 0.25)
 	icon_wrap.add_child(icon)
 	if support_id != "":
-		var cd := _CooldownOverlay.new()
+		var cd: Control = preload("res://scripts/cd_overlay.gd").new()
 		cd.name = "CdOverlay"
 		cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cd.ratio = cd_ratio
+		cd.set("ratio", cd_ratio)
 		cd.set_meta("support_id", support_id)
 		icon_wrap.add_child(cd)
 	if caption != "":
@@ -692,25 +692,6 @@ func _make_tray_icon(
 		UiTheme.apply_font(lab, 11, Color(1.0, 0.82, 0.35), "medium")
 		col.add_child(lab)
 	return panel
-
-
-class _CdOverlay extends Control:
-	var ratio: float = 0.0
-
-	func _draw() -> void:
-		if ratio <= 0.001:
-			return
-		var r := mini(size.x, size.y) * 0.5
-		var center := size * 0.5
-		var start := -PI * 0.5
-		var sweep := TAU * clampf(ratio, 0.0, 1.0)
-		var pts := PackedVector2Array([center])
-		var steps := maxi(8, int(sweep / 0.2))
-		for i in range(steps + 1):
-			var a := start + sweep * (float(i) / float(steps))
-			pts.append(center + Vector2(cos(a), sin(a)) * r)
-		draw_colored_polygon(pts, Color(0.02, 0.02, 0.05, 0.62))
-		draw_arc(center, r * 0.92, start, start + sweep, steps, Color(1.0, 0.85, 0.45, 0.85), 2.0, true)
 
 
 func _build_pause_modal() -> void:
