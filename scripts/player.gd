@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const TURRET_SCENE := preload("res://scenes/turret.tscn")
 const DRONE_SCENE := preload("res://scenes/combat_drone.tscn")
+const TESLA_SCRIPT := preload("res://scripts/tesla_coil.gd")
 
 signal stats_changed
 signal died
@@ -325,6 +326,75 @@ func _deploy_turret(rank: int) -> void:
 			turret.setup(self, rank, DamageTypes.Type.PIERCE, has_awakened("awaken_war_machines"))
 	Sfx.play("support_deploy", 1.0, -4.0, 80)
 	Vfx.ring(global_position + facing * 40.0, Color(0.75, 0.35, 0.28), 28.0, 0.28)
+
+
+func _deploy_tesla(coil_rank: int) -> void:
+	var coil := Node2D.new()
+	coil.set_script(TESLA_SCRIPT)
+	if coil.has_method("setup"):
+		coil.call("setup", self, coil_rank)
+	get_parent().add_child(coil)
+	coil.global_position = _aim_point(96.0)
+	if coil.has_method("placed"):
+		coil.call("placed")
+
+
+func _aim_dir() -> Vector2:
+	if facing.length_squared() < 0.0001:
+		return Vector2.RIGHT
+	return facing.normalized()
+
+
+func _aim_point(distance: float) -> Vector2:
+	var dir := _aim_dir()
+	var reach := distance
+	if not Game.boss_phase:
+		var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
+		reach = maxf(36.0, WorldWrap.clip_reach(global_position, dir, distance, rect) - 28.0)
+	return global_position + dir * reach
+
+
+func _slow_in_radius(pos: Vector2, radius: float, seconds: float, mul: float) -> void:
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body):
+			continue
+		var e := body as Node2D
+		if e.global_position.distance_to(pos) > radius:
+			continue
+		if e.has_method("apply_slow"):
+			e.apply_slow(seconds, mul)
+
+
+func _enemy_along_aim(max_angle: float, max_dist: float, mode: String = "aim") -> Node2D:
+	var dir := _aim_dir()
+	var room := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
+	var best: Node2D = null
+	var best_score := 999999.0
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body):
+			continue
+		var e := body as Node2D
+		if not Game.boss_phase and not room.has_point(e.global_position):
+			continue
+		var to := e.global_position - global_position
+		var dist := to.length()
+		if dist < 20.0 or dist > max_dist:
+			continue
+		var ang := absf(dir.angle_to(to))
+		if ang > max_angle:
+			continue
+		var score := ang * 420.0 + dist
+		if mode == "far":
+			score = ang * 180.0 - dist
+		elif mode == "lowhp":
+			var ratio := 1.0
+			if "hp" in e and "max_hp" in e:
+				ratio = float(e.hp) / maxf(1.0, float(e.max_hp))
+			score = ratio * 500.0 + ang * 40.0
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
 
 
 func _ensure_combat_drone() -> void:
@@ -1248,13 +1318,36 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			_explode_at(global_position, emp_r, emp_dmg, DamageTypes.Type.ELECTRIC, emp_knock, true)
 			Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], emp_r, 0.22)
 			Sfx.play("electric", 0.95, -3.0, 40)
+			var hops := 0
 			if has_support_effect("emp_shockwave", "emp_chain"):
-				var hit := _nearest_enemy(emp_r)
-				if hit != null:
-					var nxt := _nearest_enemy_excluding(hit, 160.0, {})
-					if nxt != null:
-						_deal_to(nxt, emp_dmg * 0.6, DamageTypes.Type.ELECTRIC, false, emp_knock * 0.7)
-						Vfx.lightning(hit.global_position, nxt.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC])
+				hops += 1
+			if has_support_effect("emp_shockwave", "emp_amp"):
+				hops += 1
+			var hit := _nearest_enemy(emp_r)
+			for _hop in range(hops):
+				if hit == null:
+					break
+				var nxt := _nearest_enemy_excluding(hit, 160.0, {})
+				if nxt == null:
+					break
+				_deal_to(nxt, emp_dmg * 0.6, DamageTypes.Type.ELECTRIC, false, emp_knock * 0.7)
+				Vfx.lightning(hit.global_position, nxt.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC])
+				hit = nxt
+			if has_support_effect("emp_shockwave", "emp_bind"):
+				_slow_in_radius(global_position, emp_r, 1.3, 0.5)
+			if has_support_effect("emp_shockwave", "emp_nova"):
+				Vfx.ring(global_position, Color(0.75, 0.9, 1.0, 0.8), emp_r * 1.28, 0.32)
+			if has_support_effect("emp_shockwave", "emp_pulse"):
+				_delayed_support_explode(global_position, emp_r * 0.55, emp_dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.38, "electric")
+			if has_support_effect("emp_shockwave", "emp_core"):
+				for body_n in get_tree().get_nodes_in_group("enemies"):
+					if not is_instance_valid(body_n):
+						continue
+					var victim := body_n as Node2D
+					if victim.global_position.distance_to(global_position) > emp_r:
+						continue
+					if "hp" in victim and "max_hp" in victim and float(victim.hp) / maxf(1.0, float(victim.max_hp)) <= 0.4:
+						_deal_to(victim, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, false, 6.0)
 			if has_support_effect("emp_shockwave", "emp_after"):
 				_delayed_support_explode(global_position, emp_r * 0.7, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, 0.4, "emp_after")
 			if has_support_effect("emp_shockwave", "emp_blackout"):
@@ -1822,7 +1915,24 @@ func _tick_passives(delta: float) -> void:
 		# 가까운 곳, 넓은 한 방, 느린 쿨. 표식 뜨자마자 거의 바로 터진다.
 		_arm_support_cd("bomb_support", maxf(3.0 if artillery else 3.6, (5.2 if artillery else 6.0) - 0.35 * float(rank)) * support_cd_scale("bomb_support"))
 		var pos := global_position + facing * 100.0
-		_call_air_strike(pos, 96.0 * area_bs, (24.0 + 8.0 * float(rank)) * pow_m, 0.32)
+		if has_support_effect("bomb_support", "bomb_pin"):
+			var pin := _enemy_along_aim(0.35, 320.0)
+			if pin != null:
+				pos = pin.global_position
+		elif has_support_effect("bomb_support", "bomb_home"):
+			var home := _enemy_along_aim(1.05, 280.0)
+			if home != null:
+				pos = home.global_position
+		var bomb_dmg := (24.0 + 8.0 * float(rank)) * pow_m
+		_call_air_strike(pos, 96.0 * area_bs, bomb_dmg, 0.32)
+		if has_support_effect("bomb_support", "bomb_shrapnel"):
+			for i in range(4):
+				var shard := pos + Vector2.RIGHT.rotated(TAU * float(i) / 4.0) * 52.0
+				_delayed_support_explode(shard, 26.0 * area_bs, bomb_dmg * 0.28, DamageTypes.Type.EXPLOSION, 0.22, "explosion")
+		if has_support_effect("bomb_support", "bomb_ring"):
+			for i in range(5):
+				var ring_at := pos + Vector2.RIGHT.rotated(TAU * float(i) / 5.0) * 70.0
+				_delayed_support_explode(ring_at, 30.0 * area_bs, bomb_dmg * 0.32, DamageTypes.Type.EXPLOSION, 0.45, "explosion")
 		if has_support_effect("bomb_support", "bomb_dual"):
 			_call_air_strike(pos + facing.orthogonal() * 55.0, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 0.95)
 		if has_support_effect("bomb_support", "bomb_carpet"):
@@ -1846,6 +1956,8 @@ func _tick_passives(delta: float) -> void:
 			pow2 *= 1.3
 		_arm_support_cd("auto_mine", maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine"))
 		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
+		if has_support_effect("auto_mine", "mine_trapnet"):
+			_plant_mine(global_position + facing.orthogonal() * 64.0, 42.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.2)
 		if has_support_effect("auto_mine", "mine_twin"):
 			_plant_mine(global_position + facing * 70.0, 40.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.15)
 
@@ -1856,12 +1968,23 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("mortar_support", "mortar_siege"):
 			area_ms *= 1.5
 			pow_m2 *= 1.35
-		# 멀리, 작은 포탄 두 발이 시간차를 두고 떨어진다. 쿨은 폭격보다 짧다.
+		# 조준 방향으로, 화면 안에서 가까운 탄이 먼저 떨어지고 먼 탄이 이어진다.
 		_arm_support_cd("mortar_support", maxf(1.25, 2.35 - 0.16 * float(rank_m)) * support_cd_scale("mortar_support"))
-		var far := 260.0 + 18.0 * float(rank_m)
-		var aim := global_position + facing * far
-		_call_mortar(aim, 34.0 * area_ms, (16.0 + 6.0 * float(rank_m)) * pow_m2, 0.72)
-		_call_mortar(aim + facing * 78.0, 28.0 * area_ms, (11.0 + 4.0 * float(rank_m)) * pow_m2, 1.02)
+		var far := 240.0 + 16.0 * float(rank_m)
+		var aim := _aim_point(far)
+		var span := global_position.distance_to(aim)
+		var near_d := span * 0.58
+		if span > 90.0:
+			near_d = clampf(near_d, 72.0, span - 28.0)
+		var near := global_position + _aim_dir() * near_d
+		if has_support_effect("mortar_support", "mortar_apex"):
+			var apex := _enemy_along_aim(0.7, far + 40.0)
+			if apex != null:
+				aim = apex.global_position
+		_call_mortar(near, 30.0 * area_ms, (14.0 + 5.0 * float(rank_m)) * pow_m2, 0.62)
+		_call_mortar(aim, 30.0 * area_ms, (16.0 + 6.0 * float(rank_m)) * pow_m2, 0.92)
+		if has_support_effect("mortar_support", "mortar_line"):
+			_call_mortar(_aim_point(far + 110.0), 26.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.15)
 		if has_support_effect("mortar_support", "mortar_salvo"):
 			for i in range(2):
 				_call_mortar(aim + facing.orthogonal() * float(i * 2 - 1) * 48.0, 40.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.1)
@@ -1879,13 +2002,25 @@ func _tick_passives(delta: float) -> void:
 		var rank3: int = support_rank("sniper_support")
 		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
 		_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
-		var enemies := get_tree().get_nodes_in_group("enemies")
-		if not enemies.is_empty():
-			var e: Node2D = enemies[randi() % enemies.size()]
-			var area_ss := support_area_scale("sniper_support")
-			Vfx.sniper_scope(e.global_position, Color(0.82, 0.9, 1.0), 0.55, 22.0 * area_ss)
+		var area_ss := support_area_scale("sniper_support")
+		var aim_mode := "aim"
+		if has_support_effect("sniper_support", "ss_focus"):
+			aim_mode = "lowhp"
+		elif has_support_effect("sniper_support", "ss_far"):
+			aim_mode = "far"
+		var e := _enemy_along_aim(0.4 * area_ss, 560.0, aim_mode)
+		if e != null:
+			var shot_col := Color(0.82, 0.9, 1.0)
+			Vfx.sniper_scope(e.global_position, shot_col, 0.55, 22.0 * area_ss)
+			if has_support_effect("sniper_support", "ss_trace"):
+				Vfx.sky_beam(e.global_position + Vector2(-220, -280), e.global_position, shot_col, 0.5)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
-			_delayed_snipe(e, (22.0 + 9.0 * float(rank3)) * pow3, 0.55)
+			var snipe_dmg := (22.0 + 9.0 * float(rank3)) * pow3
+			_delayed_snipe(e, snipe_dmg, 0.55)
+			if has_support_effect("sniper_support", "ss_double"):
+				_delayed_snipe(e, snipe_dmg * 0.7, 0.85)
+			if has_support_effect("sniper_support", "ss_ghost"):
+				_delayed_snipe(e, snipe_dmg * 0.55, 0.95)
 			if has_awakened("awaken_sky_execution"):
 				_fire_orbit_laser_at(e.global_position, rank3)
 
@@ -1901,41 +2036,8 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("tesla_coil") and _tesla_cd <= 0.0:
 		var rank_te := support_rank("tesla_coil")
-		var pow_te := support_power("tesla_coil") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("tesla_coil")))
-		var area_tc := support_area_scale("tesla_coil")
-		if has_support_effect("tesla_coil", "tesla_god"):
-			area_tc *= 1.4
-			pow_te *= 1.3
-		var storm := has_awakened("awaken_storm_lattice") or has_support_effect("tesla_coil", "tesla_storm")
-		_arm_support_cd("tesla_coil", maxf(0.35 if storm else 0.45, (0.7 if storm else 0.9) - 0.07 * float(rank_te)) * support_cd_scale("tesla_coil"))
-		var tesla_r := (75.0 + 8.0 * float(rank_te)) * area_tc
-		var tesla_dmg := (7.0 + 3.0 * float(rank_te)) * pow_te
-		_explode_at(global_position, tesla_r, tesla_dmg, DamageTypes.Type.ELECTRIC, 10.0, false)
-		var tesla_col := DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC]
-		if has_support_effect("tesla_coil", "tesla_god"):
-			tesla_col = Color(0.82, 0.95, 1.0)
-		Vfx.ring(global_position, tesla_col, tesla_r * (1.12 if has_support_effect("tesla_coil", "tesla_god") else 0.95), 0.18)
-		Sfx.play("electric", 1.05, -4.0, 45)
-		# 전격 줄기
-		for body_n in get_tree().get_nodes_in_group("enemies"):
-			if not is_instance_valid(body_n):
-				continue
-			var en := body_n as Node2D
-			if en.global_position.distance_to(global_position) <= tesla_r:
-				Vfx.lightning(global_position, en.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 0.14)
-				if has_support_effect("tesla_coil", "tesla_fork"):
-					var en2 := _nearest_enemy_excluding(en, 140.0, {})
-					if en2 != null:
-						_deal_to(en2, tesla_dmg * 0.55, DamageTypes.Type.ELECTRIC, false, 8.0)
-						Vfx.lightning(en.global_position, en2.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 0.12)
-				break
-		if has_support_effect("tesla_coil", "tesla_field"):
-			_delayed_support_explode(global_position, tesla_r * 0.65, tesla_dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.45, "electric")
-		if storm:
-			_explode_at(global_position, 100.0 * area_tc, (12.0 + 4.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 20.0, true)
-			for i in range(3):
-				var lattice := global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0 + Game.elapsed) * 70.0
-				_delayed_explode(lattice, 36.0 * area_tc, (8.0 + 2.0 * float(rank_te)) * pow_te, DamageTypes.Type.ELECTRIC, 0.2 + float(i) * 0.1)
+		_arm_support_cd("tesla_coil", maxf(3.4, 6.2 - 0.4 * float(rank_te)) * support_cd_scale("tesla_coil"))
+		_deploy_tesla(rank_te)
 
 	_overwatch_cd = maxf(0.0, _overwatch_cd - delta)
 	if has_aug("sn_overwatch") and _overwatch_cd <= 0.0 and attack_cooldown_left > 0.2:
@@ -1963,9 +2065,17 @@ func _fire_orbit_laser(rank: int) -> void:
 		col = Color(1.0, 0.38, 0.12)
 	Sfx.play("support_laser", 0.85, -5.0, 70)
 	Vfx.sky_beam(origin, end_pos, col, 0.4)
+	if has_support_effect("orbit_laser", "orbit_back"):
+		Vfx.sky_beam(origin, origin - dir * step * 4.0, col, 0.28)
+	if has_support_effect("orbit_laser", "orbit_halo"):
+		var side := dir.orthogonal()
+		Vfx.sky_beam(origin - side * step * 3.0, origin + side * step * 3.0, col, 0.24)
+	if has_support_effect("orbit_laser", "orbit_sweep"):
+		var sweep := dir.rotated(0.55)
+		Vfx.sky_beam(origin, origin + sweep * step * float(5 + rank), col, 0.28)
 	if has_support_effect("orbit_laser", "orbit_split"):
-		var side := dir.rotated(0.4)
-		Vfx.sky_beam(origin, origin + side * step * float(5 + rank), col, 0.28)
+		var split_dir := dir.rotated(0.4)
+		Vfx.sky_beam(origin, origin + split_dir * step * float(5 + rank), col, 0.28)
 	for i in range(8 + rank):
 		var pos := origin + dir * float(i) * step
 		_laser_aoe_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, 5.0)
@@ -1973,6 +2083,14 @@ func _fire_orbit_laser(rank: int) -> void:
 	if has_support_effect("orbit_laser", "orbit_sun"):
 		Vfx.ring(end_pos, col, 56.0 * area_ol, 0.35)
 		Vfx.fire_patch(end_pos, 48.0 * area_ol, col, 0.7)
+	if has_support_effect("orbit_laser", "orbit_burn"):
+		Vfx.fire_patch(end_pos, 46.0 * area_ol, col, 1.05)
+	if has_support_effect("orbit_laser", "orbit_lance"):
+		_laser_aoe_at(end_pos, 20.0 * area_ol, (14.0 + 4.0 * float(rank)) * pow_ol, 16.0)
+		Vfx.burst(end_pos, col, 8, 80.0, 0.16)
+	if has_support_effect("orbit_laser", "orbit_pulse"):
+		Vfx.ring(end_pos, col, 48.0 * area_ol, 0.28)
+		_delayed_explode(end_pos, 36.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 0.12)
 
 
 func _fire_orbit_laser_at(target: Vector2, rank: int) -> void:
@@ -2032,6 +2150,17 @@ func _try_consume_er_at(pos: Vector2) -> void:
 	if has_support_effect("explosive_rounds", "er_trail"):
 		Vfx.fire_patch(pos, radius * 0.75, Color(1.0, 0.4, 0.1), 0.95)
 		_delayed_explode(pos, radius * 0.55, dmg * 0.35, DamageTypes.Type.EXPLOSION, 0.32)
+	if has_support_effect("explosive_rounds", "er_heat"):
+		_delayed_explode(pos, radius * 0.5, dmg * 0.4, DamageTypes.Type.EXPLOSION, 0.34)
+	if has_support_effect("explosive_rounds", "er_spread"):
+		_delayed_explode(pos + facing * 52.0, radius * 0.55, dmg * 0.45, DamageTypes.Type.EXPLOSION, 0.16)
+	if has_support_effect("explosive_rounds", "er_storm"):
+		for i in range(3):
+			var flame_at := pos + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * 40.0
+			Vfx.fire_patch(flame_at, 30.0, Color(1.0, 0.34, 0.08), 0.9)
+	if has_support_effect("explosive_rounds", "er_core"):
+		_explode_at(pos, radius * 0.65, dmg * 0.4, DamageTypes.Type.ELECTRIC, 8.0, false)
+		Vfx.ring(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], radius * 0.8, 0.2)
 	if has_support_effect("explosive_rounds", "er_bounce"):
 		var bounce_to: Node2D = null
 		var best_d := 170.0 * 170.0
@@ -2057,9 +2186,19 @@ func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> 
 
 
 func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
-	Vfx.mine_marker(pos, delay, radius * 0.4)
+	var at := pos
+	if has_support_effect("auto_mine", "mine_hop"):
+		var hop := _nearest_enemy(170.0)
+		if hop != null:
+			var hop_to := hop.global_position - at
+			if hop_to.length() > 96.0:
+				hop_to = hop_to.normalized() * 96.0
+			at += hop_to
+	if has_support_effect("auto_mine", "mine_smoke"):
+		_slow_in_radius(at, radius, 1.25, 0.55)
+	Vfx.mine_marker(at, delay, radius * 0.4)
 	Sfx.play("support_deploy", 1.05, -8.0, 50)
-	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine")
+	_delayed_support_explode(at, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine")
 
 
 func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
@@ -2095,6 +2234,10 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 	var knock := 35.0
 	if has_support_effect("auto_mine", "mine_pull"):
 		knock = 8.0
+	if sfx_key == "support_bomb" and has_support_effect("bomb_support", "bomb_shock"):
+		knock = 95.0
+	if sfx_key == "support_mortar" and has_support_effect("mortar_support", "mortar_heavy"):
+		knock = 85.0
 	_explode_at(pos, radius, dmg, dtype, knock, dtype == DamageTypes.Type.ELECTRIC)
 	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius * 1.25)
 	_support_flavor_fx(pos, radius, dtype, sfx_key)
@@ -2109,6 +2252,10 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 			for i in range(3):
 				var p2 := pos + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * (radius * 0.45)
 				_delayed_support_explode(p2, radius * 0.4, dmg * 0.35, dtype, 0.12 + float(i) * 0.05, "explosion", 1)
+	if depth == 0 and sfx_key == "support_mine" and has_support_effect("auto_mine", "mine_flash"):
+		_slow_in_radius(pos, radius, 1.5, 0.45)
+	if depth == 0 and sfx_key == "support_mortar" and has_support_effect("mortar_support", "mortar_smoke"):
+		_slow_in_radius(pos, radius * 1.15, 1.4, 0.5)
 	if depth == 0 and has_support_effect("auto_mine", "mine_pull") and sfx_key == "support_mine":
 		for body in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(body):

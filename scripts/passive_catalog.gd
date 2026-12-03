@@ -7,13 +7,13 @@ const PASSIVES := [
 	{"id": "bomb_support", "name": "폭격 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "가까운 시선에 넓고 느린 한 방"},
 	{"id": "auto_mine", "name": "자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "발밑 자동 지뢰"},
 	{"id": "explosive_rounds", "name": "폭발탄약 보급", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "N회 공격마다 폭발탄"},
-	{"id": "sniper_support", "name": "저격 지원", "dmg_type": DamageTypes.Type.PIERCE, "desc": "랜덤 적 지연 레이저"},
+	{"id": "sniper_support", "name": "저격 지원", "dmg_type": DamageTypes.Type.PIERCE, "desc": "조준 방향의 적을 지연 저격"},
 	{"id": "auto_turret", "name": "자동포탑", "dmg_type": DamageTypes.Type.PIERCE, "desc": "주변 포탑 자동공격"},
 	{"id": "orbit_laser", "name": "궤도 레이저", "dmg_type": DamageTypes.Type.PIERCE, "desc": "하늘에서 직선 레이저"},
 	{"id": "combat_drone", "name": "전투드론", "dmg_type": DamageTypes.Type.NONE, "desc": "따라다니며 자동공격"},
-	{"id": "tesla_coil", "name": "테슬라코일", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "주변 주기 전격"},
+	{"id": "tesla_coil", "name": "테슬라코일", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
 	{"id": "emp_shockwave", "name": "EMP충격파", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "N회 공격마다 EMP", "is_emp": true},
-	{"id": "mortar_support", "name": "박격포 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "멀리 포탄이 포물선을 그리며 연달아 낙하"},
+	{"id": "mortar_support", "name": "박격포 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "조준 방향으로 포탄이 연달아 낙하"},
 ]
 
 

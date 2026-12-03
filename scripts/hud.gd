@@ -43,6 +43,10 @@ var _reroll_btn: Button
 var _passive_tray: HBoxContainer
 var _weapon_tray: HBoxContainer
 var _clear_pending: bool = false
+var _result_title: Label
+var _result_body: Label
+var _result_retry: Button
+var _result_menu: Button
 
 const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
@@ -70,6 +74,7 @@ func _ready() -> void:
 	top_left.visible = false
 	status_panel.visible = false
 	overlay.visible = false
+	overlay_label.visible = false
 	passive_select.visible = false
 	passive_select.z_index = 40
 	passive_select.color = Color(0.05, 0.03, 0.06, 0.9)
@@ -82,6 +87,7 @@ func _ready() -> void:
 	_ensure_card_buttons()
 	_build_reroll_button()
 	_build_pause_modal()
+	_build_result_modal()
 	_build_settings_modal()
 	_style_hp_panel()
 
@@ -1949,36 +1955,102 @@ func _select_card(index: int) -> void:
 	_refresh_all()
 
 
-func _on_player_died() -> void:
-	if Game.cleared:
-		return
-	Game.running = false
-	passive_select.visible = false
-	overlay.visible = true
-	overlay_label.text = "의식이 끊겼습니다\n처치: %d  /  G %d\nR 재시작  /  M 성소" % [Game.kills, int(player.get("gold")) if player else 0]
+func _build_result_modal() -> void:
+	overlay.color = Color(0.03, 0.02, 0.04, 0.84)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 320)
+	panel.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.1, 0.07, 0.09, 0.96), Color(0.72, 0.38, 0.34), 3, 16)
+	)
+	UiTheme.apply_panel(panel)
+	center.add_child(panel)
+	UiTheme.decorate_panel(panel)
+	var shell := MarginContainer.new()
+	shell.add_theme_constant_override("margin_left", 28)
+	shell.add_theme_constant_override("margin_right", 28)
+	shell.add_theme_constant_override("margin_top", 24)
+	shell.add_theme_constant_override("margin_bottom", 22)
+	panel.add_child(shell)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	shell.add_child(body)
+	_result_title = Label.new()
+	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_result_title)
+	_result_body = Label.new()
+	_result_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_result_body)
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	body.add_child(btn_row)
+	_result_retry = Button.new()
+	_result_retry.text = "다시 하기"
+	_result_retry.custom_minimum_size = Vector2(168, 46)
+	UiTheme.style_button(_result_retry, true)
+	_result_retry.pressed.connect(_retry_run)
+	btn_row.add_child(_result_retry)
+	_result_menu = Button.new()
+	_result_menu.text = "성소로"
+	_result_menu.custom_minimum_size = Vector2(168, 46)
+	UiTheme.style_button(_result_menu, false)
+	_result_menu.pressed.connect(_on_result_menu)
+	btn_row.add_child(_result_menu)
 
 
-func _on_stage_cleared() -> void:
-	_clear_pending = true
-	Game.running = false
+func _show_result(won: bool) -> void:
 	passive_select.visible = false
 	_hide_pause_tip()
 	if _pause_open:
 		_pause_open = false
 		if _pause_layer != null:
 			_pause_layer.visible = false
-	var t: int = int(Game.elapsed)
+	var gold := int(player.get("gold")) if player != null else 0
+	var t := int(Game.elapsed)
+	var stats := "처치 %d\n생존 %02d:%02d\n골드 %d" % [Game.kills, t / 60, t % 60, gold]
+	if won:
+		_result_title.text = "스테이지 클리어"
+		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.86, 0.55), "semibold")
+		_result_retry.visible = false
+	else:
+		_result_title.text = "의식이 끊겼습니다"
+		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.55, 0.48), "semibold")
+		_result_retry.visible = true
+	_result_body.text = stats
+	UiTheme.apply_font(_result_body, 18, UiTheme.C_TEXT, "medium")
 	overlay.visible = true
-	overlay_label.text = "스테이지 클리어\n처치 %d  /  생존 %02d:%02d  /  G %d\n잠시 후 성소로 이동합니다\n(Enter / M - 바로 이동)" % [
-		Game.kills,
-		t / 60,
-		t % 60,
-		int(player.get("gold")) if player else 0,
-	]
-	Sfx.play("pickup", 0.75, -2.0)
-	await get_tree().create_timer(2.8).timeout
-	if is_inside_tree() and _clear_pending:
+
+
+func _on_result_menu() -> void:
+	if _clear_pending:
 		_finish_stage_clear()
+	else:
+		_go_menu()
+
+
+func _retry_run() -> void:
+	_clear_pending = false
+	get_tree().paused = false
+	Game.reset()
+	get_tree().reload_current_scene()
+
+
+func _on_player_died() -> void:
+	if Game.cleared:
+		return
+	Game.running = false
+	_show_result(false)
+
+
+func _on_stage_cleared() -> void:
+	_clear_pending = true
+	Game.running = false
+	_show_result(true)
+	Sfx.play("pickup", 0.75, -2.0)
 
 
 func _finish_stage_clear() -> void:
@@ -2031,8 +2103,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_R and not _clear_pending:
-			get_tree().paused = false
-			get_tree().reload_current_scene()
-			Game.reset()
+			_retry_run()
 		elif event.keycode == KEY_M:
-			_go_menu()
+			_on_result_menu()

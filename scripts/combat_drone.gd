@@ -86,6 +86,30 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("electric", 1.2, -10.0, 40)
 	else:
 		Sfx.play("shot_pistol", 1.25, -10.0, 35)
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_mark")) and enemy.has_method("show_mark"):
+		enemy.show_mark("pierce", 2.4)
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_pierce")) and owner_player.has_method("_deal_to"):
+		var pierced: Node2D = null
+		var pierce_d := 150.0 * 150.0
+		for body_node in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body_node) or body_node == enemy:
+				continue
+			var pe := body_node as Node2D
+			var rel := pe.global_position - enemy.global_position
+			if rel.dot(dir) < 18.0 or rel.length_squared() > pierce_d:
+				continue
+			if absf(rel.angle_to(dir)) > 0.45:
+				continue
+			pierced = pe
+			pierce_d = rel.length_squared()
+		if pierced != null:
+			owner_player.call("_deal_to", pierced, dmg * 0.55, dtype, false, 6.0)
+			Vfx.trail_streak(pierced.global_position, dir, DamageTypes.TYPE_COLORS[dtype], 16.0)
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_echo")) and owner_player.has_method("_deal_to"):
+		owner_player.call("_deal_to", enemy, dmg * 0.4, dtype, false, 4.0)
+		Vfx.trail_streak(enemy.global_position, dir, DamageTypes.TYPE_COLORS[dtype], 12.0)
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_dive")) and randf() < 0.16 and owner_player.has_method("_delayed_support_explode"):
+		owner_player.call("_delayed_support_explode", enemy.global_position, 30.0, dmg * 1.2, DamageTypes.Type.EXPLOSION, 0.2, "support_bomb")
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_twin")):
 		var other: Node2D = _nearest_enemy_except(enemy, 180.0 * range_mul)
 		if other != null and owner_player.has_method("_deal_to"):
