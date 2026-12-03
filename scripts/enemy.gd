@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		_flash_left = maxf(0.0, _flash_left - delta)
 		if _flash_left <= 0.0 and body_visual and stun_left <= 0.0:
 			body_visual.color = base_color
-	if not Game.running:
+	if not Game.running or Game.screen_lock:
 		velocity = Vector2.ZERO
 		return
 	stun_left = maxf(0.0, stun_left - delta)

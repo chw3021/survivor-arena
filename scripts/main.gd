@@ -16,6 +16,14 @@ var _arena_half: Vector2 = ARENA_HALF
 var _wall_root: Node2D
 var _boss_started: bool = false
 var _bush_ground: Node2D
+var _room: Vector2i = Vector2i.ZERO
+var _screen_moving: bool = false
+var _screen_from: Vector2 = Vector2.ZERO
+var _screen_to: Vector2 = Vector2.ZERO
+var _screen_t: float = 0.0
+var _screen_shift: Vector2 = Vector2.ZERO
+var _shifted: Array = []
+const SCREEN_SLIDE := 0.32
 
 
 func _ready() -> void:
@@ -27,22 +35,28 @@ func _ready() -> void:
 	spawner.setup(player)
 	hud.setup(player)
 	camera.make_current()
+	_detach_camera()
 	_setup_bush_ground()
 	_spawn_world_props()
-	_keep_floor_under_player()
+	_keep_floor_under_camera()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
 	if player.has_method("_offer_passive_choice_if_needed"):
 		player.call_deferred("_offer_passive_choice_if_needed")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Game.boss_phase:
 		_clamp_to_arena(player)
+		if camera != null and player != null:
+			camera.global_position = player.global_position
 		_keep_floor_on_arena()
+		return
+	if _screen_moving:
+		_slide_screen(delta)
 	else:
-		_wrap_field_to_player()
-		_keep_floor_under_player()
+		_try_screen_edge()
+	_keep_floor_under_camera()
 
 
 func _on_boss_phase_started() -> void:
@@ -168,11 +182,101 @@ func _sync_bush_ground(center: Vector2, half: Vector2) -> void:
 		_bush_ground.call("sync_cover", center, half, 7)
 
 
-func _keep_floor_under_player() -> void:
-	if player == null or not is_instance_valid(player):
+func _detach_camera() -> void:
+	if camera == null:
 		return
-	var half := _cover_half()
-	var p := player.global_position
+	var xf := camera.global_transform
+	var parent := camera.get_parent()
+	if parent != self:
+		parent.remove_child(camera)
+		add_child(camera)
+	camera.global_transform = xf
+	camera.position_smoothing_enabled = false
+	_room = WorldWrap.room_of(player.global_position) if player != null else Vector2i.ZERO
+	camera.global_position = WorldWrap.room_center(_room)
+
+
+func _try_screen_edge() -> void:
+	if player == null or not is_instance_valid(player) or Game.screen_lock:
+		return
+	if not player.alive or bool(player.get("choosing_passive")):
+		return
+	var rect := WorldWrap.room_rect(_room)
+	var pos := player.global_position
+	var dir := Vector2i.ZERO
+	if pos.x < rect.position.x:
+		dir.x = -1
+	elif pos.x >= rect.end.x:
+		dir.x = 1
+	if pos.y < rect.position.y:
+		dir.y = -1
+	elif pos.y >= rect.end.y:
+		dir.y = 1
+	if dir == Vector2i.ZERO:
+		return
+	if dir.x != 0 and dir.y != 0:
+		var ox := (pos.x - rect.end.x) if dir.x > 0 else (rect.position.x - pos.x)
+		var oy := (pos.y - rect.end.y) if dir.y > 0 else (rect.position.y - pos.y)
+		if ox >= oy:
+			dir.y = 0
+		else:
+			dir.x = 0
+	_begin_screen_slide(dir)
+
+
+func _begin_screen_slide(dir: Vector2i) -> void:
+	var raw := _room + dir
+	var dest := WorldWrap.wrap_cell(raw)
+	var phantom := WorldWrap.room_center(raw)
+	var canonical := WorldWrap.room_center(dest)
+	_screen_shift = phantom - canonical
+	_shifted.clear()
+	if _screen_shift != Vector2.ZERO and entities != null:
+		for child in entities.get_children():
+			if child == player or not (child is Node2D):
+				continue
+			var body := child as Node2D
+			if WorldWrap.room_of(body.global_position) != dest:
+				continue
+			body.global_position += _screen_shift
+			_shifted.append(body)
+	player.global_position = WorldWrap.entry_pos(raw, dir, player.global_position)
+	player.velocity = Vector2.ZERO
+	_screen_from = WorldWrap.room_center(_room)
+	_screen_to = phantom
+	_screen_t = 0.0
+	_screen_moving = true
+	_room = dest
+	Game.screen_lock = true
+	camera.global_position = _screen_from
+
+
+func _slide_screen(delta: float) -> void:
+	_screen_t = minf(1.0, _screen_t + delta / SCREEN_SLIDE)
+	var k := _screen_t * _screen_t * (3.0 - 2.0 * _screen_t)
+	camera.global_position = _screen_from.lerp(_screen_to, k)
+	if _screen_t < 1.0:
+		return
+	if _screen_shift != Vector2.ZERO:
+		camera.global_position -= _screen_shift
+		if player != null and is_instance_valid(player):
+			player.global_position -= _screen_shift
+		for node in _shifted:
+			if is_instance_valid(node):
+				(node as Node2D).global_position -= _screen_shift
+	_shifted.clear()
+	_screen_shift = Vector2.ZERO
+	_screen_moving = false
+	Game.screen_lock = false
+	if camera != null:
+		camera.global_position = WorldWrap.room_center(_room)
+
+
+func _keep_floor_under_camera() -> void:
+	if camera == null:
+		return
+	var half := _cover_half() + WorldWrap.ROOM * 0.5
+	var p := camera.global_position
 	floor_poly.polygon = PackedVector2Array([
 		p + Vector2(-half.x, -half.y),
 		p + Vector2(half.x, -half.y),
@@ -194,17 +298,6 @@ func _keep_floor_on_arena() -> void:
 	var center := (amin + amax) * 0.5
 	var half := (amax - amin) * 0.5
 	_sync_bush_ground(center, half)
-
-
-func _wrap_field_to_player() -> void:
-	if player == null or not is_instance_valid(player) or entities == null:
-		return
-	var origin := player.global_position
-	for child in entities.get_children():
-		if child == player or not (child is Node2D):
-			continue
-		var body := child as Node2D
-		body.global_position = WorldWrap.wrap_near(body.global_position, origin)
 
 
 func _cover_half() -> Vector2:

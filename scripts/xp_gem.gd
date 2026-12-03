@@ -160,6 +160,8 @@ func _process(delta: float) -> void:
 		visual.scale = Vector2(s, s)
 	if _player == null or not is_instance_valid(_player):
 		return
+	if not Game.boss_phase and WorldWrap.room_of(global_position) != WorldWrap.room_of(_player.global_position):
+		return
 	var dist := global_position.distance_to(_player.global_position)
 	if dist <= collect_radius:
 		_collect()

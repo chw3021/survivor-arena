@@ -182,7 +182,8 @@ func _refresh_ammo_label() -> void:
 func _physics_process(delta: float) -> void:
 	if alive and not choosing_passive and _pending_passive_picks > 0:
 		_offer_passive_choice_if_needed()
-	if not alive or choosing_passive or not Game.running:
+	if not alive or choosing_passive or not Game.running or Game.screen_lock:
+		velocity = Vector2.ZERO
 		return
 
 	_tick_timers(delta)
@@ -1039,6 +1040,19 @@ func _charge_time() -> float:
 	return maxf(0.15, t)
 
 
+func _screen_reach(dir: Vector2, reach: float) -> float:
+	if Game.boss_phase:
+		return reach
+	var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
+	return WorldWrap.clip_reach(global_position, dir, reach, rect)
+
+
+func _on_current_screen(pos: Vector2) -> bool:
+	if Game.boss_phase:
+		return true
+	return WorldWrap.room_rect(WorldWrap.room_of(global_position)).grow(8.0).has_point(pos)
+
+
 func _attack(dir: Vector2, charged: bool = false) -> void:
 	facing = dir
 	var weapon: Dictionary = _current_weapon()
@@ -1080,7 +1094,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		damage *= 2.0
 	var dtype: int = int(weapon["dmg_type"])
-	var reach := float(weapon["range"])
+	var reach := _screen_reach(dir, float(weapon["range"]))
 
 	if has_aug("sg_recoil"):
 		global_position -= dir * 28.0
@@ -1246,7 +1260,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		damage *= 0.55
 	elif split_depth >= 2:
 		damage *= 0.3
-	var reach := float(weapon["range"])
+	var reach := _screen_reach(dir, float(weapon["range"]))
 	var speed := float(weapon["speed"])
 	if has_aug("sg_heavy"):
 		speed *= 0.75
@@ -1267,6 +1281,8 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.set_meta("move_dir", dir)
 	bolt.set_meta("hit_ids", {})
 	bolt.set_meta("weapon", weapon)
+	if not Game.boss_phase:
+		bolt.set_meta("room_rect", WorldWrap.room_rect(WorldWrap.room_of(global_position)))
 	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
 	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")) and float(bolt.get_meta("traveled")) < reach:
@@ -1279,6 +1295,9 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		bolt.global_position += move_dir * step
+		if bolt.has_meta("room_rect") and not (bolt.get_meta("room_rect") as Rect2).has_point(bolt.global_position):
+			bolt.set_meta("alive", false)
+			break
 		bolt.set_meta("traveled", float(bolt.get_meta("traveled")) + step)
 		streak_acc += step
 		if streak_acc >= 40.0:
@@ -1377,6 +1396,8 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
+		if not _on_current_screen(e.global_position):
+			continue
 		var to := e.global_position - global_position
 		var dist := to.length()
 		if dist > reach or dist < 0.001:
@@ -1431,6 +1452,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
+		if not _on_current_screen(e.global_position):
+			continue
 		var to := e.global_position - global_position
 		var dist := to.length()
 		if dist > reach or dist < 0.001:
@@ -1468,7 +1491,7 @@ func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float) -> void:
 	var dtype: int = int(weapon["dmg_type"])
 	var aoe := float(weapon.get("aoe", 78.0))
 	var speed := float(weapon["speed"])
-	var reach := float(weapon["range"])
+	var reach := _screen_reach(dir, float(weapon["range"]))
 	var delay := 0.05
 	if has_aug("gl_impact") or has_aug("gl_ap"):
 		delay = 0.0
@@ -1516,10 +1539,13 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	orb.set_meta("exploded", false)
 	# Named method + bind: avoid nested lambda do_explode.call() (web signature mismatch).
 	orb.body_entered.connect(_on_grenade_body_entered.bind(orb, damage, aoe, dtype, trail_pts, leave_path_fire, impact_detonate))
+	var room_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 
 	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		orb.global_position += dir * step
+		if not Game.boss_phase and not room_rect.has_point(orb.global_position):
+			break
 		traveled += step
 		if leave_path_fire:
 			trail_acc += step
@@ -1609,9 +1635,12 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 	orb.set_meta("exploded", false)
 	orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype))
 
+	var emp_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		orb.global_position += dir * step
+		if not Game.boss_phase and not emp_rect.has_point(orb.global_position):
+			break
 		traveled += step
 		await get_tree().physics_frame
 

@@ -14,6 +14,7 @@ var wave: int = 1
 var running: bool = true
 var boss_phase: bool = false
 var cleared: bool = false
+var screen_lock: bool = false
 
 
 func _process(delta: float) -> void:
@@ -60,6 +61,7 @@ func reset() -> void:
 	running = true
 	boss_phase = false
 	cleared = false
+	screen_lock = false
 	kills_changed.emit(kills)
 	time_changed.emit(elapsed)
 	wave_changed.emit(wave)

@@ -30,7 +30,7 @@ func setup(p: Node2D) -> void:
 func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if not Game.running:
+	if not Game.running or Game.screen_lock:
 		return
 	if Game.boss_phase:
 		return
