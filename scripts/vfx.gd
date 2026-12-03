@@ -308,6 +308,23 @@ func laser_blast(at: Vector2, color: Color, radius: float = 28.0) -> void:
 	burst(at, color, 4, radius * 1.4, 0.1)
 
 
+func fire_patch(at: Vector2, radius: float, color: Color, life: float) -> void:
+	var node := Node2D.new()
+	if not _add_to_scene(node):
+		return
+	node.global_position = at
+	node.z_index = -4
+	var fill := Polygon2D.new()
+	fill.color = Color(color.r, color.g, color.b, 0.42)
+	fill.polygon = _circle_points(radius, 8)
+	node.add_child(fill)
+	var core := Polygon2D.new()
+	core.color = Color(1, 1, 1, 0.35).lerp(color, 0.6)
+	core.polygon = _circle_points(radius * 0.45, 6)
+	node.add_child(core)
+	_fade_out(node, life)
+
+
 func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, spread: float = 0.55) -> void:
 	## One pixel flame jet. Overlapping shots read as a stream, not pellets.
 	var aim := dir.normalized() if dir.length_squared() > 0.001 else Vector2.RIGHT
@@ -335,7 +352,9 @@ func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, s
 	for i in range(n):
 		var t := randf_range(0.15, 0.92)
 		var side := randf_range(-half, half) * t
-		var ember := _make_poly(Color(1.0, 0.72, 0.18, 0.95) if i % 2 == 0 else Color(0.85, 0.22, 0.08, 0.9), 2.0, 1.0)
+		var hot := Color(1.0, 0.95, 0.8, 0.95).lerp(color, 0.55)
+		var edge := Color(color.r, color.g, color.b, 0.9)
+		var ember := _make_poly(hot if i % 2 == 0 else edge, 2.0, 1.0)
 		if not _add_to_scene(ember):
 			continue
 		ember.global_position = at + aim.rotated(side) * (reach * t)

@@ -84,6 +84,7 @@ var resonance_marks: Dictionary = {} # enemy id -> last damage
 var bullet_time_left: float = 0.0
 var protocol_timer: float = 0.0
 var auto_reload_idle: float = 0.0
+var _fuel_idle: float = 0.0
 var _er_armed: bool = false
 var _support_cd_max: Dictionary = {}
 
@@ -367,6 +368,12 @@ func _handle_actions(delta: float) -> void:
 			else:
 				laser_charge = minf(1.0, laser_charge + delta / need) if weapon_id == "taser" else laser_charge
 				sniper_charge = minf(1.0, sniper_charge + delta / need) if weapon_id == "sniper" else sniper_charge
+				if weapon_id == "sniper" and has_aug("sn_spotter") and sniper_charge > 0.12:
+					var spotted := _nearest_enemy(520.0)
+					if spotted != null and spotted.has_method("show_mark"):
+						spotted.show_mark("pierce", 0.4)
+						if spotted.has_method("apply_slow"):
+							spotted.apply_slow(0.25, 0.55)
 				var charged := (weapon_id == "sniper" and sniper_charge >= 1.0) or (weapon_id == "taser" and laser_charge >= 1.0)
 				if charged:
 					_attack(facing, true)
@@ -389,7 +396,7 @@ func _handle_actions(delta: float) -> void:
 func _tick_weapon_idle(delta: float) -> void:
 	if has_aug("sg_auto_reload") and reload_left <= 0.0 and ammo_left < int(_current_weapon()["ammo"]):
 		auto_reload_idle += delta
-		if auto_reload_idle >= 0.55:
+		if auto_reload_idle >= 0.16:
 			auto_reload_idle = 0.0
 			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
 			_refresh_ammo_label()
@@ -397,8 +404,10 @@ func _tick_weapon_idle(delta: float) -> void:
 		if randf() < delta * 0.35:
 			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
 			_refresh_ammo_label()
-	if has_aug("ft_reserve") and weapon_id == "flamethrower" and reload_left <= 0.0:
-		if randf() < delta * 0.5:
+	if has_aug("ft_reserve") and weapon_id == "flamethrower" and reload_left <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_fuel_idle += delta
+		if _fuel_idle >= 0.08:
+			_fuel_idle = 0.0
 			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 1)
 			_refresh_ammo_label()
 	if has_aug("ar_momentum"):
@@ -1262,7 +1271,10 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 
 func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_override: float = -1.0, split_depth: int = 0) -> void:
 	var dtype: int = int(weapon["dmg_type"])
+	var tint := _bullet_tint()
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
+	if bool(tint["styled"]):
+		color = tint["color"]
 	if split_depth <= 0:
 		Vfx.muzzle_flash(origin, dir, color)
 
@@ -1276,7 +1288,12 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	circle.radius = 9.0 if has_aug("sg_heavy") else 7.0
 	shape.shape = circle
 	bolt.add_child(shape)
-	bolt.add_child(Vfx.projectile_visual(dtype, "bullet"))
+	var vis := Vfx.projectile_visual(dtype, "bullet")
+	if bool(tint["styled"]):
+		vis.modulate = color
+		var sc := float(tint["scale"])
+		vis.scale = Vector2(sc, sc)
+	bolt.add_child(vis)
 
 	get_parent().add_child(bolt)
 	bolt.global_position = origin
@@ -1390,6 +1407,7 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 		if ricochet_left > 0:
 			var next := _nearest_enemy_excluding(body as Node2D, 260.0, hit_ids)
 			if next != null:
+				Vfx.burst(bolt.global_position, Color(1.0, 0.9, 0.45), 5, 80.0, 0.1)
 				bolt.set_meta("ricochet_left", ricochet_left - 1)
 				bolt.set_meta("damage", damage * 0.72)
 				var ndir := (next.global_position - bolt.global_position).normalized()
@@ -1414,8 +1432,41 @@ func _retire_area(area: Area2D) -> void:
 	area.call_deferred("queue_free")
 
 
+func _bullet_tint() -> Dictionary:
+	var color := Color(1, 1, 1, 1)
+	var scale := 1.0
+	var styled := false
+	if has_aug("pp_incendiary"):
+		color = Color(1.0, 0.28, 0.16)
+		styled = true
+	if has_aug("pp_golden"):
+		color = Color(1.0, 0.84, 0.28)
+		styled = true
+	if has_aug("mg_incendiary"):
+		color = Color(1.0, 0.42, 0.1)
+		styled = true
+	if has_aug("sn_ghost"):
+		color = Color(0.72, 0.86, 1.0, 0.9)
+		styled = true
+	if has_aug("pp_last_round") and ammo_left <= 0:
+		color = Color(1.0, 0.93, 0.4)
+		scale = 1.7
+		styled = true
+	if has_aug("sg_dragon") and ammo_left <= 0:
+		color = Color(1.0, 0.32, 0.08)
+		scale = 1.45
+		styled = true
+	if has_aug("em_overcharge") and weapon_id == "emp_launcher" and ammo_left <= 0:
+		color = Color(0.55, 0.9, 1.0)
+		scale = 1.75
+		styled = true
+	return {"color": color, "scale": scale, "styled": styled}
+
+
 func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
+	if has_aug("ft_protocol") and protocol_timer >= 8.0:
+		color = Color(0.35, 0.72, 1.0)
 	if has_aug("ft_jet"):
 		spread *= 0.35
 		reach *= 1.45
@@ -1423,9 +1474,12 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 	# Pixel flame jet. Muzzle flash reads as a gun shot, so the jet starts at the nozzle.
 	Vfx.flame_cone(global_position + dir * 18.0, dir, color, reach, spread)
 	if has_aug("ft_heart"):
+		Vfx.fire_patch(global_position, 58.0, color, 0.45)
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
 	if has_aug("ft_armageddon"):
-		_explode_at(global_position + dir * (reach * 0.6), 40.0, damage * 0.5, dtype, 10.0, false)
+		var patch_at := global_position + dir * (reach * 0.6)
+		Vfx.fire_patch(patch_at, 78.0, color, 1.25)
+		_explode_at(patch_at, 40.0, damage * 0.5, dtype, 10.0, false)
 	var weapon := _current_weapon()
 	var er_pos := Vector2.ZERO
 	var er_hit := false
@@ -1514,6 +1568,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 			if resonance_marks.has(eid):
 				_explode_at(e.global_position, 40.0, float(resonance_marks[eid]), dtype, 15.0, false)
 			resonance_marks[eid] = dealt
+			if e.has_method("show_mark"):
+				e.show_mark("electric", 2.5)
 		if has_aug("lz_split"):
 			for other in get_tree().get_nodes_in_group("enemies"):
 				if other == e or not is_instance_valid(other):
@@ -1564,7 +1620,10 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	circle.radius = 9.0
 	shape.shape = circle
 	orb.add_child(shape)
-	orb.add_child(Vfx.projectile_visual(dtype, "grenade"))
+	var grenade_vis := Vfx.projectile_visual(dtype, "grenade")
+	if has_aug("gl_napalm"):
+		grenade_vis.modulate = Color(1.0, 0.32, 0.08)
+	orb.add_child(grenade_vis)
 	get_parent().add_child(orb)
 	orb.global_position = global_position + dir * 22.0
 	Vfx.muzzle_flash(orb.global_position, dir, DamageTypes.TYPE_COLORS[dtype])
@@ -2000,6 +2059,10 @@ func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay
 func _delayed_snipe(enemy: Node2D, dmg: float, delay: float) -> void:
 	await get_tree().create_timer(delay).timeout
 	if is_instance_valid(enemy):
+		if has_support_effect("sniper_support", "ss_mark"):
+			dmg *= 1.35
+			if enemy.has_method("show_mark"):
+				enemy.show_mark("pierce", 4.0)
 		_deal_to(enemy, dmg, DamageTypes.Type.PIERCE, false, 15.0)
 		Sfx.play("shot_sniper", 1.1, -2.0, 40)
 		Vfx.burst(enemy.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 8, 90.0, 0.22)

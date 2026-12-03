@@ -14,6 +14,10 @@ var rank: String = "normal" # normal | elite | boss
 var archetype: String = "runner"
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
+var slow_left: float = 0.0
+var slow_mul: float = 1.0
+var _mark_left: float = 0.0
+var _mark_node: Node2D
 var _hit_vfx_cd: float = 0.0
 var _flash_left: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
@@ -151,6 +155,8 @@ func _physics_process(delta: float) -> void:
 		return
 	stun_left = maxf(0.0, stun_left - delta)
 	vuln_left = maxf(0.0, vuln_left - delta)
+	slow_left = maxf(0.0, slow_left - delta)
+	_tick_mark(delta)
 	if stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
@@ -161,7 +167,8 @@ func _physics_process(delta: float) -> void:
 		_tick_bomber(delta)
 	else:
 		var dir := (target.global_position - global_position).normalized()
-		velocity = dir * move_speed
+		var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+		velocity = dir * spd
 		move_and_slide()
 	if Game.boss_phase:
 		_clamp_boss_arena()
@@ -170,12 +177,13 @@ func _physics_process(delta: float) -> void:
 func _tick_bomber(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
+	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
 	if dist > _approach_range:
-		velocity = to_player.normalized() * move_speed
+		velocity = to_player.normalized() * spd
 		move_and_slide()
 	elif dist < _hold_range * 0.55:
 		# 너무 가까우면 살짝 뒤로 물러나 사거리 유지
-		velocity = -to_player.normalized() * (move_speed * 0.7)
+		velocity = -to_player.normalized() * (spd * 0.7)
 		move_and_slide()
 	else:
 		velocity = Vector2.ZERO
@@ -223,6 +231,56 @@ func apply_stun(seconds: float) -> void:
 
 func apply_vuln(seconds: float) -> void:
 	vuln_left = maxf(vuln_left, seconds)
+	show_mark("vuln", seconds)
+
+
+func apply_slow(seconds: float, mul: float) -> void:
+	slow_left = maxf(slow_left, seconds)
+	slow_mul = clampf(mul, 0.2, 1.0)
+
+
+func show_mark(kind: String, seconds: float) -> void:
+	_mark_left = maxf(_mark_left, seconds)
+	if _mark_node == null or not is_instance_valid(_mark_node):
+		_mark_node = Node2D.new()
+		_mark_node.name = "StatusMark"
+		_mark_node.position = Vector2(0, -30)
+		_mark_node.z_index = 6
+		add_child(_mark_node)
+		var shape := Polygon2D.new()
+		shape.name = "Shape"
+		_mark_node.add_child(shape)
+	var poly := _mark_node.get_node("Shape") as Polygon2D
+	match kind:
+		"electric":
+			poly.color = Color(0.45, 0.95, 1.0, 0.95)
+			poly.polygon = PackedVector2Array([
+				Vector2(-1.5, -8), Vector2(1.5, -8), Vector2(1.5, -1.5), Vector2(8, -1.5),
+				Vector2(8, 1.5), Vector2(1.5, 1.5), Vector2(1.5, 8), Vector2(-1.5, 8),
+				Vector2(-1.5, 1.5), Vector2(-8, 1.5), Vector2(-8, -1.5), Vector2(-1.5, -1.5),
+			])
+		"pierce":
+			poly.color = Color(0.95, 0.95, 1.0, 0.95)
+			poly.polygon = PackedVector2Array([
+				Vector2(0, -9), Vector2(7, 6), Vector2(0, 2), Vector2(-7, 6),
+			])
+		_:
+			poly.color = Color(1.0, 0.42, 0.12, 0.95)
+			poly.polygon = PackedVector2Array([
+				Vector2(0, -8), Vector2(7, 0), Vector2(0, 8), Vector2(-7, 0),
+			])
+	_mark_node.visible = true
+
+
+func _tick_mark(delta: float) -> void:
+	if _mark_left <= 0.0:
+		if _mark_node != null and is_instance_valid(_mark_node):
+			_mark_node.visible = false
+		return
+	_mark_left = maxf(0.0, _mark_left - delta)
+	if _mark_node != null and is_instance_valid(_mark_node):
+		_mark_node.visible = true
+		_mark_node.rotation += delta * 1.6
 
 
 func take_damage(
