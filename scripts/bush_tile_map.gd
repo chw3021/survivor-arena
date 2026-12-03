@@ -62,6 +62,28 @@ func generate(width: int, height: int, map_seed: int = 7, prefer_bush: float = -
 	return grid
 
 
+## 좌우/상하가 맞물리도록 가장자리를 한 번 더 고른다.
+func generate_wrapped(width: int, height: int, map_seed: int = 7, prefer_bush: float = -1.0) -> Array:
+	var grid: Array = generate(width, height, map_seed, prefer_bush)
+	if grid.is_empty() or width < 2 or height < 2:
+		return grid
+	for y in range(height):
+		grid[y][0] = _repick_wrapped(grid, 0, y, width, height, prefer_bush, map_seed)
+	for x in range(width):
+		grid[0][x] = _repick_wrapped(grid, x, 0, width, height, prefer_bush, map_seed)
+	grid[0][0] = _repick_wrapped(grid, 0, 0, width, height, prefer_bush, map_seed)
+	return grid
+
+
+func _repick_wrapped(grid: Array, x: int, y: int, width: int, height: int, prefer_bush: float, map_seed: int) -> String:
+	var n = tiles[grid[posmod(y - 1, height)][x]]["S"]
+	var s = tiles[grid[posmod(y + 1, height)][x]]["N"]
+	var e = tiles[grid[y][posmod(x + 1, width)]]["W"]
+	var w = tiles[grid[y][posmod(x - 1, width)]]["E"]
+	var cell_seed := int(hash(Vector3i(x, y, map_seed + 97)))
+	return pick_for_neighbors(n, e, s, w, prefer_bush, cell_seed)
+
+
 func pick_for_neighbors(n, e, s, w, prefer_bush: float = -1.0, cell_seed: int = -1) -> String:
 	## n/e/s/w: edge bit arrays from neighbors, or null if missing.
 	if tiles.is_empty() and not load_catalog():

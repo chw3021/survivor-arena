@@ -41,6 +41,7 @@ func _process(_delta: float) -> void:
 		_clamp_to_arena(player)
 		_keep_floor_on_arena()
 	else:
+		_wrap_field_to_player()
 		_keep_floor_under_player()
 
 
@@ -193,6 +194,17 @@ func _keep_floor_on_arena() -> void:
 	var center := (amin + amax) * 0.5
 	var half := (amax - amin) * 0.5
 	_sync_bush_ground(center, half)
+
+
+func _wrap_field_to_player() -> void:
+	if player == null or not is_instance_valid(player) or entities == null:
+		return
+	var origin := player.global_position
+	for child in entities.get_children():
+		if child == player or not (child is Node2D):
+			continue
+		var body := child as Node2D
+		body.global_position = WorldWrap.wrap_near(body.global_position, origin)
 
 
 func _cover_half() -> Vector2:

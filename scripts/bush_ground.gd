@@ -9,8 +9,10 @@ const PAD_CELLS := 2
 
 var _map := BushTileMap.new()
 var _tex_cache: Dictionary = {}  # tile_id -> Texture2D
-var _cell_id: Dictionary = {}  # Vector2i -> String
 var _sprites: Dictionary = {}  # Vector2i -> Sprite2D
+var _grid: Array = []
+var _grid_w: int = 0
+var _grid_h: int = 0
 var _map_seed: int = 7
 var _ready_ok: bool = false
 var _last_cmin: Vector2i = Vector2i(2147483647, 2147483647)
@@ -52,12 +54,10 @@ func sync_cover(center: Vector2, half: Vector2, map_seed: int = -1) -> void:
 		return
 	_last_cmin = cmin
 	_last_cmax = cmax
-	# Assign missing cells first (any order, 4-neighbor aware).
+	_ensure_wrapped_grid()
 	for cy in range(cmin.y, cmax.y + 1):
 		for cx in range(cmin.x, cmax.x + 1):
 			var cell := Vector2i(cx, cy)
-			if not _cell_id.has(cell):
-				_cell_id[cell] = _pick_cell(cell)
 			if not _sprites.has(cell):
 				_spawn_sprite(cell)
 	_cull_outside(cmin, cmax)
@@ -69,30 +69,26 @@ func clear_all() -> void:
 		if is_instance_valid(spr):
 			spr.queue_free()
 	_sprites.clear()
-	_cell_id.clear()
 
 
-func _pick_cell(cell: Vector2i) -> String:
-	var n = _edge_of(cell + Vector2i(0, -1), "S")
-	var e = _edge_of(cell + Vector2i(1, 0), "W")
-	var s = _edge_of(cell + Vector2i(0, 1), "N")
-	var w = _edge_of(cell + Vector2i(-1, 0), "E")
-	# Deterministic jitter per cell so revisits stay stable.
-	var cell_seed := int(hash(Vector3i(cell.x, cell.y, _map_seed)))
-	return _map.pick_for_neighbors(n, e, s, w, PREFER_BUSH, cell_seed)
+func _ensure_wrapped_grid() -> void:
+	if not _grid.is_empty():
+		return
+	_grid_w = WorldWrap.CELLS.x
+	_grid_h = WorldWrap.CELLS.y
+	_grid = _map.generate_wrapped(_grid_w, _grid_h, _map_seed, PREFER_BUSH)
 
 
-func _edge_of(cell: Vector2i, side: String):
-	if not _cell_id.has(cell):
-		return null
-	var tid: String = _cell_id[cell]
-	if not _map.tiles.has(tid):
-		return null
-	return _map.tiles[tid][side]
+func _wrapped_tile(cell: Vector2i) -> String:
+	if _grid.is_empty() or _grid_w <= 0 or _grid_h <= 0:
+		return ""
+	var x := posmod(cell.x, _grid_w)
+	var y := posmod(cell.y, _grid_h)
+	return str(_grid[y][x])
 
 
 func _spawn_sprite(cell: Vector2i) -> void:
-	var tid: String = str(_cell_id.get(cell, ""))
+	var tid: String = _wrapped_tile(cell)
 	var tex := _texture_for(tid)
 	var spr := Sprite2D.new()
 	spr.centered = false
@@ -131,4 +127,3 @@ func _cull_outside(cmin: Vector2i, cmax: Vector2i) -> void:
 		_sprites.erase(cell)
 		if is_instance_valid(spr):
 			spr.queue_free()
-		# Keep _cell_id so returning to an area stays seamless.
