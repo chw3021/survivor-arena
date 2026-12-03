@@ -143,10 +143,11 @@ func _build_admin_boss_btn() -> void:
 	_admin_bar = VBoxContainer.new()
 	_admin_bar.name = "AdminBar"
 	_admin_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_admin_bar.offset_left = 12
-	_admin_bar.offset_top = 64
-	_admin_bar.offset_right = 140
-	_admin_bar.offset_bottom = 180
+	# 미니맵은 x 14-82, y 32-100. 버튼은 그 오른쪽에 둔다.
+	_admin_bar.offset_left = 90
+	_admin_bar.offset_top = 32
+	_admin_bar.offset_right = 218
+	_admin_bar.offset_bottom = 150
 	_admin_bar.z_index = 15
 	_admin_bar.add_theme_constant_override("separation", 6)
 	root.add_child(_admin_bar)
