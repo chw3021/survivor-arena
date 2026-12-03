@@ -93,6 +93,7 @@ func _physics_process(delta: float) -> void:
 			Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[dtype], 18.0)
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_missile")) and randf() < 0.22:
 		if owner_player.has_method("_delayed_support_explode"):
+			Vfx.launch_mortar_shell(global_position, enemy.global_position, 0.35)
 			owner_player.call("_delayed_support_explode", enemy.global_position, 34.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 0.35, "support_bomb")
 			Vfx.telegraph_strike(enemy.global_position, Color(1.0, 0.45, 0.2), 0.35, 16.0)
 

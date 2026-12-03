@@ -1731,6 +1731,8 @@ func _fill_card(index: int, id: String) -> void:
 		acquire_weapon_name = str(WeaponCatalog.get_by_id(wid0).get("name", wid0))
 	elif kind == "augment":
 		var awid0 := str(def.get("weapon", ""))
+		if awid0 != "" and player != null and player.has_method("weapon_meta_band_for"):
+			band = str(player.call("weapon_meta_band_for", awid0))
 		if awid0 != "" and player != null and player.has_method("_owns_weapon"):
 			acquire_weapon = not bool(player.call("_owns_weapon", awid0))
 			acquire_weapon_name = str(WeaponCatalog.get_by_id(awid0).get("name", awid0))
@@ -1829,11 +1831,24 @@ func _fill_card(index: int, id: String) -> void:
 			filled = maxi(filled, 1)
 		elif kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def) and filled < 1:
 			filled = 1
-	elif player != null and player.has_method("weapon_band_fills"):
-		var wfills: Array = player.call("weapon_band_fills") as Array
-		var wbi := AugmentCatalog.BANDS.find(band)
+	elif player != null and player.has_method("weapon_band_fills_for"):
+		var wid_for_gems := ""
+		if kind == "stat":
+			wid_for_gems = weapon_target
+		elif kind == "augment":
+			wid_for_gems = str(def.get("weapon", ""))
+		elif kind == "weapon":
+			wid_for_gems = str(def.get("weapon_id", id.replace("weapon:", "")))
+		if wid_for_gems == "" and player.has_method("weapon_band_fills"):
+			wid_for_gems = str(player.weapon_id)
+		if kind == "augment":
+			gem_band = str(def.get("tier", band))
+		elif wid_for_gems != "" and player.has_method("weapon_meta_band_for"):
+			gem_band = str(player.call("weapon_meta_band_for", wid_for_gems))
+		var wfills: Array = player.call("weapon_band_fills_for", wid_for_gems) as Array
+		var wbi := AugmentCatalog.BANDS.find(gem_band)
 		filled = int(wfills[wbi]) if wbi >= 0 and wbi < wfills.size() else 0
-		# 무기/무기메타 픽 = 메타 슬롯 미리보기
+		# 아직 빈 메타 슬롯을 고르는 카드만 1칸 미리보기.
 		if (kind == "weapon" or kind == "augment") and filled < 1:
 			filled = 1
 	elif player != null and player.has_method("meta_filled_in_band"):
