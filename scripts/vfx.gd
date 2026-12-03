@@ -422,9 +422,15 @@ func projectile_visual(dtype: int, kind: String = "bullet") -> Node2D:
 		var spr := Sprite2D.new()
 		spr.texture = tex
 		spr.centered = true
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		match kind:
 			"orb":
 				spr.scale = Vector2(0.85, 0.85)
+			"grenade":
+				spr.scale = Vector2(2.0, 2.0)
+				spr.modulate = Color(1, 1, 1, 1)
+				glow.modulate = Color(1.0, 0.55, 0.2, 0.28)
+				glow.scale = Vector2(2.4, 2.4)
 			_:
 				spr.scale = Vector2(0.95, 0.95)
 		root.add_child(spr)
@@ -528,6 +534,15 @@ func _vfx_texture(key: String) -> Texture2D:
 
 
 func _projectile_texture(dtype: int, kind: String) -> Texture2D:
+	if kind == "grenade":
+		if _proj_tex.has("grenade"):
+			return _proj_tex["grenade"]
+		var grenade_path := PROJ_DIR + "grenade.png"
+		if not ResourceLoader.exists(grenade_path):
+			return null
+		var grenade_tex: Texture2D = load(grenade_path)
+		_proj_tex["grenade"] = grenade_tex
+		return grenade_tex
 	var key := kind
 	if kind == "orb":
 		key = "orb_emp"

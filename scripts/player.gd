@@ -303,6 +303,8 @@ func _kick_weapon_recoil() -> void:
 	match weapon_id:
 		"sniper", "grenade_launcher", "emp_launcher":
 			kick = 6.0
+		"shotgun":
+			kick = 5.0
 		"taser":
 			kick = lerpf(2.0, 5.0, clampf(laser_charge, 0.0, 1.0))
 		_:
@@ -1562,7 +1564,7 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	circle.radius = 9.0
 	shape.shape = circle
 	orb.add_child(shape)
-	orb.add_child(Vfx.projectile_visual(dtype, "orb"))
+	orb.add_child(Vfx.projectile_visual(dtype, "grenade"))
 	get_parent().add_child(orb)
 	orb.global_position = global_position + dir * 22.0
 	Vfx.muzzle_flash(orb.global_position, dir, DamageTypes.TYPE_COLORS[dtype])
