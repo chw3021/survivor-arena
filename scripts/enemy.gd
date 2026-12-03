@@ -71,6 +71,7 @@ func setup(
 			touch_damage = 22.0
 			cultist_title = "보스 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
 			archetype = "bruiser"
+			add_to_group("boss")
 		_:
 			_apply_normal_archetype(difficulty)
 	hp = max_hp

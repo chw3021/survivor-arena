@@ -42,11 +42,19 @@ var _top_gold: Label
 var _reroll_btn: Button
 var _passive_tray: HBoxContainer
 var _weapon_tray: HBoxContainer
+var _minimap: Panel
+var _minimap_cells: Array = []
+var _minimap_dot: ColorRect
 var _clear_pending: bool = false
 var _result_title: Label
 var _result_body: Label
 var _result_retry: Button
 var _result_menu: Button
+var _boss_root: Control
+var _boss_name: Label
+var _boss_bar: ProgressBar
+var _boss_hp: Label
+var _boss_node: Node
 
 const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
@@ -83,6 +91,8 @@ func _ready() -> void:
 	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | Esc 일시정지"
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
+	_build_minimap()
+	_build_boss_bar()
 	_build_admin_boss_btn()
 	_ensure_card_buttons()
 	_build_reroll_button()
@@ -102,6 +112,8 @@ var _admin_btn_vis: bool = true
 func _process(_delta: float) -> void:
 	_recover_pending_offer()
 	_sync_admin_bar()
+	_sync_boss_bar()
+	_sync_minimap()
 
 
 func _sync_admin_bar() -> void:
@@ -273,11 +285,153 @@ func _build_top_hud() -> void:
 	_top_gold = Label.new()
 	UiTheme.apply_font(_top_gold, 16, Color(1.0, 0.86, 0.35), "semibold")
 	stats.add_child(_top_gold)
-
 	top_right.visible = true
 	top_right.offset_top = 64
 	top_right.offset_bottom = 150
 	top_right.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.1, 0.12, 0.92), Color(0.55, 0.22, 0.22)))
+
+
+func _build_minimap() -> void:
+	var cell := 16
+	var gap := 3
+	var pad := 7
+	var span := pad * 2 + cell * 3 + gap * 2
+	_minimap = Panel.new()
+	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_minimap.offset_left = 14
+	_minimap.offset_top = 32
+	_minimap.offset_right = 14 + span
+	_minimap.offset_bottom = 32 + span
+	_minimap.custom_minimum_size = Vector2(span, span)
+	_minimap.add_theme_stylebox_override(
+		"panel",
+		_pixel_panel(Color(0.08, 0.06, 0.08, 0.9), Color(0.55, 0.28, 0.26), 2, 6)
+	)
+	root.add_child(_minimap)
+	_minimap_cells.clear()
+	for y in 3:
+		for x in 3:
+			var room := ColorRect.new()
+			room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			room.position = Vector2(pad + x * (cell + gap), pad + y * (cell + gap))
+			room.size = Vector2(cell, cell)
+			room.color = Color(0.3, 0.2, 0.2, 0.95)
+			_minimap.add_child(room)
+			_minimap_cells.append(room)
+	_minimap_dot = ColorRect.new()
+	_minimap_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_dot.size = Vector2(4, 4)
+	_minimap_dot.color = Color(1.0, 0.9, 0.42, 1)
+	_minimap_dot.z_index = 2
+	_minimap.add_child(_minimap_dot)
+
+
+func _sync_minimap() -> void:
+	if _minimap == null:
+		return
+	var show := player != null and is_instance_valid(player) and not Game.boss_phase and not overlay.visible and not passive_select.visible
+	_minimap.visible = show
+	if not show:
+		return
+	var here := WorldWrap.room_of(player.global_position)
+	for i in _minimap_cells.size():
+		var room := _minimap_cells[i] as ColorRect
+		var on := here.x == i % 3 and here.y == int(i / 3)
+		room.color = Color(0.86, 0.38, 0.3, 1) if on else Color(0.3, 0.2, 0.2, 0.95)
+	var origin := WorldWrap.room_center(Vector2i.ZERO) - WorldWrap.ROOM * 0.5
+	var local := player.global_position - origin
+	var fx := clampf(fposmod(local.x, WorldWrap.ROOM.x) / WorldWrap.ROOM.x, 0.0, 1.0)
+	var fy := clampf(fposmod(local.y, WorldWrap.ROOM.y) / WorldWrap.ROOM.y, 0.0, 1.0)
+	var box := _minimap_cells[here.y * 3 + here.x] as ColorRect
+	_minimap_dot.position = box.position + Vector2(fx, fy) * box.size - _minimap_dot.size * 0.5
+
+
+func _build_boss_bar() -> void:
+	_boss_root = Control.new()
+	_boss_root.name = "BossBar"
+	_boss_root.visible = false
+	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_root.z_index = 12
+	_boss_root.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_root.offset_left = -320
+	_boss_root.offset_right = 320
+	_boss_root.offset_top = 58
+	_boss_root.offset_bottom = 108
+	root.add_child(_boss_root)
+
+	_boss_name = Label.new()
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_name.offset_top = 0
+	_boss_name.offset_bottom = 22
+	_boss_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.apply_font(_boss_name, 16, Color(1.0, 0.82, 0.55), "semibold")
+	_boss_root.add_child(_boss_name)
+
+	_boss_bar = ProgressBar.new()
+	_boss_bar.show_percentage = false
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_bar.offset_top = 24
+	_boss_bar.offset_bottom = 46
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.82, 0.16, 0.18)
+	fill.set_content_margin_all(0)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.08, 0.05, 0.06, 0.92)
+	bg.border_color = Color(0.72, 0.28, 0.26)
+	bg.set_border_width_all(2)
+	bg.set_content_margin_all(2)
+	_boss_bar.add_theme_stylebox_override("fill", fill)
+	_boss_bar.add_theme_stylebox_override("background", bg)
+	_boss_root.add_child(_boss_bar)
+
+	_boss_hp = Label.new()
+	_boss_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_hp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_boss_hp.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_hp.offset_top = 24
+	_boss_hp.offset_bottom = 46
+	_boss_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.apply_font(_boss_hp, 14, Color(1.0, 0.96, 0.94), "semibold")
+	_boss_root.add_child(_boss_hp)
+
+
+func _sync_boss_bar() -> void:
+	if _boss_root == null:
+		return
+	var boss := _living_boss()
+	var show := boss != null and not overlay.visible
+	if _boss_root.visible != show:
+		_boss_root.visible = show
+	if not show:
+		return
+	var hp := maxf(0.0, float(boss.get("hp")))
+	var max_hp := maxf(1.0, float(boss.get("max_hp")))
+	_boss_bar.max_value = max_hp
+	_boss_bar.value = hp
+	var title := str(boss.get("cultist_title"))
+	if title == "":
+		title = "보스"
+	if _boss_name.text != title:
+		_boss_name.text = title
+	var hp_text := "%d / %d" % [int(ceil(hp)), int(max_hp)]
+	if _boss_hp.text != hp_text:
+		_boss_hp.text = hp_text
+
+
+func _living_boss() -> Node:
+	if _boss_node != null and is_instance_valid(_boss_node) and float(_boss_node.get("hp")) > 0.0:
+		return _boss_node
+	_boss_node = null
+	if not Game.boss_phase:
+		return null
+	for node in get_tree().get_nodes_in_group("boss"):
+		if is_instance_valid(node) and float(node.get("hp")) > 0.0:
+			_boss_node = node
+			return node
+	return null
 
 
 func _style_hp_panel() -> void:
