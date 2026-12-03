@@ -3,8 +3,8 @@ extends Area2D
 ## 필드 드랍: xp / gold / magnet / heart
 
 const LOOT_DIR := "res://assets/icons/loot/"
-## 64px loot art -> field size. 0.12 was too small; bump to ~1/4 original.
-const SPRITE_BASE_SCALE := 0.24
+## 예전 64px PNG * 0.24 를 기준으로 1.1배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
+const FIELD_PX := 64.0 * 0.24 * 1.1
 
 @export var amount: int = 1
 @export var attract_radius: float = 110.0
@@ -23,9 +23,13 @@ var _sprite: Sprite2D
 
 
 func _sprite_base_scale() -> float:
+	var tex_px := 64.0
+	if _sprite != null and _sprite.texture != null:
+		tex_px = maxf(_sprite.texture.get_width(), _sprite.texture.get_height())
+	var base := FIELD_PX / maxf(1.0, tex_px)
 	if kind == "xp":
-		return SPRITE_BASE_SCALE * (0.85 + 0.12 * float(xp_tier))
-	return SPRITE_BASE_SCALE * 0.95
+		return base * (0.85 + 0.12 * float(xp_tier))
+	return base * 0.95
 
 
 func _ready() -> void:
@@ -64,30 +68,35 @@ func _ensure_sprite() -> void:
 		return
 	_sprite = Sprite2D.new()
 	_sprite.name = "LootSprite"
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_sprite.centered = true
 	_sprite.z_index = 1
 	add_child(_sprite)
 
 
 func _loot_tex_path() -> String:
+	var stem := "xp_common"
 	match kind:
 		"gold":
-			return LOOT_DIR + "coin.png"
+			stem = "coin"
 		"heart":
-			return LOOT_DIR + "heart.png"
+			stem = "heart"
 		"magnet":
-			return LOOT_DIR + "magnet.png"
+			stem = "magnet"
 		_:
 			match xp_tier:
 				1:
-					return LOOT_DIR + "xp_uncommon.png"
+					stem = "xp_uncommon"
 				2:
-					return LOOT_DIR + "xp_rare.png"
+					stem = "xp_rare"
 				3:
-					return LOOT_DIR + "xp_epic.png"
+					stem = "xp_epic"
 				_:
-					return LOOT_DIR + "xp_common.png"
+					stem = "xp_common"
+	var svg := LOOT_DIR + stem + ".svg"
+	if ResourceLoader.exists(svg):
+		return svg
+	return LOOT_DIR + stem + ".png"
 
 
 func _apply_visual() -> void:

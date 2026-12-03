@@ -150,6 +150,7 @@ func _build_admin_boss_btn() -> void:
 	_admin_bar.offset_bottom = 150
 	_admin_bar.z_index = 15
 	_admin_bar.add_theme_constant_override("separation", 6)
+	_admin_bar.modulate = Color(1, 1, 1, 0.78)
 	root.add_child(_admin_bar)
 
 	_admin_btn_cache = Button.new()
@@ -776,6 +777,7 @@ func _ensure_bottom_trays() -> void:
 	_passive_tray.offset_right = 280
 	_passive_tray.offset_top = -120
 	_passive_tray.offset_bottom = -48
+	_passive_tray.modulate = Color(1, 1, 1, 0.78)
 	root.add_child(_passive_tray)
 
 	_weapon_tray = HBoxContainer.new()
@@ -789,6 +791,7 @@ func _ensure_bottom_trays() -> void:
 	_weapon_tray.offset_right = -12
 	_weapon_tray.offset_top = -120
 	_weapon_tray.offset_bottom = -48
+	_weapon_tray.modulate = Color(1, 1, 1, 0.78)
 	root.add_child(_weapon_tray)
 
 
@@ -829,11 +832,11 @@ func _refresh_passive_weapon_tray() -> void:
 			continue
 		var caption := "Q" if is_active else str(slot_i + 1)
 		_weapon_tray.add_child(_make_tray_icon("weapon:%s" % wid, caption, "weapon_active" if is_active else "weapon"))
-		if not is_active:
-			continue
-		var augs: Dictionary = player.augments
+		var augs: Dictionary = {}
 		if player.has_method("weapon_augments_for"):
 			augs = player.call("weapon_augments_for", wid) as Dictionary
+		elif is_active:
+			augs = player.augments
 		for id in augs.keys():
 			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
 			_weapon_tray.add_child(_make_tray_icon(str(id), "", str(def.get("tier", "silver"))))
@@ -1467,6 +1470,8 @@ func _stat_label_for(stat_id: String, support_id: String = "") -> String:
 		"cd":
 			if AugmentCatalog.support_uses_shot_interval(support_id):
 				return "발동 간격"
+			if not AugmentCatalog.support_has_cooldown(support_id):
+				return "연사"
 			return "쿨타임"
 		_:
 			return stat_id

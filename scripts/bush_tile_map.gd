@@ -68,20 +68,39 @@ func generate_wrapped(width: int, height: int, map_seed: int = 7, prefer_bush: f
 	if grid.is_empty() or width < 2 or height < 2:
 		return grid
 	for y in range(height):
-		grid[y][0] = _repick_wrapped(grid, 0, y, width, height, prefer_bush, map_seed)
+		var tid := _repick_wrapped(grid, 0, y, width, height, prefer_bush, map_seed)
+		if tid != "":
+			grid[y][0] = tid
 	for x in range(width):
-		grid[0][x] = _repick_wrapped(grid, x, 0, width, height, prefer_bush, map_seed)
-	grid[0][0] = _repick_wrapped(grid, 0, 0, width, height, prefer_bush, map_seed)
+		var tid := _repick_wrapped(grid, x, 0, width, height, prefer_bush, map_seed)
+		if tid != "":
+			grid[0][x] = tid
+	var corner := _repick_wrapped(grid, 0, 0, width, height, prefer_bush, map_seed)
+	if corner != "":
+		grid[0][0] = corner
 	return grid
 
 
 func _repick_wrapped(grid: Array, x: int, y: int, width: int, height: int, prefer_bush: float, map_seed: int) -> String:
+	# 네 변이 전부 맞는 타일만 교체한다. 없으면 기존 타일을 둔다.
+	# 맞지 않는 타일로 덮으면 옆칸과의 경계가 끊긴다.
 	var n = tiles[grid[posmod(y - 1, height)][x]]["S"]
 	var s = tiles[grid[posmod(y + 1, height)][x]]["N"]
 	var e = tiles[grid[y][posmod(x + 1, width)]]["W"]
 	var w = tiles[grid[y][posmod(x - 1, width)]]["E"]
-	var cell_seed := int(hash(Vector3i(x, y, map_seed + 97)))
-	return pick_for_neighbors(n, e, s, w, prefer_bush, cell_seed)
+	var cands: Array = _candidates4(tiles.keys(), n, e, s, w, 0)
+	if cands.is_empty():
+		return ""
+	var seed_i := int(hash(Vector3i(x, y, map_seed + 97)))
+	var best := str(cands[0])
+	var best_score := _score_seeded(best, prefer_bush, seed_i)
+	for i in range(1, cands.size()):
+		var tid := str(cands[i])
+		var sc := _score_seeded(tid, prefer_bush, seed_i)
+		if sc > best_score:
+			best = tid
+			best_score = sc
+	return best
 
 
 func pick_for_neighbors(n, e, s, w, prefer_bush: float = -1.0, cell_seed: int = -1) -> String:
@@ -171,7 +190,8 @@ func _score_seeded(tid: String, prefer_bush: float, seed_i: int) -> float:
 	if prefer_bush < 0.0:
 		return jitter
 	var fill := float(tiles[tid]["bush_fill"])
-	return -absf(fill - prefer_bush) + jitter * 0.15
+	# 채움 점수를 크게 주면 경계가 맞는 쌍(t01 / t01_r180)만 반복되어 줄무늬가 된다.
+	return jitter - absf(fill - prefer_bush) * 0.2
 
 
 func _bits_from_any(v) -> Array:

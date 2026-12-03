@@ -1156,6 +1156,54 @@ func _screen_reach(dir: Vector2, reach: float) -> float:
 	return WorldWrap.clip_reach(global_position, dir, reach, rect)
 
 
+## 조준선과 실제 타격이 같이 보는 사거리/폭/폭발반경.
+## 능력치 stat_range 와 범위가 바뀌는 특성은 여기서 한 번만 반영한다.
+func _attack_shape(weapon: Dictionary) -> Dictionary:
+	var reach := float(weapon.get("range", 200.0))
+	var spread := float(weapon.get("spread", 0.0))
+	var pellets := int(weapon.get("pellets", 1))
+	var aoe := float(weapon.get("aoe", 0.0))
+	var kind := str(weapon.get("kind", "projectile"))
+	var self_aoe := 0.0
+	var forks: Array = []
+	var wid := str(weapon.get("id", weapon_id))
+	if has_aug("ft_jet") and kind == "cone":
+		spread *= 0.35
+		reach *= 1.45
+	if has_aug("ft_heart") and kind == "cone":
+		self_aoe = 55.0
+	if has_aug("mg_storm"):
+		pellets += 2
+		spread = maxf(spread, 0.18)
+	if has_awakened("awaken_bullet_hymn"):
+		pellets += 3
+		spread = maxf(spread, 0.22)
+	if wid == "taser":
+		spread = lerpf(0.05, 0.45, clampf(laser_charge, 0.0, 1.0))
+		if has_aug("lz_focus"):
+			spread *= 0.55
+	elif wid == "sniper":
+		spread = lerpf(0.38, 0.05, clampf(sniper_charge, 0.0, 1.0))
+	if kind == "grenade":
+		if has_aug("gl_cluster_small"):
+			aoe *= 0.7
+		if has_aug("gl_ap"):
+			aoe *= 0.55
+		if has_aug("gl_spread"):
+			forks = [0.25, -0.25]
+	if kind == "emp_orb" and has_aug("em_orb_slow"):
+		aoe *= 1.45
+	return {
+		"reach": reach,
+		"spread": spread,
+		"pellets": pellets,
+		"aoe": aoe,
+		"kind": kind,
+		"self_aoe": self_aoe,
+		"forks": forks,
+	}
+
+
 func _on_current_screen(pos: Vector2) -> bool:
 	if Game.boss_phase:
 		return true
@@ -1208,20 +1256,28 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		damage *= 2.0
 	var dtype: int = int(weapon["dmg_type"])
-	var reach := _screen_reach(dir, float(weapon["range"]))
+	var shape := _attack_shape(weapon)
+	var reach := _screen_reach(dir, float(shape["reach"]))
+	var spread := float(shape["spread"])
+	var aoe := float(shape["aoe"])
 
 	if has_aug("sg_recoil"):
 		global_position -= dir * 28.0
 
 	match str(weapon["kind"]):
 		"cone":
-			_cone_attack(dir, damage, reach, float(weapon["spread"]), dtype)
+			_cone_attack(dir, damage, reach, spread, dtype)
 		"beam":
-			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)), charged)
+			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)), charged, spread)
 		"emp_orb":
-			_emp_orb_attack(dir, damage, reach, float(weapon["speed"]), float(weapon.get("aoe", 70.0)), dtype)
+			var emp_speed := float(weapon["speed"])
+			var emp_dmg := damage
+			if has_aug("em_orb_slow"):
+				emp_speed *= 0.55
+				emp_dmg *= 1.35
+			_emp_orb_attack(dir, emp_dmg, reach, emp_speed, aoe, dtype)
 		"grenade":
-			_grenade_attack(dir, weapon, damage)
+			_grenade_attack(dir, weapon, damage, aoe, reach)
 		_:
 			if rifle_burst:
 				var gap := 0.1
@@ -1403,6 +1459,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	var vis := Vfx.projectile_visual(dtype, "bullet")
 	if bool(tint["styled"]):
 		vis.modulate = color
+		vis.modulate.a *= Vfx.FX_ALPHA
 		var sc := float(tint["scale"])
 		vis.scale = Vector2(sc, sc)
 	bolt.add_child(vis)
@@ -1580,8 +1637,6 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		color = Color(0.35, 0.72, 1.0)
 	if has_aug("ft_jet"):
-		spread *= 0.35
-		reach *= 1.45
 		damage *= 1.35
 	# Pixel flame jet. Muzzle flash reads as a gun shot, so the jet starts at the nozzle.
 	Vfx.flame_cone(global_position + dir * 18.0, dir, color, reach, spread)
@@ -1621,14 +1676,9 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		_try_consume_er_at(er_pos)
 
 
-func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false) -> void:
+func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false, beam_spread: float = 0.08) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
-	var beam_spread := 0.08
-	if weapon_id == "taser":
-		# 충전할수록 빔이 넓어진다. 집광은 그 폭만 줄인다.
-		beam_spread = lerpf(0.05, 0.45, clampf(laser_charge, 0.0, 1.0))
 	if has_aug("lz_focus"):
-		beam_spread *= 0.55
 		damage *= 1.4
 	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
 	Vfx.sky_beam(global_position + dir * 10.0, global_position + dir * reach, color, 0.12)
@@ -1695,11 +1745,9 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 		_try_consume_er_at(er_pos)
 
 
-func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float) -> void:
+func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, reach: float) -> void:
 	var dtype: int = int(weapon["dmg_type"])
-	var aoe := float(weapon.get("aoe", 78.0))
 	var speed := float(weapon["speed"])
-	var reach := _screen_reach(dir, float(weapon["range"]))
 	var delay := 0.05
 	if has_aug("gl_impact") or has_aug("gl_ap"):
 		delay = 0.0
@@ -1707,10 +1755,7 @@ func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float) -> void:
 	if has_aug("gl_delay"):
 		delay = 0.55
 		damage *= 1.35
-	if has_aug("gl_cluster_small"):
-		aoe *= 0.7
 	if has_aug("gl_ap"):
-		aoe *= 0.55
 		damage *= 1.45
 	if has_aug("gl_thermobaric"):
 		damage *= 1.25
@@ -1734,7 +1779,7 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	orb.add_child(shape)
 	var grenade_vis := Vfx.projectile_visual(dtype, "grenade")
 	if has_aug("gl_napalm"):
-		grenade_vis.modulate = Color(1.0, 0.32, 0.08)
+		grenade_vis.modulate = Color(1.0, 0.32, 0.08, Vfx.FX_ALPHA)
 	orb.add_child(grenade_vis)
 	get_parent().add_child(orb)
 	orb.global_position = global_position + dir * 22.0
@@ -1843,8 +1888,10 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 	Vfx.attach_trail(orb, orb_color, 14.0, 14)
 
 	var traveled := 0.0
+	var delayed := has_aug("em_orb_slow")
 	orb.set_meta("exploded", false)
-	orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype))
+	if not delayed:
+		orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype))
 
 	var emp_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
@@ -1856,7 +1903,10 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 		await get_tree().physics_frame
 
 	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
-		_detonate_emp_orb(orb, damage, aoe, dtype)
+		if delayed:
+			await get_tree().create_timer(0.45).timeout
+		if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
+			_detonate_emp_orb(orb, damage, aoe, dtype)
 
 
 func _on_emp_orb_body_entered(body: Node, orb: Area2D, damage: float, aoe: float, dtype: int) -> void:
@@ -1874,6 +1924,21 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	var pos := orb.global_position
 	_retire_area(orb)
 	_explode_at(pos, aoe, damage, dtype, 40.0, true)
+	if has_aug("em_stun") or has_aug("em_blackout"):
+		var stun_r := aoe * (1.35 if has_aug("em_blackout") else 1.0)
+		var stun_t := 1.15 if has_aug("em_blackout") else 0.7
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body) or not body.has_method("apply_stun"):
+				continue
+			var stunned := body as Node2D
+			if stunned.global_position.distance_to(pos) > stun_r:
+				continue
+			stunned.apply_stun(stun_t)
+		if has_aug("em_blackout"):
+			Vfx.ring(pos, Color(0.15, 0.2, 0.45, 0.9), stun_r, 0.35)
+	if has_aug("em_mine"):
+		Vfx.mine_marker(pos, 0.75, aoe * 0.35)
+		_delayed_explode(pos, aoe * 0.65, damage * 0.55, dtype, 0.75)
 	if has_aug("em_chain"):
 		var chained := 0
 		for body in get_tree().get_nodes_in_group("enemies"):
@@ -2008,19 +2073,21 @@ func _tick_passives(delta: float) -> void:
 			aim_mode = "lowhp"
 		elif has_support_effect("sniper_support", "ss_far"):
 			aim_mode = "far"
-		var e := _enemy_along_aim(0.4 * area_ss, 560.0, aim_mode)
+		var e := _enemy_along_aim(0.4 * area_ss, 560.0 * area_ss, aim_mode)
 		if e != null:
 			var shot_col := Color(0.82, 0.9, 1.0)
-			Vfx.sniper_scope(e.global_position, shot_col, 0.55, 22.0 * area_ss)
+			var splash_r := 22.0 + 160.0 * maxf(0.0, area_ss - 1.0)
+			var aim_dir := get_aim_dir()
+			Vfx.sniper_scope(e.global_position, shot_col, 0.55, splash_r)
 			if has_support_effect("sniper_support", "ss_trace"):
-				Vfx.sky_beam(e.global_position + Vector2(-220, -280), e.global_position, shot_col, 0.5)
+				Vfx.sky_beam(e.global_position - aim_dir * 320.0, e.global_position, shot_col, 0.5)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
 			var snipe_dmg := (22.0 + 9.0 * float(rank3)) * pow3
-			_delayed_snipe(e, snipe_dmg, 0.55)
+			_delayed_snipe(e, snipe_dmg, 0.55, area_ss, aim_dir)
 			if has_support_effect("sniper_support", "ss_double"):
-				_delayed_snipe(e, snipe_dmg * 0.7, 0.85)
+				_delayed_snipe(e, snipe_dmg * 0.7, 0.85, area_ss, aim_dir)
 			if has_support_effect("sniper_support", "ss_ghost"):
-				_delayed_snipe(e, snipe_dmg * 0.55, 0.95)
+				_delayed_snipe(e, snipe_dmg * 0.55, 0.95, area_ss, aim_dir)
 			if has_awakened("awaken_sky_execution"):
 				_fire_orbit_laser_at(e.global_position, rank3)
 
@@ -2271,11 +2338,16 @@ func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay
 	Sfx.play("explosion", 1.05, -4.0)
 
 
-func _delayed_snipe(enemy: Node2D, dmg: float, delay: float) -> void:
+func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float = 1.0, aim_dir: Vector2 = Vector2.ZERO) -> void:
 	await get_tree().create_timer(delay).timeout
 	if is_instance_valid(enemy):
 		var shot_col := Color(0.82, 0.9, 1.0)
-		var aim_from := enemy.global_position + Vector2(-220, -280)
+		var shot_dir := aim_dir
+		if shot_dir.length_squared() < 0.0001:
+			shot_dir = get_aim_dir()
+		shot_dir = shot_dir.normalized()
+		# 탄선은 조준 궤적과 같은 방향. 적 뒤에서 들어와 조준 방향으로 맞는다.
+		var aim_from := enemy.global_position - shot_dir * 320.0
 		Vfx.sky_beam(aim_from, enemy.global_position, shot_col, 0.18)
 		Vfx.burst(enemy.global_position, Color(1, 1, 1, 0.95).lerp(shot_col, 0.35), 8, 70.0, 0.16)
 		if has_support_effect("sniper_support", "ss_mark"):
@@ -2283,17 +2355,63 @@ func _delayed_snipe(enemy: Node2D, dmg: float, delay: float) -> void:
 			if enemy.has_method("show_mark"):
 				enemy.show_mark("pierce", 4.0)
 		if has_support_effect("sniper_support", "ss_rail"):
-			Vfx.sky_beam(enemy.global_position + Vector2(0, -320), enemy.global_position, shot_col, 0.22)
-		if has_support_effect("sniper_support", "ss_pierce"):
-			Vfx.sky_beam(enemy.global_position - facing * 16.0, enemy.global_position + facing * 140.0, shot_col, 0.16)
+			Vfx.sky_beam(enemy.global_position - shot_dir * 80.0, enemy.global_position + shot_dir * 240.0, shot_col, 0.22)
 		if has_support_effect("sniper_support", "ss_execute") and "hp" in enemy and "max_hp" in enemy:
 			if float(enemy.hp) / maxf(1.0, float(enemy.max_hp)) <= 0.35:
 				dmg *= 1.5
 				Vfx.burst(enemy.global_position, Color(1.0, 0.22, 0.16), 12, 100.0, 0.22)
 		_deal_to(enemy, dmg, DamageTypes.Type.PIERCE, false, 15.0)
+		var splash_r := 22.0 + 160.0 * maxf(0.0, area_scale - 1.0)
+		if area_scale > 1.001:
+			for body in get_tree().get_nodes_in_group("enemies"):
+				if body == enemy or not is_instance_valid(body):
+					continue
+				var near := body as Node2D
+				if near.global_position.distance_to(enemy.global_position) > splash_r:
+					continue
+				_deal_to(near, dmg * 0.45, DamageTypes.Type.PIERCE, false, 8.0)
+		if has_support_effect("sniper_support", "ss_pierce"):
+			var pdir := shot_dir
+			var span := 140.0 * area_scale
+			Vfx.sky_beam(enemy.global_position - pdir * 16.0, enemy.global_position + pdir * span, shot_col, 0.16)
+			for body in get_tree().get_nodes_in_group("enemies"):
+				if body == enemy or not is_instance_valid(body):
+					continue
+				var pe := body as Node2D
+				var rel := pe.global_position - enemy.global_position
+				var along := rel.dot(pdir)
+				if along < 12.0 or along > span:
+					continue
+				if absf(rel.angle_to(pdir)) > 0.4:
+					continue
+				_deal_to(pe, dmg * 0.55, DamageTypes.Type.PIERCE, false, 10.0)
 		Sfx.play("shot_sniper", 1.1, -2.0, 40)
 		Vfx.burst(enemy.global_position, shot_col, 8, 90.0, 0.22)
-		Vfx.ring(enemy.global_position, shot_col, 22.0, 0.15)
+		Vfx.ring(enemy.global_position, shot_col, splash_r, 0.15)
+
+
+func _sniper_rail(hit: Node2D, dmg: float, dtype: int) -> void:
+	if hit == null or not is_instance_valid(hit):
+		return
+	var dest := hit.global_position
+	var col: Color = DamageTypes.TYPE_COLORS[dtype]
+	Vfx.sky_beam(global_position, dest, col, 0.16)
+	var dir := dest - global_position
+	var span := dir.length()
+	if span < 8.0:
+		return
+	dir /= span
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if body == hit or not is_instance_valid(body):
+			continue
+		var e := body as Node2D
+		var rel := e.global_position - global_position
+		var along := rel.dot(dir)
+		if along < 16.0 or along > span + 28.0:
+			continue
+		if (rel - dir * along).length() > 16.0:
+			continue
+		_deal_weapon_hit(e, dmg, dtype, false, 8.0, {"no_proc": true})
 
 
 func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: float, is_emp: bool) -> void:
@@ -2399,6 +2517,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 			_explode_at((body as Node2D).global_position, 55.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 30.0, false)
 		if has_aug("sn_shockwave"):
 			_explode_at((body as Node2D).global_position, 45.0, dmg * 0.4, dtype, 20.0, false)
+		if has_aug("sn_rail") and weapon_id == "sniper":
+			_sniper_rail(body as Node2D, dmg * 0.28, dtype)
 		if has_aug("mg_incendiary") or (has_aug("ar_p90") and overheat_stacks >= 15):
 			_explode_at((body as Node2D).global_position, 20.0, dmg * 0.2, DamageTypes.Type.EXPLOSION, 5.0, false)
 		if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
@@ -2935,6 +3055,8 @@ func _current_weapon() -> Dictionary:
 	w["damage"] = float(w["damage"]) * dmg_mul
 	w["cooldown"] = float(w["cooldown"]) / as_mul
 	w["range"] = float(w["range"]) * range_mul
+	if w.has("aoe"):
+		w["aoe"] = float(w["aoe"]) * range_mul
 	# 저격총(기본)은 장탄 1발 고정. 반자동만 예외.
 	if weapon_id == "sniper":
 		if has_aug("sn_semi"):

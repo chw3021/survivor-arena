@@ -269,6 +269,8 @@ const WEAPON_STAT_IDS := ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reloa
 const SUPPORT_STAT_KEYS := ["dmg", "cd", "area"]
 # 초 단위 쿨이 아니라 N회 공격마다 발동. cd 능력치는 그 발수를 줄인다.
 const SHOT_INTERVAL_SUPPORTS := ["explosive_rounds", "emp_shockwave"]
+# 상시 따라다니는 장비. 설치 쿨이 없어서 쿨타임 능력치를 새로 주지 않는다.
+const NO_COOLDOWN_SUPPORTS := ["combat_drone"]
 
 
 static func get_by_id(id: String) -> Dictionary:
@@ -327,6 +329,9 @@ static func get_by_id(id: String) -> Dictionary:
 					if support_uses_shot_interval(sid):
 						key_name = "발동 간격"
 						key_desc = "발동에 필요한 공격 횟수 감소. 1발 이후 초과분은 피해로 전환"
+					elif not support_has_cooldown(sid):
+						key_name = "연사"
+						key_desc = "사격 간격 감소"
 					else:
 						key_name = "쿨타임"
 						key_desc = "쿨다운 감소"
@@ -375,6 +380,20 @@ static func weapon_stat_pool(weapon_id: String) -> Array[String]:
 
 static func support_uses_shot_interval(support_id: String) -> bool:
 	return support_id in SHOT_INTERVAL_SUPPORTS
+
+
+static func support_has_cooldown(support_id: String) -> bool:
+	return not (support_id in NO_COOLDOWN_SUPPORTS)
+
+
+## locked에 이미 들어 있는 쿨 키는 다음 밴드 잠금이 깨지지 않게 유지한다.
+static func support_stat_keys(support_id: String, locked: Array = []) -> Array[String]:
+	var out: Array[String] = []
+	for key in SUPPORT_STAT_KEYS:
+		if key == "cd" and not support_has_cooldown(support_id) and not locked.has(key):
+			continue
+		out.append(key)
+	return out
 
 
 ## 발수형 지원의 cd 보너스. 실버 1픽(4%) = 1발.
@@ -823,15 +842,30 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			for i in range(1, seconds.size()):
 				fillers.append(str(seconds[i]))
 
-	# --- 무기 트랙: 메타는 활성 무기, 능력치는 장착 무기 중 랜덤 대상 ---
+	# --- 무기 트랙: 장착 중인 무기마다 비어 있는 메타 특성을 넣는다. 활성 무기만 보면 다른 슬롯 특성이 안 나온다. ---
 	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
-	if weapon_id != "" and weapon_id != "pistol":
-		if not trait_taken:
-			var wmetas := _filter_augments(weapon_id, band, owned_augments)
-			if not wmetas.is_empty():
-				guaranteed.append(str(wmetas[0]))
-				for i in range(1, wmetas.size()):
-					fillers.append(str(wmetas[i]))
+	if not weapon_tracks.is_empty():
+		for tr_meta_v in weapon_tracks:
+			var tr_meta: Dictionary = tr_meta_v
+			var mwid := str(tr_meta.get("id", ""))
+			if mwid == "" or mwid == "pistol":
+				continue
+			if bool(tr_meta.get("trait_taken", false)):
+				continue
+			var mband := str(tr_meta.get("band", "silver"))
+			var mowned: Dictionary = tr_meta.get("augments", {})
+			var wmetas := _filter_augments(mwid, mband, mowned)
+			if wmetas.is_empty():
+				continue
+			guaranteed.append(str(wmetas[0]))
+			for i in range(1, wmetas.size()):
+				fillers.append(str(wmetas[i]))
+	elif weapon_id != "" and weapon_id != "pistol" and not trait_taken:
+		var wmetas_fallback := _filter_augments(weapon_id, band, owned_augments)
+		if not wmetas_fallback.is_empty():
+			guaranteed.append(str(wmetas_fallback[0]))
+			for i in range(1, wmetas_fallback.size()):
+				fillers.append(str(wmetas_fallback[i]))
 	var stat_pool: Array[String] = []
 	if not weapon_tracks.is_empty():
 		for tr_v in weapon_tracks:
@@ -880,7 +914,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				fillers.append(str(smetas[i]))
 		elif s_stats.size() < META_STAT_SLOTS:
 			# 같은 밴드 안 능력치 중복 허용. 승급 후에는 locked 트랙만.
-			for key in SUPPORT_STAT_KEYS:
+			for key in support_stat_keys(sid, s_locked):
 				if s_locked.size() > 0 and not s_locked.has(key):
 					continue
 				fillers.append(pstat_id(sid, key))

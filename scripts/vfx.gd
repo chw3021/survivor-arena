@@ -6,6 +6,8 @@ const PROJ_DIR := "res://assets/projectiles/"
 const VFX_DIR := "res://assets/vfx/"
 const MINE_ICON := "res://assets/icons/augments/auto_mine.png"
 const MAX_ACTIVE_FLYERS := 48
+## 전투 이펙트 전체 투명. 1에 가까울수록 진하다.
+const FX_ALPHA := 0.78
 
 var _proj_tex: Dictionary = {}
 var _vfx_tex: Dictionary = {}
@@ -502,6 +504,7 @@ func projectile_visual(dtype: int, kind: String = "bullet") -> Node2D:
 			_:
 				spr.scale = Vector2(0.95, 0.95)
 		root.add_child(spr)
+		root.modulate.a = FX_ALPHA
 		return root
 	# fallback polygon
 	return _polygon_projectile(dtype, kind, color)
@@ -532,6 +535,7 @@ func attach_trail(host: Node2D, color: Color, width: float = 10.0, length: int =
 	wcurve.add_point(Vector2(1.0, 1.0))
 	trail.width_curve = wcurve
 	host.add_child(trail)
+	trail.modulate.a *= FX_ALPHA
 	_trails.append({"host": host, "trail": trail, "length": length, "pts": PackedVector2Array()})
 	return trail
 
@@ -707,6 +711,7 @@ func _polygon_projectile(dtype: int, kind: String, color: Color) -> Node2D:
 	root.add_child(glow)
 	root.add_child(mid)
 	root.add_child(core)
+	root.modulate.a = FX_ALPHA
 	return root
 
 
@@ -723,6 +728,8 @@ func _add_to_scene(node: Node) -> bool:
 	if node.get_parent() != null:
 		return false
 	parent.add_child(node)
+	if node is CanvasItem:
+		(node as CanvasItem).modulate.a *= FX_ALPHA
 	return true
 
 func _make_poly(color: Color, size: float, _a: float) -> Polygon2D:

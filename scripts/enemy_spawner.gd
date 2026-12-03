@@ -125,7 +125,7 @@ func _pick_archetype(rank: String) -> String:
 		return "bruiser"
 	# wave가 오를수록 폭격/브루저 비중 증가
 	var r := randf()
-	var bomber_w := 0.0 if _wave < 2 else clampf(0.08 + float(_wave - 2) * 0.025, 0.08, 0.22)
+	var bomber_w := 0.0 if _wave < 2 else clampf(0.08 + float(_wave - 2) * 0.025, 0.08, 0.10)
 	var bruiser_w := clampf(0.28 + float(_wave - 1) * 0.02, 0.28, 0.42)
 	if r < bomber_w:
 		return "bomber"

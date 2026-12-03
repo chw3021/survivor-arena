@@ -175,7 +175,18 @@ func _physics_process(delta: float) -> void:
 		_clamp_boss_arena()
 
 
+func _same_room_as_target() -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	return WorldWrap.room_of(global_position) == WorldWrap.room_of(target.global_position)
+
+
 func _tick_bomber(delta: float) -> void:
+	# 플레이어가 다른 화면으로 나가면 그 자리를 조준하지 않는다.
+	if not _same_room_as_target():
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
 	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
@@ -196,7 +207,7 @@ func _tick_bomber(delta: float) -> void:
 
 
 func _fire_bombard() -> void:
-	if target == null or not is_instance_valid(target):
+	if target == null or not is_instance_valid(target) or not _same_room_as_target():
 		return
 	var aim := target.global_position + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
 	Vfx.enemy_mark(aim, _bomb_delay, _bomb_radius * 0.55)

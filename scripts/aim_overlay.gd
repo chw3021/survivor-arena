@@ -64,7 +64,10 @@ func _draw_aim_preview() -> void:
 		return
 	dir = dir.normalized()
 
-	var reach: float = float(weapon.get("range", 200.0))
+	var shape: Dictionary = weapon
+	if player.has_method("_attack_shape"):
+		shape = player.call("_attack_shape", weapon)
+	var reach: float = float(shape.get("reach", weapon.get("range", 200.0)))
 	if not Game.boss_phase:
 		var prect := WorldWrap.room_rect(WorldWrap.room_of(player.global_position))
 		reach = WorldWrap.clip_reach(player.global_position, dir, reach, prect)
@@ -76,36 +79,48 @@ func _draw_aim_preview() -> void:
 	var wid := str(player.get("weapon_id"))
 	if wid == "":
 		wid = str(weapon.get("id", ""))
-	var kind := str(weapon.get("kind", "projectile"))
-	var pellets: int = int(weapon.get("pellets", 1))
-	var spread: float = float(weapon.get("spread", 0.0))
+	var kind := str(shape.get("kind", weapon.get("kind", "projectile")))
+	var pellets: int = int(shape.get("pellets", 1))
+	var spread: float = float(shape.get("spread", 0.0))
+	var aoe: float = float(shape.get("aoe", 0.0))
+	var self_aoe: float = float(shape.get("self_aoe", 0.0))
+
+	if self_aoe > 1.0:
+		draw_arc(Vector2.ZERO, self_aoe, 0.0, TAU, 28, Color(tip.r, tip.g, tip.b, 0.45), 1.5, true)
 
 	if wid == "sniper":
 		_draw_arrow(origin, dir, reach, tip)
+		_draw_cone(origin, dir, reach, spread, Color(col.r, col.g, col.b, 0.3), Color(tip.r, tip.g, tip.b, 0.55))
 		var charge: float = clampf(float(player.get("sniper_charge")), 0.0, 1.0)
-		var cone_spread := lerpf(0.38, 0.05, charge)
-		_draw_cone(origin, dir, reach, cone_spread, Color(col.r, col.g, col.b, 0.3), Color(tip.r, tip.g, tip.b, 0.55))
 		if charge > 0.02:
 			var tick := origin + dir * (reach * charge)
 			draw_circle(tick, 4.0, Color(tip.r, tip.g, tip.b, 0.95))
 		return
 
-	if wid == "taser":
-		var charge: float = clampf(float(player.get("laser_charge")), 0.0, 1.0)
-		var cone_spread := lerpf(0.05, 0.45, charge)
-		if player.has_method("has_aug") and bool(player.call("has_aug", "lz_focus")):
-			cone_spread *= 0.55
-		_draw_cone(origin, dir, reach, cone_spread, col, tip)
+	if wid == "taser" or kind == "cone":
+		_draw_cone(origin, dir, reach, spread, col, tip)
 		return
 
-	if kind == "cone" or kind == "grenade" or pellets > 1:
-		var cone_spread: float = spread
-		if pellets > 1:
-			cone_spread = spread
-		_draw_cone(origin, dir, reach, maxf(cone_spread, 0.12), col, tip)
+	if kind == "grenade" or kind == "emp_orb":
+		if pellets > 1 and spread > 0.02:
+			_draw_cone(origin, dir, reach, spread, col, tip)
+		else:
+			_draw_arrow(origin, dir, reach, tip)
+		if aoe > 1.0:
+			_draw_blast(origin + dir * reach, aoe, col, tip)
+		var forks: Array = shape.get("forks", [])
+		for ang in forks:
+			var fdir := dir.rotated(float(ang))
+			var freach := reach * 0.85
+			_draw_arrow(origin, fdir, freach, Color(tip.r, tip.g, tip.b, 0.65))
+			if aoe > 1.0:
+				_draw_blast(origin + fdir * freach, aoe * 0.7, col, tip)
 		return
 
-	# 권총/단발 투사체/빔/EMP: 화살표
+	if pellets > 1 and spread > 0.02:
+		_draw_cone(origin, dir, reach, spread, col, tip)
+		return
+
 	_draw_arrow(origin, dir, reach, tip)
 
 
@@ -117,6 +132,11 @@ func _draw_arrow(origin: Vector2, dir: Vector2, reach: float, col: Color) -> voi
 	var right := back.rotated(0.55) * 14.0
 	draw_line(tip, tip + left, col, 2.0, true)
 	draw_line(tip, tip + right, col, 2.0, true)
+
+
+func _draw_blast(center: Vector2, radius: float, fill: Color, edge: Color) -> void:
+	draw_circle(center, radius, Color(fill.r, fill.g, fill.b, 0.12))
+	draw_arc(center, radius, 0.0, TAU, 28, edge, 1.5, true)
 
 
 func _draw_cone(origin: Vector2, dir: Vector2, reach: float, spread: float, fill: Color, edge: Color) -> void:
