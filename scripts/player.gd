@@ -1382,8 +1382,7 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		spread *= 0.35
 		reach *= 1.45
 		damage *= 1.35
-	# Cone spray VFX (no bullet streaks). Keep particle count low for web.
-	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
+	# Pixel flame jet. Muzzle flash reads as a gun shot, so the jet starts at the nozzle.
 	Vfx.flame_cone(global_position + dir * 8.0, dir, color, reach, spread)
 	if has_aug("ft_heart"):
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
@@ -1420,9 +1419,12 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 
 func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
-	var beam_spread := 0.35
+	var beam_spread := 0.08
+	if weapon_id == "taser":
+		# 충전할수록 빔이 넓어진다. 집광은 그 폭만 줄인다.
+		beam_spread = lerpf(0.05, 0.62, clampf(laser_charge, 0.0, 1.0))
 	if has_aug("lz_focus"):
-		beam_spread = 0.18
+		beam_spread *= 0.55
 		damage *= 1.4
 	Vfx.muzzle_flash(global_position + dir * 18.0, dir, color)
 	Vfx.sky_beam(global_position + dir * 10.0, global_position + dir * reach, color, 0.12)

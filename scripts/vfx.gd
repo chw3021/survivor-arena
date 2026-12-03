@@ -281,56 +281,42 @@ func laser_blast(at: Vector2, color: Color, radius: float = 28.0) -> void:
 
 
 func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, spread: float = 0.55) -> void:
-	## Wide conical flamethrower spray (not projectile streaks).
-	var ang := dir.angle()
+	## One pixel flame jet. Overlapping shots read as a stream, not pellets.
+	var aim := dir.normalized() if dir.length_squared() > 0.001 else Vector2.RIGHT
+	var ang := aim.angle()
 	var half := clampf(spread, 0.2, 1.2)
-	var wedge := Polygon2D.new()
-	wedge.color = Color(color.r, color.g, color.b, 0.22).lerp(Color(1.0, 0.55, 0.15, 0.28), 0.5)
-	var pts := PackedVector2Array([Vector2.ZERO])
-	var steps := 7
-	for i in range(steps + 1):
-		var t := float(i) / float(steps)
-		var a := ang - half + half * 2.0 * t
-		pts.append(Vector2(cos(a), sin(a)) * reach)
-	wedge.polygon = pts
-	if _add_to_scene(wedge):
-		wedge.global_position = at
-		_fade_out(wedge, 0.1)
-	var core := Polygon2D.new()
-	core.color = Color(1.0, 0.92, 0.55, 0.35)
-	var cpts := PackedVector2Array([Vector2.ZERO])
-	for i in range(steps + 1):
-		var t2 := float(i) / float(steps)
-		var a2 := ang - half * 0.55 + half * 1.1 * t2
-		cpts.append(Vector2(cos(a2), sin(a2)) * (reach * 0.62))
-	core.polygon = cpts
-	if _add_to_scene(core):
-		core.global_position = at
-		_fade_out(core, 0.08)
-	var flame_tex := _vfx_texture("flame")
-	var rows := clampi(int(reach / 34.0), 3, 5)
-	var fans := clampi(int(half / 0.18) + 2, 3, 6)
-	for row in range(rows):
-		var rt := (float(row) + 0.45) / float(rows)
-		for f in range(fans):
-			var ft := float(f) / float(maxi(1, fans - 1))
-			var a3 := ang - half + half * 2.0 * ft + randf_range(-0.05, 0.05)
-			var p := at + Vector2(cos(a3), sin(a3)) * (reach * rt)
-			if flame_tex != null:
-				var spr := Sprite2D.new()
-				spr.texture = flame_tex
-				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				spr.centered = true
-				spr.modulate = Color(1, 1, 1, 0.85 - rt * 0.4).lerp(color, 0.3)
-				spr.rotation = a3 + PI * 0.5 + randf_range(-0.2, 0.2)
-				var long_axis := maxf(flame_tex.get_size().x, flame_tex.get_size().y)
-				var s := (22.0 + rt * 26.0) / maxf(1.0, long_axis)
-				spr.scale = Vector2(s * randf_range(0.9, 1.25), s * randf_range(0.95, 1.3))
-				if _add_to_scene(spr):
-					spr.global_position = p
-					_fade_out(spr, 0.1 + rt * 0.08)
-			else:
-				burst(p, color, 2, 40.0, 0.08)
+	var jet := _vfx_texture("flame_jet")
+	if jet != null:
+		var spr := Sprite2D.new()
+		spr.texture = jet
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = false
+		spr.offset = Vector2(0, -jet.get_height() * 0.5)
+		var sx := reach / maxf(1.0, float(jet.get_width()))
+		# Art is baked around a 0.7 rad cone. Narrow jets squash on Y.
+		var sy := sx * tan(half) / tan(0.7)
+		spr.scale = Vector2(sx, sy)
+		spr.rotation = ang
+		spr.modulate = Color(1, 1, 1, 0.92).lerp(color, 0.15)
+		if _add_to_scene(spr):
+			spr.global_position = at
+			_fade_out(spr, 0.16)
+	# Slow embers along the jet. Not bullet-speed streaks.
+	var n := 5
+	for i in range(n):
+		var t := randf_range(0.15, 0.92)
+		var side := randf_range(-half, half) * t
+		var ember := _make_poly(Color(1.0, 0.72, 0.18, 0.95) if i % 2 == 0 else Color(0.85, 0.22, 0.08, 0.9), 2.0, 1.0)
+		if not _add_to_scene(ember):
+			continue
+		ember.global_position = at + aim.rotated(side) * (reach * t)
+		var drift := aim.rotated(side * 0.35) * randf_range(10.0, 22.0) + Vector2(0, -randf_range(6.0, 16.0))
+		var life := randf_range(0.12, 0.2)
+		var tw := ember.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(ember, "global_position", ember.global_position + drift, life)
+		tw.tween_property(ember, "modulate:a", 0.0, life)
+		tw.chain().tween_callback(ember.queue_free)
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
