@@ -1883,7 +1883,7 @@ func _tick_passives(delta: float) -> void:
 		if not enemies.is_empty():
 			var e: Node2D = enemies[randi() % enemies.size()]
 			var area_ss := support_area_scale("sniper_support")
-			Vfx.telegraph_strike(e.global_position, Color(0.82, 0.9, 1.0), 0.55, 18.0 * area_ss)
+			Vfx.sniper_scope(e.global_position, Color(0.82, 0.9, 1.0), 0.55, 22.0 * area_ss)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
 			_delayed_snipe(e, (22.0 + 9.0 * float(rank3)) * pow3, 0.55)
 			if has_awakened("awaken_sky_execution"):

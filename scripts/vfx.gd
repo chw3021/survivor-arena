@@ -83,6 +83,27 @@ func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 2
 	_pulse_then_free(root, delay)
 
 
+## 저격 지원 조준. 도트 스코프가 타겟에 맞춰 앉는다.
+func sniper_scope(at: Vector2, color: Color, delay: float, radius: float = 18.0) -> void:
+	var tex := _vfx_texture("sniper_scope")
+	if tex == null:
+		telegraph_strike(at, color, delay, radius)
+		return
+	var root := Node2D.new()
+	if not _add_to_scene(root):
+		return
+	root.global_position = at
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.centered = true
+	var fit := maxf(12.0, radius * 2.0) / float(tex.get_width())
+	spr.scale = Vector2(fit, fit)
+	spr.modulate = Color(color.r, color.g, color.b, 0.95)
+	root.add_child(spr)
+	_scope_then_free(root, delay)
+
+
 ## 폭격 지원 예고. 크고 짧은 공중 표식.
 func air_strike_mark(at: Vector2, delay: float, radius: float) -> void:
 	var col := Color(1.0, 0.28, 0.18)
@@ -790,6 +811,19 @@ func _blink_then_free(marker: Polygon2D, delay: float) -> void:
 	tw.tween_property(marker, "scale", Vector2(1.15, 1.15), delay * 0.5)
 	tw.tween_property(marker, "scale", Vector2.ONE, delay * 0.5)
 	tw.tween_callback(marker.queue_free)
+
+
+func _scope_then_free(node: Node2D, delay: float) -> void:
+	if not is_instance_valid(node):
+		return
+	node.scale = Vector2(1.22, 1.22)
+	var tw := node.create_tween()
+	var settle := maxf(0.05, delay * 0.55)
+	tw.tween_property(node, "scale", Vector2.ONE, settle).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var rest := maxf(0.05, delay - settle)
+	tw.tween_interval(rest * 0.55)
+	tw.tween_property(node, "modulate:a", 0.0, rest * 0.45)
+	tw.tween_callback(node.queue_free)
 
 
 func _pulse_then_free(node: Node2D, delay: float) -> void:
