@@ -1383,7 +1383,7 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		reach *= 1.45
 		damage *= 1.35
 	# Pixel flame jet. Muzzle flash reads as a gun shot, so the jet starts at the nozzle.
-	Vfx.flame_cone(global_position + dir * 8.0, dir, color, reach, spread)
+	Vfx.flame_cone(global_position + dir * 18.0, dir, color, reach, spread)
 	if has_aug("ft_heart"):
 		_explode_at(global_position, 55.0, damage * 0.7, dtype, 20.0, false)
 	if has_aug("ft_armageddon"):
@@ -1762,7 +1762,8 @@ func _tick_passives(delta: float) -> void:
 		var enemies := get_tree().get_nodes_in_group("enemies")
 		if not enemies.is_empty():
 			var e: Node2D = enemies[randi() % enemies.size()]
-			Vfx.telegraph_strike(e.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.55, 18.0)
+			var area_ss := support_area_scale("sniper_support")
+			Vfx.telegraph_strike(e.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE], 0.55, 18.0 * area_ss)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
 			_delayed_snipe(e, (22.0 + 9.0 * float(rank3)) * pow3, 0.55)
 			if has_awakened("awaken_sky_execution"):
@@ -1830,12 +1831,13 @@ func _fire_orbit_laser(rank: int) -> void:
 	var dir := facing
 	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
 	var area_ol := support_area_scale("orbit_laser")
-	var end_pos := origin + dir * float(7 + rank) * 36.0
+	var step := 36.0 * area_ol
+	var end_pos := origin + dir * float(7 + rank) * step
 	var col := DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE]
 	Sfx.play("support_laser", 0.85, -5.0, 70)
 	Vfx.sky_beam(origin, end_pos, col, 0.4)
 	for i in range(8 + rank):
-		var pos := origin + dir * float(i) * 36.0
+		var pos := origin + dir * float(i) * step
 		_laser_aoe_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, 5.0)
 		await get_tree().create_timer(0.05).timeout
 

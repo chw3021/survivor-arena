@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 				owner_player.call("_deal_to", other, dmg * 0.75, damage_type, false, 8.0)
 				Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[damage_type], 22.0)
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_shred")):
-			owner_player.call("_explode_at", target.global_position, 28.0, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false)
+			owner_player.call("_explode_at", target.global_position, 28.0 * range_mul, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false)
 	Vfx.muzzle_flash(global_position + dir * 16.0, dir, DamageTypes.TYPE_COLORS[damage_type])
 	Vfx.trail_streak(target.global_position, dir, DamageTypes.TYPE_COLORS[damage_type], 28.0)
 	Sfx.play("shot_mg", 0.92 + float(rank) * 0.02, -7.0, 35)

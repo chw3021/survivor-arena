@@ -292,9 +292,10 @@ func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, s
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.centered = false
 		spr.offset = Vector2(0, -jet.get_height() * 0.5)
-		var sx := reach / maxf(1.0, float(jet.get_width()))
-		# Art is baked around a 0.7 rad cone. Narrow jets squash on Y.
-		var sy := sx * tan(half) / tan(0.7)
+		# Texture is a triangle: nozzle at the left, mouth across the full height.
+		# Map that mouth onto the same rays the aim cone uses.
+		var sx := (reach * cos(half)) / maxf(1.0, float(jet.get_width()))
+		var sy := (2.0 * reach * sin(half)) / maxf(1.0, float(jet.get_height()))
 		spr.scale = Vector2(sx, sy)
 		spr.rotation = ang
 		spr.modulate = Color(1, 1, 1, 0.92).lerp(color, 0.15)

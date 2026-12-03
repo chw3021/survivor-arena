@@ -1267,53 +1267,14 @@ func _weapon_meta_title(band: String) -> String:
 	return _weapon_meta_title_for(str(player.weapon_id), band)
 
 
-func _weapon_meta_title_for(wid: String, band: String) -> String:
-	var augs: Dictionary = {}
-	if player.has_method("weapon_augments_for"):
-		augs = player.call("weapon_augments_for", wid) as Dictionary
-	else:
-		augs = player.get("augments") if player.get("augments") != null else {}
-	var found := _owned_meta_name_for_bands(augs, "augment", "weapon", wid, band)
-	if found != "":
-		return found
+func _weapon_meta_title_for(wid: String, _band: String) -> String:
 	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
 	return str(wdef.get("name", wid))
 
 
-func _support_meta_title(support_id: String, band: String) -> String:
-	var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
-	var found := _owned_meta_name_for_bands(paugs, "passive_augment", "support", support_id, band)
-	if found != "":
-		return found
+func _support_meta_title(support_id: String, _band: String) -> String:
 	var sdef: Dictionary = AugmentCatalog.get_by_id(support_id)
 	return str(sdef.get("name", support_id))
-
-
-func _owned_meta_name_for_bands(
-	owned: Dictionary,
-	kind: String,
-	link_key: String,
-	link_id: String,
-	prefer_band: String
-) -> String:
-	# Current band first, then previous completed bands.
-	var order: Array = [prefer_band]
-	var pi := AugmentCatalog.BANDS.find(prefer_band)
-	for i in range(pi - 1, -1, -1):
-		order.append(str(AugmentCatalog.BANDS[i]))
-	for b in order:
-		for id in owned.keys():
-			var def: Dictionary = AugmentCatalog.get_by_id(str(id))
-			if str(def.get("kind", "")) != kind:
-				continue
-			if kind == "passive_augment" and AugmentCatalog.is_percent_passive(def):
-				continue
-			if str(def.get(link_key, "")) != link_id:
-				continue
-			if str(def.get("tier", "")) != b:
-				continue
-			return str(def.get("name", id))
-	return ""
 
 
 func _admin_force_level_up() -> void:
