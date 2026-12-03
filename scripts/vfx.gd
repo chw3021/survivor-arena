@@ -82,6 +82,66 @@ func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 2
 	_pulse_then_free(root, delay)
 
 
+## 적 폭격 예고. 플레이어 원형 조준과 다르게 육각 + 독색.
+func enemy_mark(at: Vector2, delay: float, radius: float = 24.0) -> void:
+	var acid := Color(0.55, 0.95, 0.28)
+	var venom := Color(0.42, 0.12, 0.72)
+	var root := Node2D.new()
+	if not _add_to_scene(root):
+		return
+	root.global_position = at
+	var fill := Polygon2D.new()
+	fill.color = Color(acid.r, acid.g, acid.b, 0.2)
+	fill.polygon = _circle_points(radius * 0.92, 6)
+	root.add_child(fill)
+	var rim := Polygon2D.new()
+	rim.color = Color(venom.r, venom.g, venom.b, 0.85)
+	rim.polygon = _ring_band(radius * 0.78, radius, 6)
+	root.add_child(rim)
+	var slash := Polygon2D.new()
+	slash.color = Color(acid.r, acid.g, acid.b, 0.9)
+	var w := 2.2
+	var h := radius * 0.72
+	slash.polygon = PackedVector2Array([
+		Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h),
+		Vector2(-h, -w), Vector2(h, -w), Vector2(h, w), Vector2(-h, w),
+	])
+	slash.rotation = PI * 0.25
+	root.add_child(slash)
+	_pulse_then_free(root, delay)
+
+
+## 적 폭격 폭발. 원형 화염 대신 별/가시 + 독녹색.
+func enemy_blast(at: Vector2, radius: float = 48.0) -> void:
+	var acid := Color(0.62, 1.0, 0.28)
+	var venom := Color(0.48, 0.1, 0.78)
+	var root := Node2D.new()
+	if _add_to_scene(root):
+		root.global_position = at
+		var star := Polygon2D.new()
+		star.color = Color(acid.r, acid.g, acid.b, 0.9)
+		star.polygon = _star_points(radius * 0.95, radius * 0.38, 6)
+		root.add_child(star)
+		var core := Polygon2D.new()
+		core.color = Color(0.85, 1.0, 0.55, 0.95)
+		core.polygon = _circle_points(radius * 0.22, 4)
+		core.rotation = PI * 0.25
+		root.add_child(core)
+		for i in range(6):
+			var spike := Polygon2D.new()
+			spike.color = Color(venom.r, venom.g, venom.b, 0.9)
+			var tip := radius * 1.05
+			spike.polygon = PackedVector2Array([
+				Vector2(-7.0, 8.0), Vector2(7.0, 8.0), Vector2(0.0, -tip),
+			])
+			spike.rotation = TAU * float(i) / 6.0
+			root.add_child(spike)
+		_fade_scale(root, 1.45, 0.26)
+	ring(at, Color(venom.r, venom.g, venom.b, 0.85), radius, 0.3)
+	burst(at, acid, 10, radius * 2.2, 0.26)
+	burst(at, venom, 6, radius * 1.3, 0.2)
+
+
 func sky_beam(from: Vector2, to: Vector2, color: Color, life: float = 0.4) -> void:
 	var laser_tex := _vfx_texture("laser_beam")
 	if laser_tex != null:
@@ -576,6 +636,16 @@ func _make_poly(color: Color, size: float, _a: float) -> Polygon2D:
 		Vector2(-size, -size), Vector2(size, -size), Vector2(size, size), Vector2(-size, size)
 	])
 	return p
+
+
+func _star_points(outer_r: float, inner_r: float, points: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := maxi(3, points)
+	for i in range(n * 2):
+		var a := -PI * 0.5 + TAU * float(i) / float(n * 2)
+		var r := outer_r if i % 2 == 0 else inner_r
+		pts.append(Vector2(cos(a), sin(a)) * r)
+	return pts
 
 
 func _circle_points(radius: float, segments: int) -> PackedVector2Array:

@@ -190,8 +190,7 @@ func _fire_bombard() -> void:
 	if target == null or not is_instance_valid(target):
 		return
 	var aim := target.global_position + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
-	var col := Color(0.85, 0.35, 0.75)
-	Vfx.telegraph_strike(aim, col, _bomb_delay, _bomb_radius * 0.55)
+	Vfx.enemy_mark(aim, _bomb_delay, _bomb_radius * 0.55)
 	Sfx.play("support_mortar", 0.85, -10.0, 55)
 	_delayed_enemy_bomb(aim, _bomb_delay, _bomb_radius, _bomb_damage)
 
@@ -200,7 +199,7 @@ func _delayed_enemy_bomb(pos: Vector2, delay: float, radius: float, dmg: float) 
 	await get_tree().create_timer(delay).timeout
 	if not is_instance_valid(self):
 		return
-	Vfx.explosion(pos, Color(0.9, 0.4, 0.7), radius)
+	Vfx.enemy_blast(pos, radius)
 	Sfx.play("explosion", 0.95, -6.0, 40)
 	if target == null or not is_instance_valid(target):
 		return
