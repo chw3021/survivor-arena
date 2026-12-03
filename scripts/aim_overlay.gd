@@ -92,7 +92,7 @@ func _draw_aim_preview() -> void:
 
 	if wid == "taser":
 		var charge: float = clampf(float(player.get("laser_charge")), 0.0, 1.0)
-		var cone_spread := lerpf(0.05, 0.62, charge)
+		var cone_spread := lerpf(0.05, 0.45, charge)
 		if player.has_method("has_aug") and bool(player.call("has_aug", "lz_focus")):
 			cone_spread *= 0.55
 		_draw_cone(origin, dir, reach, cone_spread, col, tip)

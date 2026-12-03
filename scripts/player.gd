@@ -201,6 +201,7 @@ func _tick_timers(delta: float) -> void:
 	dash_cd_left = maxf(0.0, dash_cd_left - delta)
 	invincible_left = maxf(0.0, invincible_left - delta)
 	_weapon_recoil = move_toward(_weapon_recoil, 0.0, delta * 24.0)
+	var was_reloading := reload_left > 0.0
 	reload_left = maxf(0.0, reload_left - delta)
 	awaken_left = maxf(0.0, awaken_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
@@ -217,7 +218,8 @@ func _tick_timers(delta: float) -> void:
 		if dash_left <= 0.0:
 			_update_visual()
 
-	if reload_left <= 0.0 and ammo_left <= 0:
+	# 장전이 끝나야 탄이 찬다. 점사 await 중 빈 탄창을 즉시 채우면 재장전이 사라진다.
+	if was_reloading and reload_left <= 0.0:
 		_reset_ammo()
 
 	_refresh_ammo_label()
@@ -297,7 +299,15 @@ func _update_weapon_visual() -> void:
 
 
 func _kick_weapon_recoil() -> void:
-	_weapon_recoil = 2.0
+	var kick := 2.0
+	match weapon_id:
+		"sniper", "grenade_launcher", "emp_launcher":
+			kick = 6.0
+		"taser":
+			kick = lerpf(2.0, 5.0, clampf(laser_charge, 0.0, 1.0))
+		_:
+			kick = 2.0
+	_weapon_recoil = kick
 
 
 func _deploy_turret(rank: int) -> void:
@@ -1060,6 +1070,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		_start_reload(float(weapon["reload"]))
 		return
 
+	var burst_n := maxi(1, int(weapon.get("burst", 1)))
+	var rifle_burst := weapon_id == "assault_rifle" and burst_n > 1
 	var ammo_cost := 1
 	if has_aug("ft_efficient") and weapon_id == "flamethrower" and randf() < 0.35:
 		ammo_cost = 0
@@ -1068,7 +1080,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
 		ammo_cost = 0
 		next_shot_guaranteed_crit = true
-	ammo_left = maxi(0, ammo_left - ammo_cost)
+	if not rifle_burst:
+		ammo_left = maxi(0, ammo_left - ammo_cost)
 
 	var cd := float(weapon["cooldown"]) / maxf(0.2, attack_speed_mul)
 	if has_aug("ar_p90"):
@@ -1078,10 +1091,12 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		overheat_stacks = mini(25, overheat_stacks + 1)
 		cd /= 1.0 + float(overheat_stacks) * 0.04
 		move_speed_mul = minf(move_speed_mul, 0.85)
-	attack_cooldown_left = cd
-	attack_count += 1
-	_on_attack_fired(weapon)
-	_kick_weapon_recoil()
+	# 자동화기 점사는 루프 끝에서 쿨을 건다. 두 발 사이와 다음 점사 앞에 텀이 남는다.
+	if not rifle_burst:
+		attack_cooldown_left = cd
+		attack_count += 1
+		_on_attack_fired(weapon)
+		_kick_weapon_recoil()
 
 	var damage := float(weapon["damage"])
 	if charged:
@@ -1109,11 +1124,32 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		"grenade":
 			_grenade_attack(dir, weapon, damage)
 		_:
-			var bursts := maxi(1, int(weapon.get("burst", 1)))
-			for b in range(bursts):
-				_projectile_attack(dir, weapon, damage)
-				if b + 1 < bursts:
-					await get_tree().create_timer(0.05).timeout
+			if rifle_burst:
+				var gap := 0.1
+				var fired := 0
+				# await 중에 다음 점사가 겹치지 않게 먼저 막아 둔다.
+				attack_cooldown_left = gap * float(burst_n) + 0.25
+				for b in range(burst_n):
+					if ammo_left <= 0 or reload_left > 0.0:
+						break
+					if ammo_cost > 0:
+						ammo_left = maxi(0, ammo_left - 1)
+					attack_count += 1
+					_on_attack_fired(weapon)
+					_kick_weapon_recoil()
+					_projectile_attack(dir, weapon, damage)
+					fired += 1
+					if b + 1 < burst_n and ammo_left > 0:
+						await get_tree().create_timer(gap).timeout
+				# 점사 한 묶음이 끝난 뒤에 다음 묶음까지 쉰다.
+				if fired > 0 and reload_left <= 0.0:
+					attack_cooldown_left = maxf(cd, 0.16)
+			else:
+				var bursts := burst_n
+				for b in range(bursts):
+					_projectile_attack(dir, weapon, damage)
+					if b + 1 < bursts:
+						await get_tree().create_timer(0.05).timeout
 
 	if ammo_left <= 0 or (weapon_id == "sniper" and not has_aug("sn_semi")):
 		if has_aug("ft_overload") and weapon_id == "flamethrower":
@@ -1422,7 +1458,7 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 	var beam_spread := 0.08
 	if weapon_id == "taser":
 		# 충전할수록 빔이 넓어진다. 집광은 그 폭만 줄인다.
-		beam_spread = lerpf(0.05, 0.62, clampf(laser_charge, 0.0, 1.0))
+		beam_spread = lerpf(0.05, 0.45, clampf(laser_charge, 0.0, 1.0))
 	if has_aug("lz_focus"):
 		beam_spread *= 0.55
 		damage *= 1.4
