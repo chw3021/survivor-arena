@@ -755,6 +755,24 @@ func support_power(id: String) -> float:
 	return mul
 
 
+func shot_interval_state(support_id: String) -> Dictionary:
+	var base := 10
+	if support_id == "explosive_rounds":
+		base = 8
+	elif support_id != "emp_shockwave":
+		return {"every": 1, "overflow": 0}
+	base -= support_rank(support_id)
+	var trait_scale := clampf(1.0 - _support_trait_bonus(support_id, "bonus_cd"), 0.35, 1.0)
+	var raw := int(ceil(float(base) * trait_scale)) - AugmentCatalog.shot_interval_cut(_support_stat_bonus(support_id, "cd"))
+	# 1발 미만은 발동을 더 당기지 않고, 남은 발수만큼 피해로 넘긴다.
+	return {"every": maxi(1, raw), "overflow": maxi(0, 1 - raw)}
+
+
+func _shot_interval_overflow_mul(support_id: String) -> float:
+	var over := int(shot_interval_state(support_id).get("overflow", 0))
+	return 1.0 + float(over) * AugmentCatalog.stat_bonus_pct("silver")
+
+
 func support_cd_scale(support_id: String = "") -> float:
 	var scale := 1.0
 	if support_id != "":
@@ -1213,8 +1231,7 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 
 	# 폭발탄약: N회마다 장전, 실제 폭발은 총알 첫 피격 위치에서
 	if has_support("explosive_rounds"):
-		var er_rank := support_rank("explosive_rounds")
-		var every := maxi(1, int(ceil(float(8 - er_rank) * support_cd_scale("explosive_rounds"))))
+		var every := int(shot_interval_state("explosive_rounds").get("every", 1))
 		if attack_count % every == 0:
 			_er_armed = true
 	if has_support("emp_shockwave"):
@@ -1223,10 +1240,10 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 		var area_es := support_area_scale("emp_shockwave")
 		if has_support_effect("emp_shockwave", "emp_blackout") or has_support_effect("emp_shockwave", "emp_nova"):
 			area_es *= 1.35
-		var every2 := maxi(1, int(ceil(float(10 - es_rank) * support_cd_scale("emp_shockwave"))))
+		var every2 := int(shot_interval_state("emp_shockwave").get("every", 1))
 		if attack_count % every2 == 0:
 			var emp_r := 90.0 * area_es
-			var emp_dmg := (22.0 + 7.0 * float(es_rank)) * pow_es
+			var emp_dmg := (22.0 + 7.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
 			var emp_knock := 55.0 if has_support_effect("emp_shockwave", "emp_stun") else 35.0
 			_explode_at(global_position, emp_r, emp_dmg, DamageTypes.Type.ELECTRIC, emp_knock, true)
 			Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], emp_r, 0.22)
@@ -2004,7 +2021,7 @@ func _try_consume_er_at(pos: Vector2) -> void:
 		area_er *= 1.5
 	var knock := 55.0 if has_support_effect("explosive_rounds", "er_knock") else 30.0
 	var radius := 55.0 * area_er
-	var dmg := (18.0 + 6.0 * float(er_rank)) * pow_er
+	var dmg := (18.0 + 6.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
 	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false)
 	if has_support_effect("explosive_rounds", "er_big"):
 		Vfx.fire_patch(pos, radius, Color(1.0, 0.45, 0.12), 0.7)

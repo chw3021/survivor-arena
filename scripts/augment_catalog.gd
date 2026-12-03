@@ -59,7 +59,7 @@ const CHOICES := [
 	{"id": "er_heat", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "고열 탄두", "desc": "폭발 피해 증가", "effect": "er_heat", "bonus_dmg": 0.25, "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "er_cataclysm", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "대격변 탄", "desc": "폭발 반경과 화염이 대폭 강화", "effect": "er_big", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "er_storm", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "폭염 폭풍", "desc": "폭발 범위가 크게 넓어진다", "effect": "er_storm", "bonus_area": 0.35, "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "er_core", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "고폭 코어", "desc": "피해와 쿨 모두 강화", "effect": "er_core", "bonus_dmg": 0.2, "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "er_core", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "고폭 코어", "desc": "피해가 오르고 발동에 필요한 공격 횟수가 줄어든다", "effect": "er_core", "bonus_dmg": 0.2, "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	{"id": "ss_mark", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "표적 마킹", "desc": "저격 지원 명중 적에게 추가 표식 피해", "effect": "ss_mark", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_pierce", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "관통 지원", "desc": "지원탄이 적을 관통해 뒤쪽도 타격", "effect": "ss_pierce", "dmg_type": DamageTypes.Type.PIERCE},
@@ -118,7 +118,7 @@ const CHOICES := [
 	{"id": "es_nova", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "EMP 노바", "desc": "파동 반경과 이펙트 강화", "effect": "emp_nova", "bonus_area": 0.25, "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_amp", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "고출력 EMP", "desc": "EMP 피해 증가", "effect": "emp_amp", "bonus_dmg": 0.25, "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_blackout", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "블랙아웃", "desc": "전장을 덮는 초대형 EMP", "effect": "emp_blackout", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "es_pulse", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "펄스 폭풍", "desc": "범위와 쿨 강화", "effect": "emp_pulse", "bonus_area": 0.3, "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_pulse", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "펄스 폭풍", "desc": "범위가 넓어지고 발동에 필요한 공격 횟수가 줄어든다", "effect": "emp_pulse", "bonus_area": 0.3, "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_core", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "EMP 코어", "desc": "피해 대폭 상승", "effect": "emp_core", "bonus_dmg": 0.35, "dmg_type": DamageTypes.Type.ELECTRIC},
 
 	{"id": "ms_airburst", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "공중폭발", "desc": "탄착 전 공중에서 한 번 더 터진다", "effect": "mortar_air", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -267,6 +267,8 @@ const BANDS := ["silver", "gold", "prism"]
 
 const WEAPON_STAT_IDS := ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]
 const SUPPORT_STAT_KEYS := ["dmg", "cd", "area"]
+# 초 단위 쿨이 아니라 N회 공격마다 발동. cd 능력치는 그 발수를 줄인다.
+const SHOT_INTERVAL_SUPPORTS := ["explosive_rounds", "emp_shockwave"]
 
 
 static func get_by_id(id: String) -> Dictionary:
@@ -322,8 +324,12 @@ static func get_by_id(id: String) -> Dictionary:
 			var key_desc := "피해 증가"
 			match key:
 				"cd":
-					key_name = "쿨타임"
-					key_desc = "쿨다운 감소"
+					if support_uses_shot_interval(sid):
+						key_name = "발동 간격"
+						key_desc = "발동에 필요한 공격 횟수 감소. 1발 이후 초과분은 피해로 전환"
+					else:
+						key_name = "쿨타임"
+						key_desc = "쿨다운 감소"
 				"area":
 					key_name = "범위"
 					key_desc = "범위 증가"
@@ -365,6 +371,18 @@ static func weapon_stat_pool(weapon_id: String) -> Array[String]:
 			continue
 		out.append(sid)
 	return out
+
+
+static func support_uses_shot_interval(support_id: String) -> bool:
+	return support_id in SHOT_INTERVAL_SUPPORTS
+
+
+## 발수형 지원의 cd 보너스. 실버 1픽(4%) = 1발.
+static func shot_interval_cut(cd_bonus: float) -> int:
+	var step := stat_bonus_pct("silver")
+	if step <= 0.0:
+		return 0
+	return maxi(0, int(floor(cd_bonus / step + 0.001)))
 
 
 static func pstat_id(support_id: String, key: String) -> String:

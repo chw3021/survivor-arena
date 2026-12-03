@@ -1289,7 +1289,7 @@ func _admin_force_level_up() -> void:
 	Sfx.play("pickup", 1.05, -4.0)
 
 
-func _stat_label_for(stat_id: String) -> String:
+func _stat_label_for(stat_id: String, support_id: String = "") -> String:
 	match stat_id:
 		"stat_damage", "dmg":
 			return "피해량"
@@ -1304,9 +1304,41 @@ func _stat_label_for(stat_id: String) -> String:
 		"stat_crit_dmg":
 			return "치명 피해"
 		"cd":
+			if AugmentCatalog.support_uses_shot_interval(support_id):
+				return "발동 간격"
 			return "쿨타임"
 		_:
 			return stat_id
+
+
+func _interval_pick_text(support_id: String, pick_pct: float) -> String:
+	var cut := AugmentCatalog.shot_interval_cut(pick_pct)
+	var room := cut
+	if player != null and player.has_method("shot_interval_state"):
+		var st: Dictionary = player.call("shot_interval_state", support_id)
+		room = maxi(0, int(st.get("every", 1)) - 1)
+	var to_n := mini(cut, room)
+	var over := cut - to_n
+	var dmg := int(round(float(over) * AugmentCatalog.stat_bonus_pct("silver") * 100.0))
+	if over <= 0:
+		return "-%d발" % cut
+	if to_n <= 0:
+		return "피해 +%d%%" % dmg
+	return "-%d발 / 피해 +%d%%" % [to_n, dmg]
+
+
+func _interval_owned_text(support_id: String, cd_bonus: float) -> String:
+	var cut := AugmentCatalog.shot_interval_cut(cd_bonus)
+	var every := 1
+	var over := 0
+	if player != null and player.has_method("shot_interval_state"):
+		var st: Dictionary = player.call("shot_interval_state", support_id)
+		every = int(st.get("every", 1))
+		over = int(st.get("overflow", 0))
+	if over <= 0:
+		return "발동 간격 -%d발" % cut
+	var dmg := int(round(float(over) * AugmentCatalog.stat_bonus_pct("silver") * 100.0))
+	return "발동 간격 %d발 / 초과 피해 +%d%%" % [every, dmg]
 
 
 func _gem_rows_for(owner: Dictionary, gem_index: int) -> Array:
@@ -1345,9 +1377,12 @@ func _gem_rows_for(owner: Dictionary, gem_index: int) -> Array:
 	elif kind == "support" and player.has_method("support_stat_total_pct"):
 		pct = float(player.call("support_stat_total_pct", oid, sid))
 	var icon_key := sid if kind == "weapon" else ("pstat:%s:%s" % [oid, sid])
+	var stat_text := "%s %+d%%" % [_stat_label_for(sid, oid if kind == "support" else ""), int(round(pct * 100.0))]
+	if kind == "support" and sid == "cd" and AugmentCatalog.support_uses_shot_interval(oid):
+		stat_text = _interval_owned_text(oid, pct)
 	return [{
 		"icon": icon_key,
-		"text": "%s %+d%%" % [_stat_label_for(sid), int(round(pct * 100.0))],
+		"text": stat_text,
 	}]
 
 
@@ -1588,13 +1623,16 @@ func _show_support_detail(sid: String) -> void:
 		var icon_key := "stat_damage"
 		match key:
 			"cd":
-				label = "쿨다운 감소"
+				label = "발동 간격" if AugmentCatalog.support_uses_shot_interval(sid) else "쿨다운 감소"
 				icon_key = "stat_aspeed"
 			"area":
 				label = "범위"
 				icon_key = "stat_range"
+		var value_text := "+%d%%" % int(round(v * 100.0))
+		if key == "cd" and AugmentCatalog.support_uses_shot_interval(sid):
+			value_text = _interval_owned_text(sid, v).trim_prefix("발동 간격 ")
 		entries.append({
-			"title": "능력치 - %s +%d%%" % [label, int(round(v * 100.0))],
+			"title": "능력치 - %s %s" % [label, value_text],
 			"desc": "",
 			"tier": band,
 			"icon": icon_key,
@@ -1809,7 +1847,10 @@ func _fill_card(index: int, id: String) -> void:
 		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_w]
 	elif kind == "pstat":
 		var pct_p := int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
-		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_p]
+		if str(def.get("stat_key", "")) == "cd" and AugmentCatalog.support_uses_shot_interval(str(def.get("support", ""))):
+			desc_l.text = "%s\n%s" % [str(def.get("desc", "")), _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))]
+		else:
+			desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_p]
 	elif is_acquire:
 		var gain_name := acquire_weapon_name if acquire_weapon else acquire_support_name
 		desc_l.text = "%s\n(+ %s 획득)" % [str(def.get("desc", "")), gain_name]
@@ -1868,7 +1909,10 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "stat":
 		rank_l.text = "+%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
 	elif kind == "pstat":
-		rank_l.text = "+%d%%" % int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
+		if str(def.get("stat_key", "")) == "cd" and AugmentCatalog.support_uses_shot_interval(str(def.get("support", ""))):
+			rank_l.text = _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))
+		else:
+			rank_l.text = "+%d%%" % int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
 	elif kind == "augment":
 		rank_l.text = "무기 특성"
 	elif kind == "passive_augment":
