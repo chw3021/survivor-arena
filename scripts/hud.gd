@@ -340,7 +340,7 @@ func _sync_minimap() -> void:
 		var on := here.x == i % 3 and here.y == int(i / 3)
 		room.color = Color(0.86, 0.38, 0.3, 1) if on else Color(0.3, 0.2, 0.2, 0.95)
 	var origin := WorldWrap.room_center(Vector2i.ZERO) - WorldWrap.ROOM * 0.5
-	var local := player.global_position - origin
+	var local: Vector2 = (player as Node2D).global_position - origin
 	var fx := clampf(fposmod(local.x, WorldWrap.ROOM.x) / WorldWrap.ROOM.x, 0.0, 1.0)
 	var fy := clampf(fposmod(local.y, WorldWrap.ROOM.y) / WorldWrap.ROOM.y, 0.0, 1.0)
 	var box := _minimap_cells[here.y * 3 + here.x] as ColorRect
