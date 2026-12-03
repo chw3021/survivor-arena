@@ -1741,9 +1741,10 @@ func _tick_passives(delta: float) -> void:
 			area_bs *= 1.45
 			pow_m *= 1.35
 		var artillery := has_awakened("awaken_artillery_rite")
-		_arm_support_cd("bomb_support", maxf(1.6 if artillery else 2.2, (3.2 if artillery else 4.0) - 0.4 * float(rank)) * support_cd_scale("bomb_support"))
-		var pos := global_position + facing * 150.0
-		_call_air_strike(pos, 60.0 * area_bs, (20.0 + 8.0 * float(rank)) * pow_m, 0.75)
+		# 가까운 곳, 넓은 한 방, 느린 쿨. 표식 뜨자마자 거의 바로 터진다.
+		_arm_support_cd("bomb_support", maxf(3.0 if artillery else 3.6, (5.2 if artillery else 6.0) - 0.35 * float(rank)) * support_cd_scale("bomb_support"))
+		var pos := global_position + facing * 100.0
+		_call_air_strike(pos, 96.0 * area_bs, (24.0 + 8.0 * float(rank)) * pow_m, 0.32)
 		if has_support_effect("bomb_support", "bomb_dual"):
 			_call_air_strike(pos + facing.orthogonal() * 55.0, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 0.95)
 		if has_support_effect("bomb_support", "bomb_carpet"):
@@ -1777,9 +1778,12 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("mortar_support", "mortar_siege"):
 			area_ms *= 1.5
 			pow_m2 *= 1.35
-		_arm_support_cd("mortar_support", maxf(2.0, 3.8 - 0.3 * float(rank_m)) * support_cd_scale("mortar_support"))
-		var aim := global_position + facing * (180.0 + 20.0 * float(rank_m))
-		_call_mortar(aim, 58.0 * area_ms, (22.0 + 7.0 * float(rank_m)) * pow_m2, 0.95)
+		# 멀리, 작은 포탄 두 발이 시간차를 두고 떨어진다. 쿨은 폭격보다 짧다.
+		_arm_support_cd("mortar_support", maxf(1.25, 2.35 - 0.16 * float(rank_m)) * support_cd_scale("mortar_support"))
+		var far := 260.0 + 18.0 * float(rank_m)
+		var aim := global_position + facing * far
+		_call_mortar(aim, 34.0 * area_ms, (16.0 + 6.0 * float(rank_m)) * pow_m2, 0.72)
+		_call_mortar(aim + facing * 78.0, 28.0 * area_ms, (11.0 + 4.0 * float(rank_m)) * pow_m2, 1.02)
 		if has_support_effect("mortar_support", "mortar_salvo"):
 			for i in range(2):
 				_call_mortar(aim + facing.orthogonal() * float(i * 2 - 1) * 48.0, 40.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.1)
@@ -1945,7 +1949,7 @@ func _try_consume_er_at(pos: Vector2) -> void:
 
 
 func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
-	Vfx.telegraph_strike(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.EXPLOSION], delay, radius * 0.55)
+	Vfx.air_strike_mark(pos, delay, radius * 0.72)
 	Sfx.play("support_bomb", 0.9, -8.0, 40)
 	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_bomb")
 
@@ -1957,7 +1961,8 @@ func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 
 
 func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
-	Vfx.telegraph_strike(pos, Color(0.9, 0.55, 0.25), delay, radius * 0.5)
+	Vfx.launch_mortar_shell(global_position + Vector2(0, -20), pos, delay)
+	Vfx.telegraph_strike(pos, Color(0.95, 0.62, 0.22), delay, radius * 0.7)
 	Sfx.play("support_mortar", 0.95, -6.0, 45)
 	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_bomb")
 

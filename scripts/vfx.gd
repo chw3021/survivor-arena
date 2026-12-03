@@ -12,6 +12,7 @@ var _vfx_tex: Dictionary = {}
 var _active_flyers: int = 0
 # Untyped trail jobs: avoid await-per-trail under bullet spam (web funcref).
 var _trails: Array = []
+var _shells: Array = []
 
 
 func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, life: float = 0.35) -> void:
@@ -80,6 +81,33 @@ func telegraph_strike(at: Vector2, color: Color, delay: float, radius: float = 2
 	])
 	root.add_child(cross)
 	_pulse_then_free(root, delay)
+
+
+## 폭격 지원 예고. 크고 짧은 공중 표식.
+func air_strike_mark(at: Vector2, delay: float, radius: float) -> void:
+	var col := Color(1.0, 0.28, 0.18)
+	telegraph_strike(at, col, delay, radius)
+	ring(at, Color(col.r, col.g, col.b, 0.85), radius * 1.05, delay)
+
+
+## 박격포탄. 출발점에서 탄착점까지 포물선을 그린다.
+func launch_mortar_shell(from: Vector2, to: Vector2, duration: float) -> void:
+	var spr := Sprite2D.new()
+	var path := PROJ_DIR + "grenade.png"
+	if ResourceLoader.exists(path):
+		spr.texture = load(path)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.scale = Vector2(1.7, 1.7)
+	if not _add_to_scene(spr):
+		return
+	spr.global_position = from
+	_shells.append({
+		"spr": spr,
+		"from": from,
+		"to": to,
+		"dur": maxf(0.2, duration),
+		"t": 0.0,
+	})
 
 
 ## 적 폭격 예고. 플레이어 원형 조준과 다르게 육각 + 독색.
@@ -489,6 +517,31 @@ func trail_streak(at: Vector2, dir: Vector2, color: Color, length: float = 18.0)
 	_fade_out(streak, 0.14)
 
 
+func _tick_shells(delta: float) -> void:
+	var i := 0
+	while i < _shells.size():
+		var job: Dictionary = _shells[i]
+		var spr: Sprite2D = job.get("spr")
+		if not is_instance_valid(spr):
+			_shells.remove_at(i)
+			continue
+		var dur := float(job["dur"])
+		var t := float(job["t"]) + delta
+		job["t"] = t
+		var u := clampf(t / dur, 0.0, 1.0)
+		var from: Vector2 = job["from"]
+		var to: Vector2 = job["to"]
+		var p := from.lerp(to, u)
+		p.y -= sin(u * PI) * 120.0
+		spr.global_position = p
+		spr.rotation += delta * 10.0
+		if u >= 1.0:
+			spr.queue_free()
+			_shells.remove_at(i)
+			continue
+		i += 1
+
+
 func trail_dot(at: Vector2, color: Color) -> void:
 	var d := _make_poly(Color(color.r, color.g, color.b, 0.55), randf_range(1.5, 2.8), 1.0)
 	if not _add_to_scene(d):
@@ -497,7 +550,8 @@ func trail_dot(at: Vector2, color: Color) -> void:
 	_fade_out(d, 0.12)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_tick_shells(delta)
 	if _trails.is_empty():
 		return
 	var i := 0

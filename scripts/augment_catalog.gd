@@ -19,7 +19,7 @@ const CHOICES := [
 	# --- 패시브 능력치는 런타임 id: pstat:{support}:{dmg|cd|area} (장비별, 중복 가능) ---
 
 	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
-	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "시선 지점 지연 폭격", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "가까운 시선에 넓고 느린 한 방", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "N회 공격마다 폭발탄", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "랜덤 적 지연 레이저", "dmg_type": DamageTypes.Type.PIERCE},
@@ -28,7 +28,7 @@ const CHOICES := [
 	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격", "dmg_type": DamageTypes.Type.NONE},
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "주변 주기 전격", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "원거리 낙하 박격포 탄착", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "멀리 포탄이 포물선을 그리며 연달아 낙하", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 지원 메타 (고유 효과). 티어당 선택지 3개 ==========
 	{"id": "am_chain", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "연쇄 기폭", "desc": "지뢰 폭발 시 주변에 2차 파편 폭발", "effect": "mine_chain", "dmg_type": DamageTypes.Type.EXPLOSION},

@@ -33,6 +33,12 @@ WSTAT = [
 ]
 SNIPER_SKIP = {"stat_ammo"}
 PSTAT = [("dmg", "피해"), ("cd", "쿨타임"), ("area", "범위")]
+DTYPE_KO = {
+    "NONE": "일반",
+    "EXPLOSION": "폭발",
+    "PIERCE": "관통",
+    "ELECTRIC": "전격",
+}
 
 
 def parse_named_dicts(text: str, id_key: str = "id") -> list[dict]:
@@ -47,6 +53,9 @@ def parse_named_dicts(text: str, id_key: str = "id") -> list[dict]:
                 mm = re.search(rf'"{key}":\s*"((?:\\.|[^"\\])*)"', body)
                 if mm:
                     fields[key] = mm.group(1)
+        dm = re.search(r"DamageTypes\.Type\.(\w+)", body)
+        if dm:
+            fields["dtype"] = DTYPE_KO.get(dm.group(1), dm.group(1))
         out.append(fields)
     return out
 
@@ -58,11 +67,25 @@ def weapon_names() -> dict[str, str]:
     return names
 
 
+def weapon_dtypes() -> dict[str, str]:
+    out = {}
+    for d in parse_named_dicts(WEAP):
+        out[d["id"]] = d.get("dtype", "일반")
+    return out
+
+
 def passive_names() -> dict[str, str]:
     names = {}
     for d in parse_named_dicts(PASS):
         names[d["id"]] = d["name"]
     return names
+
+
+def passive_dtypes() -> dict[str, str]:
+    out = {}
+    for d in parse_named_dicts(PASS):
+        out[d["id"]] = d.get("dtype", "일반")
+    return out
 
 
 def collect_traits() -> tuple[dict, dict]:
@@ -78,6 +101,7 @@ def collect_traits() -> tuple[dict, dict]:
             "name": d["name"],
             "desc": d.get("desc", ""),
             "mutex": d.get("mutex", ""),
+            "dtype": d.get("dtype", ""),
         }
         if kind == "augment" and "weapon" in d:
             weapons[d["weapon"]][tier].append(entry)
@@ -251,13 +275,14 @@ def trait_payload(traits: dict[str, list], parent_id: str, trait_kind: str) -> d
                 "name": o["name"],
                 "desc": o.get("desc", ""),
                 "mutex": o.get("mutex", ""),
+                "dtype": o.get("dtype", ""),
                 "icon": icon_for_item(o["id"], trait_kind, parent_id),
             })
         out[band] = rows
     return out
 
 
-def write_json(wnames, pnames, wtraits, straits, worder) -> None:
+def write_json(wnames, pnames, wdtypes, pdtypes, wtraits, straits, worder) -> None:
     weapons = []
     for wid in worder:
         name = wnames.get(wid, wid)
@@ -266,6 +291,7 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
             "id": wid,
             "name": name,
             "kind": "weapon",
+            "dtype": wdtypes.get(wid, "일반"),
             "icon": icon_for_item(wid, "weapon"),
             "stats": [{"id": sid, "name": sname} for sid, sname in stats],
             "stats_note": (
@@ -283,6 +309,7 @@ def write_json(wnames, pnames, wtraits, straits, worder) -> None:
             "id": pid,
             "name": pname,
             "kind": "support",
+            "dtype": pdtypes.get(pid, "일반"),
             "icon": icon_for_item(pid, "support"),
             "stats": [{"id": key, "name": sname} for key, sname in PSTAT],
             "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
@@ -436,13 +463,15 @@ def render_section_png(
 def main() -> None:
     wnames = weapon_names()
     pnames = passive_names()
+    wdtypes = weapon_dtypes()
+    pdtypes = passive_dtypes()
     wtraits, straits = collect_traits()
     worder = pickable_weapons(wnames, wtraits)
 
     md = build_md(wnames, pnames, wtraits, straits, worder)
     OUT_MD.write_text(md, encoding="utf-8")
     print(f"wrote {OUT_MD} ({len(md)} chars)")
-    write_json(wnames, pnames, wtraits, straits, worder)
+    write_json(wnames, pnames, wdtypes, pdtypes, wtraits, straits, worder)
 
     weapon_items = []
     for wid in worder:

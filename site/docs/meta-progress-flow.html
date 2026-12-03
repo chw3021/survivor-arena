@@ -189,6 +189,13 @@
       border-radius: 999px;
       padding: 0.2rem 0.55rem;
     }
+    .dtype {
+      display: inline-block;
+      margin-top: 0.2rem;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: #ffb454;
+    }
     .band {
       margin-bottom: 1rem;
       border-top: 1px solid var(--line);
@@ -340,6 +347,7 @@
           ${iconTag(o.icon || item.icon, o.name)}
           <div>
             <strong>${esc(o.name)}</strong>
+            <span class="dtype">${esc(o.dtype || item.dtype || "")}</span>
             <span>${esc(o.desc)}</span>
             ${mutex}
           </div>
@@ -374,7 +382,7 @@
           ${iconTag(item.icon, item.name, 64)}
           <div>
             <h2>${esc(item.name)}</h2>
-            <p>${esc(item.kind === "weapon" ? "무기 트랙" : "지원 트랙")} · ${esc(item.id)}</p>
+            <p>${esc(item.kind === "weapon" ? "무기 트랙" : "지원 트랙")} · ${esc(item.id)} · 속성 ${esc(item.dtype || "일반")}</p>
           </div>
         </div>
         <div class="rules">${rules}</div>
