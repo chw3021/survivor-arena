@@ -471,7 +471,7 @@ func _build_chest_layer() -> void:
 	_chest_sprite = Sprite2D.new()
 	_chest_sprite.centered = true
 	_chest_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_chest_sprite.scale = Vector2(1.55, 1.55)
+	_chest_sprite.scale = Vector2(3.1, 3.1)
 	_chest_sprite.z_index = 0
 	_chest_art.add_child(_chest_sprite)
 	_apply_chest_texture(false)
@@ -536,7 +536,7 @@ func _reset_chest_visual() -> void:
 	_apply_chest_texture(false)
 	if _chest_sprite:
 		_chest_sprite.modulate = Color.WHITE
-		_chest_sprite.scale = Vector2(1.55, 1.55)
+		_chest_sprite.scale = Vector2(3.1, 3.1)
 
 
 func _on_chest_open_pressed() -> void:
@@ -549,8 +549,8 @@ func _on_chest_open_pressed() -> void:
 	_play_chest_rays(ids.size())
 	if _chest_sprite:
 		var pop := _chest_sprite.create_tween()
-		pop.tween_property(_chest_sprite, "scale", Vector2(1.72, 1.72), 0.12)
-		pop.tween_property(_chest_sprite, "scale", Vector2(1.55, 1.55), 0.16)
+		pop.tween_property(_chest_sprite, "scale", Vector2(3.4, 3.4), 0.12)
+		pop.tween_property(_chest_sprite, "scale", Vector2(3.1, 3.1), 0.16)
 	await get_tree().create_timer(0.62).timeout
 	if not is_instance_valid(self):
 		return

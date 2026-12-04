@@ -31,6 +31,8 @@ func _sprite_base_scale() -> float:
 	var base := FIELD_PX / maxf(1.0, tex_px)
 	if kind == "xp":
 		return base * (0.85 + 0.12 * float(xp_tier))
+	if kind == "chest":
+		return 48.0 / maxf(1.0, tex_px)
 	return base * 0.95
 
 
@@ -165,6 +167,19 @@ func _apply_visual() -> void:
 
 func _draw_builtin_loot() -> void:
 	_ensure_sprite()
+	if kind == "chest":
+		var path := "res://assets/ui/chest_closed.png"
+		if _sprite and ResourceLoader.exists(path):
+			_sprite.texture = load(path)
+			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_sprite.visible = true
+			if visual:
+				visual.visible = false
+			if glow:
+				glow.visible = false
+			var s := _sprite_base_scale()
+			_sprite.scale = Vector2(s, s)
+			return
 	if _sprite:
 		_sprite.visible = false
 	if visual == null:
