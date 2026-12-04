@@ -45,6 +45,17 @@ var _weapon_tray: HBoxContainer
 var _minimap: Panel
 var _minimap_cells: Array = []
 var _minimap_dot: ColorRect
+var _minimap_marks: Control
+var _mark_pool: Array[ColorRect] = []
+var _mark_used: int = 0
+var _chest_layer: ColorRect
+var _chest_open_btn: Button
+var _chest_discard_btn: Button
+var _chest_card_row: HBoxContainer
+var _chest_lid: Polygon2D
+var _ray_root: Node2D
+var _chest_art: Node2D
+var _chest_busy: bool = false
 var _clear_pending: bool = false
 var _result_title: Label
 var _result_body: Label
@@ -68,6 +79,8 @@ func setup(p: Node) -> void:
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
 		player.passive_choice_offered.connect(_on_passive_choice_offered)
+	if player.has_signal("treasure_waiting") and not player.treasure_waiting.is_connected(_on_treasure_waiting):
+		player.treasure_waiting.connect(_on_treasure_waiting)
 	if not Game.stage_cleared.is_connected(_on_stage_cleared):
 		Game.stage_cleared.connect(_on_stage_cleared)
 	Game.kills_changed.connect(_refresh_text)
@@ -92,6 +105,7 @@ func _ready() -> void:
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
 	_build_minimap()
+	_build_chest_layer()
 	_build_boss_bar()
 	_build_admin_boss_btn()
 	_ensure_card_buttons()
@@ -123,7 +137,7 @@ func _sync_admin_bar() -> void:
 		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
 	if _admin_bar == null or _admin_btn_cache == null:
 		return
-	var want_vis := not overlay.visible and not passive_select.visible
+	var want_vis := not overlay.visible and not passive_select.visible and not _chest_ui_visible()
 	var boss_busy := Game.boss_phase
 	var god_on := player != null and is_instance_valid(player) and bool(player.get("god_mode"))
 	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != boss_busy:
@@ -326,21 +340,27 @@ func _build_minimap() -> void:
 	_minimap_dot.size = Vector2(4, 4)
 	_minimap_dot.color = Color(1.0, 0.9, 0.42, 1)
 	_minimap_dot.z_index = 2
+	_minimap_marks = Control.new()
+	_minimap_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_minimap_marks.z_index = 1
+	_minimap.add_child(_minimap_marks)
 	_minimap.add_child(_minimap_dot)
 
 
 func _sync_minimap() -> void:
 	if _minimap == null:
 		return
-	var show := player != null and is_instance_valid(player) and not Game.boss_phase and not overlay.visible and not passive_select.visible
+	var show := player != null and is_instance_valid(player) and not Game.boss_phase and not overlay.visible and not passive_select.visible and not _chest_ui_visible()
 	_minimap.visible = show
 	if not show:
 		return
 	var here := WorldWrap.room_of(player.global_position)
+	var origin_cell := Vector2i.ZERO if WorldWrap.is_grid() else here + Vector2i(-1, -1)
 	for y in 3:
 		for x in 3:
-			var cell := here + Vector2i(x - 1, y - 1)
-			var blocked := (cell.x != here.x and not WorldWrap.open_x()) or (cell.y != here.y and not WorldWrap.open_y())
+			var cell := origin_cell + Vector2i(x, y)
+			var blocked := not WorldWrap.is_grid() and ((cell.x != here.x and not WorldWrap.open_x()) or (cell.y != here.y and not WorldWrap.open_y()))
 			var room := _minimap_cells[y * 3 + x] as ColorRect
 			if blocked:
 				room.color = Color(0.12, 0.08, 0.08, 0.55)
@@ -348,12 +368,242 @@ func _sync_minimap() -> void:
 				room.color = Color(0.86, 0.38, 0.3, 1)
 			else:
 				room.color = Color(0.3, 0.2, 0.2, 0.95)
-	var origin := WorldWrap.room_center(here) - WorldWrap.ROOM * 0.5
-	var local: Vector2 = (player as Node2D).global_position - origin
+	var player_spot := _minimap_spot((player as Node2D).global_position, origin_cell)
+	if player_spot.x >= 0.0:
+		_minimap_dot.position = player_spot - _minimap_dot.size * 0.5
+	_sync_minimap_marks(origin_cell)
+
+
+func _minimap_spot(world: Vector2, origin_cell: Vector2i) -> Vector2:
+	var rc := WorldWrap.room_of(world)
+	var rel := rc - origin_cell
+	if rel.x < 0 or rel.y < 0 or rel.x > 2 or rel.y > 2:
+		return Vector2(-1, -1)
+	var room_origin := WorldWrap.room_center(rc) - WorldWrap.ROOM * 0.5
+	var local := world - room_origin
 	var fx := clampf(local.x / WorldWrap.ROOM.x, 0.0, 1.0)
 	var fy := clampf(local.y / WorldWrap.ROOM.y, 0.0, 1.0)
-	var box := _minimap_cells[4] as ColorRect
-	_minimap_dot.position = box.position + Vector2(fx, fy) * box.size - _minimap_dot.size * 0.5
+	var box := _minimap_cells[rel.y * 3 + rel.x] as ColorRect
+	return box.position + Vector2(fx, fy) * box.size
+
+
+func _sync_minimap_marks(origin_cell: Vector2i) -> void:
+	_mark_used = 0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node):
+			continue
+		var rank := str(node.get("rank"))
+		if rank != "elite" and rank != "boss":
+			continue
+		var spot := _minimap_spot((node as Node2D).global_position, origin_cell)
+		if spot.x < 0.0:
+			continue
+		var col := Color(0.82, 0.38, 1.0) if rank == "elite" else Color(1.0, 0.22, 0.18)
+		_place_mark(spot, col, 7.0 if rank == "boss" else 5.0)
+	for node in get_tree().get_nodes_in_group("world_props"):
+		if not is_instance_valid(node) or str(node.get("prop_kind")) != "vendor":
+			continue
+		var spot_v := _minimap_spot((node as Node2D).global_position, origin_cell)
+		if spot_v.x < 0.0:
+			continue
+		_place_mark(spot_v, Color(1.0, 0.82, 0.28), 5.0)
+	for node in get_tree().get_nodes_in_group("xp_gems"):
+		if not is_instance_valid(node) or str(node.get("kind")) != "chest":
+			continue
+		var spot_c := _minimap_spot((node as Node2D).global_position, origin_cell)
+		if spot_c.x < 0.0:
+			continue
+		_place_mark(spot_c, Color(1.0, 0.9, 0.45), 4.0)
+	for i in range(_mark_used, _mark_pool.size()):
+		_mark_pool[i].visible = false
+
+
+func _place_mark(spot: Vector2, color: Color, size: float) -> void:
+	var mark: ColorRect
+	if _mark_used < _mark_pool.size():
+		mark = _mark_pool[_mark_used]
+	else:
+		mark = ColorRect.new()
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_minimap_marks.add_child(mark)
+		_mark_pool.append(mark)
+	_mark_used += 1
+	mark.visible = true
+	mark.color = color
+	mark.size = Vector2(size, size)
+	mark.position = spot - mark.size * 0.5
+
+
+func _chest_ui_visible() -> bool:
+	return _chest_layer != null and is_instance_valid(_chest_layer) and _chest_layer.visible
+
+
+func _build_chest_layer() -> void:
+	_chest_layer = ColorRect.new()
+	_chest_layer.visible = false
+	_chest_layer.z_index = 45
+	_chest_layer.color = Color(0.04, 0.02, 0.03, 0.88)
+	_chest_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_chest_layer)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chest_layer.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(box)
+	var title := Label.new()
+	title.text = "보물 상자"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(title, 28, Color(1.0, 0.9, 0.62), "semibold")
+	box.add_child(title)
+	var art_host := Control.new()
+	art_host.custom_minimum_size = Vector2(360, 170)
+	box.add_child(art_host)
+	_chest_art = Node2D.new()
+	_chest_art.position = Vector2(180, 96)
+	art_host.add_child(_chest_art)
+	_ray_root = Node2D.new()
+	_ray_root.z_index = -1
+	_chest_art.add_child(_ray_root)
+	var body := Polygon2D.new()
+	body.color = Color(0.62, 0.42, 0.12)
+	body.polygon = PackedVector2Array([
+		Vector2(-34, -6), Vector2(34, -6), Vector2(30, 28), Vector2(-30, 28),
+	])
+	body.z_index = 1
+	_chest_art.add_child(body)
+	_chest_lid = Polygon2D.new()
+	_chest_lid.color = Color(0.86, 0.64, 0.2)
+	_chest_lid.polygon = PackedVector2Array([
+		Vector2(-38, -8), Vector2(38, -8), Vector2(32, 8), Vector2(-32, 8),
+	])
+	_chest_lid.position = Vector2(0, -18)
+	_chest_lid.z_index = 2
+	_chest_art.add_child(_chest_lid)
+	_chest_card_row = HBoxContainer.new()
+	_chest_card_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_chest_card_row.add_theme_constant_override("separation", 14)
+	box.add_child(_chest_card_row)
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 12)
+	box.add_child(btn_row)
+	_chest_open_btn = Button.new()
+	_chest_open_btn.text = "열기"
+	_chest_open_btn.custom_minimum_size = Vector2(160, 48)
+	UiTheme.style_button(_chest_open_btn, true)
+	_chest_open_btn.pressed.connect(_on_chest_open_pressed)
+	btn_row.add_child(_chest_open_btn)
+	_chest_discard_btn = Button.new()
+	_chest_discard_btn.text = "버리기"
+	_chest_discard_btn.visible = false
+	_chest_discard_btn.custom_minimum_size = Vector2(160, 48)
+	UiTheme.style_button(_chest_discard_btn, false)
+	_chest_discard_btn.pressed.connect(_on_chest_discard_pressed)
+	btn_row.add_child(_chest_discard_btn)
+
+
+func _on_treasure_waiting() -> void:
+	_reset_chest_visual()
+	_chest_busy = false
+	_chest_open_btn.visible = true
+	_chest_open_btn.disabled = false
+	_chest_discard_btn.visible = false
+	_chest_layer.visible = true
+
+
+func _reset_chest_visual() -> void:
+	for child in _chest_card_row.get_children():
+		child.queue_free()
+	for child in _ray_root.get_children():
+		child.queue_free()
+	_chest_lid.position = Vector2(0, -18)
+	_chest_lid.rotation = 0.0
+
+
+func _on_chest_open_pressed() -> void:
+	if _chest_busy or player == null or not player.has_method("reveal_chest"):
+		return
+	_chest_busy = true
+	_chest_open_btn.visible = false
+	var ids: Array[String] = player.reveal_chest()
+	_play_chest_rays(ids.size())
+	var tw := _chest_lid.create_tween()
+	tw.tween_property(_chest_lid, "position", Vector2(-8, -52), 0.28)
+	tw.parallel().tween_property(_chest_lid, "rotation", -0.55, 0.28)
+	await get_tree().create_timer(0.46).timeout
+	if not is_instance_valid(self) or not _chest_layer.visible:
+		return
+	_fill_chest_cards(ids)
+	_chest_discard_btn.visible = true
+
+
+func _play_chest_rays(count: int) -> void:
+	var n := clampi(count, 1, 3)
+	for i in n:
+		var ray := Polygon2D.new()
+		ray.polygon = PackedVector2Array([Vector2(-7, 6), Vector2(7, 6), Vector2(0, -130)])
+		var ang := 0.0
+		if n > 1:
+			ang = lerpf(-0.62, 0.62, float(i) / float(n - 1))
+		ray.rotation = ang
+		ray.modulate = Color(1.0, 0.94, 0.62, 0.0)
+		ray.scale = Vector2(0.2, 0.25)
+		_ray_root.add_child(ray)
+		var tw := ray.create_tween()
+		tw.tween_property(ray, "scale", Vector2(1.0, 1.0), 0.32)
+		tw.parallel().tween_property(ray, "modulate:a", 0.92, 0.22)
+
+
+func _fill_chest_cards(ids: Array[String]) -> void:
+	for id in ids:
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(210, 150)
+		card.text = ""
+		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		UiTheme.style_button(card, false)
+		var captured := id
+		card.pressed.connect(func() -> void: _on_chest_card_pressed(captured, card))
+		_chest_card_row.add_child(card)
+		var def := AugmentCatalog.get_by_id(id)
+		var name_l := Label.new()
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_l.text = str(def.get("name", id))
+		name_l.position = Vector2(12, 14)
+		name_l.size = Vector2(186, 28)
+		UiTheme.apply_font(name_l, 16, Color(0.98, 0.94, 0.88), "semibold")
+		card.add_child(name_l)
+		var desc := Label.new()
+		desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.text = str(def.get("desc", ""))
+		desc.position = Vector2(12, 48)
+		desc.size = Vector2(186, 88)
+		UiTheme.apply_font(desc, 14, Color(0.86, 0.78, 0.7), "medium")
+		card.add_child(desc)
+
+
+func _on_chest_card_pressed(id: String, card: Button) -> void:
+	if player == null or not player.has_method("take_chest_card"):
+		return
+	card.disabled = true
+	card.modulate = Color(0.55, 0.55, 0.55, 0.85)
+	player.take_chest_card(id)
+	if player == null or not bool(player.get("choosing_passive")):
+		_hide_chest()
+
+
+func _on_chest_discard_pressed() -> void:
+	if player != null and player.has_method("discard_chest"):
+		player.discard_chest()
+	_hide_chest()
+
+
+func _hide_chest() -> void:
+	if _chest_layer != null:
+		_chest_layer.visible = false
+	_chest_busy = false
 
 
 func _build_boss_bar() -> void:

@@ -11,10 +11,11 @@ const SAVE_PATH := "user://survivor_settings.cfg"
 var primary_id: String = "pistol"
 var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
-var stage: String = "open" # ew | ns | open
+var stage: String = "open" # grid | ew | ns | open
 var ui_theme_id: String = "cult"
 
 const STAGE_NAMES := {
+	"grid": "3x3 성소",
 	"ew": "좌우 무한",
 	"ns": "상하 무한",
 	"open": "사방 무한",

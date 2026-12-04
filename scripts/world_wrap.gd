@@ -2,7 +2,7 @@ class_name WorldWrap
 extends Object
 
 ## 화면 한 장 크기. 뷰포트(1280x720)와 같아야 끝이 화면 끝이다.
-## layout: ew 좌우만 이어짐 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
+## layout: grid 3x3 반복 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
 const ROOM := Vector2(1280, 720)
 const TILE := 128
 const CELLS := Vector2i(30, 17)
@@ -12,10 +12,14 @@ static var layout: String = "open"
 
 
 static func configure(id: String) -> void:
-	if id == "ew" or id == "ns" or id == "open":
+	if id == "grid" or id == "ew" or id == "ns" or id == "open":
 		layout = id
 	else:
 		layout = "open"
+
+
+static func is_grid() -> bool:
+	return layout == "grid"
 
 
 static func open_x() -> bool:
@@ -26,7 +30,13 @@ static func open_y() -> bool:
 	return layout != "ew"
 
 
+static func wrap_cell(cell: Vector2i) -> Vector2i:
+	return Vector2i(posmod(cell.x, 3), posmod(cell.y, 3))
+
+
 static func room_center(cell: Vector2i) -> Vector2:
+	if is_grid():
+		return Vector2((float(cell.x) - 1.0) * ROOM.x, (float(cell.y) - 1.0) * ROOM.y)
 	return Vector2(float(cell.x) * ROOM.x, float(cell.y) * ROOM.y)
 
 
@@ -39,6 +49,8 @@ static func room_of(pos: Vector2) -> Vector2i:
 	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
 	var local := pos - origin
 	var cell := Vector2i(int(floor(local.x / ROOM.x)), int(floor(local.y / ROOM.y)))
+	if is_grid():
+		return wrap_cell(cell)
 	if not open_x():
 		cell.x = 0
 	if not open_y():

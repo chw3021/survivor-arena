@@ -9,6 +9,7 @@ const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 @export var max_hp: float = 40.0
 
 var hp: float = 40.0
+var _broken: bool = false
 var _flash_left: float = 0.0
 var _sprite: Sprite2D
 var _base_modulate: Color = Color.WHITE
@@ -119,11 +120,11 @@ func _build_base_collision() -> void:
 			circle.radius = 7.0
 			shape_node.position = Vector2(0, -3)
 		"vendor":
-			circle.radius = 12.0
-			shape_node.position = Vector2(0, -6)
+			circle.radius = 22.0
+			shape_node.position = Vector2(0, -24)
 		"tree":
-			circle.radius = 8.0
-			shape_node.position = Vector2(0, -4)
+			circle.radius = 26.0
+			shape_node.position = Vector2(0, -22)
 		_:
 			circle.radius = 6.0
 			shape_node.position = Vector2(0, -3)
@@ -140,6 +141,10 @@ func _process(delta: float) -> void:
 			_gfx.modulate = Color.WHITE
 
 
+func hit_anchor() -> Vector2:
+	return global_position + Vector2(0, -22)
+
+
 func take_damage(
 	amount: float,
 	_from_pos: Vector2 = Vector2.ZERO,
@@ -147,10 +152,13 @@ func take_damage(
 	_is_emp: bool = false,
 	_knock_force: float = 0.0
 ) -> void:
+	if _broken:
+		return
 	hp = maxf(0.0, hp - amount)
 	_hit_flash()
-	Vfx.hit_spark(global_position + Vector2(0, -10), DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
+	Vfx.hit_spark(hit_anchor(), DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
 	if hp <= 0.0:
+		_broken = true
 		_drop_break_loot()
 		Vfx.burst(global_position + Vector2(0, -12), Color(0.55, 0.5, 0.45), 5, 50.0, 0.18)
 		call_deferred("queue_free")
@@ -180,4 +188,4 @@ func _hit_flash() -> void:
 		_sprite.modulate = Color(1.6, 1.6, 1.6, 1.0)
 	if _gfx:
 		_gfx.modulate = Color(1.6, 1.6, 1.6, 1.0)
-	_flash_left = 0.08
+	_flash_left = 0.14

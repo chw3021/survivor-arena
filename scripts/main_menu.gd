@@ -131,22 +131,28 @@ func _build_hero() -> void:
 	stack.add_child(slogan)
 
 	var hint := Label.new()
-	hint.text = "이어질 방향을 고르세요"
+	hint.text = "맵을 고르세요"
 	UiTheme.apply_font(hint, 16, Color(0.82, 0.68, 0.6), "medium")
 	stack.add_child(hint)
 
-	var stage_row := HBoxContainer.new()
-	stage_row.add_theme_constant_override("separation", 10)
-	stack.add_child(stage_row)
+	var stage_box := VBoxContainer.new()
+	stage_box.add_theme_constant_override("separation", 8)
+	stack.add_child(stage_box)
 	_stage_btns.clear()
 	if Loadout.STAGE_NAMES.has(Loadout.stage):
 		_stage_id = Loadout.stage
-	for id in ["ew", "ns", "open"]:
-		var db := _make_btn(str(Loadout.STAGE_NAMES[id]), Vector2(150, 44))
-		var captured := str(id)
-		db.pressed.connect(func() -> void: _set_stage(captured))
-		stage_row.add_child(db)
-		_stage_btns[captured] = db
+	var stage_ids := ["grid", "ew", "ns", "open"]
+	for row_i in 2:
+		var stage_row := HBoxContainer.new()
+		stage_row.add_theme_constant_override("separation", 10)
+		stage_box.add_child(stage_row)
+		for col_i in 2:
+			var id := str(stage_ids[row_i * 2 + col_i])
+			var db := _make_btn(str(Loadout.STAGE_NAMES[id]), Vector2(200, 44))
+			var captured := id
+			db.pressed.connect(func() -> void: _set_stage(captured))
+			stage_row.add_child(db)
+			_stage_btns[captured] = db
 	_set_stage(_stage_id)
 
 	var cta := _make_btn("의식 돌입", Vector2(240, 58))
@@ -275,7 +281,7 @@ func _build_play_page() -> void:
 	v.add_child(_section_title("성소 선택"))
 	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n무기는 전투 시작 후 첫 성흔에서 고릅니다. 낡은 권총으로 시작합니다."))
 
-	for id in ["ew", "ns", "open"]:
+	for id in ["grid", "ew", "ns", "open"]:
 		var card := PanelContainer.new()
 		UiTheme.apply_slot(card, false)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

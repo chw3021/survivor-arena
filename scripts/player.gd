@@ -8,6 +8,7 @@ signal stats_changed
 signal died
 signal leveled_up(level: int)
 signal passive_choice_offered(options: Array, title: String)
+signal treasure_waiting
 @export var move_speed: float = 220.0
 @export var dash_speed: float = 520.0
 @export var dash_duration: float = 0.18
@@ -55,6 +56,8 @@ var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
 var _offer_kinds: Array[String] = []
 var _active_offer_kind: String = "level"
+var _chest_ids: Array[String] = []
+var _chest_revealed: bool = false
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
 var weapon_picked: bool = false
 var _offer_options: Array[String] = []
@@ -1535,6 +1538,9 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		bolt.global_position += move_dir * step
+		_sweep_props(bolt)
+		if not bool(bolt.get_meta("alive", false)):
+			break
 		if bolt.has_meta("room_rect") and not (bolt.get_meta("room_rect") as Rect2).has_point(bolt.global_position):
 			bolt.set_meta("alive", false)
 			break
@@ -1547,6 +1553,25 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 
 	if is_instance_valid(bolt):
 		_retire_area(bolt)
+
+
+func _prop_anchor(prop: Node) -> Vector2:
+	if prop.has_method("hit_anchor"):
+		return prop.hit_anchor()
+	return (prop as Node2D).global_position
+
+
+func _sweep_props(bolt: Area2D) -> void:
+	if not is_instance_valid(bolt) or not bool(bolt.get_meta("alive", false)):
+		return
+	for prop in get_tree().get_nodes_in_group("world_props"):
+		if not is_instance_valid(prop):
+			continue
+		if bolt.global_position.distance_to(_prop_anchor(prop)) > 30.0:
+			continue
+		_on_bolt_body_entered(prop, bolt)
+		if not bool(bolt.get_meta("alive", false)):
+			return
 
 
 func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
@@ -2574,7 +2599,7 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 		if not is_instance_valid(prop):
 			continue
 		var p := prop as Node2D
-		if p.global_position.distance_to(pos) > radius:
+		if _prop_anchor(p).distance_to(pos) > radius + 16.0:
 			continue
 		_deal_weapon_hit(p, dmg, dtype, is_emp, 0.0, {"no_proc": true})
 
@@ -2588,7 +2613,7 @@ func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: f
 		if not is_instance_valid(body):
 			continue
 		var p := body as Node2D
-		var to := p.global_position - global_position
+		var to := _prop_anchor(p) - global_position
 		var dist := to.length()
 		if dist > reach or dist < 0.001:
 			continue
@@ -2819,15 +2844,40 @@ func _chest_offer_options() -> Array[String]:
 	if pool.is_empty():
 		pool = _filter_gainable_options(AugmentCatalog.chest_stat_pool(ctx))
 	pool.shuffle()
+	var want := randi_range(1, 3)
 	var out: Array[String] = []
 	for id in pool:
-		if out.size() >= 3:
+		if out.size() >= want:
 			break
 		var sid := str(id)
 		if out.has(sid):
 			continue
 		out.append(sid)
-	return _pad_with_heal(out, 3)
+	if out.is_empty():
+		out.append(AugmentCatalog.heal_choice_id())
+	return out
+
+
+func reveal_chest() -> Array[String]:
+	if _chest_revealed:
+		return _chest_ids.duplicate()
+	_chest_revealed = true
+	_chest_ids = _chest_offer_options()
+	return _chest_ids.duplicate()
+
+
+func take_chest_card(id: String) -> void:
+	if not _chest_ids.has(id):
+		return
+	_chest_ids.erase(id)
+	_grant_offer_card(id)
+	if _chest_ids.is_empty():
+		_close_offer()
+
+
+func discard_chest() -> void:
+	_chest_ids.clear()
+	_close_offer()
 
 
 func _offer_passive_choice_if_needed() -> void:
@@ -2839,8 +2889,12 @@ func _offer_passive_choice_if_needed() -> void:
 	var options: Array[String] = []
 	var title := ""
 	if _active_offer_kind == "chest":
-		options = _chest_offer_options()
-		title = "보물 상자"
+		_chest_revealed = false
+		_chest_ids.clear()
+		choosing_passive = true
+		Game.running = false
+		treasure_waiting.emit()
+		return
 	else:
 		options = _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
 		if options.is_empty():
@@ -2996,6 +3050,11 @@ func _apply_support_augment_pick(id: String, def: Dictionary) -> void:
 
 
 func apply_passive(id: String) -> void:
+	_grant_offer_card(id)
+	_close_offer()
+
+
+func _grant_offer_card(id: String) -> void:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", "support"))
 	match kind:
@@ -3052,6 +3111,9 @@ func apply_passive(id: String) -> void:
 	Sfx.play("pickup", 1.15)
 	if kind != "heal":
 		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
+
+
+func _close_offer() -> void:
 	var was_chest := _active_offer_kind == "chest"
 	if not _offer_kinds.is_empty():
 		_offer_kinds.remove_at(0)
@@ -3059,6 +3121,8 @@ func apply_passive(id: String) -> void:
 	if not was_chest and not _pending_levels.is_empty():
 		_pending_levels.remove_at(0)
 	choosing_passive = false
+	_chest_revealed = false
+	_chest_ids.clear()
 	_offer_options.clear()
 	_offer_title = ""
 	stats_changed.emit()

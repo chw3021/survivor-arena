@@ -241,20 +241,38 @@ func _begin_screen_slide(dir: Vector2i) -> void:
 		return
 	if dir.y != 0 and not WorldWrap.open_y():
 		return
-	var dest := _room + dir
+	var raw := _room + dir
+	var dest := raw
+	if WorldWrap.is_grid():
+		dest = WorldWrap.wrap_cell(raw)
 	_screen_shift = Vector2.ZERO
 	_shifted.clear()
-	player.global_position = WorldWrap.entry_pos(dest, dir, player.global_position)
+	if _prop_field != null and _prop_field.has_method("ensure_room"):
+		_prop_field.call("ensure_room", entities, dest)
+	if WorldWrap.is_grid():
+		var phantom := WorldWrap.room_center(raw)
+		var canonical := WorldWrap.room_center(dest)
+		_screen_shift = phantom - canonical
+		if _screen_shift != Vector2.ZERO and entities != null:
+			for child in entities.get_children():
+				if child == player or not (child is Node2D):
+					continue
+				var body := child as Node2D
+				if WorldWrap.room_of(body.global_position) != dest:
+					continue
+				body.global_position += _screen_shift
+				_shifted.append(body)
+		_screen_to = phantom
+	else:
+		_screen_to = WorldWrap.room_center(dest)
+	player.global_position = WorldWrap.entry_pos(raw, dir, player.global_position)
 	player.velocity = Vector2.ZERO
 	_screen_from = WorldWrap.room_center(_room)
-	_screen_to = WorldWrap.room_center(dest)
 	_screen_t = 0.0
 	_screen_moving = true
 	_room = dest
 	Game.screen_lock = true
 	camera.global_position = _screen_from
-	if _prop_field != null and _prop_field.has_method("ensure_room"):
-		_prop_field.call("ensure_room", entities, dest)
 	_sync_lane_walls()
 
 

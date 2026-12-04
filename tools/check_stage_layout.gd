@@ -39,6 +39,14 @@ func _check_rooms() -> bool:
 	if opened.x != 4 or opened.y != -3:
 		push_error("open room %s" % str(opened))
 		ok = false
+	WorldWrap.configure("grid")
+	if WorldWrap.room_of(Vector2.ZERO) != Vector2i(1, 1):
+		push_error("grid center %s" % str(WorldWrap.room_of(Vector2.ZERO)))
+		ok = false
+	var wrapped := WorldWrap.room_of(Vector2(room.x * 3.2, 0))
+	if wrapped.x < 0 or wrapped.x > 2 or wrapped.y != 1:
+		push_error("grid wrap %s" % str(wrapped))
+		ok = false
 	WorldWrap.configure("open")
 	return ok
 
