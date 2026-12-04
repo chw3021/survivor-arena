@@ -8,6 +8,7 @@ func _init() -> void:
 	ok = _check_chest() and ok
 	ok = _check_xp() and ok
 	ok = _check_mortar() and ok
+	ok = _check_tiles() and ok
 	if ok:
 		print("stage layout ok")
 		quit(0)
@@ -106,6 +107,23 @@ func _check_chest() -> bool:
 			push_error("chest stat leaked %s" % id2)
 			ok = false
 	return ok
+
+
+func _check_tiles() -> bool:
+	var mapper := BushTileMap.new()
+	if not mapper.load_catalog():
+		push_error("bush catalog missing")
+		return false
+	var grid := mapper.generate_wrapped(30, 17, 7, 0.28)
+	var plain := mapper.generate(30, 17, 7, 0.28)
+	var interior := mapper.verify(grid, 0)
+	var plain_bad := mapper.verify(plain, 0)
+	var wrap_bad := mapper._wrap_mismatches(grid)
+	print("bush interior ", interior, " plain ", plain_bad, " wrap ", wrap_bad)
+	if interior > plain_bad:
+		push_error("bush seams got worse")
+		return false
+	return true
 
 
 func _check_xp() -> bool:

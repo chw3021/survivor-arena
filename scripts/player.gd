@@ -2867,12 +2867,9 @@ func reveal_chest() -> Array[String]:
 
 
 func take_chest_card(id: String) -> void:
-	if not _chest_ids.has(id):
-		return
-	_chest_ids.erase(id)
+	_chest_ids.clear()
 	_grant_offer_card(id)
-	if _chest_ids.is_empty():
-		_close_offer()
+	_close_offer()
 
 
 func discard_chest() -> void:

@@ -16,7 +16,9 @@ func ensure_room(parent: Node, cell: Vector2i) -> void:
 	var center := WorldWrap.room_center(cell)
 	var nodes: Array = []
 	var spots: Array[Vector2] = []
-	var trees := rng.randi_range(4, 7)
+	var trees := 2 if rng.randf() < 0.65 else 1
+	if cell == Vector2i.ZERO or cell == Vector2i(1, 1):
+		trees = 1
 	for _i in trees:
 		var found := _pick_spot(rng, rect, center, cell, spots)
 		if found.is_empty():
@@ -24,7 +26,9 @@ func ensure_room(parent: Node, cell: Vector2i) -> void:
 		var pos: Vector2 = found[0]
 		spots.append(pos)
 		nodes.append(_spawn(parent, "tree", pos))
-	if rng.randf() < 0.5:
+	# 다섯 방에 하나. 시작 방에는 두지 않는다.
+	var vendor_here := absi(int(cell.x) * 13 + int(cell.y) * 29) % 5 == 0
+	if vendor_here and cell != Vector2i.ZERO and cell != Vector2i(1, 1):
 		var vendor_found := _pick_spot(rng, rect, center, cell, spots)
 		if not vendor_found.is_empty():
 			nodes.append(_spawn(parent, "vendor", vendor_found[0]))
@@ -54,7 +58,7 @@ func _pick_spot(rng: RandomNumberGenerator, rect: Rect2, center: Vector2, cell: 
 			continue
 		var crowded := false
 		for other in spots:
-			if pos.distance_to(other) < 96.0:
+			if pos.distance_to(other) < 220.0:
 				crowded = true
 				break
 		if crowded:

@@ -46,39 +46,71 @@ func load_catalog(path: String = CATALOG_PATH) -> bool:
 
 
 func generate(width: int, height: int, map_seed: int = 7, prefer_bush: float = -1.0) -> Array:
-	## Returns Array[Array[String]] of tile ids.
+	return _fill_grid(width, height, map_seed, prefer_bush, false, false)
+
+
+## 화면이 격자를 넘어가도 경계가 끊기지 않게, 마지막 칸을 놓을 때 반대편 변을 같이 맞춘다.
+## 놓고 나서 첫 줄을 다시 고르면 바로 옆 칸과의 이음이 깨진다.
+func generate_wrapped(width: int, height: int, map_seed: int = 7, prefer_bush: float = -1.0) -> Array:
+	var best: Array = []
+	var best_bad := 1 << 30
+	for attempt in 8:
+		var grid := _fill_grid(width, height, map_seed + attempt * 13, prefer_bush, true, true)
+		if grid.is_empty():
+			return grid
+		var bad := verify(grid, 0) + _wrap_mismatches(grid)
+		if bad < best_bad:
+			best = grid
+			best_bad = bad
+			if bad == 0:
+				break
+	return best
+
+
+func _fill_grid(width: int, height: int, map_seed: int, prefer_bush: float, wrap_x: bool, wrap_y: bool) -> Array:
 	if tiles.is_empty() and not load_catalog():
 		return []
 	_rng.seed = map_seed
-	var ids: Array = tiles.keys()
 	var grid: Array = []
 	for y in range(height):
 		var row: Array = []
 		for x in range(width):
 			var n = tiles[grid[y - 1][x]]["S"] if y > 0 else null
 			var w = tiles[row[x - 1]]["E"] if x > 0 else null
-			row.append(pick_for_neighbors(n, null, null, w, prefer_bush, -1))
+			var e = null
+			var s = null
+			if wrap_x and x == width - 1 and not row.is_empty():
+				e = tiles[row[0]]["W"]
+			if wrap_y and y == height - 1:
+				s = tiles[grid[0][x]]["N"]
+			var avoid: Array = []
+			if y > 0:
+				avoid.append(str(grid[y - 1][x]))
+			if x > 0:
+				avoid.append(str(row[x - 1]))
+			var seed_i := int(hash(Vector3i(x, y, map_seed)))
+			row.append(pick_for_neighbors(n, e, s, w, prefer_bush, seed_i, avoid))
 		grid.append(row)
 	return grid
 
 
-## 좌우/상하가 맞물리도록 가장자리를 한 번 더 고른다.
-func generate_wrapped(width: int, height: int, map_seed: int = 7, prefer_bush: float = -1.0) -> Array:
-	var grid: Array = generate(width, height, map_seed, prefer_bush)
-	if grid.is_empty() or width < 2 or height < 2:
-		return grid
-	for y in range(height):
-		var tid := _repick_wrapped(grid, 0, y, width, height, prefer_bush, map_seed)
-		if tid != "":
-			grid[y][0] = tid
-	for x in range(width):
-		var tid := _repick_wrapped(grid, x, 0, width, height, prefer_bush, map_seed)
-		if tid != "":
-			grid[0][x] = tid
-	var corner := _repick_wrapped(grid, 0, 0, width, height, prefer_bush, map_seed)
-	if corner != "":
-		grid[0][0] = corner
-	return grid
+func _wrap_mismatches(grid: Array) -> int:
+	var bad := 0
+	var h := grid.size()
+	if h == 0:
+		return 0
+	var w: int = grid[0].size()
+	for y in range(h):
+		var left: Dictionary = tiles[str(grid[y][0])]
+		var right: Dictionary = tiles[str(grid[y][w - 1])]
+		if not edges_compatible(right["E"], left["W"], 0):
+			bad += 1
+	for x in range(w):
+		var top: Dictionary = tiles[str(grid[0][x])]
+		var bot: Dictionary = tiles[str(grid[h - 1][x])]
+		if not edges_compatible(bot["S"], top["N"], 0):
+			bad += 1
+	return bad
 
 
 func _repick_wrapped(grid: Array, x: int, y: int, width: int, height: int, prefer_bush: float, map_seed: int) -> String:
@@ -103,22 +135,25 @@ func _repick_wrapped(grid: Array, x: int, y: int, width: int, height: int, prefe
 	return best
 
 
-func pick_for_neighbors(n, e, s, w, prefer_bush: float = -1.0, cell_seed: int = -1) -> String:
+func pick_for_neighbors(n, e, s, w, prefer_bush: float = -1.0, cell_seed: int = -1, avoid: Array = []) -> String:
 	## n/e/s/w: edge bit arrays from neighbors, or null if missing.
 	if tiles.is_empty() and not load_catalog():
 		return ""
 	var seed_i := cell_seed if cell_seed >= 0 else int(_rng.randi())
 	var ids: Array = tiles.keys()
 	var cands: Array = _candidates4(ids, n, e, s, w, 0)
+	# 맞물림이 너무 빡세면 새 변(오른쪽/아래 랩)만 풀고, 이미 둔 칸과의 변은 유지한다.
+	if cands.is_empty() and (e != null or s != null):
+		cands = _candidates4(ids, n, null, null, w, 0)
 	if cands.is_empty():
-		cands = _candidates4(ids, n, e, s, w, 1)
+		cands = _candidates4(ids, n, null, null, w, 1)
 	if cands.is_empty():
 		cands = ids.duplicate()
 	var best := str(cands[0])
-	var best_score := _score_seeded(best, prefer_bush, seed_i)
+	var best_score := _score_seeded(best, prefer_bush, seed_i, avoid)
 	for i in range(1, cands.size()):
 		var tid := str(cands[i])
-		var sc := _score_seeded(tid, prefer_bush, seed_i)
+		var sc := _score_seeded(tid, prefer_bush, seed_i, avoid)
 		if sc > best_score:
 			best = tid
 			best_score = sc
@@ -183,15 +218,16 @@ func _score(tid: String, prefer_bush: float) -> float:
 	return _score_seeded(tid, prefer_bush, int(_rng.randi()))
 
 
-func _score_seeded(tid: String, prefer_bush: float, seed_i: int) -> float:
+func _score_seeded(tid: String, prefer_bush: float, seed_i: int, avoid: Array = []) -> float:
 	# Stable jitter from ids (no RNG during compare).
 	var h := int(hash(tid) ^ seed_i)
 	var jitter := float(absi(h) % 1000) / 1000.0
+	# 바로 위/왼쪽과 같은 타일이 연속되면 세로 막대가 된다.
+	var repeat_pen := 0.62 if avoid.has(tid) else 0.0
 	if prefer_bush < 0.0:
-		return jitter
+		return jitter - repeat_pen
 	var fill := float(tiles[tid]["bush_fill"])
-	# 채움 점수를 크게 주면 경계가 맞는 쌍(t01 / t01_r180)만 반복되어 줄무늬가 된다.
-	return jitter - absf(fill - prefer_bush) * 0.2
+	return jitter - absf(fill - prefer_bush) * 0.35 - repeat_pen
 
 
 func _bits_from_any(v) -> Array:

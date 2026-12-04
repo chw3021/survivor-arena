@@ -3,7 +3,7 @@ extends Node2D
 ## Streams bush/grass tiles under the camera. Visual only.
 
 const TILE_SIZE := 128
-const PREFER_BUSH := 0.4
+const PREFER_BUSH := 0.28
 ## Extra cells beyond the cover rect so scrolling doesn't pop.
 const PAD_CELLS := 2
 

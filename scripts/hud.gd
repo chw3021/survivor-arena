@@ -52,9 +52,11 @@ var _chest_layer: ColorRect
 var _chest_open_btn: Button
 var _chest_discard_btn: Button
 var _chest_card_row: HBoxContainer
-var _chest_lid: Polygon2D
+var _chest_sprite: Sprite2D
 var _ray_root: Node2D
 var _chest_art: Node2D
+var _chest_skip_btn: Button
+var _chest_pick_mode: bool = false
 var _chest_busy: bool = false
 var _clear_pending: bool = false
 var _result_title: Label
@@ -461,26 +463,18 @@ func _build_chest_layer() -> void:
 	art_host.custom_minimum_size = Vector2(360, 170)
 	box.add_child(art_host)
 	_chest_art = Node2D.new()
-	_chest_art.position = Vector2(180, 96)
+	_chest_art.position = Vector2(180, 88)
 	art_host.add_child(_chest_art)
 	_ray_root = Node2D.new()
-	_ray_root.z_index = -1
+	_ray_root.z_index = 2
 	_chest_art.add_child(_ray_root)
-	var body := Polygon2D.new()
-	body.color = Color(0.62, 0.42, 0.12)
-	body.polygon = PackedVector2Array([
-		Vector2(-34, -6), Vector2(34, -6), Vector2(30, 28), Vector2(-30, 28),
-	])
-	body.z_index = 1
-	_chest_art.add_child(body)
-	_chest_lid = Polygon2D.new()
-	_chest_lid.color = Color(0.86, 0.64, 0.2)
-	_chest_lid.polygon = PackedVector2Array([
-		Vector2(-38, -8), Vector2(38, -8), Vector2(32, 8), Vector2(-32, 8),
-	])
-	_chest_lid.position = Vector2(0, -18)
-	_chest_lid.z_index = 2
-	_chest_art.add_child(_chest_lid)
+	_chest_sprite = Sprite2D.new()
+	_chest_sprite.centered = true
+	_chest_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_chest_sprite.scale = Vector2(3, 3)
+	_chest_sprite.z_index = 1
+	_chest_art.add_child(_chest_sprite)
+	_apply_chest_texture(false)
 	_chest_card_row = HBoxContainer.new()
 	_chest_card_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_chest_card_row.add_theme_constant_override("separation", 14)
@@ -502,6 +496,18 @@ func _build_chest_layer() -> void:
 	UiTheme.style_button(_chest_discard_btn, false)
 	_chest_discard_btn.pressed.connect(_on_chest_discard_pressed)
 	btn_row.add_child(_chest_discard_btn)
+	_chest_skip_btn = Button.new()
+	_chest_skip_btn.text = "버리기"
+	_chest_skip_btn.visible = false
+	_chest_skip_btn.custom_minimum_size = Vector2(160, 44)
+	_chest_skip_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_chest_skip_btn.offset_left = -80
+	_chest_skip_btn.offset_right = 80
+	_chest_skip_btn.offset_top = -70
+	_chest_skip_btn.offset_bottom = -26
+	UiTheme.style_button(_chest_skip_btn, false)
+	_chest_skip_btn.pressed.connect(_on_chest_skip_pressed)
+	passive_select.add_child(_chest_skip_btn)
 
 
 func _on_treasure_waiting() -> void:
@@ -513,13 +519,24 @@ func _on_treasure_waiting() -> void:
 	_chest_layer.visible = true
 
 
+func _apply_chest_texture(opened: bool) -> void:
+	if _chest_sprite == null:
+		return
+	var path := "res://assets/ui/chest_open.png" if opened else "res://assets/ui/chest_closed.png"
+	if ResourceLoader.exists(path):
+		_chest_sprite.texture = load(path)
+		_chest_sprite.visible = true
+
+
 func _reset_chest_visual() -> void:
 	for child in _chest_card_row.get_children():
 		child.queue_free()
 	for child in _ray_root.get_children():
 		child.queue_free()
-	_chest_lid.position = Vector2(0, -18)
-	_chest_lid.rotation = 0.0
+	_apply_chest_texture(false)
+	if _chest_sprite:
+		_chest_sprite.modulate = Color.WHITE
+		_chest_sprite.scale = Vector2(3, 3)
 
 
 func _on_chest_open_pressed() -> void:
@@ -528,76 +545,58 @@ func _on_chest_open_pressed() -> void:
 	_chest_busy = true
 	_chest_open_btn.visible = false
 	var ids: Array[String] = player.reveal_chest()
+	_apply_chest_texture(true)
 	_play_chest_rays(ids.size())
-	var tw := _chest_lid.create_tween()
-	tw.tween_property(_chest_lid, "position", Vector2(-8, -52), 0.28)
-	tw.parallel().tween_property(_chest_lid, "rotation", -0.55, 0.28)
-	await get_tree().create_timer(0.46).timeout
-	if not is_instance_valid(self) or not _chest_layer.visible:
+	if _chest_sprite:
+		var pop := _chest_sprite.create_tween()
+		pop.tween_property(_chest_sprite, "scale", Vector2(3.35, 3.35), 0.12)
+		pop.tween_property(_chest_sprite, "scale", Vector2(3, 3), 0.16)
+	await get_tree().create_timer(0.62).timeout
+	if not is_instance_valid(self):
 		return
-	_fill_chest_cards(ids)
-	_chest_discard_btn.visible = true
+	_hide_chest()
+	_present_chest_cards(ids)
 
 
 func _play_chest_rays(count: int) -> void:
 	var n := clampi(count, 1, 3)
+	var path := "res://assets/ui/chest_ray.png"
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 	for i in n:
-		var ray := Polygon2D.new()
-		ray.polygon = PackedVector2Array([Vector2(-7, 6), Vector2(7, 6), Vector2(0, -130)])
 		var ang := 0.0
 		if n > 1:
-			ang = lerpf(-0.62, 0.62, float(i) / float(n - 1))
+			ang = lerpf(-0.72, 0.72, float(i) / float(n - 1))
+		if tex == null:
+			continue
+		var ray := Sprite2D.new()
+		ray.texture = tex
+		ray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ray.centered = true
+		# 밝은 밑동이 회전 축이 되게 해서 상자 입구에서 뻗는다.
+		ray.offset = Vector2(0, -float(tex.get_height()) * 0.5)
+		ray.position = Vector2(0, -28)
 		ray.rotation = ang
-		ray.modulate = Color(1.0, 0.94, 0.62, 0.0)
-		ray.scale = Vector2(0.2, 0.25)
+		ray.scale = Vector2(0.35, 0.12)
+		ray.modulate = Color(1, 1, 1, 0)
 		_ray_root.add_child(ray)
 		var tw := ray.create_tween()
-		tw.tween_property(ray, "scale", Vector2(1.0, 1.0), 0.32)
-		tw.parallel().tween_property(ray, "modulate:a", 0.92, 0.22)
+		tw.tween_property(ray, "scale", Vector2(2.1, 2.1), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(ray, "modulate:a", 1.0, 0.12)
 
 
-func _fill_chest_cards(ids: Array[String]) -> void:
-	for id in ids:
-		var card := Button.new()
-		card.custom_minimum_size = Vector2(210, 150)
-		card.text = ""
-		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		UiTheme.style_button(card, false)
-		var captured := id
-		card.pressed.connect(func() -> void: _on_chest_card_pressed(captured, card))
-		_chest_card_row.add_child(card)
-		var def := AugmentCatalog.get_by_id(id)
-		var name_l := Label.new()
-		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_l.text = str(def.get("name", id))
-		name_l.position = Vector2(12, 14)
-		name_l.size = Vector2(186, 28)
-		UiTheme.apply_font(name_l, 16, Color(0.98, 0.94, 0.88), "semibold")
-		card.add_child(name_l)
-		var desc := Label.new()
-		desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.text = str(def.get("desc", ""))
-		desc.position = Vector2(12, 48)
-		desc.size = Vector2(186, 88)
-		UiTheme.apply_font(desc, 14, Color(0.86, 0.78, 0.7), "medium")
-		card.add_child(desc)
-
-
-func _on_chest_card_pressed(id: String, card: Button) -> void:
-	if player == null or not player.has_method("take_chest_card"):
-		return
-	card.disabled = true
-	card.modulate = Color(0.55, 0.55, 0.55, 0.85)
-	player.take_chest_card(id)
-	if player == null or not bool(player.get("choosing_passive")):
-		_hide_chest()
+func _on_chest_skip_pressed() -> void:
+	passive_select.visible = false
+	if _chest_skip_btn:
+		_chest_skip_btn.visible = false
+	_chest_pick_mode = false
+	for card in _card_roots:
+		card.visible = true
+	if player != null and player.has_method("discard_chest"):
+		player.discard_chest()
 
 
 func _on_chest_discard_pressed() -> void:
-	if player != null and player.has_method("discard_chest"):
-		player.discard_chest()
-	_hide_chest()
+	_on_chest_skip_pressed()
 
 
 func _hide_chest() -> void:
@@ -2137,17 +2136,42 @@ func _toggle_pause_modal() -> void:
 			_settings_layer.visible = false
 
 
+func _present_chest_cards(ids: Array[String]) -> void:
+	_chest_pick_mode = true
+	_on_passive_choice_offered(ids, "보물 상자")
+
+
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 	_ensure_card_buttons()
+	var chest := _chest_pick_mode or title == "보물 상자"
 	_offer_ids.clear()
 	for opt in options:
-		_offer_ids.append(str(opt))
-	while _offer_ids.size() < 3:
-		_offer_ids.append(_offer_ids[0] if not _offer_ids.is_empty() else "stat_damage")
+		var sid := str(opt)
+		if _offer_ids.has(sid):
+			continue
+		_offer_ids.append(sid)
+	if not chest:
+		while _offer_ids.size() < 3:
+			_offer_ids.append(_offer_ids[0] if not _offer_ids.is_empty() else "stat_damage")
+	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	passive_title.text = title if title != "" else "성흔 선택"
 	for i in range(3):
-		_fill_card(i, _offer_ids[i])
-	_refresh_reroll_btn()
+		var card := _card_roots[i]
+		if i < _offer_ids.size():
+			card.visible = true
+			_fill_card(i, _offer_ids[i])
+		else:
+			card.visible = false
+	if chest:
+		_reroll_btn.visible = false
+		if _chest_skip_btn:
+			_chest_skip_btn.visible = true
+	else:
+		_refresh_reroll_btn()
+		_reroll_btn.visible = true
+		if _chest_skip_btn:
+			_chest_skip_btn.visible = false
+		_chest_pick_mode = false
 	passive_select.visible = true
 	Sfx.play("pickup", 0.9, -4.0)
 
@@ -2367,7 +2391,12 @@ func _select_card(index: int) -> void:
 	Sfx.ensure_web_unlocked()
 	var id := _offer_ids[index]
 	passive_select.visible = false
+	if _chest_skip_btn:
+		_chest_skip_btn.visible = false
+	_chest_pick_mode = false
 	_offer_ids.clear()
+	for card in _card_roots:
+		card.visible = true
 	player.apply_passive(id)
 	_refresh_all()
 
