@@ -11,7 +11,14 @@ const SAVE_PATH := "user://survivor_settings.cfg"
 var primary_id: String = "pistol"
 var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
+var stage: String = "open" # ew | ns | open
 var ui_theme_id: String = "cult"
+
+const STAGE_NAMES := {
+	"ew": "좌우 무한",
+	"ns": "상하 무한",
+	"open": "사방 무한",
+}
 
 const DIFFICULTY_MULT := {
 	"easy": 0.75,
@@ -61,6 +68,13 @@ func set_difficulty(id: String) -> void:
 	save_settings()
 
 
+func set_stage(id: String) -> void:
+	if not STAGE_NAMES.has(id):
+		return
+	stage = id
+	save_settings()
+
+
 func set_ui_theme(id: String) -> void:
 	ui_theme_id = id
 	save_settings()
@@ -72,6 +86,7 @@ func save_settings() -> void:
 	cfg.set_value("loadout", "primary", primary_id)
 	cfg.set_value("loadout", "secondary", secondary_id)
 	cfg.set_value("run", "difficulty", difficulty)
+	cfg.set_value("run", "stage", stage)
 	cfg.set_value("ui", "theme", ui_theme_id)
 	cfg.set_value("audio", "master", Sfx.volume_master)
 	cfg.set_value("audio", "bgm", Sfx.volume_bgm)
@@ -86,6 +101,9 @@ func load_settings() -> void:
 	primary_id = str(cfg.get_value("loadout", "primary", primary_id))
 	secondary_id = str(cfg.get_value("loadout", "secondary", secondary_id))
 	difficulty = str(cfg.get_value("run", "difficulty", difficulty))
+	var loaded_stage := str(cfg.get_value("run", "stage", stage))
+	if STAGE_NAMES.has(loaded_stage):
+		stage = loaded_stage
 	ui_theme_id = str(cfg.get_value("ui", "theme", ui_theme_id))
 	Sfx.volume_master = clampf(float(cfg.get_value("audio", "master", Sfx.volume_master)), 0.0, 1.0)
 	Sfx.volume_bgm = clampf(float(cfg.get_value("audio", "bgm", Sfx.volume_bgm)), 0.0, 1.0)

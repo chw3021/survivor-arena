@@ -106,29 +106,32 @@ func _apply_normal_archetype(difficulty: float) -> void:
 
 
 func _apply_armor_visual() -> void:
+	_clear_rank_art()
 	base_color = DamageTypes.ARMOR_COLORS[armor]
+	if rank == "elite":
+		_build_elite_look()
+		return
+	if rank == "boss":
+		_build_boss_look()
+		return
 	var scale_mul := 1.0
-	if rank == "normal":
-		match archetype:
-			"bruiser":
-				base_color = Color(0.42, 0.18, 0.22)
-				scale_mul = 1.35
-			"bomber":
-				base_color = Color(0.55, 0.28, 0.55)
-				scale_mul = 1.05
-			_:
-				base_color = Color(0.85, 0.28, 0.22)
-				scale_mul = 0.78
-	elif rank == "elite":
-		base_color = base_color.lightened(0.15)
-		scale_mul = 1.35
-	elif rank == "boss":
-		base_color = base_color.darkened(0.1)
-		scale_mul = 2.1
+	var radius := 11.0
+	match archetype:
+		"bruiser":
+			base_color = Color(0.42, 0.18, 0.22)
+			scale_mul = 1.35
+			radius = 14.0
+		"bomber":
+			base_color = Color(0.55, 0.28, 0.55)
+			scale_mul = 1.05
+			radius = 12.0
+		_:
+			base_color = Color(0.85, 0.28, 0.22)
+			scale_mul = 0.78
+			radius = 9.0
 	if body_visual:
 		body_visual.color = base_color
-		if archetype == "bomber" and rank == "normal":
-			# 고정포 느낌: 납작한 사각형
+		if archetype == "bomber":
 			body_visual.polygon = PackedVector2Array([
 				Vector2(-12, -10) * scale_mul,
 				Vector2(12, -10) * scale_mul,
@@ -143,6 +146,98 @@ func _apply_armor_visual() -> void:
 				Vector2(-9, 13) * scale_mul,
 				Vector2(-11, -5) * scale_mul,
 			])
+	_fit_hitbox(radius)
+	set("y_sort_origin", 12)
+
+
+func _build_elite_look() -> void:
+	var plate: Color = (DamageTypes.ARMOR_COLORS[armor] as Color).darkened(0.2)
+	base_color = plate
+	_add_rank_poly(PackedVector2Array([
+		Vector2(-30, -4), Vector2(-22, -18), Vector2(22, -18), Vector2(30, -4),
+		Vector2(24, 16), Vector2(-24, 16),
+	]), plate.darkened(0.35), -1)
+	if body_visual:
+		body_visual.color = plate
+		body_visual.polygon = PackedVector2Array([
+			Vector2(0, -32),
+			Vector2(16, -20),
+			Vector2(20, 2),
+			Vector2(12, 24),
+			Vector2(-12, 24),
+			Vector2(-20, 2),
+			Vector2(-16, -20),
+		])
+	_add_rank_poly(PackedVector2Array([
+		Vector2(-16, -18), Vector2(-26, -36), Vector2(-8, -20),
+	]), Color(0.93, 0.74, 0.28), 1)
+	_add_rank_poly(PackedVector2Array([
+		Vector2(16, -18), Vector2(26, -36), Vector2(8, -20),
+	]), Color(0.93, 0.74, 0.28), 1)
+	_add_rank_poly(PackedVector2Array([
+		Vector2(-8, -8), Vector2(8, -8), Vector2(8, -4), Vector2(-8, -4),
+	]), Color(0.95, 0.9, 0.75), 2)
+	_fit_hitbox(18.0)
+	set("y_sort_origin", 24)
+
+
+func _build_boss_look() -> void:
+	base_color = Color(0.32, 0.04, 0.07)
+	_add_rank_poly(PackedVector2Array([
+		Vector2(-58, 8), Vector2(-40, -16), Vector2(-24, 6), Vector2(-34, 30),
+	]), Color(0.42, 0.06, 0.1), -1)
+	_add_rank_poly(PackedVector2Array([
+		Vector2(58, 8), Vector2(40, -16), Vector2(24, 6), Vector2(34, 30),
+	]), Color(0.42, 0.06, 0.1), -1)
+	if body_visual:
+		body_visual.color = base_color
+		body_visual.polygon = PackedVector2Array([
+			Vector2(0, -48),
+			Vector2(26, -24),
+			Vector2(34, 6),
+			Vector2(22, 36),
+			Vector2(-22, 36),
+			Vector2(-34, 6),
+			Vector2(-26, -24),
+		])
+	_add_rank_poly(PackedVector2Array([
+		Vector2(-20, -22), Vector2(-28, -52), Vector2(-8, -28),
+		Vector2(0, -58), Vector2(8, -28), Vector2(28, -52), Vector2(20, -22),
+	]), Color(0.95, 0.78, 0.28), 1)
+	var gem: Color = (DamageTypes.ARMOR_COLORS[armor] as Color).lightened(0.25)
+	_add_rank_poly(PackedVector2Array([
+		Vector2(0, -6), Vector2(8, 4), Vector2(0, 14), Vector2(-8, 4),
+	]), gem, 2)
+	_fit_hitbox(26.0)
+	set("y_sort_origin", 36)
+
+
+func _clear_rank_art() -> void:
+	var drop: Array = []
+	for child in get_children():
+		if child.has_meta("rank_art"):
+			drop.append(child)
+	for child in drop:
+		remove_child(child)
+		child.free()
+
+
+func _add_rank_poly(points: PackedVector2Array, color: Color, z: int) -> void:
+	var poly := Polygon2D.new()
+	poly.polygon = points
+	poly.color = color
+	poly.z_index = z
+	poly.set_meta("rank_art", true)
+	add_child(poly)
+
+
+func _fit_hitbox(radius: float) -> void:
+	var col := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if col == null:
+		return
+	var circle := CircleShape2D.new()
+	circle.radius = radius
+	col.shape = circle
 
 
 func _physics_process(delta: float) -> void:
@@ -173,6 +268,8 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	if Game.boss_phase:
 		_clamp_boss_arena()
+	elif not WorldWrap.open_x() or not WorldWrap.open_y():
+		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
 
 
 func _same_room_as_target() -> bool:
@@ -367,6 +464,8 @@ func _drop_loot() -> void:
 		gold_amt = randi_range(1, 2)
 	if gold_amt > 0:
 		_spawn_pickup(parent, "gold", gold_amt)
+	if rank == "elite":
+		_spawn_pickup(parent, "chest", 1)
 	# 희귀 자석/하트 (보스 보정)
 	var rare_mul := 1.0
 	if rank == "elite":

@@ -22,13 +22,13 @@ const CHOICES := [
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "가까운 시선에 넓고 느린 한 방", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "N회 공격마다 폭발탄", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "조준 방향의 적을 지연 저격", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "가까운 적 하나를 저격. 특성을 찍을수록 대상이 늘어난다", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "auto_turret", "kind": "support", "tier": "support", "name": "자동포탑", "desc": "주변 포탑 자동공격", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "orbit_laser", "kind": "support", "tier": "support", "name": "궤도 레이저", "desc": "하늘에서 직선 레이저", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격", "dmg_type": DamageTypes.Type.NONE},
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "조준 방향으로 포탄이 연달아 낙하", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "플레이어 사방에 포탄이 떨어진다. 특성을 찍을수록 3발에서 8발", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 지원 메타 (고유 효과). 티어당 선택지 3개 ==========
 	{"id": "am_chain", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "연쇄 기폭", "desc": "지뢰 폭발 시 주변에 2차 파편 폭발", "effect": "mine_chain", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -63,12 +63,12 @@ const CHOICES := [
 
 	{"id": "ss_mark", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "표적 마킹", "desc": "저격 지원 명중 적에게 추가 표식 피해", "effect": "ss_mark", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_pierce", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "관통 지원", "desc": "지원탄이 적을 관통해 뒤쪽도 타격", "effect": "ss_pierce", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ss_cool", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "예광 조준", "desc": "조준하는 동안 예광이 먼저 그어진다", "effect": "ss_trace", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_cool", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "예광 조준", "desc": "발사 전에 조준점이 먼저 잡힌다", "effect": "ss_trace", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_volley", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "지원 연사", "desc": "저격 지원이 2연발", "effect": "ss_double", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_exec", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "처형 조준", "desc": "체력 낮은 적에게 추가 피해", "effect": "ss_execute", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ss_focus", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "약점 조준", "desc": "조준 방향에서 체력이 낮은 적을 우선한다", "effect": "ss_focus", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_focus", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "약점 조준", "desc": "체력이 낮은 적부터 저격한다", "effect": "ss_focus", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_rail", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "레일 지원", "desc": "레이저 궤적과 함께 고위력 일격", "effect": "ss_rail", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ss_horizon", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "지평선 사격", "desc": "조준 방향에서 가장 먼 적을 노린다", "effect": "ss_far", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_horizon", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "지평선 사격", "desc": "먼 적부터 저격한다", "effect": "ss_far", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_ghost", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "유령 탄도", "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다", "effect": "ss_ghost", "dmg_type": DamageTypes.Type.PIERCE},
 
 	{"id": "at_twin", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "이중 총열", "desc": "포탑이 한 번에 두 발을 쏜다", "effect": "turret_twin", "dmg_type": DamageTypes.Type.PIERCE},
@@ -122,14 +122,14 @@ const CHOICES := [
 	{"id": "es_core", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "코어 붕괴", "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다", "effect": "emp_core", "dmg_type": DamageTypes.Type.ELECTRIC},
 
 	{"id": "ms_airburst", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "공중폭발", "desc": "탄착 전 공중에서 한 번 더 터진다", "effect": "mortar_air", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_salvo", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "3연장 포격", "desc": "박격포가 3발로 갈라진다", "effect": "mortar_salvo", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_salvo", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "확산 포격", "desc": "사방 착탄이 더 넓게 퍼진다", "effect": "mortar_salvo", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_cool", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "연막 포탄", "desc": "탄착지가 적을 잠시 둔화시킨다", "effect": "mortar_smoke", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_quake", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "지진 탄착", "desc": "탄착 시 넓은 충격파", "effect": "mortar_quake", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_cluster", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "집속 포탄", "desc": "탄착 후 소형 자탄 폭발", "effect": "mortar_cluster", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_heavy", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "철갑 포탄", "desc": "탄착이 적을 강하게 밀어낸다", "effect": "mortar_heavy", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_siege", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "공성 포격", "desc": "초대형 낙하와 화염 폭풍", "effect": "mortar_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_barrage", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "연장 포격", "desc": "조준 방향으로 포탄이 한 발 더 멀리 떨어진다", "effect": "mortar_line", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_apex", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "정점 포탄", "desc": "먼 탄이 가까운 적 머리 위로 꺾인다", "effect": "mortar_apex", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_barrage", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "연장 포격", "desc": "사방 포탄 중 절반이 더 멀리 떨어진다", "effect": "mortar_line", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_apex", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "정점 포탄", "desc": "포탄 하나가 가까운 적 위로 꺾인다", "effect": "mortar_apex", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 관통 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)", "dmg_type": DamageTypes.Type.PIERCE},
@@ -202,7 +202,7 @@ const CHOICES := [
 
 	# ========== 유탄발사기 ==========
 	{"id": "gl_impact", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "충격 신관", "desc": "즉시 폭발, 투사체 속도 대폭 상승", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "gl_delay", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "지연 신관", "desc": "늦게 터지는 대신 피해 상승", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "gl_delay", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "지연 신관", "desc": "커서 지점에 늦게 착탄하고 피해가 오른다", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "gl_belt", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "예비 탄띠", "desc": "자동 탄약 충전", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "gl_fast", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "고속급탄 시스템", "desc": "발사/재장전 속도 상승", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "gl_napalm", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "네이팜 유탄", "desc": "폭발 범위에 화염 지속 피해", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -799,6 +799,12 @@ static func heal_choice_id() -> String:
 	return "heal_pack"
 
 
+## 박격포 칸 채움 1(획득) = 3발, 12(프리즘 완료) = 8발. 그 사이는 3,4,5,6,7,8.
+static func mortar_shell_count(filled: int) -> int:
+	var steps := mini(5, maxi(0, filled - 1) * 5 / 11)
+	return 3 + steps
+
+
 ## ctx: weapon_picked, weapons_picked_count, owned_weapon_ids,
 ##      weapon_id, band, trait_taken, band_stat_ids, augments,
 ##      passives, passive_augments, passive_meta (support -> {completed,trait_taken,stat_picks}),
@@ -940,6 +946,101 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 		if out.has(id):
 			continue
 		out.append(id)
+	return out
+
+
+## 보물: 지금 집을 수 있는 메타가 있으면 그것만, 없으면 능력치.
+static func roll_chest_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
+	var pool: Array[String] = chest_meta_pool(ctx)
+	if pool.is_empty():
+		pool = chest_stat_pool(ctx)
+	pool.shuffle()
+	var out: Array[String] = []
+	for id in pool:
+		if out.size() >= count:
+			break
+		if out.has(id):
+			continue
+		out.append(id)
+	return out
+
+
+static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var weapons_picked_count := int(ctx.get("weapons_picked_count", 0))
+	var owned_weapon_ids: Array = ctx.get("owned_weapon_ids", [])
+	var owned_passives: Dictionary = ctx.get("passives", {})
+	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
+	var passive_meta: Dictionary = ctx.get("passive_meta", {})
+	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
+	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
+	if weapons_picked_count < 2:
+		for id in _silver_acquire_weapon_cards(owned_weapon_ids):
+			out.append(str(id))
+	for tr_v in weapon_tracks:
+		var tr: Dictionary = tr_v
+		if bool(tr.get("trait_taken", false)):
+			continue
+		var mwid := str(tr.get("id", ""))
+		if mwid == "" or mwid == "pistol":
+			continue
+		var mband := str(tr.get("band", "silver"))
+		var mowned: Dictionary = tr.get("augments", {})
+		for id2 in _filter_augments(mwid, mband, mowned):
+			out.append(str(id2))
+	for sid_v in owned_passives.keys():
+		var sid := str(sid_v)
+		var st: Dictionary = passive_meta.get(sid, {})
+		var completed := int(st.get("completed", 0))
+		if completed >= BANDS.size():
+			continue
+		if bool(st.get("trait_taken", false)):
+			continue
+		var sband := meta_band(completed)
+		for id3 in _filter_passive_augments_for(sid, sband, owned_passive_augs):
+			out.append(str(id3))
+	if not passive_slot_full:
+		for id4 in _silver_acquire_support_cards(owned_passives, owned_passive_augs):
+			out.append(str(id4))
+	return out
+
+
+static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
+	var owned_passives: Dictionary = ctx.get("passives", {})
+	var passive_meta: Dictionary = ctx.get("passive_meta", {})
+	for tr_v in weapon_tracks:
+		var tr: Dictionary = tr_v
+		var twid := str(tr.get("id", ""))
+		if twid == "" or twid == "pistol":
+			continue
+		if not bool(tr.get("trait_taken", false)):
+			continue
+		var tids: Array = tr.get("band_stat_ids", [])
+		if tids.size() >= META_STAT_SLOTS:
+			continue
+		var locked_w: Array = tr.get("locked_stat_ids", [])
+		for sid2 in weapon_stat_pool(twid):
+			if locked_w.size() > 0 and not locked_w.has(sid2):
+				continue
+			out.append(wstat_id(twid, sid2))
+	for sid_v in owned_passives.keys():
+		var sid := str(sid_v)
+		var st: Dictionary = passive_meta.get(sid, {})
+		var completed := int(st.get("completed", 0))
+		if completed >= BANDS.size():
+			continue
+		if not bool(st.get("trait_taken", false)):
+			continue
+		var s_stats: Array = st.get("stat_picks", [])
+		if s_stats.size() >= META_STAT_SLOTS:
+			continue
+		var s_locked: Array = st.get("locked_stats", [])
+		for key in support_stat_keys(sid, s_locked):
+			if s_locked.size() > 0 and not s_locked.has(key):
+				continue
+			out.append(pstat_id(sid, key))
 	return out
 
 

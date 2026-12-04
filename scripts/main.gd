@@ -16,6 +16,8 @@ var _arena_half: Vector2 = ARENA_HALF
 var _wall_root: Node2D
 var _boss_started: bool = false
 var _bush_ground: Node2D
+var _prop_field: Node
+var _lane_walls: Node2D
 var _room: Vector2i = Vector2i.ZERO
 var _screen_moving: bool = false
 var _screen_from: Vector2 = Vector2.ZERO
@@ -27,6 +29,8 @@ const SCREEN_SLIDE := 0.32
 
 
 func _ready() -> void:
+	WorldWrap.configure(Loadout.stage)
+	Loadout.set_difficulty("normal")
 	Game.reset()
 	Sfx.ensure_web_unlocked()
 	Sfx.play_bgm(Sfx.BGM_ARENA, true)
@@ -55,6 +59,7 @@ func _process(delta: float) -> void:
 	if _screen_moving:
 		_slide_screen(delta)
 	else:
+		_clamp_player_lane()
 		_try_screen_edge()
 	_keep_floor_under_camera()
 
@@ -76,6 +81,8 @@ func _begin_boss_arena() -> void:
 	_arena_center = player.global_position
 	_arena_half = ARENA_HALF
 	_build_arena_walls()
+	if _lane_walls != null:
+		_lane_walls.visible = false
 	_keep_floor_on_arena()
 	# 보스 소환 (중앙 약간 위)
 	var boss_pos := _arena_center + Vector2(0, -80)
@@ -169,12 +176,11 @@ func _setup_bush_ground() -> void:
 func _spawn_world_props() -> void:
 	if entities == null:
 		return
-	var field := Node2D.new()
-	field.set_script(load("res://scripts/prop_field.gd"))
-	field.name = "PropField"
-	add_child(field)
-	if field.has_method("ensure_props"):
-		field.call("ensure_props", entities, Vector2.ZERO)
+	_prop_field = Node2D.new()
+	_prop_field.set_script(load("res://scripts/prop_field.gd"))
+	_prop_field.name = "PropField"
+	add_child(_prop_field)
+	_on_room_settled()
 
 
 func _sync_bush_ground(center: Vector2, half: Vector2) -> void:
@@ -221,34 +227,35 @@ func _try_screen_edge() -> void:
 			dir.y = 0
 		else:
 			dir.x = 0
+	if dir.x != 0 and not WorldWrap.open_x():
+		dir.x = 0
+	if dir.y != 0 and not WorldWrap.open_y():
+		dir.y = 0
+	if dir == Vector2i.ZERO:
+		return
 	_begin_screen_slide(dir)
 
 
 func _begin_screen_slide(dir: Vector2i) -> void:
-	var raw := _room + dir
-	var dest := WorldWrap.wrap_cell(raw)
-	var phantom := WorldWrap.room_center(raw)
-	var canonical := WorldWrap.room_center(dest)
-	_screen_shift = phantom - canonical
+	if dir.x != 0 and not WorldWrap.open_x():
+		return
+	if dir.y != 0 and not WorldWrap.open_y():
+		return
+	var dest := _room + dir
+	_screen_shift = Vector2.ZERO
 	_shifted.clear()
-	if _screen_shift != Vector2.ZERO and entities != null:
-		for child in entities.get_children():
-			if child == player or not (child is Node2D):
-				continue
-			var body := child as Node2D
-			if WorldWrap.room_of(body.global_position) != dest:
-				continue
-			body.global_position += _screen_shift
-			_shifted.append(body)
-	player.global_position = WorldWrap.entry_pos(raw, dir, player.global_position)
+	player.global_position = WorldWrap.entry_pos(dest, dir, player.global_position)
 	player.velocity = Vector2.ZERO
 	_screen_from = WorldWrap.room_center(_room)
-	_screen_to = phantom
+	_screen_to = WorldWrap.room_center(dest)
 	_screen_t = 0.0
 	_screen_moving = true
 	_room = dest
 	Game.screen_lock = true
 	camera.global_position = _screen_from
+	if _prop_field != null and _prop_field.has_method("ensure_room"):
+		_prop_field.call("ensure_room", entities, dest)
+	_sync_lane_walls()
 
 
 func _slide_screen(delta: float) -> void:
@@ -270,6 +277,7 @@ func _slide_screen(delta: float) -> void:
 	Game.screen_lock = false
 	if camera != null:
 		camera.global_position = WorldWrap.room_center(_room)
+	_on_room_settled()
 
 
 func _keep_floor_under_camera() -> void:
@@ -304,3 +312,81 @@ func _cover_half() -> Vector2:
 	var vp := get_viewport().get_visible_rect().size
 	var zoom := camera.zoom if camera != null else Vector2.ONE
 	return Vector2(vp.x / zoom.x, vp.y / zoom.y) * 0.5 + Vector2(FLOOR_MARGIN, FLOOR_MARGIN)
+
+
+func _clamp_player_lane() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if WorldWrap.open_x() and WorldWrap.open_y():
+		return
+	player.global_position = WorldWrap.clamp_closed(player.global_position, _room, 40.0)
+
+
+func _on_room_settled() -> void:
+	if _prop_field != null and _prop_field.has_method("ensure_room"):
+		_prop_field.call("ensure_room", entities, _room)
+	if _prop_field != null and _prop_field.has_method("cull_far"):
+		_prop_field.call("cull_far", _room)
+	_cull_far_actors(_room)
+	_sync_lane_walls()
+
+
+func _cull_far_actors(cell: Vector2i) -> void:
+	for group_name in ["enemies", "xp_gems"]:
+		for node in get_tree().get_nodes_in_group(group_name):
+			if not is_instance_valid(node) or not (node is Node2D):
+				continue
+			if node.is_in_group("boss"):
+				continue
+			var rc := WorldWrap.room_of((node as Node2D).global_position)
+			if maxi(absi(rc.x - cell.x), absi(rc.y - cell.y)) > 2:
+				node.queue_free()
+
+
+func _sync_lane_walls() -> void:
+	if _lane_walls == null or not is_instance_valid(_lane_walls):
+		_lane_walls = Node2D.new()
+		_lane_walls.name = "LaneWalls"
+		_lane_walls.z_index = -2
+		$Arena.add_child(_lane_walls)
+	for child in _lane_walls.get_children():
+		_lane_walls.remove_child(child)
+		child.free()
+	if Game.boss_phase or (WorldWrap.open_x() and WorldWrap.open_y()):
+		return
+	var rect := WorldWrap.room_rect(_room)
+	if WorldWrap.open_x():
+		rect.position.x -= WorldWrap.ROOM.x
+		rect.size.x += WorldWrap.ROOM.x * 2.0
+	if WorldWrap.open_y():
+		rect.position.y -= WorldWrap.ROOM.y
+		rect.size.y += WorldWrap.ROOM.y * 2.0
+	var t := 28.0
+	if not WorldWrap.open_y():
+		_add_lane_wall(Rect2(rect.position.x, rect.position.y, rect.size.x, t))
+		_add_lane_wall(Rect2(rect.position.x, rect.end.y - t, rect.size.x, t))
+	if not WorldWrap.open_x():
+		_add_lane_wall(Rect2(rect.position.x, rect.position.y, t, rect.size.y))
+		_add_lane_wall(Rect2(rect.end.x - t, rect.position.y, t, rect.size.y))
+
+
+func _add_lane_wall(rect: Rect2) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 16
+	body.collision_mask = 0
+	var shape_node := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size
+	shape_node.shape = box
+	shape_node.position = rect.position + rect.size * 0.5
+	body.add_child(shape_node)
+	var poly := Polygon2D.new()
+	poly.color = Color(0.18, 0.09, 0.1, 0.94)
+	poly.polygon = PackedVector2Array([
+		rect.position,
+		rect.position + Vector2(rect.size.x, 0),
+		rect.position + rect.size,
+		rect.position + Vector2(0, rect.size.y),
+	])
+	body.add_child(poly)
+	_lane_walls.add_child(body)

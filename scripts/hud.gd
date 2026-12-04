@@ -337,15 +337,22 @@ func _sync_minimap() -> void:
 	if not show:
 		return
 	var here := WorldWrap.room_of(player.global_position)
-	for i in _minimap_cells.size():
-		var room := _minimap_cells[i] as ColorRect
-		var on := here.x == i % 3 and here.y == int(i / 3)
-		room.color = Color(0.86, 0.38, 0.3, 1) if on else Color(0.3, 0.2, 0.2, 0.95)
-	var origin := WorldWrap.room_center(Vector2i.ZERO) - WorldWrap.ROOM * 0.5
+	for y in 3:
+		for x in 3:
+			var cell := here + Vector2i(x - 1, y - 1)
+			var blocked := (cell.x != here.x and not WorldWrap.open_x()) or (cell.y != here.y and not WorldWrap.open_y())
+			var room := _minimap_cells[y * 3 + x] as ColorRect
+			if blocked:
+				room.color = Color(0.12, 0.08, 0.08, 0.55)
+			elif cell == here:
+				room.color = Color(0.86, 0.38, 0.3, 1)
+			else:
+				room.color = Color(0.3, 0.2, 0.2, 0.95)
+	var origin := WorldWrap.room_center(here) - WorldWrap.ROOM * 0.5
 	var local: Vector2 = (player as Node2D).global_position - origin
-	var fx := clampf(fposmod(local.x, WorldWrap.ROOM.x) / WorldWrap.ROOM.x, 0.0, 1.0)
-	var fy := clampf(fposmod(local.y, WorldWrap.ROOM.y) / WorldWrap.ROOM.y, 0.0, 1.0)
-	var box := _minimap_cells[here.y * 3 + here.x] as ColorRect
+	var fx := clampf(local.x / WorldWrap.ROOM.x, 0.0, 1.0)
+	var fy := clampf(local.y / WorldWrap.ROOM.y, 0.0, 1.0)
+	var box := _minimap_cells[4] as ColorRect
 	_minimap_dot.position = box.position + Vector2(fx, fy) * box.size - _minimap_dot.size * 0.5
 
 

@@ -137,18 +137,28 @@ func _pick_archetype(rank: String) -> String:
 func _spawn_pos_outside_view() -> Vector2:
 	var half := _view_half_extents()
 	var outer := half + Vector2(spawn_margin, spawn_margin)
-	var side := randi() % 4
 	var local := Vector2.ZERO
-	match side:
-		0:
-			local = Vector2(randf_range(-outer.x, outer.x), -outer.y)
-		1:
-			local = Vector2(randf_range(-outer.x, outer.x), outer.y)
-		2:
-			local = Vector2(-outer.x, randf_range(-outer.y, outer.y))
-		_:
-			local = Vector2(outer.x, randf_range(-outer.y, outer.y))
-	return player.global_position + local
+	var open_x := WorldWrap.open_x()
+	var open_y := WorldWrap.open_y()
+	if open_x and not open_y:
+		local = Vector2(outer.x if randf() < 0.5 else -outer.x, randf_range(-half.y * 0.7, half.y * 0.7))
+	elif open_y and not open_x:
+		local = Vector2(randf_range(-half.x * 0.7, half.x * 0.7), outer.y if randf() < 0.5 else -outer.y)
+	else:
+		var side := randi() % 4
+		match side:
+			0:
+				local = Vector2(randf_range(-outer.x, outer.x), -outer.y)
+			1:
+				local = Vector2(randf_range(-outer.x, outer.x), outer.y)
+			2:
+				local = Vector2(-outer.x, randf_range(-outer.y, outer.y))
+			_:
+				local = Vector2(outer.x, randf_range(-outer.y, outer.y))
+	var pos := player.global_position + local
+	if not open_x or not open_y:
+		pos = WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), 48.0)
+	return pos
 
 
 func _view_half_extents() -> Vector2:

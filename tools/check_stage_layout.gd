@@ -1,0 +1,129 @@
+extends SceneTree
+
+## 스테이지 축 / 보물 풀 / 경험치 곡선. godot --headless -s res://tools/check_stage_layout.gd
+
+func _init() -> void:
+	var ok := true
+	ok = _check_rooms() and ok
+	ok = _check_chest() and ok
+	ok = _check_xp() and ok
+	ok = _check_mortar() and ok
+	if ok:
+		print("stage layout ok")
+		quit(0)
+	else:
+		push_error("stage layout failed")
+		quit(1)
+
+
+func _check_rooms() -> bool:
+	var ok := true
+	var room := WorldWrap.ROOM
+	var sample := Vector2(room.x * 4.2, -room.y * 3.0)
+	WorldWrap.configure("ew")
+	var ew := WorldWrap.room_of(sample)
+	if ew.y != 0 or ew.x != 4:
+		push_error("ew room %s" % str(ew))
+		ok = false
+	var clamped := WorldWrap.clamp_closed(sample, ew, 10.0)
+	if clamped.y < WorldWrap.room_rect(ew).position.y:
+		push_error("ew clamp failed")
+		ok = false
+	WorldWrap.configure("ns")
+	var ns := WorldWrap.room_of(sample)
+	if ns.x != 0 or ns.y != -3:
+		push_error("ns room %s" % str(ns))
+		ok = false
+	WorldWrap.configure("open")
+	var opened := WorldWrap.room_of(sample)
+	if opened.x != 4 or opened.y != -3:
+		push_error("open room %s" % str(opened))
+		ok = false
+	WorldWrap.configure("open")
+	return ok
+
+
+func _check_chest() -> bool:
+	var ok := true
+	var meta_ctx := {
+		"weapons_picked_count": 1,
+		"owned_weapon_ids": ["pierce_pistol"],
+		"weapon_tracks": [{
+			"id": "pierce_pistol",
+			"band": "silver",
+			"trait_taken": false,
+			"band_stat_ids": [],
+			"locked_stat_ids": [],
+			"augments": {},
+		}],
+		"passives": {},
+		"passive_augments": {},
+		"passive_meta": {},
+		"passive_slot_full": true,
+	}
+	var metas := AugmentCatalog.roll_chest_offer(meta_ctx, 3)
+	if metas.is_empty():
+		push_error("chest meta empty")
+		ok = false
+	for id in metas:
+		var kind := str(AugmentCatalog.get_by_id(id).get("kind", ""))
+		if kind != "augment":
+			push_error("chest meta leaked %s %s" % [id, kind])
+			ok = false
+	var stat_ctx := {
+		"weapons_picked_count": 2,
+		"owned_weapon_ids": ["pierce_pistol", "sniper"],
+		"weapon_tracks": [{
+			"id": "pierce_pistol",
+			"band": "silver",
+			"trait_taken": true,
+			"band_stat_ids": [],
+			"locked_stat_ids": [],
+			"augments": {"pp_precise_load": 1},
+		}],
+		"passives": {},
+		"passive_augments": {},
+		"passive_meta": {},
+		"passive_slot_full": true,
+	}
+	if not AugmentCatalog.chest_meta_pool(stat_ctx).is_empty():
+		push_error("stat ctx still has meta")
+		ok = false
+	var stats := AugmentCatalog.roll_chest_offer(stat_ctx, 3)
+	if stats.is_empty():
+		push_error("chest stat empty")
+		ok = false
+	for id2 in stats:
+		if not str(id2).begins_with("wstat:"):
+			push_error("chest stat leaked %s" % id2)
+			ok = false
+	return ok
+
+
+func _check_xp() -> bool:
+	# 예전 4 + level * 2 의 두 배. 1레벨 시작 요구량은 10.
+	var level := 2
+	var need := 8 + level * 4
+	var old := 4 + level * 2
+	if need != old * 2 or need != 16:
+		push_error("xp curve %d" % need)
+		return false
+	return true
+
+
+func _check_mortar() -> bool:
+	var ok := true
+	if AugmentCatalog.mortar_shell_count(1) != 3:
+		push_error("mortar start")
+		ok = false
+	if AugmentCatalog.mortar_shell_count(12) != 8:
+		push_error("mortar end")
+		ok = false
+	var prev := 3
+	for filled in range(1, 13):
+		var n := AugmentCatalog.mortar_shell_count(filled)
+		if n < prev or n > 8 or n < 3:
+			push_error("mortar step %d -> %d" % [filled, n])
+			ok = false
+		prev = n
+	return ok

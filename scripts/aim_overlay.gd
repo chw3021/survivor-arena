@@ -101,6 +101,25 @@ func _draw_aim_preview() -> void:
 		_draw_cone(origin, dir, reach, spread, col, tip)
 		return
 
+	if kind == "grenade" and player.has_method("grenade_uses_cursor") and bool(player.call("grenade_uses_cursor")):
+		var points: Array = player.call("grenade_preview_local")
+		var idx := 0
+		for point in points:
+			var lp: Vector2 = point
+			var travel := lp - origin
+			var tlen := travel.length()
+			var pdir := dir
+			if tlen > 8.0:
+				pdir = travel / tlen
+			else:
+				tlen = 8.0
+			var mul := 1.0 if idx == 0 else 0.7
+			_draw_arrow(origin, pdir, tlen, tip)
+			if aoe > 1.0:
+				_draw_blast(origin + pdir * tlen, aoe * mul, col, tip)
+			idx += 1
+		return
+
 	if kind == "grenade" or kind == "emp_orb":
 		if pellets > 1 and spread > 0.02:
 			_draw_cone(origin, dir, reach, spread, col, tip)

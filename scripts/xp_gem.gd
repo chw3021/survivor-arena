@@ -1,6 +1,6 @@
 extends Area2D
 
-## 필드 드랍: xp / gold / magnet / heart
+## 필드 드랍: xp / gold / magnet / heart / apple / chest
 
 const LOOT_DIR := "res://assets/icons/loot/"
 ## 예전 64px PNG * 0.24 를 기준으로 1.1배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
@@ -11,11 +11,13 @@ const FIELD_PX := 64.0 * 0.24 * 1.1
 @export var collect_radius: float = 26.0
 @export var attract_speed: float = 320.0
 
-var kind: String = "xp" # xp | gold | magnet | heart
+var kind: String = "xp" # xp | gold | magnet | heart | apple | chest
 var xp_tier: int = 0 # 0 common .. 3 epic
 var _player: Node2D
 var _pulse: float = 0.0
 var _collecting: bool = false
+var _pulling: bool = false
+var _pull_speed: float = 0.0
 
 @onready var visual: Polygon2D = $Visual
 @onready var glow: Polygon2D = $Glow
@@ -57,10 +59,19 @@ func setup_loot(player: Node2D, loot_kind: String, loot_amount: int = 1, tier: i
 
 
 func force_collect(player: Node2D) -> void:
+	begin_pull(player)
+
+
+func begin_pull(player: Node2D) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if kind == "magnet":
+		return
+	if not Game.boss_phase and WorldWrap.room_of(global_position) != WorldWrap.room_of(player.global_position):
+		return
 	_player = player
-	attract_radius = 9999.0
-	attract_speed = 1000.0
-	_collect()
+	_pulling = true
+	_pull_speed = maxf(_pull_speed, 70.0)
 
 
 func _ensure_sprite() -> void:
@@ -100,6 +111,9 @@ func _loot_tex_path() -> String:
 
 
 func _apply_visual() -> void:
+	if kind == "apple" or kind == "chest":
+		_draw_builtin_loot()
+		return
 	_ensure_sprite()
 	var path := _loot_tex_path()
 	if ResourceLoader.exists(path):
@@ -149,6 +163,35 @@ func _apply_visual() -> void:
 			visual.polygon = PackedVector2Array([Vector2(0, -9), Vector2(7, 0), Vector2(0, 9), Vector2(-7, 0)])
 
 
+func _draw_builtin_loot() -> void:
+	_ensure_sprite()
+	if _sprite:
+		_sprite.visible = false
+	if visual == null:
+		return
+	visual.visible = true
+	if kind == "apple":
+		visual.color = Color(0.86, 0.16, 0.18, 0.95)
+		visual.polygon = _circle_poly(8.0, 10)
+		if glow:
+			glow.visible = true
+			glow.color = Color(0.35, 0.75, 0.28, 0.95)
+			glow.polygon = PackedVector2Array([
+				Vector2(-2, -9), Vector2(2, -9), Vector2(3, -3), Vector2(-1, -3),
+			])
+		return
+	visual.color = Color(0.95, 0.74, 0.22, 0.95)
+	visual.polygon = PackedVector2Array([
+		Vector2(-8, -5), Vector2(8, -5), Vector2(8, 7), Vector2(-8, 7),
+	])
+	if glow:
+		glow.visible = true
+		glow.color = Color(0.45, 0.26, 0.08, 0.95)
+		glow.polygon = PackedVector2Array([
+			Vector2(-8, -7), Vector2(8, -7), Vector2(8, -2), Vector2(-8, -2),
+		])
+
+
 func _circle_poly(radius: float, segments: int) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in range(segments):
@@ -169,9 +212,19 @@ func _process(delta: float) -> void:
 		visual.scale = Vector2(s, s)
 	if _player == null or not is_instance_valid(_player):
 		return
+	var dist := global_position.distance_to(_player.global_position)
+	if _pulling:
+		if dist <= collect_radius:
+			_collect()
+			return
+		_pull_speed = minf(520.0, _pull_speed + 340.0 * delta)
+		var near := clampf(1.0 - dist / 720.0, 0.0, 1.0)
+		var spd := _pull_speed * lerpf(0.42, 1.2, near)
+		var pull_dir := (_player.global_position - global_position).normalized()
+		global_position += pull_dir * spd * delta
+		return
 	if not Game.boss_phase and WorldWrap.room_of(global_position) != WorldWrap.room_of(_player.global_position):
 		return
-	var dist := global_position.distance_to(_player.global_position)
 	if dist <= collect_radius:
 		_collect()
 		return
@@ -213,6 +266,12 @@ func _collect() -> void:
 				_player.hp = minf(float(_player.max_hp), float(_player.hp) + float(_player.max_hp) * 0.2)
 			Sfx.play("pickup", 1.1, -4.0)
 			Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 8, 80.0, 0.25)
+		"apple":
+			if _player.has_method("apply_apple_heal"):
+				_player.apply_apple_heal()
+		"chest":
+			if _player.has_method("open_treasure"):
+				_player.open_treasure()
 		_:
 			if _player.has_method("add_xp"):
 				_player.add_xp(amount)

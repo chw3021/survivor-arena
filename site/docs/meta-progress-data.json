@@ -1151,7 +1151,7 @@
           {
             "id": "gl_delay",
             "name": "지연 신관",
-            "desc": "늦게 터지는 대신 피해 상승",
+            "desc": "커서 지점에 늦게 착탄하고 피해가 오른다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/gl_delay.png"
@@ -1278,16 +1278,16 @@
           },
           {
             "id": "bs_mark",
-            "name": "표적 레이저",
-            "desc": "탄착 전 십자선이 더 선명하고 피해 보너스",
+            "name": "유도 표식",
+            "desc": "가까운 적 위로 폭격이 유도된다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
           },
           {
             "id": "bs_fast",
-            "name": "긴급 폭격",
-            "desc": "폭격 쿨이 짧아진다",
+            "name": "파편 폭격",
+            "desc": "착탄 후 파편이 십자로 튄다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1313,7 +1313,7 @@
           {
             "id": "bs_shock",
             "name": "충격 폭격",
-            "desc": "탄착 반경과 넉백 강화",
+            "desc": "탄착 시 적을 강하게 밀어낸다",
             "mutex": "bs_gold",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1330,16 +1330,16 @@
           },
           {
             "id": "bs_orbit",
-            "name": "궤도 폭격",
-            "desc": "폭격 피해가 대폭 상승",
+            "name": "고리 폭격",
+            "desc": "착탄 뒤 고리 모양으로 잔해가 터진다",
             "mutex": "bs_prism",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
           },
           {
             "id": "bs_precision",
-            "name": "정밀 유도",
-            "desc": "쿨 감소와 피해 보너스",
+            "name": "핀포인트",
+            "desc": "조준선 위의 적에게 정확히 떨어진다",
             "mutex": "bs_prism",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1388,8 +1388,8 @@
           },
           {
             "id": "am_quick",
-            "name": "급속 매설",
-            "desc": "지뢰 재사용 대기 감소",
+            "name": "연막 매설",
+            "desc": "매설 순간 주변 적을 둔화시킨다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1414,8 +1414,8 @@
           },
           {
             "id": "am_wide",
-            "name": "광역 지뢰",
-            "desc": "폭발 반경이 커진다",
+            "name": "도약 지뢰",
+            "desc": "터지기 직전 가까운 적에게 달라붙는다",
             "mutex": "am_gold",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1432,8 +1432,8 @@
           },
           {
             "id": "am_barrage",
-            "name": "지뢰 포화",
-            "desc": "폭발 피해가 크게 증가",
+            "name": "섬광 지뢰",
+            "desc": "폭발에 휘말린 적을 잠시 둔화시킨다",
             "mutex": "am_prism",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1441,7 +1441,7 @@
           {
             "id": "am_trapnet",
             "name": "함정망",
-            "desc": "매설 개수와 재사용이 강화",
+            "desc": "지뢰를 하나 더 엇갈려 심는다",
             "mutex": "am_prism",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1490,8 +1490,8 @@
           },
           {
             "id": "er_pack",
-            "name": "폭약 보급",
-            "desc": "폭발탄 발동 주기 단축",
+            "name": "연속 뇌관",
+            "desc": "폭발이 전방으로 한 번 더 이어진다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/explosive_rounds.png"
@@ -1517,7 +1517,7 @@
           {
             "id": "er_heat",
             "name": "고열 탄두",
-            "desc": "폭발 피해 증가",
+            "desc": "폭발 직후 같은 자리가 한 번 더 타오른다",
             "mutex": "er_gold",
             "dtype": "폭발",
             "icon": "icons/augments/explosive_rounds.png"
@@ -1535,17 +1535,17 @@
           {
             "id": "er_storm",
             "name": "폭염 폭풍",
-            "desc": "폭발 범위가 크게 넓어진다",
+            "desc": "폭발 주변에 불길이 세 갈래로 남는다",
             "mutex": "er_prism",
             "dtype": "폭발",
             "icon": "icons/augments/explosive_rounds.png"
           },
           {
             "id": "er_core",
-            "name": "고폭 코어",
-            "desc": "피해와 쿨 모두 강화",
+            "name": "공명 코어",
+            "desc": "폭발과 함께 전격이 퍼진다",
             "mutex": "er_prism",
-            "dtype": "폭발",
+            "dtype": "전격",
             "icon": "icons/augments/explosive_rounds.png"
           }
         ]
@@ -1592,8 +1592,8 @@
           },
           {
             "id": "ss_cool",
-            "name": "속사 조준",
-            "desc": "저격 지원 쿨 감소",
+            "name": "예광 조준",
+            "desc": "발사 전에 조준점이 먼저 잡힌다",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1618,8 +1618,8 @@
           },
           {
             "id": "ss_focus",
-            "name": "집중 조준",
-            "desc": "지원 피해 증가",
+            "name": "약점 조준",
+            "desc": "체력이 낮은 적부터 저격한다",
             "mutex": "ss_gold",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1637,7 +1637,7 @@
           {
             "id": "ss_horizon",
             "name": "지평선 사격",
-            "desc": "사거리/범위 대폭 증가",
+            "desc": "먼 적부터 저격한다",
             "mutex": "ss_prism",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1645,7 +1645,7 @@
           {
             "id": "ss_ghost",
             "name": "유령 탄도",
-            "desc": "쿨 감소와 피해 보너스",
+            "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다",
             "mutex": "ss_prism",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1694,8 +1694,8 @@
           },
           {
             "id": "at_cool",
-            "name": "급속 배치",
-            "desc": "포탑 재배치 쿨 감소",
+            "name": "제압 사격",
+            "desc": "사격에 맞은 적을 잠시 둔화시킨다",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1720,8 +1720,8 @@
           },
           {
             "id": "at_heavy",
-            "name": "중포탑",
-            "desc": "포탑 피해 증가",
+            "name": "철갑탄",
+            "desc": "네 발마다 작은 폭발탄을 쏜다",
             "mutex": "at_gold",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1738,8 +1738,8 @@
           },
           {
             "id": "at_battery",
-            "name": "포대 증설",
-            "desc": "배치 쿨과 범위 강화",
+            "name": "연계 포대",
+            "desc": "사격이 근처 다른 적에게 스파크로 튄다",
             "mutex": "at_prism",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1747,9 +1747,9 @@
           {
             "id": "at_siege",
             "name": "공성 포탑",
-            "desc": "포탑 피해 대폭 상승",
+            "desc": "주기적으로 조준한 적에게 포탄을 쏜다",
             "mutex": "at_prism",
-            "dtype": "관통",
+            "dtype": "폭발",
             "icon": "icons/augments/auto_turret.png"
           }
         ]
@@ -1796,8 +1796,8 @@
           },
           {
             "id": "ol_cool",
-            "name": "궤도 가속",
-            "desc": "궤도 레이저 쿨 감소",
+            "name": "역궤도",
+            "desc": "반대 방향으로도 짧은 빔이 나간다",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1823,9 +1823,9 @@
           {
             "id": "ol_burn",
             "name": "작열 궤도",
-            "desc": "궤도 피해 증가",
+            "desc": "빔이 붉은색으로 바뀌고 끝에 불길이 남는다",
             "mutex": "ol_gold",
-            "dtype": "관통",
+            "dtype": "폭발",
             "icon": "icons/augments/orbit_laser.png"
           }
         ],
@@ -1841,7 +1841,7 @@
           {
             "id": "ol_halo",
             "name": "헤일로",
-            "desc": "궤도 범위 대폭 증가",
+            "desc": "빔과 수직으로 짧은 섬광이 갈라진다",
             "mutex": "ol_prism",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1849,7 +1849,7 @@
           {
             "id": "ol_pulse",
             "name": "펄스 궤도",
-            "desc": "쿨과 피해 동시 강화",
+            "desc": "빔이 끝난 자리에 파동이 퍼진다",
             "mutex": "ol_prism",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1898,8 +1898,8 @@
           },
           {
             "id": "cd_cool",
-            "name": "드론 가속",
-            "desc": "드론 사격 주기 단축",
+            "name": "표식 사격",
+            "desc": "사격한 적에게 표식을 남긴다",
             "mutex": "",
             "dtype": "일반",
             "icon": "icons/augments/combat_drone.png"
@@ -1924,10 +1924,10 @@
           },
           {
             "id": "cd_amp",
-            "name": "증폭 드론",
-            "desc": "드론 피해 증가",
+            "name": "관통 드론",
+            "desc": "사격이 뒤의 적까지 이어진다",
             "mutex": "cd_gold",
-            "dtype": "일반",
+            "dtype": "관통",
             "icon": "icons/augments/combat_drone.png"
           }
         ],
@@ -1942,18 +1942,18 @@
           },
           {
             "id": "cd_swarm",
-            "name": "드론 군집",
-            "desc": "범위와 연사 강화",
+            "name": "잔향 사격",
+            "desc": "같은 목표에 짧은 추가 탄이 나간다",
             "mutex": "cd_prism",
             "dtype": "일반",
             "icon": "icons/augments/combat_drone.png"
           },
           {
             "id": "cd_raider",
-            "name": "습격 드론",
-            "desc": "드론 피해 대폭 상승",
+            "name": "강하 습격",
+            "desc": "가끔 적에게 돌진해 작게 폭발한다",
             "mutex": "cd_prism",
-            "dtype": "일반",
+            "dtype": "폭발",
             "icon": "icons/augments/combat_drone.png"
           }
         ]
@@ -2000,8 +2000,8 @@
           },
           {
             "id": "tc_cool",
-            "name": "급속 충전",
-            "desc": "테슬라 쿨 감소",
+            "name": "감전 둔화",
+            "desc": "방전에 맞은 적을 잠시 둔화시킨다",
             "mutex": "",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
@@ -2011,23 +2011,23 @@
           {
             "id": "tc_storm",
             "name": "뇌우 펄스",
-            "desc": "방전마다 주변 번개 난사",
+            "desc": "코일이 더 자주 방전하고 주변으로 번개를 뿌린다",
             "mutex": "tc_gold",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
           },
           {
             "id": "tc_over",
-            "name": "과전압",
-            "desc": "방전 피해가 크게 뛰고 섬광",
+            "name": "섬광 과전압",
+            "desc": "방전마다 하얀 섬광이 터지며 적을 둔화시킨다",
             "mutex": "tc_gold",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
           },
           {
-            "id": "tc_wide",
-            "name": "광역 코일",
-            "desc": "방전 반경 증가",
+            "id": "tc_pull",
+            "name": "인력 코일",
+            "desc": "코일이 주변 적을 중심으로 끌어당긴다",
             "mutex": "tc_gold",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
@@ -2037,15 +2037,15 @@
           {
             "id": "tc_god",
             "name": "뇌신 회로",
-            "desc": "초대형 전격 기둥",
+            "desc": "코일에서 초대형 전격이 퍼진다",
             "mutex": "tc_prism",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
           },
           {
             "id": "tc_arc",
-            "name": "초월 아크",
-            "desc": "피해와 범위 동시 강화",
+            "name": "이중 아크",
+            "desc": "코일 옆에 작은 방전이 하나 더 생긴다",
             "mutex": "tc_prism",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
@@ -2053,7 +2053,7 @@
           {
             "id": "tc_reactor",
             "name": "반응로",
-            "desc": "쿨 감소와 피해 보너스",
+            "desc": "방전할 때마다 코일 수명이 조금 늘어난다",
             "mutex": "tc_prism",
             "dtype": "전격",
             "icon": "icons/augments/tesla_coil.png"
@@ -2102,8 +2102,8 @@
           },
           {
             "id": "es_cool",
-            "name": "급속 EMP",
-            "desc": "EMP 발동 주기 단축",
+            "name": "속박 파동",
+            "desc": "파동에 맞은 적을 잠시 둔화시킨다",
             "mutex": "",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
@@ -2121,15 +2121,15 @@
           {
             "id": "es_nova",
             "name": "EMP 노바",
-            "desc": "파동 반경과 이펙트 강화",
+            "desc": "파동이 두 겹으로 퍼진다",
             "mutex": "es_gold",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
           },
           {
             "id": "es_amp",
-            "name": "고출력 EMP",
-            "desc": "EMP 피해 증가",
+            "name": "과부하 전이",
+            "desc": "전이가 한 대상 더 이어진다",
             "mutex": "es_gold",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
@@ -2146,16 +2146,16 @@
           },
           {
             "id": "es_pulse",
-            "name": "펄스 폭풍",
-            "desc": "범위와 쿨 강화",
+            "name": "이중 파동",
+            "desc": "잠시 뒤 작은 파동이 한 번 더 인다",
             "mutex": "es_prism",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
           },
           {
             "id": "es_core",
-            "name": "EMP 코어",
-            "desc": "피해 대폭 상승",
+            "name": "코어 붕괴",
+            "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다",
             "mutex": "es_prism",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
@@ -2196,16 +2196,16 @@
           },
           {
             "id": "ms_salvo",
-            "name": "3연장 포격",
-            "desc": "박격포가 3발로 갈라진다",
+            "name": "확산 포격",
+            "desc": "사방 착탄이 더 넓게 퍼진다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
           },
           {
             "id": "ms_cool",
-            "name": "속사 포격",
-            "desc": "박격포 쿨 감소",
+            "name": "연막 포탄",
+            "desc": "탄착지가 적을 잠시 둔화시킨다",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2230,8 +2230,8 @@
           },
           {
             "id": "ms_heavy",
-            "name": "중포탄",
-            "desc": "박격포 피해 증가",
+            "name": "철갑 포탄",
+            "desc": "탄착이 적을 강하게 밀어낸다",
             "mutex": "ms_gold",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2248,8 +2248,8 @@
           },
           {
             "id": "ms_barrage",
-            "name": "포격 포화",
-            "desc": "범위와 쿨 강화",
+            "name": "연장 포격",
+            "desc": "사방 포탄 중 절반이 더 멀리 떨어진다",
             "mutex": "ms_prism",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2257,7 +2257,7 @@
           {
             "id": "ms_apex",
             "name": "정점 포탄",
-            "desc": "피해 대폭 상승",
+            "desc": "포탄 하나가 가까운 적 위로 꺾인다",
             "mutex": "ms_prism",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"

@@ -106,6 +106,38 @@ func sniper_scope(at: Vector2, color: Color, delay: float, radius: float = 18.0)
 	_scope_then_free(root, delay)
 
 
+## 저격이 나가는 순간 조준점이 갈라지며 사라진다.
+func scope_shatter(at: Vector2, color: Color) -> void:
+	var root := Node2D.new()
+	if not _add_to_scene(root):
+		return
+	root.global_position = at
+	root.z_index = 30
+	var ring := Polygon2D.new()
+	ring.color = Color(color.r, color.g, color.b, 0.85)
+	ring.polygon = _ring_band(9.0, 13.0, 16)
+	root.add_child(ring)
+	var ring_tw := ring.create_tween()
+	ring_tw.tween_property(ring, "scale", Vector2(2.3, 2.3), 0.2)
+	ring_tw.parallel().tween_property(ring, "modulate:a", 0.0, 0.2)
+	for i in 4:
+		var line := Line2D.new()
+		var dir := Vector2.RIGHT.rotated(float(i) * TAU / 4.0 + 0.15)
+		line.width = 2.5
+		line.default_color = Color(1, 1, 1, 0.95).lerp(color, 0.35)
+		line.joint_mode = Line2D.LINE_JOINT_ROUND
+		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		line.end_cap_mode = Line2D.LINE_CAP_ROUND
+		line.points = PackedVector2Array([dir * 3.0, dir * 13.0])
+		root.add_child(line)
+		var tw := line.create_tween()
+		tw.tween_property(line, "position", dir * 20.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(line, "modulate:a", 0.0, 0.22)
+	var life := root.create_tween()
+	life.tween_interval(0.24)
+	life.tween_callback(root.queue_free)
+
+
 ## 폭격 지원 예고. 크고 짧은 공중 표식.
 func air_strike_mark(at: Vector2, delay: float, radius: float) -> void:
 	var col := Color(1.0, 0.28, 0.18)

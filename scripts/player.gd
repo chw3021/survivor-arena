@@ -43,7 +43,7 @@ var magazine_count: int = 0
 
 var xp: int = 0
 var level: int = 1
-var xp_to_next: int = 5
+var xp_to_next: int = 10
 
 var passives: Dictionary = {} # support id -> 1 (oneshot)
 var passive_tiers: Dictionary = {} # support id -> silver|gold|prism
@@ -53,6 +53,8 @@ var stats_ranks: Dictionary = {} # weapon stat id -> pick count (display)
 var stat_bonus_pct: Dictionary = {} # weapon stat id -> cumulative bonus
 var choosing_passive: bool = false
 var _pending_passive_picks: int = 0
+var _offer_kinds: Array[String] = []
+var _active_offer_kind: String = "level"
 var _pending_levels: Array[int] = [] # 어떤 레벨 보상인지 큐
 var weapon_picked: bool = false
 var _offer_options: Array[String] = []
@@ -115,6 +117,7 @@ var _weapon_recoil: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("player")
 	hp = max_hp
 	weapon_id = "pistol"
 	weapon_slots = ["pistol", ""]
@@ -134,6 +137,7 @@ func _ready() -> void:
 	stats_changed.emit()
 	# 1레벨 보상: 무기/지원/능력치 혼합 (HUD 연결 후 트리거)
 	_pending_levels.append(1)
+	_offer_kinds.append("level")
 	_pending_passive_picks += 1
 
 
@@ -561,14 +565,8 @@ func apply_magnet() -> void:
 			continue
 		if str(node.get("kind")) == "magnet":
 			continue
-		if node.has_method("force_collect"):
-			node.force_collect(self)
-		else:
-			node.set("_player", self)
-			if "attract_radius" in node:
-				node.attract_radius = 9999.0
-			if "attract_speed" in node:
-				node.attract_speed = 900.0
+		if node.has_method("begin_pull"):
+			node.begin_pull(self)
 	Vfx.ring(global_position, Color(0.55, 0.85, 1.0), 90.0, 0.35)
 	Sfx.play("pickup", 1.4, -2.0)
 
@@ -578,6 +576,24 @@ func apply_heart_heal() -> void:
 	Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 12, 100.0, 0.35)
 	Sfx.play("pickup", 1.1, -4.0)
 	stats_changed.emit()
+
+
+func apply_apple_heal() -> void:
+	var amount := maxf(14.0, max_hp * 0.12)
+	hp = minf(max_hp, hp + amount)
+	Vfx.burst(global_position, Color(0.9, 0.22, 0.2), 8, 70.0, 0.25)
+	Sfx.play("pickup", 1.2, 1.0)
+	stats_changed.emit()
+
+
+func open_treasure() -> void:
+	if not alive:
+		return
+	_offer_kinds.append("chest")
+	_pending_passive_picks += 1
+	Vfx.burst(global_position, Color(1.0, 0.82, 0.28), 10, 90.0, 0.28)
+	Sfx.play("pickup", 0.9, -1.0)
+	call_deferred("_offer_passive_choice_if_needed")
 
 
 func has_awakened(_id: String) -> bool:
@@ -1759,13 +1775,51 @@ func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float, aoe: float
 		damage *= 1.45
 	if has_aug("gl_thermobaric"):
 		damage *= 1.25
+	var to_cursor := has_aug("gl_delay")
 	if has_aug("gl_spread"):
-		_spawn_grenade(dir.rotated(0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay)
-		_spawn_grenade(dir.rotated(-0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay)
-	_spawn_grenade(dir, weapon, damage, aoe, speed, reach, delay)
+		_spawn_grenade(dir.rotated(0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay, _grenade_dest(dir, reach * 0.85, 0.25), to_cursor)
+		_spawn_grenade(dir.rotated(-0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay, _grenade_dest(dir, reach * 0.85, -0.25), to_cursor)
+	_spawn_grenade(dir, weapon, damage, aoe, speed, reach, delay, _grenade_dest(dir, reach, 0.0), to_cursor)
 
 
-func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, speed: float, reach: float, fuse: float) -> void:
+func grenade_uses_cursor() -> bool:
+	return str(_current_weapon().get("kind", "")) == "grenade" and has_aug("gl_delay")
+
+
+func grenade_preview_local() -> Array:
+	var weapon := _current_weapon()
+	var shape := _attack_shape(weapon)
+	var reach := float(shape.get("reach", 200.0))
+	var dir := get_aim_dir()
+	var out: Array = []
+	out.append(_grenade_dest(dir, reach, 0.0) - global_position)
+	for ang in shape.get("forks", []):
+		out.append(_grenade_dest(dir, reach * 0.85, float(ang)) - global_position)
+	return out
+
+
+func _grenade_dest(dir: Vector2, reach: float, angle_off: float) -> Vector2:
+	if has_aug("gl_delay"):
+		var aim := get_global_mouse_position() - global_position
+		if aim.length_squared() < 36.0:
+			aim = dir * 72.0
+		if absf(angle_off) > 0.001:
+			aim = aim.rotated(angle_off)
+		return _clamp_point_to_room(global_position + aim, 40.0)
+	return global_position + dir.rotated(angle_off) * reach
+
+
+func _clamp_point_to_room(pos: Vector2, margin: float) -> Vector2:
+	if Game.boss_phase:
+		return pos
+	var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
+	return Vector2(
+		clampf(pos.x, rect.position.x + margin, rect.end.x - margin),
+		clampf(pos.y, rect.position.y + margin, rect.end.y - margin)
+	)
+
+
+func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, speed: float, reach: float, fuse: float, impact: Vector2 = Vector2.ZERO, to_point: bool = false) -> void:
 	var dtype: int = int(weapon["dmg_type"])
 	var orb := Area2D.new()
 	orb.collision_layer = 0
@@ -1791,15 +1845,28 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	var trail_pts: Array = []
 	var trail_acc := 0.0
 	var leave_path_fire := has_awakened("awaken_blast_liturgy")
-	var impact_detonate := has_aug("gl_impact") or has_aug("gl_ap") or fuse <= 0.05
+	var impact_detonate := not to_point and (has_aug("gl_impact") or has_aug("gl_ap") or fuse <= 0.05)
 	orb.set_meta("exploded", false)
 	# Named method + bind: avoid nested lambda do_explode.call() (web signature mismatch).
 	orb.body_entered.connect(_on_grenade_body_entered.bind(orb, damage, aoe, dtype, trail_pts, leave_path_fire, impact_detonate))
 	var room_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
+	var travel_dir := dir
+	var travel_limit := reach
+	if to_point:
+		var delta_p := impact - orb.global_position
+		travel_limit = delta_p.length()
+		if travel_limit > 1.0:
+			travel_dir = delta_p / travel_limit
+		else:
+			travel_limit = 0.0
 
-	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
+	while is_instance_valid(orb) and traveled < travel_limit and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
-		orb.global_position += dir * step
+		if to_point and orb.global_position.distance_to(impact) <= step:
+			orb.global_position = impact
+			traveled = travel_limit
+			break
+		orb.global_position += travel_dir * step
 		if not Game.boss_phase and not room_rect.has_point(orb.global_position):
 			break
 		traveled += step
@@ -1811,6 +1878,8 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 		await get_tree().physics_frame
 
 	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
+		if to_point:
+			orb.global_position = impact
 		if fuse > 0.05:
 			await get_tree().create_timer(fuse).timeout
 		_detonate_grenade(orb, damage, aoe, dtype, trail_pts, leave_path_fire)
@@ -2033,63 +2102,56 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("mortar_support", "mortar_siege"):
 			area_ms *= 1.5
 			pow_m2 *= 1.35
-		# 조준 방향으로, 화면 안에서 가까운 탄이 먼저 떨어지고 먼 탄이 이어진다.
 		_arm_support_cd("mortar_support", maxf(1.25, 2.35 - 0.16 * float(rank_m)) * support_cd_scale("mortar_support"))
-		var far := 240.0 + 16.0 * float(rank_m)
-		var aim := _aim_point(far)
-		var span := global_position.distance_to(aim)
-		var near_d := span * 0.58
-		if span > 90.0:
-			near_d = clampf(near_d, 72.0, span - 28.0)
-		var near := global_position + _aim_dir() * near_d
-		if has_support_effect("mortar_support", "mortar_apex"):
-			var apex := _enemy_along_aim(0.7, far + 40.0)
-			if apex != null:
-				aim = apex.global_position
-		_call_mortar(near, 30.0 * area_ms, (14.0 + 5.0 * float(rank_m)) * pow_m2, 0.62)
-		_call_mortar(aim, 30.0 * area_ms, (16.0 + 6.0 * float(rank_m)) * pow_m2, 0.92)
-		if has_support_effect("mortar_support", "mortar_line"):
-			_call_mortar(_aim_point(far + 110.0), 26.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.15)
-		if has_support_effect("mortar_support", "mortar_salvo"):
-			for i in range(2):
-				_call_mortar(aim + facing.orthogonal() * float(i * 2 - 1) * 48.0, 40.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.1)
-		if has_support_effect("mortar_support", "mortar_air"):
-			_delayed_support_explode(aim + Vector2(0, -46), 36.0 * area_ms, (10.0 + 3.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, 0.45, "explosion")
-		if has_support_effect("mortar_support", "mortar_cluster"):
-			for i in range(3):
-				_delayed_support_explode(aim + Vector2.RIGHT.rotated(float(i) * TAU / 3.0) * 36.0, 28.0 * area_ms, (8.0 + 2.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, 1.25, "support_bomb")
+		var shell_n := _mortar_shell_count()
+		var points := _mortar_ring_points(shell_n)
+		var shell_dmg := (15.0 + 5.5 * float(rank_m)) * pow_m2
+		for i in points.size():
+			var at: Vector2 = points[i]
+			var delay_m := 0.48 + float(i) * 0.07
+			_call_mortar(at, 30.0 * area_ms, shell_dmg, delay_m)
+			if has_support_effect("mortar_support", "mortar_air"):
+				_delayed_support_explode(at + Vector2(0, -40), 32.0 * area_ms, (10.0 + 3.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m * 0.55, "explosion")
+			if has_support_effect("mortar_support", "mortar_cluster"):
+				for k in 3:
+					var frag := at + Vector2.RIGHT.rotated(float(k) * TAU / 3.0) * 28.0
+					_delayed_support_explode(frag, 24.0 * area_ms, (8.0 + 2.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m + 0.35, "support_bomb")
 		if has_awakened("awaken_ordnance_grid"):
-			for i in range(3):
-				var side := facing.orthogonal() * float(i - 1) * 50.0
-				_call_mortar(aim + side + facing * float(i) * 20.0, 42.0 * area_ms, (14.0 + 4.0 * float(rank_m)) * pow_m2, 1.1 + float(i) * 0.08)
+			for i in 3:
+				var extra := _clamp_point_to_room(global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * 78.0, 48.0)
+				_call_mortar(extra, 36.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.08)
 
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
 		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
 		_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
 		var area_ss := support_area_scale("sniper_support")
-		var aim_mode := "aim"
+		var aim_mode := "near"
 		if has_support_effect("sniper_support", "ss_focus"):
 			aim_mode = "lowhp"
 		elif has_support_effect("sniper_support", "ss_far"):
 			aim_mode = "far"
-		var e := _enemy_along_aim(0.4 * area_ss, 560.0 * area_ss, aim_mode)
-		if e != null:
+		var targets := _pick_snipe_targets(_sniper_mark_count(), aim_mode)
+		if not targets.is_empty():
 			var shot_col := Color(0.82, 0.9, 1.0)
 			var splash_r := 22.0 + 160.0 * maxf(0.0, area_ss - 1.0)
-			var aim_dir := get_aim_dir()
-			Vfx.sniper_scope(e.global_position, shot_col, 0.55, splash_r)
-			if has_support_effect("sniper_support", "ss_trace"):
-				Vfx.sky_beam(e.global_position - aim_dir * 320.0, e.global_position, shot_col, 0.5)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
 			var snipe_dmg := (22.0 + 9.0 * float(rank3)) * pow3
-			_delayed_snipe(e, snipe_dmg, 0.55, area_ss, aim_dir)
-			if has_support_effect("sniper_support", "ss_double"):
-				_delayed_snipe(e, snipe_dmg * 0.7, 0.85, area_ss, aim_dir)
-			if has_support_effect("sniper_support", "ss_ghost"):
-				_delayed_snipe(e, snipe_dmg * 0.55, 0.95, area_ss, aim_dir)
-			if has_awakened("awaken_sky_execution"):
-				_fire_orbit_laser_at(e.global_position, rank3)
+			var shot_i := 0
+			for marked in targets:
+				var e := marked as Node2D
+				var delay_ss := 0.42 + float(shot_i) * 0.1
+				Vfx.sniper_scope(e.global_position, shot_col, delay_ss, splash_r)
+				if has_support_effect("sniper_support", "ss_trace"):
+					Vfx.sky_beam(e.global_position + Vector2(0, -220.0), e.global_position, shot_col, delay_ss)
+				_delayed_snipe(e, snipe_dmg, delay_ss, area_ss)
+				if has_support_effect("sniper_support", "ss_double"):
+					_delayed_snipe(e, snipe_dmg * 0.7, delay_ss + 0.28, area_ss)
+				if has_support_effect("sniper_support", "ss_ghost"):
+					_delayed_snipe(e, snipe_dmg * 0.55, delay_ss + 0.4, area_ss)
+				if shot_i == 0 and has_awakened("awaken_sky_execution"):
+					_fire_orbit_laser_at(e.global_position, rank3)
+				shot_i += 1
 
 	if has_support("auto_turret") and _turret_cd <= 0.0:
 		var rank_t := support_rank("auto_turret")
@@ -2268,6 +2330,48 @@ func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 	_delayed_support_explode(at, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine")
 
 
+func _support_fill_count(support_id: String) -> int:
+	var st := _ensure_support_meta(support_id)
+	var stats: Array = st.get("stat_picks", [])
+	var taken := 0
+	if bool(st.get("trait_taken", false)):
+		taken = 1
+	return int(st.get("completed", 0)) * (1 + AugmentCatalog.META_STAT_SLOTS) + taken + stats.size()
+
+
+func _mortar_shell_count() -> int:
+	return AugmentCatalog.mortar_shell_count(maxi(1, _support_fill_count("mortar_support")))
+
+
+func _mortar_ring_points(count: int) -> Array:
+	var n := clampi(count, 3, 8)
+	var near_r := 128.0
+	var far_r := 210.0
+	if has_support_effect("mortar_support", "mortar_salvo"):
+		near_r *= 1.28
+		far_r *= 1.28
+	if has_support_effect("mortar_support", "mortar_line"):
+		far_r *= 1.35
+	var spin := randf() * TAU
+	var points: Array = []
+	for i in n:
+		var dist := near_r if i % 2 == 0 else far_r
+		var pos := global_position + Vector2.RIGHT.rotated(spin + TAU * float(i) / float(n)) * dist
+		points.append(_clamp_point_to_room(pos, 52.0))
+	if has_support_effect("mortar_support", "mortar_apex"):
+		var foe := _nearest_enemy(340.0)
+		if foe != null and (Game.boss_phase or _on_current_screen(foe.global_position)):
+			var best_i := 0
+			var best_d := 1.0e12
+			for i in points.size():
+				var d := (points[i] as Vector2).distance_squared_to(foe.global_position)
+				if d < best_d:
+					best_d = d
+					best_i = i
+			points[best_i] = _clamp_point_to_room(foe.global_position, 36.0)
+	return points
+
+
 func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 	Vfx.launch_mortar_shell(global_position + Vector2(0, -20), pos, delay)
 	Vfx.telegraph_strike(pos, Color(0.95, 0.62, 0.22), delay, radius * 0.7)
@@ -2338,17 +2442,59 @@ func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay
 	Sfx.play("explosion", 1.05, -4.0)
 
 
-func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float = 1.0, aim_dir: Vector2 = Vector2.ZERO) -> void:
+func _sniper_mark_count() -> int:
+	var n := 1
+	for tid in passive_augments.keys():
+		var def := AugmentCatalog.get_by_id(str(tid))
+		if str(def.get("support", "")) == "sniper_support":
+			n += 1
+	# ponytail: 저격 메타 1장당 대상 +1. 상한 6, 더 늘리려면 이 숫자만 올린다.
+	return mini(6, n)
+
+
+func _pick_snipe_targets(count: int, mode: String) -> Array:
+	var room := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
+	var picked: Array = []
+	for _n in maxi(1, count):
+		var best: Node2D = null
+		var best_score := 999999.0
+		for body in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(body) or picked.has(body):
+				continue
+			var e := body as Node2D
+			if not Game.boss_phase and not room.has_point(e.global_position):
+				continue
+			var dist := global_position.distance_to(e.global_position)
+			if dist < 24.0 or dist > 820.0:
+				continue
+			var score := dist
+			if mode == "far":
+				score = -dist
+			elif mode == "lowhp":
+				var ratio := 1.0
+				if "hp" in e and "max_hp" in e:
+					ratio = float(e.hp) / maxf(1.0, float(e.max_hp))
+				score = ratio * 800.0 + dist * 0.02
+			if score < best_score:
+				best_score = score
+				best = e
+		if best == null:
+			break
+		picked.append(best)
+	return picked
+
+
+func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float = 1.0) -> void:
 	await get_tree().create_timer(delay).timeout
 	if is_instance_valid(enemy):
 		var shot_col := Color(0.82, 0.9, 1.0)
-		var shot_dir := aim_dir
+		var shot_dir := enemy.global_position - global_position
 		if shot_dir.length_squared() < 0.0001:
-			shot_dir = get_aim_dir()
+			shot_dir = Vector2.DOWN
 		shot_dir = shot_dir.normalized()
-		# 탄선은 조준 궤적과 같은 방향. 적 뒤에서 들어와 조준 방향으로 맞는다.
-		var aim_from := enemy.global_position - shot_dir * 320.0
-		Vfx.sky_beam(aim_from, enemy.global_position, shot_col, 0.18)
+		var aim_from := enemy.global_position + Vector2(0, -220.0)
+		Vfx.sky_beam(aim_from, enemy.global_position, shot_col, 0.12)
+		Vfx.scope_shatter(enemy.global_position, shot_col)
 		Vfx.burst(enemy.global_position, Color(1, 1, 1, 0.95).lerp(shot_col, 0.35), 8, 70.0, 0.16)
 		if has_support_effect("sniper_support", "ss_mark"):
 			dmg *= 1.35
@@ -2554,9 +2700,10 @@ func add_xp(amount: int = 1) -> void:
 	while xp >= xp_to_next:
 		xp -= xp_to_next
 		level += 1
-		xp_to_next = 4 + level * 2
+		xp_to_next = 8 + level * 4
 		leveled_up.emit(level)
 		_pending_levels.append(level)
+		_offer_kinds.append("level")
 		_pending_passive_picks += 1
 		hp = minf(max_hp, hp + 8.0)
 		stats_changed.emit()
@@ -2666,15 +2813,41 @@ func _hard_fallback_options() -> Array[String]:
 	return _pad_with_heal(out, 3)
 
 
+func _chest_offer_options() -> Array[String]:
+	var ctx := _mixed_offer_ctx()
+	var pool: Array = _filter_gainable_options(AugmentCatalog.chest_meta_pool(ctx))
+	if pool.is_empty():
+		pool = _filter_gainable_options(AugmentCatalog.chest_stat_pool(ctx))
+	pool.shuffle()
+	var out: Array[String] = []
+	for id in pool:
+		if out.size() >= 3:
+			break
+		var sid := str(id)
+		if out.has(sid):
+			continue
+		out.append(sid)
+	return _pad_with_heal(out, 3)
+
+
 func _offer_passive_choice_if_needed() -> void:
 	if choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
-	var options := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
-	if options.is_empty():
-		options = _hard_fallback_options()
+	_active_offer_kind = "level"
+	if not _offer_kinds.is_empty():
+		_active_offer_kind = str(_offer_kinds[0])
+	var options: Array[String] = []
+	var title := ""
+	if _active_offer_kind == "chest":
+		options = _chest_offer_options()
+		title = "보물 상자"
 	else:
-		options = _pad_with_heal(options, 3)
-	var title := _offer_title_for(options)
+		options = _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
+		if options.is_empty():
+			options = _hard_fallback_options()
+		else:
+			options = _pad_with_heal(options, 3)
+		title = _offer_title_for(options)
 	_offer_options = options.duplicate()
 	_offer_title = title
 	offer_rerolled = false
@@ -2763,10 +2936,15 @@ func reroll_offer() -> bool:
 		return false
 	gold -= AugmentCatalog.REROLL_COST
 	offer_rerolled = true
-	var options := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
-	options = _pad_with_heal(options, 3)
+	var options: Array[String] = []
+	if _active_offer_kind == "chest":
+		options = _chest_offer_options()
+		_offer_title = "보물 상자"
+	else:
+		options = _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
+		options = _pad_with_heal(options, 3)
+		_offer_title = _offer_title_for(options)
 	_offer_options = options.duplicate()
-	_offer_title = _offer_title_for(options)
 	stats_changed.emit()
 	passive_choice_offered.emit(options, _offer_title)
 	return true
@@ -2874,8 +3052,11 @@ func apply_passive(id: String) -> void:
 	Sfx.play("pickup", 1.15)
 	if kind != "heal":
 		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
+	var was_chest := _active_offer_kind == "chest"
+	if not _offer_kinds.is_empty():
+		_offer_kinds.remove_at(0)
 	_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
-	if not _pending_levels.is_empty():
+	if not was_chest and not _pending_levels.is_empty():
 		_pending_levels.remove_at(0)
 	choosing_passive = false
 	_offer_options.clear()

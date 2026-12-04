@@ -6,10 +6,10 @@ extends Control
 const ICON_DIR := "res://assets/icons/"
 
 var _detail_id: String = ""
-var _diff_id: String = "normal"
+var _stage_id: String = "open"
 var _hero: Control
 var _codex_overlay: ColorRect
-var _diff_btns: Dictionary = {}
+var _stage_btns: Dictionary = {}
 
 @onready var bg: TextureRect = $Root/Bg
 @onready var bg_dim: ColorRect = $Root/BgDim
@@ -130,29 +130,38 @@ func _build_hero() -> void:
 	UiTheme.apply_font(slogan, 18, Color(0.82, 0.68, 0.6), "medium")
 	stack.add_child(slogan)
 
-	var diff_row := HBoxContainer.new()
-	diff_row.add_theme_constant_override("separation", 10)
-	stack.add_child(diff_row)
-	_diff_btns.clear()
-	for id in ["easy", "normal", "hard"]:
-		var db := _make_btn(str(Loadout.DIFFICULTY_NAMES[id]), Vector2(120, 44))
+	var hint := Label.new()
+	hint.text = "이어질 방향을 고르세요"
+	UiTheme.apply_font(hint, 16, Color(0.82, 0.68, 0.6), "medium")
+	stack.add_child(hint)
+
+	var stage_row := HBoxContainer.new()
+	stage_row.add_theme_constant_override("separation", 10)
+	stack.add_child(stage_row)
+	_stage_btns.clear()
+	if Loadout.STAGE_NAMES.has(Loadout.stage):
+		_stage_id = Loadout.stage
+	for id in ["ew", "ns", "open"]:
+		var db := _make_btn(str(Loadout.STAGE_NAMES[id]), Vector2(150, 44))
 		var captured := str(id)
-		db.pressed.connect(func() -> void: _set_difficulty(captured))
-		diff_row.add_child(db)
-		_diff_btns[captured] = db
-	_set_difficulty(_diff_id)
+		db.pressed.connect(func() -> void: _set_stage(captured))
+		stage_row.add_child(db)
+		_stage_btns[captured] = db
+	_set_stage(_stage_id)
 
 	var cta := _make_btn("의식 돌입", Vector2(240, 58))
 	UiTheme.style_cta_button(cta)
-	cta.pressed.connect(func() -> void: _start_run(_diff_id))
+	cta.pressed.connect(_start_run)
 	stack.add_child(cta)
 
 
-func _set_difficulty(id: String) -> void:
-	_diff_id = id
-	Loadout.set_difficulty(id)
-	for key in _diff_btns.keys():
-		var b: Button = _diff_btns[key]
+func _set_stage(id: String) -> void:
+	if not Loadout.STAGE_NAMES.has(id):
+		return
+	_stage_id = id
+	Loadout.set_stage(id)
+	for key in _stage_btns.keys():
+		var b: Button = _stage_btns[key]
 		UiTheme.style_button(b, str(key) == id)
 
 
@@ -263,10 +272,10 @@ func _build_play_page() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	panel.add_child(v)
-	v.add_child(_section_title("의식 난이도"))
+	v.add_child(_section_title("성소 선택"))
 	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n무기는 전투 시작 후 첫 성흔에서 고릅니다. 낡은 권총으로 시작합니다."))
 
-	for id in ["easy", "normal", "hard"]:
+	for id in ["ew", "ns", "open"]:
 		var card := PanelContainer.new()
 		UiTheme.apply_slot(card, false)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,23 +286,16 @@ func _build_play_page() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		var name_l := Label.new()
-		name_l.text = "%s  (x%.2f)" % [Loadout.DIFFICULTY_NAMES[id], Loadout.DIFFICULTY_MULT[id]]
+		name_l.text = str(Loadout.STAGE_NAMES[id])
 		UiTheme.apply_font(name_l, 20, UiTheme.C_TEXT, "medium")
 		info.add_child(name_l)
-		var blurb := Label.new()
-		match id:
-			"easy":
-				blurb.text = "정찰 전개 - 적응용"
-			"normal":
-				blurb.text = "본대 교전 - 표준 작전"
-			_:
-				blurb.text = "이단 본당 - 고위험"
-		UiTheme.apply_font(blurb, 13, UiTheme.C_MUTED, "regular")
-		info.add_child(blurb)
 		var go := _make_btn("돌입", Vector2(120, 44))
 		UiTheme.style_cta_button(go)
 		var captured: String = id
-		go.pressed.connect(func() -> void: _start_run(captured))
+		go.pressed.connect(func() -> void:
+			_set_stage(captured)
+			_start_run()
+		)
 		row.add_child(go)
 		v.add_child(card)
 
@@ -304,8 +306,10 @@ func _build_play_page() -> void:
 	_refresh_play_tip()
 
 
-func _start_run(diff: String) -> void:
-	Loadout.set_difficulty(diff)
+func _start_run() -> void:
+	Loadout.set_difficulty("normal")
+	Loadout.set_stage(_stage_id)
+	WorldWrap.configure(_stage_id)
 	Sfx.ensure_web_unlocked()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

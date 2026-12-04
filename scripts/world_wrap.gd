@@ -2,21 +2,32 @@ class_name WorldWrap
 extends Object
 
 ## 화면 한 장 크기. 뷰포트(1280x720)와 같아야 끝이 화면 끝이다.
+## layout: ew 좌우만 이어짐 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
 const ROOM := Vector2(1280, 720)
-const ROOMS := Vector2i(3, 3)
-const SIZE := Vector2(ROOM.x * ROOMS.x, ROOM.y * ROOMS.y)
 const TILE := 128
 const CELLS := Vector2i(30, 17)
 const EDGE_MARGIN := 36.0
 
+static var layout: String = "open"
 
-static func _mid() -> Vector2:
-	return Vector2((ROOMS.x - 1) * 0.5, (ROOMS.y - 1) * 0.5)
+
+static func configure(id: String) -> void:
+	if id == "ew" or id == "ns" or id == "open":
+		layout = id
+	else:
+		layout = "open"
+
+
+static func open_x() -> bool:
+	return layout != "ns"
+
+
+static func open_y() -> bool:
+	return layout != "ew"
 
 
 static func room_center(cell: Vector2i) -> Vector2:
-	var mid := _mid()
-	return Vector2((float(cell.x) - mid.x) * ROOM.x, (float(cell.y) - mid.y) * ROOM.y)
+	return Vector2(float(cell.x) * ROOM.x, float(cell.y) * ROOM.y)
 
 
 static func room_rect(cell: Vector2i) -> Rect2:
@@ -27,14 +38,12 @@ static func room_rect(cell: Vector2i) -> Rect2:
 static func room_of(pos: Vector2) -> Vector2i:
 	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
 	var local := pos - origin
-	return Vector2i(
-		posmod(int(floor(local.x / ROOM.x)), ROOMS.x),
-		posmod(int(floor(local.y / ROOM.y)), ROOMS.y)
-	)
-
-
-static func wrap_cell(cell: Vector2i) -> Vector2i:
-	return Vector2i(posmod(cell.x, ROOMS.x), posmod(cell.y, ROOMS.y))
+	var cell := Vector2i(int(floor(local.x / ROOM.x)), int(floor(local.y / ROOM.y)))
+	if not open_x():
+		cell.x = 0
+	if not open_y():
+		cell.y = 0
+	return cell
 
 
 static func entry_pos(cell: Vector2i, exit_dir: Vector2i, fallback: Vector2) -> Vector2:
@@ -51,6 +60,16 @@ static func entry_pos(cell: Vector2i, exit_dir: Vector2i, fallback: Vector2) -> 
 		p.y = rect.position.y + m
 	p.x = clampf(p.x, rect.position.x + m, rect.end.x - m)
 	p.y = clampf(p.y, rect.position.y + m, rect.end.y - m)
+	return p
+
+
+static func clamp_closed(pos: Vector2, cell: Vector2i, margin: float) -> Vector2:
+	var rect := room_rect(cell)
+	var p := pos
+	if not open_x():
+		p.x = clampf(p.x, rect.position.x + margin, rect.end.x - margin)
+	if not open_y():
+		p.y = clampf(p.y, rect.position.y + margin, rect.end.y - margin)
 	return p
 
 
