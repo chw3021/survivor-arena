@@ -33,7 +33,7 @@ window/handheld/orientation=4
 
 [gui]
 
-theme/custom_font="res://fonts/Galmuri14.ttf"
+theme/custom_font="res://fonts/NeoDunggeunmo.ttf"
 
 [input]
 

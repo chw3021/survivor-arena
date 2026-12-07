@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bvmxi8rqwuknk"
-path="res://.godot/imported/Galmuri14.ttf-f370a921d3d80238c018e920813680e9.fontdata"
+uid="uid://71hklmmy4a2x"
+path="res://.godot/imported/NeoDunggeunmo.ttf-0e3ac598db515507d8effcd3afb84d35.fontdata"
 
 [deps]
 
-source_file="res://fonts/Galmuri14.ttf"
-dest_files=["res://.godot/imported/Galmuri14.ttf-f370a921d3d80238c018e920813680e9.fontdata"]
+source_file="res://fonts/NeoDunggeunmo.ttf"
+dest_files=["res://.godot/imported/NeoDunggeunmo.ttf-0e3ac598db515507d8effcd3afb84d35.fontdata"]
 
 [params]
 

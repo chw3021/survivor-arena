@@ -663,7 +663,7 @@ func _build_settings_modal() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	settings_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(560, 360))
+	var panel := _mount_skinned_panel(center, false, Vector2(560, 460))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
@@ -672,6 +672,7 @@ func _build_settings_modal() -> void:
 	v.add_child(_volume_row("마스터", "master", Sfx.volume_master))
 	v.add_child(_volume_row("BGM", "bgm", Sfx.volume_bgm))
 	v.add_child(_volume_row("효과음", "sfx", Sfx.volume_sfx))
+	v.add_child(_muted_label("글꼴 Neo둥근모. 원본 글꼴은 1990년대에 김중태 한글문화원 원장에 의해 퍼블릭 도메인으로 공개되었습니다. 변환 및 추가적인 문자 디자인: Dalgona. SIL Open Font License 1.1", 13))
 	var close := _make_btn("닫기", Vector2(120, 44))
 	close.pressed.connect(func() -> void:
 		settings_modal.visible = false

@@ -5,7 +5,7 @@ extends Node
 
 signal theme_changed(theme_id: String)
 
-const BODY_FONT_PATH := "res://fonts/Galmuri14.ttf"
+const BODY_FONT_PATH := "res://fonts/NeoDunggeunmo.ttf"
 const FALLBACK_FONT_PATH := "res://fonts/Jua-Regular.ttf"
 const SKIN_ROOT := "res://assets/ui/skins/"
 
@@ -275,7 +275,7 @@ func _variation(_weight: int, _embolden: float) -> Font:
 		return null
 	var fv := FontVariation.new()
 	fv.base_font = base
-	# 갈무리는 픽셀 그리드라 가짜 볼드를 주면 획이 번진다.
+	# 네오둥근모는 픽셀 그리드라 가짜 볼드를 주면 획이 번진다.
 	fv.variation_embolden = 0.0
 	return fv
 

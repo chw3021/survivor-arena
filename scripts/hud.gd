@@ -1552,7 +1552,7 @@ func _build_settings_modal() -> void:
 	_settings_layer.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 360)
+	panel.custom_minimum_size = Vector2(520, 440)
 	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.98), Color(0.55, 0.25, 0.25), 4))
 	center.add_child(panel)
 
@@ -1569,6 +1569,11 @@ func _build_settings_modal() -> void:
 	v.add_child(_pause_volume_row("마스터", "master", Sfx.volume_master))
 	v.add_child(_pause_volume_row("BGM", "bgm", Sfx.volume_bgm))
 	v.add_child(_pause_volume_row("효과음", "sfx", Sfx.volume_sfx))
+	var font_note := Label.new()
+	font_note.text = "글꼴 Neo둥근모. 원본 글꼴은 1990년대에 김중태 한글문화원 원장에 의해 퍼블릭 도메인으로 공개되었습니다. 변환 및 추가적인 문자 디자인: Dalgona. SIL Open Font License 1.1"
+	font_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.apply_font(font_note, 14, Color(0.82, 0.72, 0.66), "medium")
+	v.add_child(font_note)
 
 	var close := Button.new()
 	close.text = "닫기"
