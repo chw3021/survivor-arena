@@ -3,8 +3,8 @@ extends Area2D
 ## 필드 드랍: xp / gold / magnet / heart / apple / chest
 
 const LOOT_DIR := "res://assets/icons/loot/"
-## 예전 64px PNG * 0.24 를 기준으로 1.1배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
-const FIELD_PX := 64.0 * 0.24 * 1.1
+## 예전 64px PNG * 0.24 * 1.1 을 필드에서 1.5배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
+const FIELD_PX := 64.0 * 0.24 * 1.1 * 1.5
 
 @export var amount: int = 1
 @export var attract_radius: float = 110.0
@@ -32,7 +32,7 @@ func _sprite_base_scale() -> float:
 	if kind == "xp":
 		return base * (0.85 + 0.12 * float(xp_tier))
 	if kind == "chest":
-		return 48.0 / maxf(1.0, tex_px)
+		return 48.0 * 1.5 / maxf(1.0, tex_px)
 	return base * 0.95
 
 
@@ -104,6 +104,11 @@ func _loot_tex_path() -> String:
 					stem = "xp_epic"
 				_:
 					stem = "xp_common"
+	# 하트/자석은 128px 도트 PNG. SVG는 가장자리가 매끈해서 건너뛴다.
+	if kind == "heart" or kind == "magnet":
+		var png := LOOT_DIR + stem + ".png"
+		if ResourceLoader.exists(png):
+			return png
 	var svg := LOOT_DIR + stem + ".svg"
 	if ResourceLoader.exists(svg):
 		return svg
@@ -118,6 +123,7 @@ func _apply_visual() -> void:
 	var path := _loot_tex_path()
 	if ResourceLoader.exists(path):
 		_sprite.texture = load(path)
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if path.ends_with(".png") else CanvasItem.TEXTURE_FILTER_LINEAR
 		_sprite.visible = true
 		if visual:
 			visual.visible = false
@@ -165,19 +171,22 @@ func _apply_visual() -> void:
 
 func _draw_builtin_loot() -> void:
 	_ensure_sprite()
+	var path := ""
 	if kind == "chest":
-		var path := "res://assets/ui/chest_closed.png"
-		if _sprite and ResourceLoader.exists(path):
-			_sprite.texture = load(path)
-			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			_sprite.visible = true
-			if visual:
-				visual.visible = false
-			if glow:
-				glow.visible = false
-			var s := _sprite_base_scale()
-			_sprite.scale = Vector2(s, s)
-			return
+		path = "res://assets/ui/chest_closed.png"
+	elif kind == "apple":
+		path = LOOT_DIR + "apple.png"
+	if path != "" and _sprite and ResourceLoader.exists(path):
+		_sprite.texture = load(path)
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_sprite.visible = true
+		if visual:
+			visual.visible = false
+		if glow:
+			glow.visible = false
+		var s := _sprite_base_scale()
+		_sprite.scale = Vector2(s, s)
+		return
 	if _sprite:
 		_sprite.visible = false
 	if visual == null:
@@ -222,7 +231,11 @@ func _process(delta: float) -> void:
 		var base := _sprite_base_scale()
 		_sprite.scale = Vector2(base * s, base * s)
 	elif visual:
-		visual.scale = Vector2(s, s)
+		# 스프라이트 없는 폴백 폴리곤도 같은 1.5배.
+		var vis := s * 1.5
+		visual.scale = Vector2(vis, vis)
+		if glow and glow.visible:
+			glow.scale = Vector2(vis, vis)
 	if _player == null or not is_instance_valid(_player):
 		return
 	var dist := global_position.distance_to(_player.global_position)
