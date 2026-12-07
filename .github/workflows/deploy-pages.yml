@@ -65,7 +65,9 @@ jobs:
           # top-level weapon icons used as fallback
           find assets/icons -maxdepth 1 -type f \( -name '*.png' -o -name '*.svg' \) -exec cp -f {} build/web/docs/icons/ \;
           # HTML5 BGM outside PCK (see CompanyDefense godot-web-audio.md)
+          # play.html loads bgm/*.ogg (lobby_a/b, arena_a/b); keep wav for legacy fallbacks
           mkdir -p build/web/bgm
+          cp -f assets/bgm/*.ogg build/web/bgm/
           cp -f assets/bgm/*.wav build/web/bgm/
           echo "cache-bust=${BUILD_ID}" > build/web/BUILD_ID.txt
           echo "executable=${BASE}" >> build/web/BUILD_ID.txt
