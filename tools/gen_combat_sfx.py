@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Procedural combat SFX (war / battlefield tone). Mono 16-bit 44100Hz.
 
-Mortar keeps its existing character; only post-gain is applied on write.
+Mortar is a short muffled thud. Laser rifle is a dull charge loop plus a low cannon shot.
 """
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "sfx"
 SR = 44100
-# Mortar: volume only (keep synth character). ~0.5-0.65 of prior peak.
-MORTAR_GAIN = 0.55
+# Mortar sample is already a quiet thud. Gain stays at 1.
+MORTAR_GAIN = 1.0
 
 
 def write_wav(path: Path, samples: np.ndarray, gain: float = 1.0) -> None:
@@ -317,38 +317,95 @@ def support_mine() -> np.ndarray:
 
 
 def mortar_incoming() -> np.ndarray:
-	"""Artillery inbound: dark Doppler whoosh + air rush + distant fall thud. No melodic whistle."""
+	"""One muffled shell thud. Short, low, no whoosh stack."""
 	rng = np.random.default_rng(404)
-	dur = 1.35
+	dur = 0.32
 	n = int(dur * SR)
 	t = np.arange(n) / SR
-	raw = rng.standard_normal(n)
-	flutter = 1.0 + 0.18 * np.sin(2 * math.pi * (7.0 + 4.0 * t) * t)
-	amp = env(n, 0.12, 0.35, 0.85, 0.28) * flutter
-	rumble = _one_pole_lp(raw, 140.0) * 1.1
-	sub = _one_pole_lp(raw, 60.0) * 0.85
-	whoosh = _one_pole_hp(_one_pole_lp(raw * 1.4, 1100.0), 90.0) * 0.55
-	bright = _one_pole_hp(raw, 900.0) * 0.22
-	dark_w = np.linspace(0.45, 1.15, n)
-	bright_w = np.linspace(0.85, 0.02, n)
-	air = (rumble * dark_w + sub * dark_w + whoosh + bright * bright_w) * amp
-	mod = np.cumsum(rng.standard_normal(n) * 0.004)
-	grit = np.tanh(_one_pole_lp(raw, 700.0) * (1.2 + 0.8 * np.sin(2 * math.pi * 32 * t + mod))) * 0.28
-	grit *= amp
-	impact_at = 0.88
-	i0 = int(impact_at * SR)
-	thump_n = n - i0
-	tt = np.arange(thump_n) / SR
-	boom = np.sin(2 * math.pi * 42.0 * tt) * np.exp(-tt * 14.0) * 1.15
-	boom += np.sin(2 * math.pi * 24.0 * tt) * np.exp(-tt * 9.0) * 0.9
-	boom += _one_pole_lp(rng.standard_normal(thump_n), 200.0) * np.exp(-tt * 16.0) * 0.7
-	boom = np.tanh(boom * 1.8)
-	swell = np.sin(2 * math.pi * 28.0 * t) * env(n, 0.35, 0.5, 0.25, 0.12) * 0.38
-	out = air + grit + swell
-	out[i0:] += boom
-	out = np.tanh(out * 1.25)
+	thud = np.sin(2 * math.pi * 46.0 * t) * np.exp(-t * 16.0)
+	thud += np.sin(2 * math.pi * 28.0 * t) * np.exp(-t * 10.0) * 0.7
+	body = _one_pole_lp(rng.standard_normal(n), 240.0) * np.exp(-t * 14.0) * 0.22
+	out = np.tanh((thud + body) * 1.15)
 	peak = np.max(np.abs(out)) + 1e-9
-	return out / peak * 0.95
+	return out / peak * 0.4
+
+
+def charge_laser_loop() -> np.ndarray:
+	"""Dull laser-bazooka spool. Loop ends on a zero crossing so pitch can rise over it."""
+	dur = 0.25
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	# 96 Hz * 0.25s = 24 cycles, so the loop point does not click.
+	tone = np.sin(2 * math.pi * 96.0 * t) * 0.55
+	tone += np.sin(2 * math.pi * 48.0 * t) * 0.28
+	tone += np.sin(2 * math.pi * 192.0 * t) * 0.08
+	rng = np.random.default_rng(2201)
+	grit = _one_pole_lp(rng.standard_normal(n), 420.0)
+	grit *= np.sin(np.pi * np.arange(n) / max(1, n - 1)) * 0.16
+	pulse = 0.84 + 0.16 * np.cos(2 * math.pi * t / dur)
+	out = tone * pulse + grit
+	out[0] = 0.0
+	out[-1] = 0.0
+	peak = np.max(np.abs(out)) + 1e-9
+	return out / peak * 0.58
+
+
+def shot_laser_bazooka() -> np.ndarray:
+	"""Dull charged laser cannon: low thump and a short downward body. Almost no treble."""
+	rng = np.random.default_rng(3301)
+	dur = 0.36
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	f = 110.0 + (38.0 - 110.0) * np.power(t / dur, 0.7)
+	phase = np.cumsum(f) / SR * 2.0 * math.pi
+	body = np.sin(phase) * np.exp(-t * 8.0) * 0.85
+	sub = np.sin(2 * math.pi * 46.0 * t) * np.exp(-t * 11.0) * 0.95
+	sub += np.sin(2 * math.pi * 28.0 * t) * np.exp(-t * 7.5) * 0.55
+	air = _one_pole_lp(rng.standard_normal(n), 520.0) * np.exp(-t * 12.0) * 0.18
+	out = np.tanh((body + sub + air) * 1.2)
+	peak = np.max(np.abs(out)) + 1e-9
+	return out / peak * 0.76
+
+
+def shot_emp_dull() -> np.ndarray:
+	"""EMP launcher cough: short low thump, no spark."""
+	rng = np.random.default_rng(4402)
+	dur = 0.22
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	thud = np.sin(2 * math.pi * 62.0 * t) * np.exp(-t * 18.0)
+	thud += np.sin(2 * math.pi * 34.0 * t) * np.exp(-t * 12.0) * 0.75
+	air = _one_pole_lp(rng.standard_normal(n), 480.0) * np.exp(-t * 16.0) * 0.2
+	out = np.tanh((thud + air) * 1.25)
+	peak = np.max(np.abs(out)) + 1e-9
+	return out / peak * 0.58
+
+
+def emp_blast_dull() -> np.ndarray:
+	"""EMP orb blast: low boom plus a few short arcs. Not a long crackle."""
+	rng = np.random.default_rng(4403)
+	dur = 0.46
+	n = int(dur * SR)
+	t = np.arange(n) / SR
+	boom = np.sin(2 * math.pi * 42.0 * t) * np.exp(-t * 9.0)
+	boom += np.sin(2 * math.pi * 26.0 * t) * np.exp(-t * 6.5) * 0.7
+	# Discharge buzz, dies with the boom.
+	buzz = np.tanh(np.sin(2 * math.pi * 90.0 * t) * 2.4) * np.exp(-t * 14.0) * 0.22
+	out = boom + buzz
+	# Three short arcs over the thud, band-limited so it stays a spark not a hiss wall.
+	for i, at in enumerate((0.0, 0.045, 0.11)):
+		bn = int((0.035 + i * 0.012) * SR)
+		i0 = int(at * SR)
+		if i0 + bn > n:
+			bn = n - i0
+		raw = rng.standard_normal(bn)
+		arc = _one_pole_lp(_one_pole_hp(raw, 700.0), 2400.0)
+		arc = np.tanh(arc * 2.6) * env(bn, 0.0004, 0.004, 0.2, max(0.01, bn / SR - 0.008))
+		out[i0 : i0 + bn] += arc * (0.55 - i * 0.12)
+	body = _one_pole_lp(rng.standard_normal(n), 400.0) * np.exp(-t * 8.0) * 0.16
+	out = np.tanh((out + body) * 1.2)
+	peak = np.max(np.abs(out)) + 1e-9
+	return out / peak * 0.64
 
 
 def support_laser_beam() -> np.ndarray:
@@ -507,13 +564,15 @@ def main() -> None:
 	write_wav(ROOT / "shot_sniper.wav", shot_sniper())
 	write_wav(ROOT / "shot_mg.wav", shot_mg())
 	write_wav(ROOT / "shot_flame.wav", shot_flame())
-	write_wav(ROOT / "shot_taser.wav", electric_crackle(0.28))
+	write_wav(ROOT / "shot_taser.wav", shot_laser_bazooka())
+	write_wav(ROOT / "charge_laser.wav", charge_laser_loop())
 	write_wav(ROOT / "shot_emp.wav", electric_crackle(0.35))
+	write_wav(ROOT / "emp_shot.wav", shot_emp_dull())
+	write_wav(ROOT / "emp_blast.wav", emp_blast_dull())
 	# Explosions
 	write_wav(ROOT / "explosion.wav", explosion_boom(0.55, 1.0, 777))
 	write_wav(ROOT / "support_bomb.wav", support_bomb())
 	write_wav(ROOT / "support_mine.wav", support_mine())
-	# Mortar: same synth, volume-only scale
 	write_wav(ROOT / "support_mortar.wav", mortar_incoming(), gain=MORTAR_GAIN)
 	# Orbit laser + deploy (were leftover cute beeps)
 	write_wav(ROOT / "support_laser.wav", support_laser_beam())
@@ -527,6 +586,39 @@ def main() -> None:
 	write_wav(ROOT / "weapon_switch.wav", weapon_switch_clack())
 	write_wav(ROOT / "pickup.wav", pickup_clink())
 	print("done combat sfx (mortar gain=%.2f)" % MORTAR_GAIN)
+
+
+def _expect(name: str, samples: np.ndarray, max_sec: float, max_peak: float) -> None:
+	sec = len(samples) / SR
+	peak = float(np.max(np.abs(samples)))
+	if sec > max_sec or peak > max_peak + 1e-6:
+		raise SystemExit("%s out of range sec=%.3f peak=%.3f" % (name, sec, peak))
+	print("check", name, "sec=%.3f" % sec, "peak=%.3f" % peak)
+
+
+def write_focus() -> None:
+	"""Rewrite only mortar, laser shot, and laser charge."""
+	mortar = mortar_incoming()
+	laser = shot_laser_bazooka()
+	charge = charge_laser_loop()
+	_expect("mortar", mortar, 0.4, 0.45)
+	_expect("laser", laser, 0.45, 0.85)
+	_expect("charge", charge, 0.3, 0.7)
+	if abs(float(charge[0])) > 1e-6 or abs(float(charge[-1])) > 1e-6:
+		raise SystemExit("charge loop endpoints are not silent")
+	write_wav(ROOT / "support_mortar.wav", mortar, gain=MORTAR_GAIN)
+	write_wav(ROOT / "shot_taser.wav", laser)
+	write_wav(ROOT / "charge_laser.wav", charge)
+
+
+def write_emp() -> None:
+	"""Rewrite only the EMP launcher shot and blast."""
+	shot = shot_emp_dull()
+	blast = emp_blast_dull()
+	_expect("emp_shot", shot, 0.3, 0.65)
+	_expect("emp_blast", blast, 0.55, 0.7)
+	write_wav(ROOT / "emp_shot.wav", shot)
+	write_wav(ROOT / "emp_blast.wav", blast)
 
 
 if __name__ == "__main__":

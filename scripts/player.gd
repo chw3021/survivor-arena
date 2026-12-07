@@ -255,6 +255,7 @@ func _physics_process(delta: float) -> void:
 		_offer_passive_choice_if_needed()
 	if not alive or choosing_passive or not Game.running or Game.screen_lock:
 		velocity = Vector2.ZERO
+		Sfx.stop_charge()
 		return
 
 	_tick_timers(delta)
@@ -495,6 +496,7 @@ func _handle_actions(delta: float) -> void:
 	if firing:
 		auto_reload_idle = 0.0
 		if reload_left > 0.0 or attack_cooldown_left > 0.0:
+			_sync_laser_charge_sfx()
 			return
 		if _is_charge_weapon():
 			var need := _charge_time()
@@ -526,6 +528,15 @@ func _handle_actions(delta: float) -> void:
 		else:
 			sniper_charge = 0.0
 			laser_charge = 0.0
+	_sync_laser_charge_sfx()
+
+
+func _sync_laser_charge_sfx() -> void:
+	if weapon_id != "taser" or has_aug("lz_repeater") or laser_charge <= 0.02:
+		Sfx.stop_charge()
+		return
+	var u := clampf(laser_charge, 0.0, 1.0)
+	Sfx.play_charge("charge_laser", lerpf(0.8, 1.32, u), lerpf(-16.0, -6.0, u))
 
 
 func _tick_weapon_idle(delta: float) -> void:
@@ -1443,7 +1454,15 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			pitch = randf_range(0.88, 1.05)
 			vol_db = 0.0
 			gap = 60
-		"taser", "emp_launcher", "grenade_launcher":
+		"taser":
+			pitch = randf_range(0.9, 0.98)
+			vol_db = -5.0
+			gap = 50
+		"emp_launcher", "aw_emp_launcher":
+			pitch = randf_range(0.88, 0.96)
+			vol_db = -6.0
+			gap = 50
+		"grenade_launcher":
 			pitch = randf_range(0.95, 1.12)
 			vol_db = -3.0
 			gap = 40
@@ -2123,7 +2142,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	if has_awakened("awaken_storm_ark"):
 		for i in range(3):
 			_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4)
-	Sfx.play("electric", 0.9, -2.0, 80)
+	Sfx.play("emp_blast", 0.92, -8.0, 80)
 
 
 func _tick_passives(delta: float) -> void:
@@ -2474,7 +2493,6 @@ func _mortar_ring_points(count: int) -> Array:
 func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 	Vfx.launch_mortar_shell(global_position + Vector2(0, -20), pos, delay)
 	Vfx.telegraph_strike(pos, Color(0.95, 0.62, 0.22), delay, radius * 0.7)
-	Sfx.play("support_mortar", 0.95, -6.0, 45)
 	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mortar")
 
 
@@ -2514,7 +2532,12 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 	var played := sfx_key
 	if played == "emp_after" or played == "support_mortar":
 		played = "electric" if played == "emp_after" else "support_mortar"
-	Sfx.play(played, 1.05, -3.0, 30)
+	var shot_db := -3.0
+	var shot_gap := 30
+	if played == "support_mortar":
+		shot_db = -12.0
+		shot_gap = 40
+	Sfx.play(played, 0.96 if played == "support_mortar" else 1.05, shot_db, shot_gap)
 	if depth == 0 and dtype == DamageTypes.Type.EXPLOSION and sfx_key == "support_mine":
 		if has_support_effect("auto_mine", "mine_chain"):
 			_delayed_support_explode(pos + Vector2(28, -10), radius * 0.65, dmg * 0.55, dtype, 0.18, "explosion", 1)

@@ -22,9 +22,10 @@ const SFX_IDS := [
 	"gunshot", "reload", "dash", "hurt", "hit",
 	"weapon_switch", "explosion", "electric", "pickup",
 	"shot_pistol", "shot_shotgun", "shot_assault", "shot_sniper",
-	"shot_mg", "shot_flame", "shot_taser", "shot_emp",
+	"shot_mg", "shot_flame", "shot_taser", "shot_emp", "emp_shot", "emp_blast",
 	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy", "reload_flame",
 	"support_bomb", "support_mine", "support_mortar", "support_laser", "support_deploy",
+	"charge_laser",
 ]
 
 var volume_master: float = 1.0
@@ -45,6 +46,8 @@ var _rot_next: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
 var _rot_current: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
 var _web_bgm_ended_cb: Variant = null
 var _bgm_advanced_ms: int = -10000
+var _charge: AudioStreamPlayer
+var _charge_key: String = ""
 
 
 func _ready() -> void:
@@ -60,6 +63,13 @@ func _ready() -> void:
 			p.playback_type = PLAYBACK_SAMPLE
 		add_child(p)
 		_players.append(p)
+
+	_charge = AudioStreamPlayer.new()
+	_charge.bus = BUS_SFX
+	_charge.volume_db = 0.0
+	if OS.has_feature("web"):
+		_charge.playback_type = PLAYBACK_SAMPLE
+	add_child(_charge)
 
 	if not OS.has_feature("web"):
 		_bgm = AudioStreamPlayer.new()
@@ -123,6 +133,35 @@ func ensure_web_unlocked() -> void:
 		_resume_web_audio_context()
 		_ensure_bgm_playing()
 		return
+
+
+func play_charge(key: String, pitch_scale: float, volume_db: float) -> void:
+	## 같은 키를 루프로 유지하고 피치/음량만 갱신한다. 레이저 소총 충전용.
+	if _charge == null or not _streams.has(key):
+		return
+	if volume_master <= 0.001 or volume_sfx <= 0.001:
+		stop_charge()
+		return
+	if OS.has_feature("web") and not _web_unlocked:
+		return
+	if _charge_key != key or not _charge.playing:
+		var stream: AudioStream = _streams[key]
+		if stream is AudioStreamWAV:
+			stream = (stream as AudioStreamWAV).duplicate()
+			(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+			if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
+				AudioServer.register_stream_as_sample(stream)
+		_charge.stream = stream
+		_charge_key = key
+		_charge.play()
+	_charge.pitch_scale = clampf(pitch_scale, 0.7, 1.4)
+	_charge.volume_db = volume_db
+
+
+func stop_charge() -> void:
+	_charge_key = ""
+	if _charge != null and _charge.playing:
+		_charge.stop()
 
 
 func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms: int = 35) -> void:
