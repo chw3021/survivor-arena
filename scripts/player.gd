@@ -536,7 +536,7 @@ func _sync_laser_charge_sfx() -> void:
 		Sfx.stop_charge()
 		return
 	var u := clampf(laser_charge, 0.0, 1.0)
-	Sfx.play_charge("charge_laser", lerpf(0.8, 1.32, u), lerpf(-16.0, -6.0, u))
+	Sfx.play_charge("charge_laser", lerpf(0.8, 1.32, u), lerpf(-8.0, 0.0, u))
 
 
 func _tick_weapon_idle(delta: float) -> void:
@@ -1454,9 +1454,9 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			pitch = randf_range(0.88, 1.05)
 			vol_db = 0.0
 			gap = 60
-		"taser":
+		"taser", "aw_taser":
 			pitch = randf_range(0.9, 0.98)
-			vol_db = -5.0
+			vol_db = 2.0
 			gap = 50
 		"emp_launcher", "aw_emp_launcher":
 			pitch = randf_range(0.88, 0.96)
@@ -3427,6 +3427,9 @@ func _tick_shield_contact(delta: float) -> void:
 
 func take_damage(amount: float, from_self: bool = false) -> void:
 	if not alive:
+		return
+	# 일시정지(Game.running)와 증강/상자 선택 중에는 예약된 폭발도 맞지 않는다.
+	if choosing_passive or not Game.running:
 		return
 	if not from_self and (god_mode or invincible_left > 0.0 or shield_left > 0.0):
 		return

@@ -68,6 +68,10 @@ var _boss_name: Label
 var _boss_bar: ProgressBar
 var _boss_hp: Label
 var _boss_node: Node
+var _hurt_vig: ColorRect
+var _hurt_mat: ShaderMaterial
+var _hurt_alpha: float = 0.0
+var _seen_hp: float = -1.0
 
 const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
@@ -106,6 +110,7 @@ func _ready() -> void:
 	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | Esc 일시정지"
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
+	_build_hurt_vignette()
 	_build_minimap()
 	_build_chest_layer()
 	_build_boss_bar()
@@ -127,7 +132,8 @@ var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
 	_sync_admin_bar()
 	_sync_boss_bar()
@@ -1058,7 +1064,45 @@ func _update_support_cd_overlays() -> void:
 		ov.queue_redraw()
 
 
+func _build_hurt_vignette() -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item;\nuniform float amount = 0.0;\nvoid fragment() {\n\tvec2 p = abs(UV - vec2(0.5)) * 2.0;\n\tfloat edge = max(p.x, p.y);\n\tfloat vig = smoothstep(0.62, 1.0, edge);\n\tCOLOR = vec4(0.75, 0.02, 0.03, vig * amount);\n}\n"
+	_hurt_mat = ShaderMaterial.new()
+	_hurt_mat.shader = shader
+	_hurt_vig = ColorRect.new()
+	_hurt_vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hurt_vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_vig.z_index = -5
+	_hurt_vig.visible = false
+	_hurt_vig.material = _hurt_mat
+	root.add_child(_hurt_vig)
+	root.move_child(_hurt_vig, 0)
+
+
+func _note_hurt_vignette() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var hp := float(player.get("hp"))
+	if _seen_hp >= 0.0 and hp < _seen_hp - 0.01:
+		_hurt_alpha = 0.42
+		if _hurt_vig != null:
+			_hurt_vig.visible = true
+		if _hurt_mat != null:
+			_hurt_mat.set_shader_parameter("amount", _hurt_alpha)
+	_seen_hp = hp
+
+
+func _tick_hurt_vignette(delta: float) -> void:
+	if _hurt_alpha <= 0.0 or _hurt_mat == null:
+		return
+	_hurt_alpha = maxf(0.0, _hurt_alpha - delta * 1.15)
+	_hurt_mat.set_shader_parameter("amount", _hurt_alpha)
+	if _hurt_alpha <= 0.0 and _hurt_vig != null:
+		_hurt_vig.visible = false
+
+
 func _refresh_all(_arg: Variant = null) -> void:
+	_note_hurt_vignette()
 	_refresh_text()
 	_hide_stat_tray()
 	_refresh_passive_weapon_tray()
