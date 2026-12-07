@@ -3,8 +3,8 @@ extends Area2D
 ## 필드 드랍: xp / gold / magnet / heart / apple / chest
 
 const LOOT_DIR := "res://assets/icons/loot/"
-## 예전 64px PNG * 0.24 * 1.1 을 필드에서 1.5배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
-const FIELD_PX := 64.0 * 0.24 * 1.1 * 1.5
+## 예전 64px PNG * 0.24 * 1.1 * 1.5 를 다시 0.8배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
+const FIELD_PX := 64.0 * 0.24 * 1.1 * 1.5 * 0.8
 
 @export var amount: int = 1
 @export var attract_radius: float = 110.0
@@ -32,7 +32,7 @@ func _sprite_base_scale() -> float:
 	if kind == "xp":
 		return base * (0.85 + 0.12 * float(xp_tier))
 	if kind == "chest":
-		return 48.0 * 1.5 / maxf(1.0, tex_px)
+		return 48.0 * 1.5 * 0.8 / maxf(1.0, tex_px)
 	return base * 0.95
 
 
@@ -231,8 +231,8 @@ func _process(delta: float) -> void:
 		var base := _sprite_base_scale()
 		_sprite.scale = Vector2(base * s, base * s)
 	elif visual:
-		# 스프라이트 없는 폴백 폴리곤도 같은 1.5배.
-		var vis := s * 1.5
+		# 스프라이트 없는 폴백 폴리곤도 같은 배율.
+		var vis := s * 1.5 * 0.8
 		visual.scale = Vector2(vis, vis)
 		if glow and glow.visible:
 			glow.scale = Vector2(vis, vis)
