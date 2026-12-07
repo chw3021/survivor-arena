@@ -5,6 +5,7 @@ extends SceneTree
 func _init() -> void:
 	var ok := true
 	ok = _check_rooms() and ok
+	ok = _check_pacing() and ok
 	ok = _check_chest() and ok
 	ok = _check_xp() and ok
 	ok = _check_mortar() and ok
@@ -49,6 +50,29 @@ func _check_rooms() -> bool:
 		push_error("grid wrap %s" % str(wrapped))
 		ok = false
 	WorldWrap.configure("open")
+	return ok
+
+
+func _check_pacing() -> bool:
+	var ok := true
+	if WorldWrap.archetype_at(10.0, 1.0, 0.5) != "walker":
+		push_error("early archetype")
+		ok = false
+	if WorldWrap.archetype_at(200.0, 1.0, 0.9) != "bomber":
+		push_error("ranged archetype")
+		ok = false
+	if WorldWrap.archetype_at(500.0, 1.0, 0.9) != "runner":
+		push_error("charger archetype")
+		ok = false
+	if WorldWrap.archetype_at(800.0, 1.0, 0.95) != "puller":
+		push_error("puller archetype")
+		ok = false
+	if WorldWrap.archetype_at(800.0, 0.3, 0.4) != "walker":
+		push_error("calm archetype")
+		ok = false
+	if WorldWrap.pressure_at(0.0) >= 0.7 or WorldWrap.pressure_at(40.0) < 0.7:
+		push_error("pressure windows")
+		ok = false
 	return ok
 
 

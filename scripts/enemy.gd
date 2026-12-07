@@ -10,8 +10,8 @@ var hp: float = 30.0
 var target: Node2D
 var armor: int = DamageTypes.Armor.NONE
 var rank: String = "normal" # normal | elite | boss
-## runner=빠른 저체력 / bruiser=느린 고체력 / bomber=고정 원거리
-var archetype: String = "runner"
+## walker=걸어오는 잡몹 / runner=돌진 / bomber=원거리 / puller=끌어당김 / bruiser=고체력
+var archetype: String = "walker"
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
 var slow_left: float = 0.0
@@ -24,6 +24,10 @@ var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
 
 var _bomb_cd: float = 0.0
+var _dash_left: float = 0.0
+var _dash_cd: float = 0.8
+var _pull_cd: float = 1.6
+var _pull_windup: float = 0.0
 var _bomb_interval: float = 2.4
 var _bomb_delay: float = 0.9
 var _bomb_radius: float = 52.0
@@ -49,7 +53,7 @@ func setup(
 ) -> void:
 	target = player
 	rank = enemy_rank
-	archetype = enemy_archetype if enemy_archetype != "" else "runner"
+	archetype = enemy_archetype if enemy_archetype != "" else "walker"
 	if rank == "normal":
 		armor = DamageTypes.Armor.NONE
 	elif forced_armor >= 0:
@@ -74,6 +78,7 @@ func setup(
 			add_to_group("boss")
 		_:
 			_apply_normal_archetype(difficulty)
+	move_speed *= Loadout.enemy_speed_mul
 	hp = max_hp
 	_bomb_cd = randf_range(0.4, 1.2)
 	_apply_armor_visual()
@@ -81,6 +86,17 @@ func setup(
 
 func _apply_normal_archetype(difficulty: float) -> void:
 	match archetype:
+		"walker":
+			max_hp *= 0.6
+			move_speed = 72.0 + difficulty * 2.0
+			touch_damage = 7.0
+			cultist_title = "순례 신도"
+		"puller":
+			max_hp *= 1.35
+			move_speed = 46.0 + difficulty * 2.0
+			touch_damage = 11.0
+			_pull_cd = randf_range(1.4, 2.4)
+			cultist_title = "견인 사제"
 		"bruiser":
 			max_hp *= 1.85
 			move_speed = 52.0 + difficulty * 4.0
@@ -99,8 +115,8 @@ func _apply_normal_archetype(difficulty: float) -> void:
 			cultist_title = "폭격 사제"
 		_:
 			archetype = "runner"
-			max_hp *= 0.55
-			move_speed = 138.0 + difficulty * 11.0
+			max_hp *= 0.7
+			move_speed = 118.0 + difficulty * 6.0
 			touch_damage = 9.0
 			cultist_title = "돌진 광신도"
 
@@ -117,6 +133,14 @@ func _apply_armor_visual() -> void:
 	var scale_mul := 1.0
 	var radius := 11.0
 	match archetype:
+		"walker":
+			base_color = Color(0.62, 0.24, 0.28)
+			scale_mul = 0.9
+			radius = 10.0
+		"puller":
+			base_color = Color(0.42, 0.2, 0.62)
+			scale_mul = 1.12
+			radius = 13.0
 		"bruiser":
 			base_color = Color(0.42, 0.18, 0.22)
 			scale_mul = 1.35
@@ -261,6 +285,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if archetype == "bomber" and rank == "normal":
 		_tick_bomber(delta)
+	elif archetype == "puller" and rank == "normal":
+		_tick_puller(delta)
+	elif archetype == "runner" and rank == "normal":
+		_tick_charger(delta)
 	else:
 		var dir := (target.global_position - global_position).normalized()
 		var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
@@ -268,14 +296,74 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	if Game.boss_phase:
 		_clamp_boss_arena()
+	elif WorldWrap.is_grid():
+		var bounds := WorldWrap.grid_bounds().grow(-22.0)
+		var p := global_position
+		p.x = clampf(p.x, bounds.position.x, bounds.end.x)
+		p.y = clampf(p.y, bounds.position.y, bounds.end.y)
+		global_position = p
 	elif not WorldWrap.open_x() or not WorldWrap.open_y():
 		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
 
 
 func _same_room_as_target() -> bool:
+	return target != null and is_instance_valid(target)
+
+
+func _tick_charger(delta: float) -> void:
+	var to_player := target.global_position - global_position
+	var dist := to_player.length()
+	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+	_dash_cd = maxf(0.0, _dash_cd - delta)
+	if _dash_left > 0.0:
+		_dash_left = maxf(0.0, _dash_left - delta)
+		velocity = to_player.normalized() * spd * 2.5
+	else:
+		velocity = to_player.normalized() * spd
+		if dist < 210.0 and dist > 48.0 and _dash_cd <= 0.0:
+			_dash_left = 0.28
+			_dash_cd = 2.6
+	move_and_slide()
+
+
+func _tick_puller(delta: float) -> void:
+	var to_player := target.global_position - global_position
+	var dist := to_player.length()
+	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+	if _pull_windup > 0.0:
+		_pull_windup = maxf(0.0, _pull_windup - delta)
+		velocity = Vector2.ZERO
+		move_and_slide()
+		if _pull_windup <= 0.0:
+			_release_pull()
+		return
+	_pull_cd = maxf(0.0, _pull_cd - delta)
+	if _pull_cd <= 0.0 and dist < 360.0 and dist > 36.0:
+		_pull_cd = 4.4
+		_pull_windup = 0.55
+		Vfx.enemy_mark(global_position, 0.55, 96.0)
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	if dist > 24.0:
+		velocity = to_player.normalized() * spd
+	else:
+		velocity = Vector2.ZERO
+	move_and_slide()
+
+
+func _release_pull() -> void:
+	var radius := 108.0
+	Vfx.enemy_blast(global_position, radius)
+	Sfx.play("explosion", 0.8, -8.0, 30)
 	if target == null or not is_instance_valid(target):
-		return false
-	return WorldWrap.room_of(global_position) == WorldWrap.room_of(target.global_position)
+		return
+	if target.global_position.distance_to(global_position) > radius:
+		return
+	if target.has_method("apply_pull"):
+		target.apply_pull(global_position, 96.0)
+	if target.has_method("take_damage"):
+		target.take_damage(12.0)
 
 
 func _tick_bomber(delta: float) -> void:
@@ -465,7 +553,7 @@ func _drop_loot() -> void:
 	if gold_amt > 0:
 		_spawn_pickup(parent, "gold", gold_amt)
 	if rank == "elite":
-		_spawn_pickup(parent, "chest", 1)
+		_spawn_pickup(parent, "xp", randi_range(8, 16), 2)
 	# 희귀 자석/하트 (보스 보정)
 	var rare_mul := 1.0
 	if rank == "elite":

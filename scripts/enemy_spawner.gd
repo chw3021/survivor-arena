@@ -53,8 +53,7 @@ func _advance_wave() -> void:
 	_wave += 1
 	_wave_timer = wave_duration
 	Game.set_wave(_wave)
-	_spawn_batch(_batch_size() + 2)
-	_spawn_timer = _current_interval() * 0.55
+	_spawn_timer = _current_interval()
 
 
 func clear_all_enemies() -> void:
@@ -71,30 +70,42 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
-		var difficulty := (1.0 + float(_wave - 1) * 0.18 + Game.elapsed / 50.0) * Loadout.difficulty_mult()
-		enemy.setup(player, difficulty, -1, "boss")
+		enemy.setup(player, _difficulty(), -1, "boss")
 	return enemy
 
 
 func _current_interval() -> float:
-	var by_wave := base_spawn_interval - float(_wave - 1) * 0.08
-	var by_time := Game.elapsed * 0.012
-	return maxf(min_spawn_interval, by_wave - by_time)
+	var by_time := lerpf(1.45, 0.58, clampf(Game.elapsed / 1200.0, 0.0, 1.0))
+	if WorldWrap.pressure_at(Game.elapsed) < 0.7:
+		by_time *= 1.7
+	by_time /= maxf(0.35, Loadout.spawn_mul)
+	return maxf(min_spawn_interval, by_time)
 
 
 func _batch_size() -> int:
-	return mini(6, 1 + (_wave - 1) / 2 + (1 if _wave >= 3 else 0))
+	var calm := WorldWrap.pressure_at(Game.elapsed) < 0.7
+	var n := 1 if calm else mini(4, 1 + int(Game.elapsed / 220.0))
+	return maxi(1, int(round(float(n) * Loadout.spawn_mul)))
+
+
+func _difficulty() -> float:
+	var scale := (1.0 + Game.elapsed / 160.0) * Loadout.difficulty_mult()
+	if WorldWrap.pressure_at(Game.elapsed) < 0.7:
+		scale *= 0.55
+	return scale
 
 
 func _spawn_batch(count: int) -> void:
 	var live := get_tree().get_nodes_in_group("enemies").size()
-	var room := max_enemies - live
+	var cap := maxi(8, int(round(float(max_enemies) * Loadout.spawn_mul)))
+	var room := cap - live
 	if room <= 0:
 		return
 	for _i in mini(count, room):
 		_spawn_count += 1
 		var rank := "normal"
-		if _spawn_count % _elite_every == 0:
+		var elite_every := 18 if Game.elapsed < 480.0 else 12
+		if Game.elapsed >= 90.0 and _spawn_count % elite_every == 0:
 			rank = "elite"
 		_spawn_one(rank)
 
@@ -107,9 +118,8 @@ func _spawn_one(rank: String = "normal") -> void:
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
-		var difficulty := (1.0 + float(_wave - 1) * 0.18 + Game.elapsed / 50.0) * Loadout.difficulty_mult()
 		var archetype := _pick_archetype(rank)
-		enemy.setup(player, difficulty, -1, rank, archetype)
+		enemy.setup(player, _difficulty(), -1, rank, archetype)
 
 
 func _entities_root() -> Node:
@@ -123,15 +133,7 @@ func _entities_root() -> Node:
 func _pick_archetype(rank: String) -> String:
 	if rank != "normal":
 		return "bruiser"
-	# wave가 오를수록 폭격/브루저 비중 증가
-	var r := randf()
-	var bomber_w := 0.0 if _wave < 2 else clampf(0.08 + float(_wave - 2) * 0.025, 0.08, 0.10)
-	var bruiser_w := clampf(0.28 + float(_wave - 1) * 0.02, 0.28, 0.42)
-	if r < bomber_w:
-		return "bomber"
-	if r < bomber_w + bruiser_w:
-		return "bruiser"
-	return "runner"
+	return WorldWrap.archetype_at(Game.elapsed, WorldWrap.pressure_at(Game.elapsed), randf())
 
 
 func _spawn_pos_outside_view() -> Vector2:

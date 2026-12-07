@@ -1,14 +1,70 @@
 class_name WorldWrap
 extends Object
 
-## 화면 한 장 크기. 뷰포트(1280x720)와 같아야 끝이 화면 끝이다.
+## 구조물/격자 칸 크기. 카메라는 칸에 고정하지 않고 플레이어를 따라간다.
 ## layout: grid 3x3 반복 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
-const ROOM := Vector2(1280, 720)
+const ROOM_BASE := Vector2(1280, 720)
+static var ROOM := Vector2(1280, 720)
 const TILE := 128
 const CELLS := Vector2i(30, 17)
 const EDGE_MARGIN := 36.0
 
 static var layout: String = "open"
+
+
+static func apply_map_scale(scale: float) -> void:
+	var s := clampf(scale, 0.7, 1.6)
+	ROOM = ROOM_BASE * s
+
+
+static func grid_bounds() -> Rect2:
+	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
+	return Rect2(origin, ROOM * Vector2(3, 3))
+
+
+static func pressure_at(elapsed: float) -> float:
+	if elapsed < 30.0:
+		return 0.35
+	var cycle := fmod(elapsed - 30.0, 70.0)
+	if cycle < 42.0:
+		return 1.0
+	return 0.38
+
+
+static func archetype_at(elapsed: float, pressure: float, roll: float) -> String:
+	var bomber := elapsed >= 180.0
+	var charger := elapsed >= 420.0
+	var puller := elapsed >= 720.0
+	var r := clampf(roll, 0.0, 0.999)
+	if pressure < 0.7:
+		if r < 0.82:
+			return "walker"
+		if puller and r > 0.97:
+			return "puller"
+		if charger and r > 0.92:
+			return "runner"
+		if bomber:
+			return "bomber"
+		return "walker"
+	if not bomber:
+		return "walker"
+	if not charger:
+		if r < 0.62:
+			return "walker"
+		return "bomber"
+	if not puller:
+		if r < 0.45:
+			return "walker"
+		if r < 0.72:
+			return "bomber"
+		return "runner"
+	if r < 0.34:
+		return "walker"
+	if r < 0.55:
+		return "bomber"
+	if r < 0.8:
+		return "runner"
+	return "puller"
 
 
 static func configure(id: String) -> void:

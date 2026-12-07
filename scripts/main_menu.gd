@@ -154,11 +154,61 @@ func _build_hero() -> void:
 			stage_row.add_child(db)
 			_stage_btns[captured] = db
 	_set_stage(_stage_id)
+	stack.add_child(_build_test_panel())
 
 	var cta := _make_btn("의식 돌입", Vector2(240, 58))
 	UiTheme.style_cta_button(cta)
 	cta.pressed.connect(_start_run)
 	stack.add_child(cta)
+
+
+func _build_test_panel() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var head := Label.new()
+	head.text = "테스트 조절"
+	UiTheme.apply_font(head, 15, Color(0.9, 0.78, 0.68), "semibold")
+	box.add_child(head)
+	box.add_child(_test_slider("적 물량", 0.3, 2.5, 0.05, Loadout.spawn_mul, Loadout.set_spawn_mul))
+	box.add_child(_test_slider("적 속도", 0.35, 1.6, 0.05, Loadout.enemy_speed_mul, Loadout.set_enemy_speed_mul))
+	box.add_child(_test_slider("이동 속도", 0.4, 1.6, 0.05, Loadout.player_speed_mul, Loadout.set_player_speed_mul))
+	box.add_child(_test_slider("체력", 0.5, 3.0, 0.05, Loadout.hp_mul, Loadout.set_hp_mul))
+	box.add_child(_test_slider("맵 크기", 0.7, 1.6, 0.05, Loadout.map_scale, Loadout.set_map_scale))
+	var structures := CheckBox.new()
+	structures.text = "필드 구조물"
+	structures.button_pressed = Loadout.indoor_structures
+	UiTheme.apply_font(structures, 14, Color(0.9, 0.86, 0.8), "medium")
+	structures.toggled.connect(Loadout.set_indoor_structures)
+	box.add_child(structures)
+	return box
+
+
+func _test_slider(caption: String, min_v: float, max_v: float, step: float, value: float, apply: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var name_l := Label.new()
+	name_l.text = caption
+	name_l.custom_minimum_size = Vector2(88, 0)
+	UiTheme.apply_font(name_l, 14, Color(0.9, 0.86, 0.8), "medium")
+	row.add_child(name_l)
+	var slider := HSlider.new()
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = step
+	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(180, 22)
+	row.add_child(slider)
+	var num := Label.new()
+	num.custom_minimum_size = Vector2(52, 0)
+	num.text = "%d%%" % int(round(value * 100.0))
+	UiTheme.apply_font(num, 14, Color(0.98, 0.9, 0.55), "semibold")
+	row.add_child(num)
+	slider.value_changed.connect(func(v: float) -> void:
+		apply.call(v)
+		num.text = "%d%%" % int(round(v * 100.0))
+	)
+	return row
 
 
 func _set_stage(id: String) -> void:

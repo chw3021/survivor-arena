@@ -69,8 +69,6 @@ func begin_pull(player: Node2D) -> void:
 		return
 	if kind == "magnet":
 		return
-	if not Game.boss_phase and WorldWrap.room_of(global_position) != WorldWrap.room_of(player.global_position):
-		return
 	_player = player
 	_pulling = true
 	_pull_speed = maxf(_pull_speed, 70.0)
@@ -237,8 +235,6 @@ func _process(delta: float) -> void:
 		var spd := _pull_speed * lerpf(0.42, 1.2, near)
 		var pull_dir := (_player.global_position - global_position).normalized()
 		global_position += pull_dir * spd * delta
-		return
-	if not Game.boss_phase and WorldWrap.room_of(global_position) != WorldWrap.room_of(_player.global_position):
 		return
 	if dist <= collect_radius:
 		_collect()

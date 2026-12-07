@@ -8,6 +8,8 @@ var _live: Dictionary = {}
 
 
 func ensure_room(parent: Node, cell: Vector2i) -> void:
+	if not Loadout.indoor_structures:
+		return
 	if parent == null or _live.has(cell):
 		return
 	var rng := RandomNumberGenerator.new()

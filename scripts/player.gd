@@ -117,11 +117,16 @@ var ammo_label: Label
 var aim_overlay: Node2D
 var weapon_visual: Sprite2D
 var _weapon_recoil: float = 0.0
+var _hp_bg: Polygon2D
+var _hp_fg: Polygon2D
 
 
 func _ready() -> void:
 	add_to_group("player")
+	move_speed *= Loadout.player_speed_mul
+	max_hp *= Loadout.hp_mul
 	hp = max_hp
+	_setup_hp_bar()
 	weapon_id = "pistol"
 	weapon_slots = ["pistol", ""]
 	active_weapon_slot = 0
@@ -162,6 +167,50 @@ func _setup_weapon_visual() -> void:
 	_refresh_weapon_visual()
 
 
+func _setup_hp_bar() -> void:
+	_hp_bg = Polygon2D.new()
+	_hp_bg.z_index = 6
+	_hp_bg.color = Color(0.05, 0.04, 0.04, 0.92)
+	_hp_bg.position = Vector2(0, 30)
+	add_child(_hp_bg)
+	_hp_fg = Polygon2D.new()
+	_hp_fg.z_index = 7
+	_hp_fg.color = Color(0.35, 0.82, 0.38, 1)
+	_hp_fg.position = Vector2(0, 30)
+	add_child(_hp_fg)
+	_sync_hp_bar()
+
+
+func _sync_hp_bar() -> void:
+	if _hp_bg == null or _hp_fg == null:
+		return
+	var w := 34.0
+	var h := 4.0
+	_hp_bg.polygon = PackedVector2Array([
+		Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h),
+	])
+	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+	var fw := w * 2.0 * ratio
+	_hp_fg.polygon = PackedVector2Array([
+		Vector2(-w, -h), Vector2(-w + fw, -h), Vector2(-w + fw, h), Vector2(-w, h),
+	])
+	if ratio > 0.5:
+		_hp_fg.color = Color(0.35, 0.82, 0.38, 1)
+	elif ratio > 0.25:
+		_hp_fg.color = Color(0.92, 0.72, 0.22, 1)
+	else:
+		_hp_fg.color = Color(0.9, 0.25, 0.22, 1)
+
+
+func apply_pull(origin: Vector2, distance: float) -> void:
+	var away := global_position - origin
+	var len := away.length()
+	if len < 8.0:
+		return
+	var step := minf(distance, len - 8.0)
+	global_position -= away / len * step
+
+
 func _setup_ammo_label() -> void:
 	ammo_label = Label.new()
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -189,6 +238,7 @@ func _refresh_ammo_label() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_sync_hp_bar()
 	if alive and not choosing_passive and _pending_passive_picks > 0:
 		_offer_passive_choice_if_needed()
 	if not alive or choosing_passive or not Game.running or Game.screen_lock:
@@ -354,11 +404,7 @@ func _aim_dir() -> Vector2:
 
 func _aim_point(distance: float) -> Vector2:
 	var dir := _aim_dir()
-	var reach := distance
-	if not Game.boss_phase:
-		var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
-		reach = maxf(36.0, WorldWrap.clip_reach(global_position, dir, distance, rect) - 28.0)
-	return global_position + dir * reach
+	return global_position + dir * distance
 
 
 func _slow_in_radius(pos: Vector2, radius: float, seconds: float, mul: float) -> void:
@@ -374,15 +420,12 @@ func _slow_in_radius(pos: Vector2, radius: float, seconds: float, mul: float) ->
 
 func _enemy_along_aim(max_angle: float, max_dist: float, mode: String = "aim") -> Node2D:
 	var dir := _aim_dir()
-	var room := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	var best: Node2D = null
 	var best_score := 999999.0
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
-		if not Game.boss_phase and not room.has_point(e.global_position):
-			continue
 		var to := e.global_position - global_position
 		var dist := to.length()
 		if dist < 20.0 or dist > max_dist:
@@ -841,7 +884,8 @@ func support_power(id: String) -> float:
 	var mul := AugmentCatalog.support_tier_mul(_support_band_for(id))
 	mul *= 1.0 + _support_stat_bonus(id, "dmg")
 	mul *= 1.0 + _support_trait_bonus(id, "bonus_dmg")
-	return mul
+	# 지원 무기가 잡몹을 정리할 수 있게 기본 피해를 올린다.
+	return mul * 1.45
 
 
 func shot_interval_state(support_id: String) -> Dictionary:
@@ -1168,11 +1212,8 @@ func _charge_time() -> float:
 	return maxf(0.15, t)
 
 
-func _screen_reach(dir: Vector2, reach: float) -> float:
-	if Game.boss_phase:
-		return reach
-	var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
-	return WorldWrap.clip_reach(global_position, dir, reach, rect)
+func _screen_reach(_dir: Vector2, reach: float) -> float:
+	return reach
 
 
 ## 조준선과 실제 타격이 같이 보는 사거리/폭/폭발반경.
@@ -1223,10 +1264,8 @@ func _attack_shape(weapon: Dictionary) -> Dictionary:
 	}
 
 
-func _on_current_screen(pos: Vector2) -> bool:
-	if Game.boss_phase:
-		return true
-	return WorldWrap.room_rect(WorldWrap.room_of(global_position)).grow(8.0).has_point(pos)
+func _on_current_screen(_pos: Vector2) -> bool:
+	return true
 
 
 func _attack(dir: Vector2, charged: bool = false) -> void:
@@ -1524,8 +1563,6 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.set_meta("move_dir", dir)
 	bolt.set_meta("hit_ids", {})
 	bolt.set_meta("weapon", weapon)
-	if not Game.boss_phase:
-		bolt.set_meta("room_rect", WorldWrap.room_rect(WorldWrap.room_of(global_position)))
 	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
 	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")) and float(bolt.get_meta("traveled")) < reach:
@@ -1540,9 +1577,6 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		bolt.global_position += move_dir * step
 		_sweep_props(bolt)
 		if not bool(bolt.get_meta("alive", false)):
-			break
-		if bolt.has_meta("room_rect") and not (bolt.get_meta("room_rect") as Rect2).has_point(bolt.global_position):
-			bolt.set_meta("alive", false)
 			break
 		bolt.set_meta("traveled", float(bolt.get_meta("traveled")) + step)
 		streak_acc += step
@@ -1582,6 +1616,9 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var is_enemy := body.is_in_group("enemies")
 	var is_prop := body.is_in_group("world_props")
 	if not is_enemy and not is_prop:
+		if body is StaticBody2D:
+			bolt.set_meta("alive", false)
+			_retire_area(bolt)
 		return
 	var hit_ids: Dictionary = bolt.get_meta("hit_ids")
 	var id := body.get_instance_id()
@@ -1837,11 +1874,15 @@ func _grenade_dest(dir: Vector2, reach: float, angle_off: float) -> Vector2:
 func _clamp_point_to_room(pos: Vector2, margin: float) -> Vector2:
 	if Game.boss_phase:
 		return pos
-	var rect := WorldWrap.room_rect(WorldWrap.room_of(global_position))
-	return Vector2(
-		clampf(pos.x, rect.position.x + margin, rect.end.x - margin),
-		clampf(pos.y, rect.position.y + margin, rect.end.y - margin)
-	)
+	if WorldWrap.is_grid():
+		var rect := WorldWrap.grid_bounds().grow(-margin)
+		return Vector2(
+			clampf(pos.x, rect.position.x, rect.end.x),
+			clampf(pos.y, rect.position.y, rect.end.y)
+		)
+	if not WorldWrap.open_x() or not WorldWrap.open_y():
+		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(global_position), margin)
+	return pos
 
 
 func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, speed: float, reach: float, fuse: float, impact: Vector2 = Vector2.ZERO, to_point: bool = false) -> void:
@@ -1874,7 +1915,6 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	orb.set_meta("exploded", false)
 	# Named method + bind: avoid nested lambda do_explode.call() (web signature mismatch).
 	orb.body_entered.connect(_on_grenade_body_entered.bind(orb, damage, aoe, dtype, trail_pts, leave_path_fire, impact_detonate))
-	var room_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	var travel_dir := dir
 	var travel_limit := reach
 	if to_point:
@@ -1892,8 +1932,6 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 			traveled = travel_limit
 			break
 		orb.global_position += travel_dir * step
-		if not Game.boss_phase and not room_rect.has_point(orb.global_position):
-			break
 		traveled += step
 		if leave_path_fire:
 			trail_acc += step
@@ -1987,12 +2025,9 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 	if not delayed:
 		orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype))
 
-	var emp_rect := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	while is_instance_valid(orb) and traveled < reach and not bool(orb.get_meta("exploded")):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		orb.global_position += dir * step
-		if not Game.boss_phase and not emp_rect.has_point(orb.global_position):
-			break
 		traveled += step
 		await get_tree().physics_frame
 
@@ -2478,7 +2513,6 @@ func _sniper_mark_count() -> int:
 
 
 func _pick_snipe_targets(count: int, mode: String) -> Array:
-	var room := WorldWrap.room_rect(WorldWrap.room_of(global_position)) if not Game.boss_phase else Rect2()
 	var picked: Array = []
 	for _n in maxi(1, count):
 		var best: Node2D = null
@@ -2487,8 +2521,6 @@ func _pick_snipe_targets(count: int, mode: String) -> Array:
 			if not is_instance_valid(body) or picked.has(body):
 				continue
 			var e := body as Node2D
-			if not Game.boss_phase and not room.has_point(e.global_position):
-				continue
 			var dist := global_position.distance_to(e.global_position)
 			if dist < 24.0 or dist > 820.0:
 				continue
@@ -3170,7 +3202,8 @@ func _on_augment_gained(id: String) -> void:
 func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
-	var mul := 1.0 - _stat_bonus("stat_reload")
+	# 기본 재장전을 짧게 잡아, 쏠 때의 공백이 길지 않게 한다.
+	var mul := (1.0 - _stat_bonus("stat_reload")) * 0.8
 	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
 		mul *= 0.8
 	if has_aug("ar_momentum"):

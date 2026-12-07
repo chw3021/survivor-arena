@@ -19,16 +19,10 @@ var _bush_ground: Node2D
 var _prop_field: Node
 var _lane_walls: Node2D
 var _room: Vector2i = Vector2i.ZERO
-var _screen_moving: bool = false
-var _screen_from: Vector2 = Vector2.ZERO
-var _screen_to: Vector2 = Vector2.ZERO
-var _screen_t: float = 0.0
-var _screen_shift: Vector2 = Vector2.ZERO
-var _shifted: Array = []
-const SCREEN_SLIDE := 0.32
 
 
 func _ready() -> void:
+	WorldWrap.apply_map_scale(Loadout.map_scale)
 	WorldWrap.configure(Loadout.stage)
 	Loadout.set_difficulty("normal")
 	Game.reset()
@@ -39,9 +33,13 @@ func _ready() -> void:
 	spawner.setup(player)
 	hud.setup(player)
 	camera.make_current()
-	_detach_camera()
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 8.0
+	_room = WorldWrap.room_of(player.global_position) if player != null else Vector2i.ZERO
 	_setup_bush_ground()
 	_spawn_world_props()
+	_fill_nearby_rooms(_room)
+	_sync_lane_walls()
 	_keep_floor_under_camera()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
@@ -49,18 +47,13 @@ func _ready() -> void:
 		player.call_deferred("_offer_passive_choice_if_needed")
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if Game.boss_phase:
 		_clamp_to_arena(player)
-		if camera != null and player != null:
-			camera.global_position = player.global_position
 		_keep_floor_on_arena()
 		return
-	if _screen_moving:
-		_slide_screen(delta)
-	else:
-		_clamp_player_lane()
-		_try_screen_edge()
+	_clamp_player_bounds()
+	_stream_around_player()
 	_keep_floor_under_camera()
 
 
@@ -188,116 +181,6 @@ func _sync_bush_ground(center: Vector2, half: Vector2) -> void:
 		_bush_ground.call("sync_cover", center, half, 7)
 
 
-func _detach_camera() -> void:
-	if camera == null:
-		return
-	var xf := camera.global_transform
-	var parent := camera.get_parent()
-	if parent != self:
-		parent.remove_child(camera)
-		add_child(camera)
-	camera.global_transform = xf
-	camera.position_smoothing_enabled = false
-	_room = WorldWrap.room_of(player.global_position) if player != null else Vector2i.ZERO
-	camera.global_position = WorldWrap.room_center(_room)
-
-
-func _try_screen_edge() -> void:
-	if player == null or not is_instance_valid(player) or Game.screen_lock:
-		return
-	if not player.alive or bool(player.get("choosing_passive")):
-		return
-	var rect := WorldWrap.room_rect(_room)
-	var pos := player.global_position
-	var dir := Vector2i.ZERO
-	if pos.x < rect.position.x:
-		dir.x = -1
-	elif pos.x >= rect.end.x:
-		dir.x = 1
-	if pos.y < rect.position.y:
-		dir.y = -1
-	elif pos.y >= rect.end.y:
-		dir.y = 1
-	if dir == Vector2i.ZERO:
-		return
-	if dir.x != 0 and dir.y != 0:
-		var ox := (pos.x - rect.end.x) if dir.x > 0 else (rect.position.x - pos.x)
-		var oy := (pos.y - rect.end.y) if dir.y > 0 else (rect.position.y - pos.y)
-		if ox >= oy:
-			dir.y = 0
-		else:
-			dir.x = 0
-	if dir.x != 0 and not WorldWrap.open_x():
-		dir.x = 0
-	if dir.y != 0 and not WorldWrap.open_y():
-		dir.y = 0
-	if dir == Vector2i.ZERO:
-		return
-	_begin_screen_slide(dir)
-
-
-func _begin_screen_slide(dir: Vector2i) -> void:
-	if dir.x != 0 and not WorldWrap.open_x():
-		return
-	if dir.y != 0 and not WorldWrap.open_y():
-		return
-	var raw := _room + dir
-	var dest := raw
-	if WorldWrap.is_grid():
-		dest = WorldWrap.wrap_cell(raw)
-	_screen_shift = Vector2.ZERO
-	_shifted.clear()
-	if _prop_field != null and _prop_field.has_method("ensure_room"):
-		_prop_field.call("ensure_room", entities, dest)
-	if WorldWrap.is_grid():
-		var phantom := WorldWrap.room_center(raw)
-		var canonical := WorldWrap.room_center(dest)
-		_screen_shift = phantom - canonical
-		if _screen_shift != Vector2.ZERO and entities != null:
-			for child in entities.get_children():
-				if child == player or not (child is Node2D):
-					continue
-				var body := child as Node2D
-				if WorldWrap.room_of(body.global_position) != dest:
-					continue
-				body.global_position += _screen_shift
-				_shifted.append(body)
-		_screen_to = phantom
-	else:
-		_screen_to = WorldWrap.room_center(dest)
-	player.global_position = WorldWrap.entry_pos(raw, dir, player.global_position)
-	player.velocity = Vector2.ZERO
-	_screen_from = WorldWrap.room_center(_room)
-	_screen_t = 0.0
-	_screen_moving = true
-	_room = dest
-	Game.screen_lock = true
-	camera.global_position = _screen_from
-	_sync_lane_walls()
-
-
-func _slide_screen(delta: float) -> void:
-	_screen_t = minf(1.0, _screen_t + delta / SCREEN_SLIDE)
-	var k := _screen_t * _screen_t * (3.0 - 2.0 * _screen_t)
-	camera.global_position = _screen_from.lerp(_screen_to, k)
-	if _screen_t < 1.0:
-		return
-	if _screen_shift != Vector2.ZERO:
-		camera.global_position -= _screen_shift
-		if player != null and is_instance_valid(player):
-			player.global_position -= _screen_shift
-		for node in _shifted:
-			if is_instance_valid(node):
-				(node as Node2D).global_position -= _screen_shift
-	_shifted.clear()
-	_screen_shift = Vector2.ZERO
-	_screen_moving = false
-	Game.screen_lock = false
-	if camera != null:
-		camera.global_position = WorldWrap.room_center(_room)
-	_on_room_settled()
-
-
 func _keep_floor_under_camera() -> void:
 	if camera == null:
 		return
@@ -332,12 +215,41 @@ func _cover_half() -> Vector2:
 	return Vector2(vp.x / zoom.x, vp.y / zoom.y) * 0.5 + Vector2(FLOOR_MARGIN, FLOOR_MARGIN)
 
 
-func _clamp_player_lane() -> void:
+func _clamp_player_bounds() -> void:
 	if player == null or not is_instance_valid(player):
+		return
+	if WorldWrap.is_grid():
+		var rect := WorldWrap.grid_bounds().grow(-40.0)
+		var p := player.global_position
+		p.x = clampf(p.x, rect.position.x, rect.end.x)
+		p.y = clampf(p.y, rect.position.y, rect.end.y)
+		player.global_position = p
 		return
 	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
 	player.global_position = WorldWrap.clamp_closed(player.global_position, _room, 40.0)
+
+
+func _stream_around_player() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var cell := WorldWrap.room_of(player.global_position)
+	if cell == _room:
+		return
+	_room = cell
+	_on_room_settled()
+	_fill_nearby_rooms(cell)
+
+
+func _fill_nearby_rooms(cell: Vector2i) -> void:
+	if _prop_field == null or not _prop_field.has_method("ensure_room"):
+		return
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var near := cell + Vector2i(x, y)
+			if WorldWrap.is_grid():
+				near = WorldWrap.wrap_cell(near)
+			_prop_field.call("ensure_room", entities, near)
 
 
 func _on_room_settled() -> void:
@@ -370,7 +282,17 @@ func _sync_lane_walls() -> void:
 	for child in _lane_walls.get_children():
 		_lane_walls.remove_child(child)
 		child.free()
-	if Game.boss_phase or (WorldWrap.open_x() and WorldWrap.open_y()):
+	if Game.boss_phase:
+		return
+	if WorldWrap.is_grid():
+		var bounds := WorldWrap.grid_bounds()
+		var edge := 28.0
+		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.position.y - edge, bounds.size.x + edge * 2.0, edge))
+		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.end.y, bounds.size.x + edge * 2.0, edge))
+		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.position.y, edge, bounds.size.y))
+		_add_lane_wall(Rect2(bounds.end.x, bounds.position.y, edge, bounds.size.y))
+		return
+	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
 	var rect := WorldWrap.room_rect(_room)
 	if WorldWrap.open_x():

@@ -2208,25 +2208,19 @@ func _fill_card(index: int, id: String) -> void:
 
 	var acquire_weapon := false
 	var acquire_support := false
-	var acquire_weapon_name := ""
-	var acquire_support_name := ""
 	if kind == "weapon" and player != null and player.has_method("_owns_weapon"):
 		var wid0 := str(def.get("weapon_id", id.replace("weapon:", "")))
 		acquire_weapon = not bool(player.call("_owns_weapon", wid0))
-		acquire_weapon_name = str(WeaponCatalog.get_by_id(wid0).get("name", wid0))
 	elif kind == "augment":
 		var awid0 := str(def.get("weapon", ""))
 		if awid0 != "" and player != null and player.has_method("weapon_meta_band_for"):
 			band = str(player.call("weapon_meta_band_for", awid0))
 		if awid0 != "" and player != null and player.has_method("_owns_weapon"):
 			acquire_weapon = not bool(player.call("_owns_weapon", awid0))
-			acquire_weapon_name = str(WeaponCatalog.get_by_id(awid0).get("name", awid0))
 	elif kind == "support" and player != null:
 		acquire_support = not bool(player.passives.has(id))
-		acquire_support_name = str(def.get("name", id))
 	elif kind == "passive_augment" and support_id != "" and player != null:
 		acquire_support = not bool(player.passives.has(support_id))
-		acquire_support_name = str(AugmentCatalog.get_by_id(support_id).get("name", support_id))
 	var is_acquire := acquire_weapon or acquire_support
 
 	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
@@ -2253,11 +2247,14 @@ func _fill_card(index: int, id: String) -> void:
 	_set_type_badge(card, dtype)
 
 	var title_l: Label = card.find_child("TitleLabel", true, false)
+	var title_name := str(def.get("name", id))
+	var stat_id := str(def.get("stat_id", ""))
+	if stat_id != "":
+		title_name = str(AugmentCatalog.get_by_id(stat_id).get("name", stat_id))
+	title_l.text = title_name
 	if is_acquire:
-		title_l.text = "[신규] %s" % str(def.get("name", id))
 		UiTheme.apply_font(title_l, 18, Color(1.0, 0.72, 0.68), "semibold")
 	else:
-		title_l.text = str(def.get("name", id))
 		UiTheme.apply_font(title_l, 18, Color(0.96, 0.94, 0.9), "semibold")
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
 	var support_name := ""
@@ -2269,19 +2266,11 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "augment":
 		var awid := str(def.get("weapon", ""))
 		var aname := str(WeaponCatalog.get_by_id(awid).get("name", awid))
-		if acquire_weapon:
-			meta_l.text = "신규 무기  /  %s" % aname
-		else:
-			meta_l.text = "%s  /  %s" % [aname, AugmentCatalog.band_short(str(def.get("tier", band)))]
+		meta_l.text = "%s  /  %s" % [aname, AugmentCatalog.band_short(str(def.get("tier", band)))]
 	elif kind == "passive_augment" and support_name != "":
-		if acquire_support:
-			meta_l.text = "신규 지원  /  %s" % support_name
-		else:
-			meta_l.text = "%s  /  %s" % [support_name, AugmentCatalog.band_short(str(def.get("tier", sband)))]
-	elif kind == "weapon" and acquire_weapon:
-		meta_l.text = "신규 무기  /  %s" % acquire_weapon_name
-	elif kind == "support" and acquire_support:
-		meta_l.text = "신규 지원  /  %s" % acquire_support_name
+		meta_l.text = "%s  /  %s" % [support_name, AugmentCatalog.band_short(str(def.get("tier", sband)))]
+	elif kind == "weapon" or kind == "support":
+		meta_l.text = ""
 	else:
 		meta_l.text = type_name
 	if is_acquire:
@@ -2298,9 +2287,6 @@ func _fill_card(index: int, id: String) -> void:
 			desc_l.text = "%s\n%s" % [str(def.get("desc", "")), _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))]
 		else:
 			desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_p]
-	elif is_acquire:
-		var gain_name := acquire_weapon_name if acquire_weapon else acquire_support_name
-		desc_l.text = "%s\n(+ %s 획득)" % [str(def.get("desc", "")), gain_name]
 	else:
 		desc_l.text = str(def.get("desc", ""))
 
@@ -2346,9 +2332,9 @@ func _fill_card(index: int, id: String) -> void:
 
 	var rank_l: Label = card.find_child("RankLabel", true, false)
 	if is_acquire and acquire_weapon:
-		rank_l.text = "NEW 무기"
+		rank_l.text = "신규무기"
 	elif is_acquire and acquire_support:
-		rank_l.text = "NEW 지원"
+		rank_l.text = "신규지원"
 	elif kind == "weapon":
 		rank_l.text = "무기"
 	elif kind == "heal":

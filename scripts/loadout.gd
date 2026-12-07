@@ -13,6 +13,13 @@ var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
 var stage: String = "open" # grid | ew | ns | open
 var ui_theme_id: String = "cult"
+# 시작 전 테스트. 세이브하지 않는다. 1.0 이 코드에 적힌 기본 속도/물량이다.
+var spawn_mul: float = 0.85
+var enemy_speed_mul: float = 0.7
+var player_speed_mul: float = 0.75
+var hp_mul: float = 1.0
+var map_scale: float = 1.0
+var indoor_structures: bool = true
 
 const STAGE_NAMES := {
 	"grid": "3x3 성소",
@@ -74,6 +81,30 @@ func set_stage(id: String) -> void:
 		return
 	stage = id
 	save_settings()
+
+
+func set_spawn_mul(value: float) -> void:
+	spawn_mul = clampf(value, 0.3, 2.5)
+
+
+func set_enemy_speed_mul(value: float) -> void:
+	enemy_speed_mul = clampf(value, 0.35, 1.6)
+
+
+func set_player_speed_mul(value: float) -> void:
+	player_speed_mul = clampf(value, 0.4, 1.6)
+
+
+func set_hp_mul(value: float) -> void:
+	hp_mul = clampf(value, 0.5, 3.0)
+
+
+func set_map_scale(value: float) -> void:
+	map_scale = clampf(value, 0.7, 1.6)
+
+
+func set_indoor_structures(on: bool) -> void:
+	indoor_structures = on
 
 
 func set_ui_theme(id: String) -> void:

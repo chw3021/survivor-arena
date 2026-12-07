@@ -166,10 +166,14 @@ func take_damage(
 
 func _drop_break_loot() -> void:
 	var loot := ""
+	var loot_amount := 1
+	var loot_tier := 0
 	if prop_kind == "tree":
 		loot = "apple"
 	elif prop_kind == "vendor":
-		loot = "chest"
+		loot = "xp"
+		loot_amount = randi_range(8, 18)
+		loot_tier = 2
 	if loot == "":
 		return
 	var parent := get_parent()
@@ -178,7 +182,7 @@ func _drop_break_loot() -> void:
 	var gem := XP_GEM_SCENE.instantiate() as Node2D
 	var player := get_tree().get_first_node_in_group("player")
 	if gem.has_method("setup_loot"):
-		gem.call("setup_loot", player, loot, 1, 0)
+		gem.call("setup_loot", player, loot, loot_amount, loot_tier)
 	gem.position = global_position + Vector2(randf_range(-8, 8), randf_range(-6, 6))
 	parent.call_deferred("add_child", gem)
 

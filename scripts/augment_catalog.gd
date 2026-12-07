@@ -444,7 +444,42 @@ static func display_color(def: Dictionary) -> Color:
 static var _icon_tex_cache: Dictionary = {}
 
 
+static func _weapon_portrait(wid: String) -> String:
+	if wid == "":
+		return ""
+	var held := "res://assets/icons/held/%s.png" % wid
+	if ResourceLoader.exists(held):
+		return held
+	var png := "res://assets/icons/%s.png" % wid
+	if ResourceLoader.exists(png):
+		return png
+	var svg := "res://assets/icons/%s.svg" % wid
+	if ResourceLoader.exists(svg):
+		return svg
+	return ""
+
+
+static func _card_weapon_id(id: String) -> String:
+	if id.begins_with("weapon:"):
+		return id.substr(7)
+	if id.begins_with("wstat:"):
+		var wparts := id.split(":")
+		if wparts.size() >= 2:
+			return str(wparts[1])
+		return ""
+	var def := get_by_id(id)
+	var kind := str(def.get("kind", ""))
+	if kind == "augment" or kind == "weapon":
+		return str(def.get("weapon", def.get("weapon_id", "")))
+	if kind == "stat":
+		return str(def.get("weapon_target", ""))
+	return ""
+
+
 static func icon_path(id: String) -> String:
+	var portrait := _weapon_portrait(_card_weapon_id(id))
+	if portrait != "":
+		return portrait
 	if id == "heal_pack":
 		var heal_png := "res://assets/icons/augments/sg_lifesteal.png"
 		if ResourceLoader.exists(heal_png):
