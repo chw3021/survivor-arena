@@ -119,13 +119,15 @@ var weapon_visual: Sprite2D
 var _weapon_recoil: float = 0.0
 var _hp_bg: Polygon2D
 var _hp_fg: Polygon2D
+var _base_move_speed: float = 220.0
+var _base_max_hp: float = 100.0
 
 
 func _ready() -> void:
 	add_to_group("player")
-	move_speed *= Loadout.player_speed_mul
-	max_hp *= Loadout.hp_mul
-	hp = max_hp
+	_base_move_speed = move_speed
+	_base_max_hp = max_hp
+	apply_run_tuning()
 	_setup_hp_bar()
 	weapon_id = "pistol"
 	weapon_slots = ["pistol", ""]
@@ -165,6 +167,16 @@ func _setup_weapon_visual() -> void:
 	weapon_visual.z_index = 19
 	add_child(weapon_visual)
 	_refresh_weapon_visual()
+
+
+func apply_run_tuning() -> void:
+	move_speed = _base_move_speed * Loadout.player_speed_mul
+	var ratio := 1.0
+	if max_hp > 0.0:
+		ratio = clampf(hp / max_hp, 0.0, 1.0)
+	max_hp = _base_max_hp * Loadout.hp_mul
+	hp = max_hp * ratio
+	_sync_hp_bar()
 
 
 func _setup_hp_bar() -> void:
@@ -287,6 +299,9 @@ func _tick_timers(delta: float) -> void:
 
 func _handle_movement(_delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var touch := _touch_controls()
+	if touch != null and bool(touch.get("move_held")):
+		input_dir = touch.get("move_vector")
 	if dash_left > 0.0:
 		velocity = dash_dir * dash_speed
 		return
@@ -476,7 +491,7 @@ func _handle_actions(delta: float) -> void:
 
 	var aim := get_aim_dir()
 	facing = aim
-	var firing := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var firing := _wants_fire()
 	if firing:
 		auto_reload_idle = 0.0
 		if reload_left > 0.0 or attack_cooldown_left > 0.0:
@@ -1372,7 +1387,31 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		_start_reload(float(weapon["reload"]))
 
 
+func _touch_controls() -> Node:
+	var nodes := get_tree().get_nodes_in_group("touch_controls")
+	if nodes.is_empty():
+		return null
+	var touch := nodes[0] as Node
+	if touch == null or not bool(touch.get("enabled")):
+		return null
+	return touch
+
+
+func _wants_fire() -> bool:
+	var touch := _touch_controls()
+	if touch != null:
+		return bool(touch.get("aim_held"))
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
 func get_aim_dir() -> Vector2:
+	var touch := _touch_controls()
+	if touch != null:
+		if bool(touch.get("aim_held")):
+			var aim: Vector2 = touch.get("aim_vector")
+			if aim.length_squared() > 0.0001:
+				return aim.normalized()
+		return facing.normalized() if facing != Vector2.ZERO else Vector2.RIGHT
 	var to_mouse := get_global_mouse_position() - global_position
 	if to_mouse.length_squared() > 4.0:
 		return to_mouse.normalized()
@@ -3202,8 +3241,8 @@ func _on_augment_gained(id: String) -> void:
 func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
-	# 기본 재장전을 짧게 잡아, 쏠 때의 공백이 길지 않게 한다.
-	var mul := (1.0 - _stat_bonus("stat_reload")) * 0.8
+	# 기본 재장전을 늘려, 사격 공백 동안 지원 무기가 잡몹을 정리하게 한다.
+	var mul := (1.0 - _stat_bonus("stat_reload")) * 1.4
 	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
 		mul *= 0.8
 	if has_aug("ar_momentum"):

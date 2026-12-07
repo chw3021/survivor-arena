@@ -78,7 +78,6 @@ func setup(
 			add_to_group("boss")
 		_:
 			_apply_normal_archetype(difficulty)
-	move_speed *= Loadout.enemy_speed_mul
 	hp = max_hp
 	_bomb_cd = randf_range(0.4, 1.2)
 	_apply_armor_visual()
@@ -291,7 +290,7 @@ func _physics_process(delta: float) -> void:
 		_tick_charger(delta)
 	else:
 		var dir := (target.global_position - global_position).normalized()
-		var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+		var spd := _step_speed()
 		velocity = dir * spd
 		move_and_slide()
 	if Game.boss_phase:
@@ -306,6 +305,11 @@ func _physics_process(delta: float) -> void:
 		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
 
 
+func _step_speed() -> float:
+	var slow := slow_mul if slow_left > 0.0 else 1.0
+	return move_speed * Loadout.enemy_speed_mul * slow
+
+
 func _same_room_as_target() -> bool:
 	return target != null and is_instance_valid(target)
 
@@ -313,7 +317,7 @@ func _same_room_as_target() -> bool:
 func _tick_charger(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
-	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+	var spd := _step_speed()
 	_dash_cd = maxf(0.0, _dash_cd - delta)
 	if _dash_left > 0.0:
 		_dash_left = maxf(0.0, _dash_left - delta)
@@ -329,7 +333,7 @@ func _tick_charger(delta: float) -> void:
 func _tick_puller(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
-	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+	var spd := _step_speed()
 	if _pull_windup > 0.0:
 		_pull_windup = maxf(0.0, _pull_windup - delta)
 		velocity = Vector2.ZERO
@@ -374,7 +378,7 @@ func _tick_bomber(delta: float) -> void:
 		return
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
-	var spd := move_speed * (slow_mul if slow_left > 0.0 else 1.0)
+	var spd := _step_speed()
 	if dist > _approach_range:
 		velocity = to_player.normalized() * spd
 		move_and_slide()

@@ -32,6 +32,7 @@ func _ready() -> void:
 		entities.y_sort_enabled = true
 	spawner.setup(player)
 	hud.setup(player)
+	_setup_touch_controls()
 	camera.make_current()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
@@ -45,6 +46,15 @@ func _ready() -> void:
 		Game.boss_phase_started.connect(_on_boss_phase_started)
 	if player.has_method("_offer_passive_choice_if_needed"):
 		player.call_deferred("_offer_passive_choice_if_needed")
+
+
+func _setup_touch_controls() -> void:
+	var controls := CanvasLayer.new()
+	controls.name = "TouchControls"
+	controls.set_script(load("res://scripts/touch_controls.gd"))
+	add_child(controls)
+	if controls.has_method("bind_game"):
+		controls.call("bind_game", player, hud)
 
 
 func _process(_delta: float) -> void:

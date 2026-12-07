@@ -107,8 +107,8 @@ func set_indoor_structures(on: bool) -> void:
 	indoor_structures = on
 
 
-func set_ui_theme(id: String) -> void:
-	ui_theme_id = id
+func set_ui_theme(_id: String) -> void:
+	ui_theme_id = "cult"
 	save_settings()
 	settings_changed.emit()
 
@@ -136,7 +136,7 @@ func load_settings() -> void:
 	var loaded_stage := str(cfg.get_value("run", "stage", stage))
 	if STAGE_NAMES.has(loaded_stage):
 		stage = loaded_stage
-	ui_theme_id = str(cfg.get_value("ui", "theme", ui_theme_id))
+	ui_theme_id = "cult"
 	Sfx.volume_master = clampf(float(cfg.get_value("audio", "master", Sfx.volume_master)), 0.0, 1.0)
 	Sfx.volume_bgm = clampf(float(cfg.get_value("audio", "bgm", Sfx.volume_bgm)), 0.0, 1.0)
 	Sfx.volume_sfx = clampf(float(cfg.get_value("audio", "sfx", Sfx.volume_sfx)), 0.0, 1.0)

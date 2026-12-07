@@ -110,6 +110,7 @@ func _ready() -> void:
 	_build_chest_layer()
 	_build_boss_bar()
 	_build_admin_boss_btn()
+	_build_tune_panel()
 	_ensure_card_buttons()
 	_build_reroll_button()
 	_build_pause_modal()
@@ -119,6 +120,7 @@ func _ready() -> void:
 
 
 var _admin_bar: VBoxContainer = null
+var _tune_root: PanelContainer = null
 var _admin_btn_cache: Button = null
 var _admin_level_btn: Button = null
 var _admin_god_btn: Button = null
@@ -145,6 +147,8 @@ func _sync_admin_bar() -> void:
 	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != boss_busy:
 		_admin_btn_vis = want_vis
 		_admin_bar.visible = want_vis
+		if _tune_root != null:
+			_tune_root.visible = want_vis
 		_admin_btn_cache.disabled = boss_busy
 		_admin_btn_cache.text = "BOSS 진행중" if boss_busy else "ADMIN 보스"
 	if _admin_god_btn != null and is_instance_valid(_admin_god_btn):
@@ -195,6 +199,76 @@ func _build_admin_boss_btn() -> void:
 	UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_god_btn.pressed.connect(_toggle_god_mode)
 	_admin_bar.add_child(_admin_god_btn)
+
+
+func _build_tune_panel() -> void:
+	_tune_root = PanelContainer.new()
+	_tune_root.name = "TunePanel"
+	_tune_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tune_root.offset_left = -280
+	_tune_root.offset_right = -12
+	_tune_root.offset_top = 158
+	_tune_root.offset_bottom = 392
+	_tune_root.z_index = 16
+	_tune_root.add_theme_stylebox_override("panel", _pixel_panel(Color(0.08, 0.06, 0.08, 0.92), Color(0.55, 0.32, 0.3), 2, 8))
+	root.add_child(_tune_root)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_right", 10)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.add_child(box)
+	_tune_root.add_child(pad)
+	var head := Label.new()
+	head.text = "테스트 조절"
+	UiTheme.apply_font(head, 14, Color(0.96, 0.9, 0.82), "semibold")
+	box.add_child(head)
+	box.add_child(_tune_slider("적 물량", 0.3, 2.5, Loadout.spawn_mul, Loadout.set_spawn_mul))
+	box.add_child(_tune_slider("적 속도", 0.35, 1.6, Loadout.enemy_speed_mul, Loadout.set_enemy_speed_mul))
+	box.add_child(_tune_slider("이동 속도", 0.4, 1.6, Loadout.player_speed_mul, _on_tune_player))
+	box.add_child(_tune_slider("체력", 0.5, 3.0, Loadout.hp_mul, _on_tune_player_hp))
+
+
+func _tune_slider(caption: String, min_v: float, max_v: float, value: float, apply: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var name_l := Label.new()
+	name_l.text = caption
+	name_l.custom_minimum_size = Vector2(72, 0)
+	UiTheme.apply_font(name_l, 14, Color(0.9, 0.86, 0.8), "medium")
+	row.add_child(name_l)
+	var slider := HSlider.new()
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = 0.05
+	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(110, 22)
+	row.add_child(slider)
+	var num := Label.new()
+	num.custom_minimum_size = Vector2(48, 0)
+	num.text = "%d%%" % int(round(value * 100.0))
+	UiTheme.apply_font(num, 14, Color(0.98, 0.9, 0.55), "semibold")
+	row.add_child(num)
+	slider.value_changed.connect(func(v: float) -> void:
+		apply.call(v)
+		num.text = "%d%%" % int(round(v * 100.0))
+	)
+	return row
+
+
+func _on_tune_player(value: float) -> void:
+	Loadout.set_player_speed_mul(value)
+	if player != null and is_instance_valid(player) and player.has_method("apply_run_tuning"):
+		player.call("apply_run_tuning")
+
+
+func _on_tune_player_hp(value: float) -> void:
+	Loadout.set_hp_mul(value)
+	if player != null and is_instance_valid(player) and player.has_method("apply_run_tuning"):
+		player.call("apply_run_tuning")
 
 
 func _refresh_admin_boss_btn() -> void:

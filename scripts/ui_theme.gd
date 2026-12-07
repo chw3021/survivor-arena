@@ -5,7 +5,7 @@ extends Node
 
 signal theme_changed(theme_id: String)
 
-const BODY_FONT_PATH := "res://fonts/NotoSansKR-Regular.ttf"
+const BODY_FONT_PATH := "res://fonts/Galmuri14.ttf"
 const FALLBACK_FONT_PATH := "res://fonts/Jua-Regular.ttf"
 const SKIN_ROOT := "res://assets/ui/skins/"
 
@@ -55,7 +55,7 @@ var shadow_offset: Vector2 = Vector2(0, 3)
 var decor_enabled: bool = false
 var decor_size: int = 28
 
-var theme_id: String = THEME_STONE
+var theme_id: String = THEME_CULT
 
 var _regular: Font
 var _medium: Font
@@ -76,8 +76,9 @@ func _boot_theme() -> void:
 
 
 func apply_theme(id: String, emit_signal: bool = true) -> void:
-	if not THEME_NAMES.has(id):
-		id = THEME_STONE
+	# 이단 성소만 연다. 예전 세이브의 다른 테마는 여기서 버린다.
+	if id != THEME_CULT:
+		id = THEME_CULT
 	theme_id = id
 	_tex_cache.clear()
 	_apply_palette(id)
@@ -268,14 +269,14 @@ func _load_base() -> Font:
 	return null
 
 
-func _variation(weight: int, embolden: float) -> Font:
+func _variation(_weight: int, _embolden: float) -> Font:
 	var base := _load_base()
 	if base == null:
 		return null
 	var fv := FontVariation.new()
 	fv.base_font = base
-	fv.variation_opentype = {0x77676874: weight}
-	fv.variation_embolden = embolden
+	# 갈무리는 픽셀 그리드라 가짜 볼드를 주면 획이 번진다.
+	fv.variation_embolden = 0.0
 	return fv
 
 

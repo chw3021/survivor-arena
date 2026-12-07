@@ -166,13 +166,9 @@ func _build_test_panel() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var head := Label.new()
-	head.text = "테스트 조절"
+	head.text = "맵 조절"
 	UiTheme.apply_font(head, 15, Color(0.9, 0.78, 0.68), "semibold")
 	box.add_child(head)
-	box.add_child(_test_slider("적 물량", 0.3, 2.5, 0.05, Loadout.spawn_mul, Loadout.set_spawn_mul))
-	box.add_child(_test_slider("적 속도", 0.35, 1.6, 0.05, Loadout.enemy_speed_mul, Loadout.set_enemy_speed_mul))
-	box.add_child(_test_slider("이동 속도", 0.4, 1.6, 0.05, Loadout.player_speed_mul, Loadout.set_player_speed_mul))
-	box.add_child(_test_slider("체력", 0.5, 3.0, 0.05, Loadout.hp_mul, Loadout.set_hp_mul))
 	box.add_child(_test_slider("맵 크기", 0.7, 1.6, 0.05, Loadout.map_scale, Loadout.set_map_scale))
 	var structures := CheckBox.new()
 	structures.text = "필드 구조물"
@@ -667,33 +663,11 @@ func _build_settings_modal() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	settings_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(560, 500))
+	var panel := _mount_skinned_panel(center, false, Vector2(560, 360))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
 	v.add_child(_section_title("설정", 22))
-	v.add_child(_muted_label("테마", 15))
-	var theme_grid := GridContainer.new()
-	theme_grid.columns = 2
-	theme_grid.add_theme_constant_override("h_separation", 8)
-	theme_grid.add_theme_constant_override("v_separation", 8)
-	theme_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for tid in UiTheme.THEME_ORDER:
-		var theme_key := str(tid)
-		var tb := _make_btn(str(UiTheme.THEME_NAMES[theme_key]), Vector2(0, 44))
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var active: bool = theme_key == UiTheme.theme_id
-		UiTheme.style_button(tb, active)
-		tb.pressed.connect(func() -> void:
-			Loadout.set_ui_theme(theme_key)
-			UiTheme.apply_theme(theme_key, true)
-		)
-		theme_grid.add_child(tb)
-	v.add_child(theme_grid)
-	var cur := Label.new()
-	cur.text = "현재: %s" % str(UiTheme.THEME_NAMES.get(UiTheme.theme_id, UiTheme.theme_id))
-	UiTheme.apply_font(cur, 14, UiTheme.C_MUTED, "medium")
-	v.add_child(cur)
 	v.add_child(_muted_label("사운드", 15))
 	v.add_child(_volume_row("마스터", "master", Sfx.volume_master))
 	v.add_child(_volume_row("BGM", "bgm", Sfx.volume_bgm))
