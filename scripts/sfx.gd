@@ -1,8 +1,8 @@
 extends Node
 
 ## SFX: Godot Sample + 웹 제스처 unlock
-## BGM: 네이티브=Godot / 웹=HTML5 Audio(bgm/*.wav)
-## 로비=테마별 bgm_lobby* / 전투=arena
+## BGM: 네이티브=Godot / 웹=HTML5 Audio(bgm/*.ogg)
+## 로비=bgm_lobby_a/b 번갈아, 전투=arena_a/b 번갈아
 ## 참고: CompanyDefense docs/godot-web-audio.md
 
 const BUS_MASTER := "Master"
@@ -13,12 +13,10 @@ const PLAYBACK_SAMPLE := 2
 const SFX_DIR := "res://assets/sfx/"
 const BGM_DIR := "res://assets/bgm/"
 const BGM_LOBBY := "bgm_lobby"
-const BGM_LOBBY_GRUNGE := "bgm_lobby_grunge"
-const BGM_LOBBY_CLEAN := "bgm_lobby_clean"
-const BGM_LOBBY_SIMPLE := "bgm_lobby_simple"
 const BGM_ARENA := "arena"
-const BGM_ID := BGM_LOBBY # 기본/부팅용 (메뉴)
-const BGM_LOBBY_IDS := [BGM_LOBBY, BGM_LOBBY_GRUNGE, BGM_LOBBY_CLEAN, BGM_LOBBY_SIMPLE]
+const BGM_ID := BGM_LOBBY # 기본/부팅용 (메뉴). 실제 파일은 로테이션
+const BGM_LOBBY_ROTATION: PackedStringArray = ["bgm_lobby_a", "bgm_lobby_b"]
+const BGM_ARENA_ROTATION: PackedStringArray = ["arena_a", "arena_b"]
 
 const SFX_IDS := [
 	"gunshot", "reload", "dash", "hurt", "hit",
@@ -43,6 +41,10 @@ var _bgm_id: String = ""
 var _pending_bgm: String = BGM_ID
 var _want_bgm: bool = true
 var _unlock_tries: int = 0
+var _rot_next: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
+var _rot_current: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
+var _web_bgm_ended_cb: Variant = null
+var _bgm_advanced_ms: int = -10000
 
 
 func _ready() -> void:
@@ -63,11 +65,13 @@ func _ready() -> void:
 		_bgm = AudioStreamPlayer.new()
 		_bgm.bus = BUS_BGM
 		_bgm.volume_db = 0.0
+		_bgm.finished.connect(_on_bgm_track_finished)
 		add_child(_bgm)
 
 	_alog("ready web=%s streams=%d" % [OS.has_feature("web"), _streams.size()])
 
 	if OS.has_feature("web"):
+		_install_web_bgm_ended()
 		_publish_ctx_to_window()
 		_html_bgm_preload()
 		set_process(true)
@@ -78,16 +82,8 @@ func _ready() -> void:
 		call_deferred("_boot_native_bgm")
 
 
-func lobby_bgm_for_theme(theme_id: String) -> String:
-	match theme_id:
-		"grunge":
-			return BGM_LOBBY_GRUNGE
-		"clean":
-			return BGM_LOBBY_CLEAN
-		"simple":
-			return BGM_LOBBY_SIMPLE
-		_:
-			return BGM_LOBBY
+func lobby_bgm_for_theme(_theme_id: String) -> String:
+	return BGM_LOBBY
 
 
 func _boot_native_bgm() -> void:
@@ -144,37 +140,31 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 
 
 func play_bgm(id: String = BGM_ID, force: bool = false) -> void:
-	_pending_bgm = id
+	var logical := _logical_bgm(id)
+	_pending_bgm = logical
 	_want_bgm = true
 	if OS.has_feature("web"):
 		if not force and not _web_unlocked:
-			_alog("play_bgm(%s) deferred" % id)
+			_alog("play_bgm(%s) deferred" % logical)
 			return
 		if volume_master <= 0.001 or volume_bgm <= 0.001:
 			_html_bgm_stop()
-			_bgm_id = ""
 			return
-		if not force and _bgm_id == id and _html_bgm_is_playing(id):
+	else:
+		if _bgm == null or not _has_rotation_loaded(logical):
+			_alog("play_bgm skip: bgm=%s logical=%s" % [_bgm != null, logical])
+			return
+		if volume_master <= 0.001 or volume_bgm <= 0.001:
+			if _bgm.playing:
+				_bgm.stop()
+			return
+	var same := _bgm_id != "" and _logical_bgm(_bgm_id) == logical
+	if not force and same and _is_bgm_playing():
+		if OS.has_feature("web"):
 			_html_bgm_set_volume()
-			return
-		_bgm_id = id
-		_html_bgm_play(id, true)
 		return
-
-	if _bgm == null or not _streams.has(id):
-		_alog("play_bgm skip: bgm=%s has=%s" % [_bgm != null, _streams.has(id)])
-		return
-	if volume_master <= 0.001 or volume_bgm <= 0.001:
-		if _bgm.playing:
-			_bgm.stop()
-		_bgm_id = ""
-		return
-	if not force and _bgm_id == id and _bgm.playing:
-		return
-	_bgm_id = id
-	_bgm.stream = _streams[id]
-	_bgm.play()
-	_alog("native play_bgm(%s)" % id)
+	var file_id := _current_rotation_file(logical) if same else _take_rotation_file(logical)
+	_start_bgm_file(file_id)
 
 
 func stop_bgm() -> void:
@@ -202,19 +192,20 @@ func _ensure_bgm_playing() -> void:
 		return
 	if volume_master <= 0.001 or volume_bgm <= 0.001:
 		return
-	var id := _pending_bgm if _pending_bgm != "" else BGM_ID
+	var logical := _pending_bgm if _pending_bgm != "" else BGM_ID
+	var same := _bgm_id != "" and _logical_bgm(_bgm_id) == _logical_bgm(logical)
 	if OS.has_feature("web"):
 		if not _web_unlocked:
 			return
-		if _bgm_id != id or not _html_bgm_is_playing(id):
-			play_bgm(id, true)
-		else:
+		if same and _html_bgm_is_playing(_bgm_id):
 			_html_bgm_set_volume()
+			return
+		play_bgm(logical, true)
 		return
 	if _bgm == null:
 		return
-	if not _bgm.playing or _bgm_id != id:
-		play_bgm(id, true)
+	if not same or not _bgm.playing:
+		play_bgm(logical, true)
 
 
 func _play_now(id: String, pitch: float, volume_db: float) -> void:
@@ -280,24 +271,141 @@ func _load_streams() -> void:
 		_streams[id] = stream
 
 	if not OS.has_feature("web"):
-		for bgm_id in BGM_LOBBY_IDS:
+		for bgm_id in BGM_LOBBY_ROTATION:
 			_load_native_bgm(bgm_id)
-		_load_native_bgm(BGM_ARENA)
+		for bgm_id in BGM_ARENA_ROTATION:
+			_load_native_bgm(bgm_id)
 
 	_alog("loaded count=%d" % _streams.size())
 
 
 func _load_native_bgm(bgm_id: String) -> void:
-	var bgm_path: String = BGM_DIR + bgm_id + ".wav"
-	if not ResourceLoader.exists(bgm_path):
-		_alog("missing bgm: %s" % bgm_path)
+	var bgm_path := _find_bgm_path(bgm_id)
+	if bgm_path == "":
+		_alog("missing bgm: %s" % bgm_id)
 		return
 	var bgm_stream: AudioStream = load(bgm_path)
-	if bgm_stream is AudioStreamWAV:
-		bgm_stream = bgm_stream.duplicate()
-		(bgm_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if bgm_stream == null:
+		_alog("missing bgm stream: %s" % bgm_path)
+		return
+	bgm_stream = bgm_stream.duplicate()
+	if bgm_stream is AudioStreamOggVorbis:
+		bgm_stream.loop = false
+	elif bgm_stream is AudioStreamWAV:
+		(bgm_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
 	_streams[bgm_id] = bgm_stream
 	_alog("loaded native bgm %s" % bgm_id)
+
+
+func _find_bgm_path(bgm_id: String) -> String:
+	var exts: PackedStringArray = [".ogg", ".wav"]
+	for ext in exts:
+		var path: String = BGM_DIR + bgm_id + ext
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
+func _logical_bgm(id: String) -> String:
+	if id == BGM_LOBBY or BGM_LOBBY_ROTATION.has(id) or id.begins_with("bgm_lobby"):
+		return BGM_LOBBY
+	if id == BGM_ARENA or BGM_ARENA_ROTATION.has(id):
+		return BGM_ARENA
+	return id
+
+
+func _rotation_of(logical: String) -> PackedStringArray:
+	if logical == BGM_LOBBY:
+		return BGM_LOBBY_ROTATION
+	if logical == BGM_ARENA:
+		return BGM_ARENA_ROTATION
+	return PackedStringArray()
+
+
+func _file_for_index(logical: String, idx: int) -> String:
+	var rot := _rotation_of(logical)
+	if rot.is_empty():
+		return logical
+	var n := rot.size()
+	var i := idx % n
+	if i < 0:
+		i += n
+	return rot[i]
+
+
+func _take_rotation_file(logical: String) -> String:
+	var rot := _rotation_of(logical)
+	if rot.is_empty():
+		return logical
+	var idx := int(_rot_next.get(logical, 0))
+	_rot_current[logical] = idx
+	_rot_next[logical] = (idx + 1) % rot.size()
+	return _file_for_index(logical, idx)
+
+
+func _current_rotation_file(logical: String) -> String:
+	return _file_for_index(logical, int(_rot_current.get(logical, 0)))
+
+
+func _has_rotation_loaded(logical: String) -> bool:
+	var rot := _rotation_of(logical)
+	if rot.is_empty():
+		return _streams.has(logical)
+	for file_id in rot:
+		if _streams.has(file_id):
+			return true
+	return false
+
+
+func _is_bgm_playing() -> bool:
+	if OS.has_feature("web"):
+		return _html_bgm_is_playing(_bgm_id)
+	return _bgm != null and _bgm.playing
+
+
+func _start_bgm_file(file_id: String) -> void:
+	_bgm_id = file_id
+	if OS.has_feature("web"):
+		_html_bgm_play(file_id, false)
+		return
+	if _bgm == null or not _streams.has(file_id):
+		_alog("play_bgm skip: bgm=%s has=%s" % [_bgm != null, _streams.has(file_id)])
+		return
+	_bgm.stream = _streams[file_id]
+	_bgm.play()
+	_alog("native play_bgm(%s)" % file_id)
+
+
+func _on_bgm_track_finished() -> void:
+	if not _want_bgm:
+		return
+	if volume_master <= 0.001 or volume_bgm <= 0.001:
+		return
+	# 깨진 스트림이 finished를 즉시 다시 쏘면 곡 전환이 재귀에 빠진다.
+	var now := Time.get_ticks_msec()
+	if now - _bgm_advanced_ms < 500:
+		_alog("bgm advance skipped")
+		return
+	_bgm_advanced_ms = now
+	var logical := _logical_bgm(_pending_bgm if _pending_bgm != "" else _bgm_id)
+	if _rotation_of(logical).is_empty():
+		return
+	_start_bgm_file(_take_rotation_file(logical))
+
+
+func _on_web_bgm_ended(args: Array) -> void:
+	if args.is_empty():
+		return
+	if str(args[0]) != _bgm_id:
+		return
+	_on_bgm_track_finished()
+
+
+func _install_web_bgm_ended() -> void:
+	if not OS.has_feature("web") or _web_bgm_ended_cb != null:
+		return
+	_web_bgm_ended_cb = JavaScriptBridge.create_callback(_on_web_bgm_ended)
+	JavaScriptBridge.get_interface("window").__saOnBgmEnded = _web_bgm_ended_cb
 
 
 func _ensure_buses() -> void:
@@ -400,6 +508,10 @@ func _html_bgm_preload() -> void:
 					}
 				});
 				a.addEventListener('ended', function () {
+					if (a.__saAlt) {
+						if (window.__saOnBgmEnded) window.__saOnBgmEnded(a.__saId);
+						return;
+					}
 					if (!a.__saLoop) return;
 					a.__saFading = false;
 					if (a.__saFadeIn) { clearInterval(a.__saFadeIn); a.__saFadeIn = null; }
@@ -424,16 +536,16 @@ func _html_bgm_preload() -> void:
 					else startFade();
 				});
 			};
-			['bgm_lobby', 'bgm_lobby_grunge', 'bgm_lobby_clean', 'bgm_lobby_simple', 'arena'].forEach(function (id) {
+			['bgm_lobby_a', 'bgm_lobby_b', 'arena_a', 'arena_b'].forEach(function (id) {
 				if (!window.__saBgm[id]) {
-					var a = new Audio('bgm/' + id + '.wav');
+					var a = new Audio('bgm/' + id + '.ogg');
 					a.preload = 'auto';
 					a.loop = false;
 					window.__saBindBgm(a, id);
 					window.__saBgm[id] = a;
 				}
 			});
-			console.log('[Audio/html] preload lobby themes+arena');
+			console.log('[Audio/html] preload lobby+arena rotation');
 		})();
 	""")
 
@@ -458,13 +570,14 @@ func _html_bgm_play(id: String, _loop: bool) -> void:
 				});
 				var a = window.__saBgm[id];
 				if (!a) {
-					a = new Audio('bgm/' + id + '.wav');
+					a = new Audio('bgm/' + id + '.ogg');
 					a.preload = 'auto';
 					a.loop = false;
 					window.__saBgm[id] = a;
 				}
 				if (window.__saBindBgm) window.__saBindBgm(a, id);
-				a.__saLoop = true;
+				a.__saAlt = true;
+				a.__saLoop = false;
 				a.__saFading = false;
 				if (a.__saFadeIn) { clearInterval(a.__saFadeIn); a.__saFadeIn = null; }
 				a.volume = window.__saBgmVol;

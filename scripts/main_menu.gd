@@ -40,7 +40,6 @@ func _on_theme_changed(id: String) -> void:
 	if settings_open:
 		_build_settings_modal()
 		settings_modal.visible = true
-	Sfx.play_bgm(Sfx.lobby_bgm_for_theme(id), true)
 
 
 func _rebuild_ui() -> void:

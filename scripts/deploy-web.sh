@@ -13,5 +13,6 @@ mkdir -p "$OUT/docs"
 cp -r "$ROOT/site/docs/." "$OUT/docs/"
 # HTML5 BGM outside PCK
 mkdir -p "$OUT/bgm"
+cp -f "$ROOT/assets/bgm/"*.ogg "$OUT/bgm/"
 cp -f "$ROOT/assets/bgm/"*.wav "$OUT/bgm/"
 echo "Done. Hub/play/docs/bgm assembled under build/web."
