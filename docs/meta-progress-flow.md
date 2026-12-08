@@ -141,8 +141,8 @@ flowchart TD
 | 티어 | 선택지 |
 |------|--------|
 | 실버 | **안정 개머리판** (`sn_steady`)<br/>충전 시간 감소<br/><br/>**스팟터** (`sn_spotter`)<br/>조준 중 가까운 적 표식/감속<br/><br/>**철갑탄** (`sn_ap`)<br/>관통 +2<br/><br/>**신속 볼트** (`sn_quick`)<br/>재장전 속도 상승 |
-| 골드 | **대물 저격** (`sn_antimater`) `[mutex:gold_form]`<br/>단발 피해 대폭, 장전 더 김<br/><br/>**반자동 저격** (`sn_semi`) `[mutex:gold_form]`<br/>장탄 3, 충전 짧음, 피해 소폭↓<br/><br/>**레일 저격** (`sn_rail`) `[mutex:gold_form]`<br/>명중 경로에 잔류 레이저<br/><br/>**유령탄** (`sn_ghost`) `[mutex:gold_form]`<br/>탄이 약적을 추적 |
-| 프리즘 | **처형 조준** (`sn_execute`)<br/>체력 25% 이하 적 즉사급 피해<br/><br/>**충격파 탄두** (`sn_shockwave`)<br/>명중 시 주변 폭발<br/><br/>**오버워치** (`sn_overwatch`)<br/>미공격 시 자동 저격 지원<br/><br/>**관통 궤도** (`sn_pierce_all`)<br/>관통 무한, 거리당 피해↑ |
+| 골드 | **대물 저격** (`sn_antimater`) `[mutex:gold_form]`<br/>단발 피해가 크게 오르고, 조준과 장전이 조금 길어진다<br/><br/>**반자동 저격** (`sn_semi`) `[mutex:gold_form]`<br/>장탄 4, 조준이 짧다<br/><br/>**레일 저격** (`sn_rail`) `[mutex:gold_form]`<br/>피해가 오르고, 명중 궤도의 적을 같이 벤다<br/><br/>**유령탄** (`sn_ghost`) `[mutex:gold_form]`<br/>약한 적을 강하게 추적하고, 명중 후 잔상이 한 번 더 때린다 |
+| 프리즘 | **처형 조준** (`sn_execute`)<br/>체력 40% 이하 적에게 피해 4배<br/><br/>**충격파 탄두** (`sn_shockwave`)<br/>명중 시 넓은 충격파<br/><br/>**오버워치** (`sn_overwatch`)<br/>장전 중이거나 사격을 멈추면 자동 저격<br/><br/>**관통 궤도** (`sn_pierce_all`)<br/>관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가 |
 
 ### 기관총 (`machine_gun`)
 

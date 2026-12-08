@@ -219,14 +219,14 @@ const CHOICES := [
 	{"id": "sn_spotter", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "스팟터", "desc": "조준 중 가까운 적 표식/감속", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "sn_ap", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "철갑탄", "desc": "관통 +2", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "sn_quick", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "신속 볼트", "desc": "재장전 속도 상승", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_antimater", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "대물 저격", "desc": "단발 피해 대폭, 장전 더 김", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_semi", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "반자동 저격", "desc": "장탄 3, 충전 짧음, 피해 소폭↓", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_rail", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "레일 저격", "desc": "명중 경로에 잔류 레이저", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_ghost", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "유령탄", "desc": "탄이 약적을 추적", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_execute", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "처형 조준", "desc": "체력 25% 이하 적 즉사급 피해", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_shockwave", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "충격파 탄두", "desc": "명중 시 주변 폭발", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_overwatch", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "오버워치", "desc": "미공격 시 자동 저격 지원", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "sn_pierce_all", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "관통 궤도", "desc": "관통 무한, 거리당 피해↑", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_antimater", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "대물 저격", "desc": "단발 피해가 크게 오르고, 조준과 장전이 조금 길어진다", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_semi", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "반자동 저격", "desc": "장탄 4, 조준이 짧다", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_rail", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "레일 저격", "desc": "피해가 오르고, 명중 궤도의 적을 같이 벤다", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_ghost", "kind": "augment", "tier": "gold", "weapon": "sniper", "mutex": "gold_form", "name": "유령탄", "desc": "약한 적을 강하게 추적하고, 명중 후 잔상이 한 번 더 때린다", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_execute", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "처형 조준", "desc": "체력 40% 이하 적에게 피해 4배", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_shockwave", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "충격파 탄두", "desc": "명중 시 넓은 충격파", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_overwatch", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "오버워치", "desc": "장전 중이거나 사격을 멈추면 자동 저격", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_pierce_all", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "관통 궤도", "desc": "관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가", "dmg_type": DamageTypes.Type.PIERCE},
 
 	# ========== 기관총 (임의) ==========
 	{"id": "mg_belt", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "name": "연장 탄띠", "desc": "장탄 +20", "dmg_type": DamageTypes.Type.PIERCE},
@@ -376,6 +376,13 @@ static func weapon_stat_pool(weapon_id: String) -> Array[String]:
 			continue
 		out.append(sid)
 	return out
+
+
+## 관통 궤도. x=피해 배율, y=추가 치명타 확률.
+## 80 이하 근접은 치명타, 480 이상 원거리는 피해. 사이는 선형.
+static func sniper_pierce_curve(dist: float) -> Vector2:
+	var t := clampf((dist - 80.0) / 400.0, 0.0, 1.0)
+	return Vector2(lerpf(1.0, 1.85, t), lerpf(0.45, 0.0, t))
 
 
 static func support_uses_shot_interval(support_id: String) -> bool:

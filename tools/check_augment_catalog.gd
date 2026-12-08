@@ -50,5 +50,17 @@ func _init() -> void:
 	if AugmentCatalog.get_by_id("heal_pack").is_empty():
 		push_error("heal_pack missing")
 		ok = false
+	var near := AugmentCatalog.sniper_pierce_curve(40.0)
+	var far := AugmentCatalog.sniper_pierce_curve(600.0)
+	var mid := AugmentCatalog.sniper_pierce_curve(280.0)
+	if absf(near.x - 1.0) > 0.001 or absf(near.y - 0.45) > 0.001:
+		push_error("pierce curve near %s" % str(near))
+		ok = false
+	if absf(far.x - 1.85) > 0.001 or far.y > 0.001:
+		push_error("pierce curve far %s" % str(far))
+		ok = false
+	if mid.x <= near.x or mid.y >= near.y or mid.y <= far.y:
+		push_error("pierce curve mid %s" % str(mid))
+		ok = false
 	print("check_augment_catalog: ", "OK" if ok else "FAIL")
 	quit(0 if ok else 1)

@@ -625,7 +625,7 @@
           {
             "id": "sn_antimater",
             "name": "대물 저격",
-            "desc": "단발 피해 대폭, 장전 더 김",
+            "desc": "단발 피해가 크게 오르고, 조준과 장전이 조금 길어진다",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/sn_antimater.png"
@@ -633,7 +633,7 @@
           {
             "id": "sn_semi",
             "name": "반자동 저격",
-            "desc": "장탄 3, 충전 짧음, 피해 소폭↓",
+            "desc": "장탄 4, 조준이 짧다",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/sn_semi.png"
@@ -641,7 +641,7 @@
           {
             "id": "sn_rail",
             "name": "레일 저격",
-            "desc": "명중 경로에 잔류 레이저",
+            "desc": "피해가 오르고, 명중 궤도의 적을 같이 벤다",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/sn_rail.png"
@@ -649,7 +649,7 @@
           {
             "id": "sn_ghost",
             "name": "유령탄",
-            "desc": "탄이 약적을 추적",
+            "desc": "약한 적을 강하게 추적하고, 명중 후 잔상이 한 번 더 때린다",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/sn_ghost.png"
@@ -659,7 +659,7 @@
           {
             "id": "sn_execute",
             "name": "처형 조준",
-            "desc": "체력 25% 이하 적 즉사급 피해",
+            "desc": "체력 40% 이하 적에게 피해 4배",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sn_execute.png"
@@ -667,7 +667,7 @@
           {
             "id": "sn_shockwave",
             "name": "충격파 탄두",
-            "desc": "명중 시 주변 폭발",
+            "desc": "명중 시 넓은 충격파",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sn_shockwave.png"
@@ -675,7 +675,7 @@
           {
             "id": "sn_overwatch",
             "name": "오버워치",
-            "desc": "미공격 시 자동 저격 지원",
+            "desc": "장전 중이거나 사격을 멈추면 자동 저격",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sn_overwatch.png"
@@ -683,7 +683,7 @@
           {
             "id": "sn_pierce_all",
             "name": "관통 궤도",
-            "desc": "관통 무한, 거리당 피해↑",
+            "desc": "관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sn_pierce_all.png"

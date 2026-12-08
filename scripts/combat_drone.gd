@@ -75,7 +75,8 @@ func _physics_process(delta: float) -> void:
 	body.rotation = dir.angle()
 	var dmg: float = (5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)) * dmg_mul * (1.25 if overclock else 1.0)
 	var dtype: int = DamageTypes.Type.PIERCE if awakened else [DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC][randi() % 3]
-	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_zap")):
+	var zap := owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_zap"))
+	if zap:
 		dtype = DamageTypes.Type.ELECTRIC
 	if owner_player.has_method("_deal_to"):
 		owner_player.call("_deal_to", enemy, dmg, dtype, false, 10.0)
@@ -84,6 +85,8 @@ func _physics_process(delta: float) -> void:
 	if dtype == DamageTypes.Type.ELECTRIC:
 		Vfx.lightning(global_position, enemy.global_position, DamageTypes.TYPE_COLORS[dtype], 0.1)
 		Sfx.play("electric", 1.2, -10.0, 40)
+	if zap and owner_player.has_method("_explode_at"):
+		owner_player.call("_explode_at", enemy.global_position, 36.0, dmg * 0.55, DamageTypes.Type.ELECTRIC, 8.0, false)
 	else:
 		Sfx.play("shot_pistol", 1.25, -10.0, 35)
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_mark")) and enemy.has_method("show_mark"):

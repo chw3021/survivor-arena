@@ -28,12 +28,13 @@ var _dash_left: float = 0.0
 var _dash_cd: float = 0.8
 var _pull_cd: float = 1.6
 var _pull_windup: float = 0.0
-var _bomb_interval: float = 2.4
+var _bomb_interval: float = 3.6
 var _bomb_delay: float = 0.9
 var _bomb_radius: float = 52.0
 var _bomb_damage: float = 16.0
 var _hold_range: float = 300.0
 var _approach_range: float = 360.0
+var _fire_range: float = 400.0
 
 @onready var body_visual: Polygon2D = $BodyVisual
 
@@ -105,12 +106,13 @@ func _apply_normal_archetype(difficulty: float) -> void:
 			max_hp *= 0.95
 			move_speed = 48.0 + difficulty * 3.0
 			touch_damage = 8.0
-			_bomb_interval = maxf(1.6, 2.6 - difficulty * 0.08)
+			_bomb_interval = maxf(2.4, 3.8 - difficulty * 0.08)
 			_bomb_delay = 0.85
 			_bomb_radius = 50.0 + difficulty * 2.0
 			_bomb_damage = 14.0 + difficulty * 3.5
 			_hold_range = 290.0
 			_approach_range = 350.0
+			_fire_range = 400.0
 			cultist_title = "폭격 사제"
 		_:
 			archetype = "runner"
@@ -389,6 +391,9 @@ func _tick_bomber(delta: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 		move_and_slide()
+	# 화면 밖까지 조준하지 않는다. 사거리 밖에서 보낸 시간은 쿨다운에 안 넣는다.
+	if dist > _fire_range:
+		return
 	_bomb_cd = maxf(0.0, _bomb_cd - delta)
 	if _bomb_cd <= 0.0:
 		_bomb_cd = _bomb_interval

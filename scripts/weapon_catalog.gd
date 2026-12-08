@@ -119,7 +119,7 @@ const WEAPONS := [
 	{
 		"id": "machine_gun",
 		"name": "기관총",
-		"damage": 6.88,
+		"damage": 5.16,
 		"cooldown": 0.07,
 		"range": 320.0,
 		"kind": "projectile",
