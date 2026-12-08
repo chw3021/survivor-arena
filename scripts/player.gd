@@ -487,6 +487,8 @@ func _handle_actions(delta: float) -> void:
 		_try_dash()
 	if Input.is_action_just_pressed("weapon_next"):
 		_try_switch_weapon()
+	if Input.is_action_just_pressed("reload"):
+		_try_manual_reload()
 
 	_tick_weapon_idle(delta)
 
@@ -2271,7 +2273,6 @@ func _tick_passives(delta: float) -> void:
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
 		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
-		_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
 		var area_ss := support_area_scale("sniper_support")
 		var aim_mode := "near"
 		if has_support_effect("sniper_support", "ss_focus"):
@@ -2280,6 +2281,7 @@ func _tick_passives(delta: float) -> void:
 			aim_mode = "far"
 		var targets := _pick_snipe_targets(_sniper_mark_count(), aim_mode)
 		if not targets.is_empty():
+			_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
 			var shot_col := Color(0.82, 0.9, 1.0)
 			var splash_r := 22.0 + 160.0 * maxf(0.0, area_ss - 1.0)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
@@ -2634,6 +2636,11 @@ func _sniper_mark_count() -> int:
 	return mini(6, n)
 
 
+func _point_on_screen(world_pos: Vector2) -> bool:
+	var rect := get_viewport().get_visible_rect().grow(24.0)
+	return rect.has_point(get_viewport().get_canvas_transform() * world_pos)
+
+
 func _pick_snipe_targets(count: int, mode: String) -> Array:
 	var picked: Array = []
 	for _n in maxi(1, count):
@@ -2643,9 +2650,9 @@ func _pick_snipe_targets(count: int, mode: String) -> Array:
 			if not is_instance_valid(body) or picked.has(body):
 				continue
 			var e := body as Node2D
-			var dist := global_position.distance_to(e.global_position)
-			if dist < 24.0 or dist > 820.0:
+			if not _point_on_screen(e.global_position):
 				continue
+			var dist := global_position.distance_to(e.global_position)
 			var score := dist
 			if mode == "far":
 				score = -dist
@@ -3366,6 +3373,16 @@ func _on_augment_gained(id: String) -> void:
 			_apply_opening_buff()
 		_:
 			pass
+
+
+func _try_manual_reload() -> void:
+	if reload_left > 0.0:
+		return
+	var weapon := _current_weapon()
+	var cap := int(weapon.get("ammo", 0))
+	if cap <= 0 or ammo_left >= cap:
+		return
+	_start_reload(float(weapon["reload"]))
 
 
 func _start_reload(duration: float) -> void:

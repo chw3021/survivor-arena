@@ -107,7 +107,7 @@ func _ready() -> void:
 	passive_select.color = Color(0.05, 0.03, 0.06, 0.9)
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 26, Color(0.94, 0.88, 0.8), "semibold")
-	help_label.text = "WASD 이동 | 마우스 조준/공격 | Space 대시 | Esc 일시정지"
+	help_label.text = "WASD 이동 | 마우스 조준/공격 | R 재장전 | Space 대시 | Esc 일시정지"
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
 	_build_hurt_vignette()

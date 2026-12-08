@@ -753,7 +753,7 @@
           {
             "id": "mg_tracer",
             "name": "예광탄",
-            "desc": "연속 명중 시 치명타 확률↑",
+            "desc": "연속 명중 시 치명타 확률 증가",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/mg_tracer.png"
@@ -763,7 +763,7 @@
           {
             "id": "mg_gatling",
             "name": "개틀링 전환",
-            "desc": "연사 가속, 이동속도↓",
+            "desc": "연사 가속, 이동속도 감소",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/mg_gatling.png"
@@ -779,7 +779,7 @@
           {
             "id": "mg_ap",
             "name": "철갑 기관총",
-            "desc": "관통 +2, 연사 소폭↓",
+            "desc": "관통 +2, 연사 소폭 감소",
             "mutex": "gold_form",
             "dtype": "관통",
             "icon": "icons/augments/mg_ap.png"
@@ -1047,7 +1047,7 @@
           {
             "id": "em_orb_slow",
             "name": "지연 구체",
-            "desc": "늦게 터지며 피해/범위↑",
+            "desc": "늦게 터지며 피해와 범위 증가",
             "mutex": "gold_form",
             "dtype": "전격",
             "icon": "icons/augments/em_orb_slow.png"
@@ -1063,7 +1063,7 @@
           {
             "id": "em_focus",
             "name": "집속 EMP",
-            "desc": "범위↓ 피해↑",
+            "desc": "범위 감소, 피해 증가",
             "mutex": "gold_form",
             "dtype": "전격",
             "icon": "icons/augments/em_focus.png"
@@ -1211,7 +1211,7 @@
           {
             "id": "gl_ap",
             "name": "철갑 직사탄",
-            "desc": "직선 즉시폭발, 범위↓ 피해↑",
+            "desc": "직선 즉시폭발, 범위 감소, 피해 증가",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/gl_ap.png"
