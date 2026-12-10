@@ -7,6 +7,7 @@ const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 
 @export var prop_kind: String = "bush" # bush | statue | campfire | tree | vendor
 @export var max_hp: float = 40.0
+var indestructible: bool = false
 
 var hp: float = 40.0
 var _broken: bool = false
@@ -145,6 +146,14 @@ func hit_anchor() -> Vector2:
 	return global_position + Vector2(0, -22)
 
 
+func seal_as_barrier() -> void:
+	indestructible = true
+	var shape_node := get_node_or_null("BaseCollision") as CollisionShape2D
+	if shape_node != null and shape_node.shape is CircleShape2D:
+		(shape_node.shape as CircleShape2D).radius = 20.0
+		shape_node.position = Vector2(0, -2)
+
+
 func take_damage(
 	amount: float,
 	_from_pos: Vector2 = Vector2.ZERO,
@@ -152,7 +161,7 @@ func take_damage(
 	_is_emp: bool = false,
 	_knock_force: float = 0.0
 ) -> void:
-	if _broken:
+	if indestructible or _broken:
 		return
 	hp = maxf(0.0, hp - amount)
 	_hit_flash()

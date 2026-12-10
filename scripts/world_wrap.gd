@@ -2,7 +2,7 @@ class_name WorldWrap
 extends Object
 
 ## 구조물/격자 칸 크기. 카메라는 칸에 고정하지 않고 플레이어를 따라간다.
-## layout: grid 3x3 반복 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
+## layout: grid 3x3 / room 1x1 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
 const ROOM_BASE := Vector2(1280, 720)
 static var ROOM := Vector2(1280, 720)
 const TILE := 128
@@ -17,9 +17,29 @@ static func apply_map_scale(scale: float) -> void:
 	ROOM = ROOM_BASE * s
 
 
+static func box_span() -> Vector2i:
+	if layout == "room":
+		return Vector2i(1, 1)
+	if layout == "grid":
+		return Vector2i(3, 3)
+	return Vector2i.ZERO
+
+
+static func is_boxed() -> bool:
+	return box_span() != Vector2i.ZERO
+
+
+## 나무 울타리 안쪽. 플레이어와 적이 울타리 충돌면에 멈추는 여백.
+static func box_pad() -> float:
+	return 56.0
+
+
 static func grid_bounds() -> Rect2:
+	var span := box_span()
+	if span == Vector2i.ZERO:
+		span = Vector2i(3, 3)
 	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
-	return Rect2(origin, ROOM * Vector2(3, 3))
+	return Rect2(origin, ROOM * Vector2(span))
 
 
 static func xp_required(current_level: int) -> int:
@@ -77,7 +97,7 @@ static func archetype_at(elapsed: float, pressure: float, roll: float) -> String
 
 
 static func configure(id: String) -> void:
-	if id == "grid" or id == "ew" or id == "ns" or id == "open":
+	if id == "grid" or id == "room" or id == "ew" or id == "ns" or id == "open":
 		layout = id
 	else:
 		layout = "open"
@@ -96,12 +116,16 @@ static func open_y() -> bool:
 
 
 static func wrap_cell(cell: Vector2i) -> Vector2i:
-	return Vector2i(posmod(cell.x, 3), posmod(cell.y, 3))
+	var span := box_span()
+	if span == Vector2i.ZERO:
+		span = Vector2i(3, 3)
+	return Vector2i(posmod(cell.x, span.x), posmod(cell.y, span.y))
 
 
 static func room_center(cell: Vector2i) -> Vector2:
-	if is_grid():
-		return Vector2((float(cell.x) - 1.0) * ROOM.x, (float(cell.y) - 1.0) * ROOM.y)
+	if is_boxed():
+		var shift := Vector2(box_span() - Vector2i.ONE) * 0.5
+		return (Vector2(cell) - shift) * ROOM
 	return Vector2(float(cell.x) * ROOM.x, float(cell.y) * ROOM.y)
 
 
@@ -114,7 +138,7 @@ static func room_of(pos: Vector2) -> Vector2i:
 	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
 	var local := pos - origin
 	var cell := Vector2i(int(floor(local.x / ROOM.x)), int(floor(local.y / ROOM.y)))
-	if is_grid():
+	if is_boxed():
 		return wrap_cell(cell)
 	if not open_x():
 		cell.x = 0

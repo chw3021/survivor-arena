@@ -234,7 +234,7 @@ func _march_enemy(pos: Vector2, dir: Vector2, weave: float, freq: float, phase: 
 func _ring_radius(view_mul: float) -> float:
 	var half := _view_half_extents()
 	var radius := minf(half.x, half.y) * view_mul
-	if WorldWrap.is_grid():
+	if WorldWrap.is_boxed():
 		radius = minf(radius, minf(WorldWrap.ROOM.x, WorldWrap.ROOM.y) * 0.36)
 	return maxf(140.0, radius)
 
@@ -267,13 +267,13 @@ func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> 
 
 
 func _clamp_pattern_pos(pos: Vector2) -> Vector2:
-	if WorldWrap.is_grid():
-		var bounds := WorldWrap.grid_bounds().grow(-36.0)
+	if WorldWrap.is_boxed():
+		var bounds := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
 		pos.x = clampf(pos.x, bounds.position.x, bounds.end.x)
 		pos.y = clampf(pos.y, bounds.position.y, bounds.end.y)
 		return pos
 	if not WorldWrap.open_x() or not WorldWrap.open_y():
-		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), 36.0)
+		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
 	return pos
 
 
@@ -314,7 +314,7 @@ func _spawn_pos_outside_view() -> Vector2:
 				local = Vector2(outer.x, randf_range(-outer.y, outer.y))
 	var pos := player.global_position + local
 	if not open_x or not open_y:
-		pos = WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), 48.0)
+		pos = WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
 	return pos
 
 

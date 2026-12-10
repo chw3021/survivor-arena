@@ -1955,14 +1955,14 @@ func _grenade_dest(dir: Vector2, reach: float, angle_off: float) -> Vector2:
 func _clamp_point_to_room(pos: Vector2, margin: float) -> Vector2:
 	if Game.boss_phase:
 		return pos
-	if WorldWrap.is_grid():
-		var rect := WorldWrap.grid_bounds().grow(-margin)
+	if WorldWrap.is_boxed():
+		var rect := WorldWrap.grid_bounds().grow(-maxi(margin, WorldWrap.box_pad()))
 		return Vector2(
 			clampf(pos.x, rect.position.x, rect.end.x),
 			clampf(pos.y, rect.position.y, rect.end.y)
 		)
 	if not WorldWrap.open_x() or not WorldWrap.open_y():
-		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(global_position), margin)
+		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(global_position), maxf(margin, WorldWrap.box_pad()))
 	return pos
 
 
@@ -2809,6 +2809,8 @@ func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: f
 
 func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
 	if not body.has_method("take_damage"):
+		return 0.0
+	if bool(body.get("indestructible")):
 		return 0.0
 	var no_proc := bool(weapon.get("no_proc", false))
 	var dmg := amount

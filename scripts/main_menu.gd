@@ -140,13 +140,18 @@ func _build_hero() -> void:
 	_stage_btns.clear()
 	if Loadout.STAGE_NAMES.has(Loadout.stage):
 		_stage_id = Loadout.stage
-	var stage_ids := ["grid", "ew", "ns", "open"]
-	for row_i in 2:
+	var stage_ids: Array = Loadout.STAGE_ORDER
+	var col_count := 2
+	var row_count := int(ceil(float(stage_ids.size()) / float(col_count)))
+	for row_i in row_count:
 		var stage_row := HBoxContainer.new()
 		stage_row.add_theme_constant_override("separation", 10)
 		stage_box.add_child(stage_row)
-		for col_i in 2:
-			var id := str(stage_ids[row_i * 2 + col_i])
+		for col_i in col_count:
+			var idx := row_i * col_count + col_i
+			if idx >= stage_ids.size():
+				break
+			var id := str(stage_ids[idx])
 			var db := _make_btn(str(Loadout.STAGE_NAMES[id]), Vector2(200, 44))
 			var captured := id
 			db.pressed.connect(func() -> void: _set_stage(captured))
@@ -326,7 +331,7 @@ func _build_play_page() -> void:
 	v.add_child(_section_title("성소 선택"))
 	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n무기는 전투 시작 후 첫 성흔에서 고릅니다. 낡은 권총으로 시작합니다."))
 
-	for id in ["grid", "ew", "ns", "open"]:
+	for id in Loadout.STAGE_ORDER:
 		var card := PanelContainer.new()
 		UiTheme.apply_slot(card, false)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

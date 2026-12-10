@@ -439,11 +439,14 @@ func _sync_minimap() -> void:
 	if not show:
 		return
 	var here := WorldWrap.room_of(player.global_position)
-	var origin_cell := Vector2i.ZERO if WorldWrap.is_grid() else here + Vector2i(-1, -1)
+	var boxed := WorldWrap.is_boxed()
+	var origin_cell := Vector2i.ZERO if boxed else here + Vector2i(-1, -1)
+	var span := WorldWrap.box_span()
 	for y in 3:
 		for x in 3:
 			var cell := origin_cell + Vector2i(x, y)
-			var blocked := not WorldWrap.is_grid() and ((cell.x != here.x and not WorldWrap.open_x()) or (cell.y != here.y and not WorldWrap.open_y()))
+			var outside_box := boxed and (cell.x < 0 or cell.y < 0 or cell.x >= span.x or cell.y >= span.y)
+			var blocked := outside_box or (not boxed and ((cell.x != here.x and not WorldWrap.open_x()) or (cell.y != here.y and not WorldWrap.open_y())))
 			var room := _minimap_cells[y * 3 + x] as ColorRect
 			if blocked:
 				room.color = Color(0.12, 0.08, 0.08, 0.55)

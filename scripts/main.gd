@@ -107,7 +107,7 @@ func clamp_to_boss_arena(node: Node2D, pad: float = -1.0) -> void:
 	if node == null or not is_instance_valid(node) or not Game.boss_phase:
 		return
 	if pad < 0.0:
-		pad = WALL_THICK * 0.5 + 16.0
+		pad = WorldWrap.box_pad()
 	var p := node.global_position
 	var amin := _arena_min()
 	var amax := _arena_max()
@@ -128,39 +128,14 @@ func _build_arena_walls() -> void:
 	_wall_root.z_index = 5
 	$Arena.add_child(_wall_root)
 
+	_clear_group("boss_barriers")
 	var amin := _arena_min()
 	var amax := _arena_max()
 	var t := WALL_THICK
-	# top, bottom, left, right
-	_add_wall_poly(Rect2(amin.x - t, amin.y - t, (amax.x - amin.x) + t * 2.0, t))
-	_add_wall_poly(Rect2(amin.x - t, amax.y, (amax.x - amin.x) + t * 2.0, t))
-	_add_wall_poly(Rect2(amin.x - t, amin.y, t, amax.y - amin.y))
-	_add_wall_poly(Rect2(amax.x, amin.y, t, amax.y - amin.y))
-
-	# 안쪽 경계선
-	var border := Line2D.new()
-	border.width = 3.0
-	border.default_color = Color(0.95, 0.35, 0.4, 0.95)
-	border.points = PackedVector2Array([
-		Vector2(amin.x, amin.y),
-		Vector2(amax.x, amin.y),
-		Vector2(amax.x, amax.y),
-		Vector2(amin.x, amax.y),
-		Vector2(amin.x, amin.y),
-	])
-	_wall_root.add_child(border)
-
-
-func _add_wall_poly(rect: Rect2) -> void:
-	var poly := Polygon2D.new()
-	poly.color = Color(0.35, 0.12, 0.14, 0.92)
-	poly.polygon = PackedVector2Array([
-		rect.position,
-		rect.position + Vector2(rect.size.x, 0),
-		rect.position + rect.size,
-		rect.position + Vector2(0, rect.size.y),
-	])
-	_wall_root.add_child(poly)
+	_add_tree_barrier(Rect2(amin.x - t, amin.y - t, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
+	_add_tree_barrier(Rect2(amin.x - t, amax.y, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
+	_add_tree_barrier(Rect2(amin.x - t, amin.y, t, amax.y - amin.y), "boss_barriers")
+	_add_tree_barrier(Rect2(amax.x, amin.y, t, amax.y - amin.y), "boss_barriers")
 
 
 func _setup_bush_ground() -> void:
@@ -228,8 +203,8 @@ func _cover_half() -> Vector2:
 func _clamp_player_bounds() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if WorldWrap.is_grid():
-		var rect := WorldWrap.grid_bounds().grow(-40.0)
+	if WorldWrap.is_boxed():
+		var rect := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
 		var p := player.global_position
 		p.x = clampf(p.x, rect.position.x, rect.end.x)
 		p.y = clampf(p.y, rect.position.y, rect.end.y)
@@ -237,7 +212,7 @@ func _clamp_player_bounds() -> void:
 		return
 	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
-	player.global_position = WorldWrap.clamp_closed(player.global_position, _room, 40.0)
+	player.global_position = WorldWrap.clamp_closed(player.global_position, _room, WorldWrap.box_pad())
 
 
 func _stream_around_player() -> void:
@@ -257,8 +232,12 @@ func _fill_nearby_rooms(cell: Vector2i) -> void:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var near := cell + Vector2i(x, y)
-			if WorldWrap.is_grid():
-				near = WorldWrap.wrap_cell(near)
+			if WorldWrap.is_boxed():
+				var span := WorldWrap.box_span()
+				if near.x < 0 or near.y < 0 or near.x >= span.x or near.y >= span.y:
+					if span.x <= 1 and span.y <= 1:
+						continue
+					near = WorldWrap.wrap_cell(near)
 			_prop_field.call("ensure_room", entities, near)
 
 
@@ -289,18 +268,16 @@ func _sync_lane_walls() -> void:
 		_lane_walls.name = "LaneWalls"
 		_lane_walls.z_index = -2
 		$Arena.add_child(_lane_walls)
-	for child in _lane_walls.get_children():
-		_lane_walls.remove_child(child)
-		child.free()
+	_clear_group("lane_barriers")
 	if Game.boss_phase:
 		return
-	if WorldWrap.is_grid():
+	if WorldWrap.is_boxed():
 		var bounds := WorldWrap.grid_bounds()
 		var edge := 28.0
-		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.position.y - edge, bounds.size.x + edge * 2.0, edge))
-		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.end.y, bounds.size.x + edge * 2.0, edge))
-		_add_lane_wall(Rect2(bounds.position.x - edge, bounds.position.y, edge, bounds.size.y))
-		_add_lane_wall(Rect2(bounds.end.x, bounds.position.y, edge, bounds.size.y))
+		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.position.y - edge, bounds.size.x + edge * 2.0, edge), "lane_barriers")
+		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.end.y, bounds.size.x + edge * 2.0, edge), "lane_barriers")
+		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.position.y, edge, bounds.size.y), "lane_barriers")
+		_add_tree_barrier(Rect2(bounds.end.x, bounds.position.y, edge, bounds.size.y), "lane_barriers")
 		return
 	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
@@ -313,30 +290,51 @@ func _sync_lane_walls() -> void:
 		rect.size.y += WorldWrap.ROOM.y * 2.0
 	var t := 28.0
 	if not WorldWrap.open_y():
-		_add_lane_wall(Rect2(rect.position.x, rect.position.y, rect.size.x, t))
-		_add_lane_wall(Rect2(rect.position.x, rect.end.y - t, rect.size.x, t))
+		_add_tree_barrier(Rect2(rect.position.x, rect.position.y, rect.size.x, t), "lane_barriers")
+		_add_tree_barrier(Rect2(rect.position.x, rect.end.y - t, rect.size.x, t), "lane_barriers")
 	if not WorldWrap.open_x():
-		_add_lane_wall(Rect2(rect.position.x, rect.position.y, t, rect.size.y))
-		_add_lane_wall(Rect2(rect.end.x - t, rect.position.y, t, rect.size.y))
+		_add_tree_barrier(Rect2(rect.position.x, rect.position.y, t, rect.size.y), "lane_barriers")
+		_add_tree_barrier(Rect2(rect.end.x - t, rect.position.y, t, rect.size.y), "lane_barriers")
 
 
-func _add_lane_wall(rect: Rect2) -> void:
-	var body := StaticBody2D.new()
-	body.collision_layer = 16
-	body.collision_mask = 0
-	var shape_node := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = rect.size
-	shape_node.shape = box
-	shape_node.position = rect.position + rect.size * 0.5
-	body.add_child(shape_node)
-	var poly := Polygon2D.new()
-	poly.color = Color(0.18, 0.09, 0.1, 0.94)
-	poly.polygon = PackedVector2Array([
-		rect.position,
-		rect.position + Vector2(rect.size.x, 0),
-		rect.position + rect.size,
-		rect.position + Vector2(0, rect.size.y),
-	])
-	body.add_child(poly)
-	_lane_walls.add_child(body)
+func _clear_group(group_name: String) -> void:
+	var nodes := get_tree().get_nodes_in_group(group_name)
+	for node in nodes:
+		if is_instance_valid(node):
+			node.free()
+
+
+const BARRIER_STEP := 32.0
+const BARRIER_INSET := 30.0
+const PROP_SCRIPT := preload("res://scripts/world_prop.gd")
+
+
+func _add_tree_barrier(rect: Rect2, group_name: String) -> void:
+	var horizontal := rect.size.x >= rect.size.y
+	var along := rect.size.x if horizontal else rect.size.y
+	var tangent := Vector2.RIGHT if horizontal else Vector2.DOWN
+	var mid := rect.get_center()
+	var focus := _arena_center if Game.boss_phase else (WorldWrap.grid_bounds().get_center() if WorldWrap.is_boxed() else WorldWrap.room_center(_room))
+	var to_focus := focus - mid
+	var inward := Vector2(0, signf(to_focus.y)) if horizontal else Vector2(signf(to_focus.x), 0)
+	if inward == Vector2.ZERO:
+		inward = Vector2.DOWN if horizontal else Vector2.RIGHT
+	var count := maxi(1, int(floor(along / BARRIER_STEP)))
+	var start := mid - tangent * ((float(count) - 1.0) * BARRIER_STEP * 0.5) + inward * BARRIER_INSET
+	for i in count:
+		_spawn_barrier_tree(start + tangent * BARRIER_STEP * float(i), group_name)
+
+
+func _spawn_barrier_tree(at: Vector2, group_name: String) -> void:
+	if entities == null:
+		return
+	var prop := StaticBody2D.new()
+	prop.set_script(PROP_SCRIPT)
+	prop.set("prop_kind", "tree")
+	prop.set("indestructible", true)
+	entities.add_child(prop)
+	prop.setup("tree", at)
+	if prop.has_method("seal_as_barrier"):
+		prop.seal_as_barrier()
+	prop.add_to_group(group_name)
+	prop.y_sort_origin = 0.0

@@ -359,19 +359,19 @@ func _physics_process(delta: float) -> void:
 		if _march_should_vanish():
 			queue_free()
 			return
-		if not WorldWrap.is_grid() and (not WorldWrap.open_x() or not WorldWrap.open_y()):
-			global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
+		if not WorldWrap.is_boxed() and (not WorldWrap.open_x() or not WorldWrap.open_y()):
+			global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), WorldWrap.box_pad())
 		return
 	if Game.boss_phase:
 		_clamp_boss_arena()
-	elif WorldWrap.is_grid():
-		var bounds := WorldWrap.grid_bounds().grow(-22.0)
+	elif WorldWrap.is_boxed():
+		var bounds := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
 		var p := global_position
 		p.x = clampf(p.x, bounds.position.x, bounds.end.x)
 		p.y = clampf(p.y, bounds.position.y, bounds.end.y)
 		global_position = p
 	elif not WorldWrap.open_x() or not WorldWrap.open_y():
-		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
+		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), WorldWrap.box_pad())
 
 
 func _tick_march(delta: float) -> void:
@@ -544,7 +544,7 @@ func _delayed_enemy_bomb(pos: Vector2, delay: float, radius: float, dmg: float) 
 func _clamp_boss_arena() -> void:
 	var main := get_tree().current_scene
 	if main != null and main.has_method("clamp_to_boss_arena"):
-		main.clamp_to_boss_arena(self, 40.0)
+		main.clamp_to_boss_arena(self, WorldWrap.box_pad())
 
 
 func apply_stun(seconds: float) -> void:

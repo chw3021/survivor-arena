@@ -11,7 +11,7 @@ const SAVE_PATH := "user://survivor_settings.cfg"
 var primary_id: String = "pistol"
 var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
-var stage: String = "open" # grid | ew | ns | open
+var stage: String = "open" # grid | room | ew | ns | open
 var ui_theme_id: String = "cult"
 # 시작 전 테스트. 세이브하지 않는다. 1.0 이 코드에 적힌 기본 속도/물량이다.
 var spawn_mul: float = 0.85
@@ -22,8 +22,10 @@ var xp_mul: float = 0.75
 var map_scale: float = 1.0
 var indoor_structures: bool = true
 
+const STAGE_ORDER := ["grid", "room", "ew", "ns", "open"]
 const STAGE_NAMES := {
 	"grid": "3x3 성소",
+	"room": "1x1 좁은 방",
 	"ew": "좌우 무한",
 	"ns": "상하 무한",
 	"open": "사방 무한",

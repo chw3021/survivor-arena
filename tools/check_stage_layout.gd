@@ -49,6 +49,20 @@ func _check_rooms() -> bool:
 	if wrapped.x < 0 or wrapped.x > 2 or wrapped.y != 1:
 		push_error("grid wrap %s" % str(wrapped))
 		ok = false
+	WorldWrap.configure("room")
+	if not WorldWrap.is_boxed() or WorldWrap.is_grid():
+		push_error("room boxed flag")
+		ok = false
+	if WorldWrap.room_of(Vector2.ZERO) != Vector2i.ZERO:
+		push_error("room origin %s" % str(WorldWrap.room_of(Vector2.ZERO)))
+		ok = false
+	var box := WorldWrap.grid_bounds()
+	if absf(box.size.x - room.x) > 1.0 or absf(box.size.y - room.y) > 1.0:
+		push_error("room size %s" % str(box.size))
+		ok = false
+	if WorldWrap.room_of(Vector2(room.x * 2.2, -room.y * 1.4)) != Vector2i.ZERO:
+		push_error("room wrap %s" % str(WorldWrap.room_of(Vector2(room.x * 2.2, -room.y * 1.4))))
+		ok = false
 	WorldWrap.configure("open")
 	return ok
 
