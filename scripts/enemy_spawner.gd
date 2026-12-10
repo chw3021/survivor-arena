@@ -122,7 +122,10 @@ func _spawn_one(rank: String = "normal") -> void:
 
 
 func _spawn_room() -> int:
-	var live := get_tree().get_nodes_in_group("enemies").size()
+	var live := 0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(node) and not node.is_in_group("pattern_units"):
+			live += 1
 	var cap := maxi(8, int(round(float(max_enemies) * Loadout.spawn_mul)))
 	return cap - live
 

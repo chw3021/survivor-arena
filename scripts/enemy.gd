@@ -282,6 +282,7 @@ func begin_hold(seconds: float) -> void:
 	_hold_left = maxf(_hold_left, seconds)
 	_clear_march()
 	_spiral_r = 0.0
+	add_to_group("pattern_units")
 
 
 func begin_march(dir: Vector2, weave: float = 0.0, freq: float = 0.0, phase: float = 0.0, speed_mul: float = 2.6) -> void:
@@ -298,6 +299,7 @@ func begin_march(dir: Vector2, weave: float = 0.0, freq: float = 0.0, phase: flo
 	_march_exit = true
 	_hold_left = 0.0
 	_spiral_r = 0.0
+	add_to_group("pattern_units")
 
 
 func begin_spiral(spin: float) -> void:
@@ -309,6 +311,7 @@ func begin_spiral(spin: float) -> void:
 	_spiral_spin = spin
 	_clear_march()
 	_hold_left = 0.0
+	add_to_group("pattern_units")
 
 
 func _clear_march() -> void:
@@ -401,28 +404,19 @@ func _tick_spiral(delta: float) -> void:
 	move_and_slide()
 
 
-## 화면 밖으로 빠지면 처치로 치지 않고 없앤다.
+## 화면 앞으로 지나간 뒤에만 없앤다. 대열의 꼬리와 양 끝은 들어올 때까지 살려 둔다.
 func _march_should_vanish() -> bool:
 	if _march_gone < 180.0:
 		return false
-	if _march_gone > 4200.0:
+	# ponytail: 긴 뱀 대열도 통과할 거리. 못 지나가면 이 거리에서 제거.
+	if _march_gone > 9000.0:
 		return true
 	if target == null or not is_instance_valid(target):
 		return true
 	var half := get_viewport().get_visible_rect().size * 0.5
-	var rel := global_position - target.global_position
-	var ahead := rel.dot(_march_dir)
-	var side := Vector2(-_march_dir.y, _march_dir.x)
-	var lateral := absf(rel.dot(side))
+	var ahead := (global_position - target.global_position).dot(_march_dir)
 	var half_along := absf(_march_dir.x) * half.x + absf(_march_dir.y) * half.y
-	var half_side := absf(side.x) * half.x + absf(side.y) * half.y
-	if lateral > half_side + 150.0:
-		return true
-	if ahead > half_along + 130.0:
-		return true
-	if ahead < -(half_along + 220.0):
-		return true
-	return false
+	return ahead > half_along + 160.0
 
 
 func _step_speed() -> float:

@@ -255,7 +255,7 @@ func _cull_far_actors(cell: Vector2i) -> void:
 		for node in get_tree().get_nodes_in_group(group_name):
 			if not is_instance_valid(node) or not (node is Node2D):
 				continue
-			if node.is_in_group("boss"):
+			if node.is_in_group("boss") or node.is_in_group("pattern_units"):
 				continue
 			var rc := WorldWrap.room_of((node as Node2D).global_position)
 			if maxi(absi(rc.x - cell.x), absi(rc.y - cell.y)) > 2:
