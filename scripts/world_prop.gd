@@ -20,7 +20,9 @@ var _gfx: Node2D
 func _ready() -> void:
 	collision_layer = 16 # world
 	collision_mask = 0
-	add_to_group("world_props")
+	# 경계 나무는 이동만 막는다. 탄환 그룹에 넣으면 근처 적에게 맞기 전에 총알이 사라진다.
+	if not indestructible:
+		add_to_group("world_props")
 	hp = max_hp
 	_build_visual()
 	_build_base_collision()
@@ -148,6 +150,8 @@ func hit_anchor() -> Vector2:
 
 func seal_as_barrier() -> void:
 	indestructible = true
+	if is_in_group("world_props"):
+		remove_from_group("world_props")
 	var shape_node := get_node_or_null("BaseCollision") as CollisionShape2D
 	if shape_node != null and shape_node.shape is CircleShape2D:
 		(shape_node.shape as CircleShape2D).radius = 20.0

@@ -2810,7 +2810,8 @@ func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: f
 func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
 	if not body.has_method("take_damage"):
 		return 0.0
-	if bool(body.get("indestructible")):
+	# get() 이 없으면 null 이다. bool(null) 은 런타임 에러라 적 피해도 같이 죽는다.
+	if body.get("indestructible") == true:
 		return 0.0
 	var no_proc := bool(weapon.get("no_proc", false))
 	var dmg := amount
