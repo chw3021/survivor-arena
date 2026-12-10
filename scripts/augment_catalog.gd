@@ -139,7 +139,7 @@ const CHOICES := [
 	{"id": "pp_dual", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "쌍권총", "desc": "탄환이 소범위 폭발로 변경", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "pp_magnum", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "대구경탄환 권총", "desc": "장탄 -6, 한 발 피해 대폭 상승", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "pp_revolver", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "속사 리볼버", "desc": "탄창 빌 때까지 연사, 공격속도 상승", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "pp_golden", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "황금총", "desc": "약한 적/보스를 추적하는 마법탄", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "pp_golden", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "황금총", "desc": "집은 적을 사거리 없이 끝까지 추적", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "pp_dodge_shot", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "회피 사격", "desc": "구르기 시 전방 사격", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "pp_style", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "본질보다는 스타일", "desc": "구르기 후 다음 공격 확정 치명타", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "pp_last_round", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "비장의 한발", "desc": "마지막 탄이 치명타 폭발", "dmg_type": DamageTypes.Type.PIERCE},

@@ -1613,7 +1613,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		pierce_left = 99
 	var ricochet_left: int = 0 if split_depth > 0 else (3 if has_aug("pp_ricochet") else 0)
 	var streak_acc := 0.0
-	var homing := has_aug("pp_golden") or has_aug("sn_ghost")
+	var golden := has_aug("pp_golden")
 	# Meta state + named hit handler: body_entered lambdas blow WASM on web (same class as grenade).
 	bolt.set_meta("alive", true)
 	bolt.set_meta("damage", damage)
@@ -1625,16 +1625,30 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.set_meta("move_dir", dir)
 	bolt.set_meta("hit_ids", {})
 	bolt.set_meta("weapon", weapon)
+	bolt.set_meta("home_id", 0)
 	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
-	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")) and float(bolt.get_meta("traveled")) < reach:
+	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")):
+		var traveled := float(bolt.get_meta("traveled"))
+		# ponytail: 잠금 후 사거리 무시. 12000은 적이 사라지지 않을 때의 상한.
+		var limit := 12000.0 if golden and int(bolt.get_meta("home_id")) != 0 else reach
+		if traveled >= limit:
+			break
 		var move_dir: Vector2 = bolt.get_meta("move_dir")
-		if homing:
-			var hunt := 420.0 if has_aug("sn_ghost") else 260.0
-			var target := _homing_target(bolt.global_position, hunt)
+		if golden:
+			var locked := _golden_lock(bolt)
+			if locked != null:
+				var aim := locked.global_position - bolt.global_position
+				if aim.length_squared() > 4.0:
+					move_dir = aim.normalized()
+					bolt.set_meta("move_dir", move_dir)
+					bolt.rotation = move_dir.angle()
+			elif int(bolt.get_meta("home_id")) != 0:
+				break
+		elif has_aug("sn_ghost"):
+			var target := _homing_target(bolt.global_position, 420.0)
 			if target != null:
-				var pull := 0.28 if has_aug("sn_ghost") else 0.12
-				move_dir = move_dir.lerp((target.global_position - bolt.global_position).normalized(), pull).normalized()
+				move_dir = move_dir.lerp((target.global_position - bolt.global_position).normalized(), 0.28).normalized()
 				bolt.set_meta("move_dir", move_dir)
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
@@ -3701,6 +3715,28 @@ func get_passive_summary() -> String:
 	if parts.is_empty():
 		return "없음"
 	return ", ".join(parts)
+
+
+func _golden_lock(bolt: Area2D) -> Node2D:
+	var locked_id := int(bolt.get_meta("home_id"))
+	if locked_id != 0:
+		return _enemy_by_id(locked_id)
+	var picked := _homing_target(bolt.global_position, 100000.0)
+	if picked != null:
+		bolt.set_meta("home_id", picked.get_instance_id())
+	return picked
+
+
+func _enemy_by_id(id: int) -> Node2D:
+	if id == 0:
+		return null
+	for body in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(body) or body.get_instance_id() != id:
+			continue
+		if "hp" in body and float(body.hp) <= 0.0:
+			return null
+		return body as Node2D
+	return null
 
 
 func _homing_target(from: Vector2, max_dist: float) -> Node2D:

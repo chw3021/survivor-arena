@@ -127,25 +127,22 @@ func _spawn_room() -> int:
 	return cap - live
 
 
-const PATTERN_SIZE := 20
-
-
 func spawn_pattern_now(kind: String) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	match kind:
 		"ring":
-			_spawn_ring(PATTERN_SIZE)
+			_spawn_ring(30)
 		"spiral":
-			_spawn_spiral(PATTERN_SIZE)
+			_spawn_spiral(30)
 		"sweep":
-			_spawn_sweep(PATTERN_SIZE)
+			_spawn_sweep(20)
 		"pincer":
-			_spawn_pincer(PATTERN_SIZE)
+			_spawn_pincer(30)
 		"fan":
-			_spawn_fan(PATTERN_SIZE)
+			_spawn_fan(30)
 		"snake":
-			_spawn_snake(PATTERN_SIZE)
+			_spawn_snake(50)
 
 
 func _try_spawn_pattern() -> bool:
@@ -157,7 +154,7 @@ func _try_spawn_pattern() -> bool:
 
 
 func _spawn_ring(count: int) -> void:
-	var radius := _ring_radius(0.78)
+	var radius := _ring_radius(0.94)
 	for i in count:
 		var ang := TAU * float(i) / float(count)
 		var pos := _clamp_pattern_pos(player.global_position + Vector2.from_angle(ang) * radius)
@@ -167,7 +164,7 @@ func _spawn_ring(count: int) -> void:
 
 
 func _spawn_spiral(count: int) -> void:
-	var radius := _ring_radius(0.72)
+	var radius := _ring_radius(0.9)
 	var spin := 1.8 if randf() < 0.5 else -1.8
 	for i in count:
 		var ang := TAU * float(i) / float(count)
@@ -213,8 +210,8 @@ func _spawn_fan(count: int) -> void:
 	var far := player.global_position + dir * (along * 0.9)
 	for i in count:
 		var t := 0.5 if count <= 1 else float(i) / float(count - 1)
-		var pos := origin + side * lerpf(-150.0, 150.0, t)
-		var aim := far + side * lerpf(-460.0, 460.0, t) - pos
+		var pos := origin + side * lerpf(-280.0, 280.0, t)
+		var aim := far + side * lerpf(-640.0, 640.0, t) - pos
 		_march_enemy(pos, aim, 0.0, 0.0, 0.0, 3.05)
 
 
@@ -241,8 +238,9 @@ func _ring_radius(view_mul: float) -> float:
 	var half := _view_half_extents()
 	var radius := minf(half.x, half.y) * view_mul
 	if WorldWrap.is_boxed():
-		radius = minf(radius, minf(WorldWrap.ROOM.x, WorldWrap.ROOM.y) * 0.36)
-	return maxf(140.0, radius)
+		var inner := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
+		radius = minf(radius, minf(inner.size.x, inner.size.y) * 0.48)
+	return maxf(180.0, radius)
 
 
 func _entry_point(dir: Vector2) -> Vector2:
