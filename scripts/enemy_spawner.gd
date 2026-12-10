@@ -16,6 +16,8 @@ var _wave_timer: float = 0.0
 var _wave: int = 1
 var _spawn_count: int = 0
 var _elite_every: int = 10
+const PATTERN_INTERVAL := 90.0
+var _pattern_timer: float = PATTERN_INTERVAL
 
 
 func setup(p: Node2D) -> void:
@@ -24,6 +26,7 @@ func setup(p: Node2D) -> void:
 	_wave_timer = wave_duration
 	_spawn_timer = 0.35
 	_spawn_count = 0
+	_pattern_timer = PATTERN_INTERVAL
 	Game.set_wave(_wave)
 
 
@@ -40,6 +43,11 @@ func _process(delta: float) -> void:
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_advance_wave()
+
+	_pattern_timer -= delta
+	if _pattern_timer <= 0.0:
+		_try_spawn_pattern()
+		_pattern_timer = PATTERN_INTERVAL
 
 	_spawn_timer -= delta
 	if _spawn_timer > 0.0:
@@ -96,9 +104,7 @@ func _difficulty() -> float:
 
 
 func _spawn_batch(count: int) -> void:
-	var live := get_tree().get_nodes_in_group("enemies").size()
-	var cap := maxi(8, int(round(float(max_enemies) * Loadout.spawn_mul)))
-	var room := cap - live
+	var room := _spawn_room()
 	if room <= 0:
 		return
 	for _i in mini(count, room):
@@ -111,15 +117,164 @@ func _spawn_batch(count: int) -> void:
 
 
 func _spawn_one(rank: String = "normal") -> void:
-	if enemy_scene == null:
+	var archetype := _pick_archetype(rank)
+	_spawn_formed(_spawn_pos_outside_view(), archetype, rank)
+
+
+func _spawn_room() -> int:
+	var live := get_tree().get_nodes_in_group("enemies").size()
+	var cap := maxi(8, int(round(float(max_enemies) * Loadout.spawn_mul)))
+	return cap - live
+
+
+func _try_spawn_pattern() -> bool:
+	if player == null:
+		return false
+	var room := _spawn_room()
+	if room < 6:
+		return false
+	match randi() % 6:
+		0:
+			_spawn_ring(mini(room, 12))
+		1:
+			_spawn_sweep(mini(room, 8))
+		2:
+			_spawn_pincer(mini(room, 10))
+		3:
+			_spawn_spiral(mini(room, 10))
+		4:
+			_spawn_fan(mini(room, 8))
+		_:
+			_spawn_snake(mini(room, 8))
+	return true
+
+
+func _spawn_ring(count: int) -> void:
+	var radius := _ring_radius(0.78)
+	for i in count:
+		var ang := TAU * float(i) / float(count)
+		var pos := _clamp_pattern_pos(player.global_position + Vector2.from_angle(ang) * radius)
+		var enemy := _spawn_formed(pos, "walker")
+		if enemy != null and enemy.has_method("begin_hold"):
+			enemy.begin_hold(0.55)
+
+
+func _spawn_spiral(count: int) -> void:
+	var radius := _ring_radius(0.72)
+	var spin := 1.8 if randf() < 0.5 else -1.8
+	for i in count:
+		var ang := TAU * float(i) / float(count)
+		var pos := _clamp_pattern_pos(player.global_position + Vector2.from_angle(ang) * radius)
+		var enemy := _spawn_formed(pos, "walker")
+		if enemy != null and enemy.has_method("begin_spiral"):
+			enemy.begin_spiral(spin)
+
+
+func _spawn_sweep(count: int) -> void:
+	var dir := _sweep_dir()
+	var side := Vector2(-dir.y, dir.x)
+	var origin := _entry_point(dir)
+	for i in count:
+		var lateral := (float(i) - float(count - 1) * 0.5) * 40.0
+		var pos := origin + side * lateral
+		pos += Vector2(randf_range(-14.0, 14.0), randf_range(-10.0, 10.0))
+		_march_enemy(pos, dir, 0.0, 0.0, 0.0, 2.6)
+
+
+func _spawn_pincer(count: int) -> void:
+	var dir := _sweep_dir()
+	var left := maxi(3, count / 2)
+	_spawn_sweep_line(dir, left, 38.0)
+	_spawn_sweep_line(-dir, count - left, 38.0)
+
+
+func _spawn_sweep_line(dir: Vector2, count: int, spacing: float) -> void:
+	if count <= 0:
 		return
+	var side := Vector2(-dir.y, dir.x)
+	var origin := _entry_point(dir)
+	for i in count:
+		var lateral := (float(i) - float(count - 1) * 0.5) * spacing
+		_march_enemy(origin + side * lateral, dir, 0.0, 0.0, 0.0, 2.6)
+
+
+func _spawn_fan(count: int) -> void:
+	var dir := _sweep_dir()
+	var side := Vector2(-dir.y, dir.x)
+	var origin := _entry_point(dir)
+	var half := _view_half_extents()
+	var along := absf(dir.x) * half.x + absf(dir.y) * half.y
+	var far := player.global_position + dir * (along * 0.9)
+	for i in count:
+		var t := 0.5 if count <= 1 else float(i) / float(count - 1)
+		var pos := origin + side * lerpf(-32.0, 32.0, t)
+		var aim := far + side * lerpf(-230.0, 230.0, t) - pos
+		_march_enemy(pos, aim, 0.0, 0.0, 0.0, 3.05)
+
+
+func _spawn_snake(count: int) -> void:
+	var dir := _sweep_dir()
+	var side := Vector2(-dir.y, dir.x)
+	var origin := _entry_point(dir)
+	var amp := 78.0
+	var freq := 0.018
+	var spacing := 34.0
+	for i in count:
+		var phase := -float(i) * spacing * freq
+		var pos := origin - dir * float(i) * spacing + side * sin(phase) * amp
+		_march_enemy(pos, dir, amp, freq, phase, 2.35)
+
+
+func _march_enemy(pos: Vector2, dir: Vector2, weave: float, freq: float, phase: float, speed_mul: float) -> void:
+	var enemy := _spawn_formed(pos, "walker")
+	if enemy != null and enemy.has_method("begin_march"):
+		enemy.begin_march(dir, weave, freq, phase, speed_mul)
+
+
+func _ring_radius(view_mul: float) -> float:
+	var half := _view_half_extents()
+	var radius := minf(half.x, half.y) * view_mul
+	if WorldWrap.is_grid():
+		radius = minf(radius, minf(WorldWrap.ROOM.x, WorldWrap.ROOM.y) * 0.36)
+	return maxf(140.0, radius)
+
+
+func _entry_point(dir: Vector2) -> Vector2:
+	var half := _view_half_extents()
+	var along := absf(dir.x) * half.x + absf(dir.y) * half.y
+	return player.global_position - dir * (along + spawn_margin + 56.0)
+
+
+func _sweep_dir() -> Vector2:
+	if not WorldWrap.open_x():
+		return Vector2.DOWN if randf() < 0.5 else Vector2.UP
+	if not WorldWrap.open_y():
+		return Vector2.RIGHT if randf() < 0.5 else Vector2.LEFT
+	var dirs: Array[Vector2] = [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
+	return dirs[randi() % dirs.size()]
+
+
+func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> Node2D:
+	if enemy_scene == null or player == null:
+		return null
 	var enemy := enemy_scene.instantiate() as Node2D
-	enemy.global_position = _spawn_pos_outside_view()
+	enemy.global_position = pos
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
-		var archetype := _pick_archetype(rank)
 		enemy.setup(player, _difficulty(), -1, rank, archetype)
+	return enemy
+
+
+func _clamp_pattern_pos(pos: Vector2) -> Vector2:
+	if WorldWrap.is_grid():
+		var bounds := WorldWrap.grid_bounds().grow(-36.0)
+		pos.x = clampf(pos.x, bounds.position.x, bounds.end.x)
+		pos.y = clampf(pos.y, bounds.position.y, bounds.end.y)
+		return pos
+	if not WorldWrap.open_x() or not WorldWrap.open_y():
+		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), 36.0)
+	return pos
 
 
 func _entities_root() -> Node:

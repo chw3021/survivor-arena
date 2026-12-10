@@ -297,7 +297,9 @@ func _collect() -> void:
 			if _player.has_method("open_treasure"):
 				_player.open_treasure()
 		_:
-			if _player.has_method("add_xp"):
+			if _player.has_method("add_xp_scaled"):
+				_player.add_xp_scaled(amount)
+			elif _player.has_method("add_xp"):
 				_player.add_xp(amount)
 			Sfx.play("pickup", randf_range(1.05, 1.2), -8.0)
 			var col := Color(0.4, 1.0, 0.75)

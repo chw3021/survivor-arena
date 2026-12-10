@@ -22,6 +22,15 @@ static func grid_bounds() -> Rect2:
 	return Rect2(origin, ROOM * Vector2(3, 3))
 
 
+static func xp_required(current_level: int) -> int:
+	var lv := maxi(1, current_level)
+	if lv <= 1:
+		return 14
+	var n := float(lv - 1)
+	# 선형에 거듭제곱을 얹어서 고레벨일수록 다음 레벨이 멀어진다.
+	return int(round(12.0 + n * 3.8 + pow(n, 1.62) * 1.05))
+
+
 static func pressure_at(elapsed: float) -> float:
 	if elapsed < 30.0:
 		return 0.35

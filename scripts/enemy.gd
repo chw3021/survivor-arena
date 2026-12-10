@@ -35,6 +35,18 @@ var _bomb_damage: float = 16.0
 var _hold_range: float = 300.0
 var _approach_range: float = 360.0
 var _fire_range: float = 400.0
+var _hold_left: float = 0.0
+var _march_exit: bool = false
+var _march_dir: Vector2 = Vector2.ZERO
+var _march_origin: Vector2 = Vector2.ZERO
+var _march_gone: float = 0.0
+var _march_weave: float = 0.0
+var _march_freq: float = 0.0
+var _march_phase: float = 0.0
+var _march_speed: float = 2.6
+var _spiral_r: float = 0.0
+var _spiral_ang: float = 0.0
+var _spiral_spin: float = 0.0
 
 @onready var body_visual: Polygon2D = $BodyVisual
 
@@ -84,26 +96,27 @@ func setup(
 	_apply_armor_visual()
 
 
+## 일반 몹만. 엘리트/보스 체력은 setup의 배율을 그대로 쓴다.
 func _apply_normal_archetype(difficulty: float) -> void:
 	match archetype:
 		"walker":
-			max_hp *= 0.6
+			max_hp *= 0.45
 			move_speed = 72.0 + difficulty * 2.0
 			touch_damage = 7.0
 			cultist_title = "순례 신도"
 		"puller":
-			max_hp *= 1.35
+			max_hp *= 1.05
 			move_speed = 46.0 + difficulty * 2.0
 			touch_damage = 11.0
 			_pull_cd = randf_range(1.4, 2.4)
 			cultist_title = "견인 사제"
 		"bruiser":
-			max_hp *= 1.85
+			max_hp *= 1.45
 			move_speed = 52.0 + difficulty * 4.0
 			touch_damage = 13.0
 			cultist_title = "중장 신도"
 		"bomber":
-			max_hp *= 0.95
+			max_hp *= 0.38
 			move_speed = 48.0 + difficulty * 3.0
 			touch_damage = 8.0
 			_bomb_interval = maxf(2.4, 3.8 - difficulty * 0.08)
@@ -116,7 +129,7 @@ func _apply_normal_archetype(difficulty: float) -> void:
 			cultist_title = "폭격 사제"
 		_:
 			archetype = "runner"
-			max_hp *= 0.7
+			max_hp *= 0.52
 			move_speed = 118.0 + difficulty * 6.0
 			touch_damage = 9.0
 			cultist_title = "돌진 광신도"
@@ -265,6 +278,45 @@ func _fit_hitbox(radius: float) -> void:
 	col.shape = circle
 
 
+func begin_hold(seconds: float) -> void:
+	_hold_left = maxf(_hold_left, seconds)
+	_clear_march()
+	_spiral_r = 0.0
+
+
+func begin_march(dir: Vector2, weave: float = 0.0, freq: float = 0.0, phase: float = 0.0, speed_mul: float = 2.6) -> void:
+	if dir.length_squared() < 0.0001:
+		return
+	_march_dir = dir.normalized()
+	var side := Vector2(-_march_dir.y, _march_dir.x)
+	_march_origin = global_position - side * sin(phase) * weave
+	_march_gone = 0.0
+	_march_weave = weave
+	_march_freq = freq
+	_march_phase = phase
+	_march_speed = maxf(0.4, speed_mul)
+	_march_exit = true
+	_hold_left = 0.0
+	_spiral_r = 0.0
+
+
+func begin_spiral(spin: float) -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	var rel := global_position - target.global_position
+	_spiral_r = maxf(48.0, rel.length())
+	_spiral_ang = rel.angle()
+	_spiral_spin = spin
+	_clear_march()
+	_hold_left = 0.0
+
+
+func _clear_march() -> void:
+	_march_exit = false
+	_march_gone = 0.0
+	_march_weave = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_hit_vfx_cd = maxf(0.0, _hit_vfx_cd - delta)
 	if _flash_left > 0.0:
@@ -284,7 +336,15 @@ func _physics_process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
-	if archetype == "bomber" and rank == "normal":
+	if _hold_left > 0.0:
+		_hold_left = maxf(0.0, _hold_left - delta)
+		velocity = Vector2.ZERO
+		move_and_slide()
+	elif _march_exit:
+		_tick_march(delta)
+	elif _spiral_r > 0.0:
+		_tick_spiral(delta)
+	elif archetype == "bomber" and rank == "normal":
 		_tick_bomber(delta)
 	elif archetype == "puller" and rank == "normal":
 		_tick_puller(delta)
@@ -295,6 +355,13 @@ func _physics_process(delta: float) -> void:
 		var spd := _step_speed()
 		velocity = dir * spd
 		move_and_slide()
+	if _march_exit:
+		if _march_should_vanish():
+			queue_free()
+			return
+		if not WorldWrap.is_grid() and (not WorldWrap.open_x() or not WorldWrap.open_y()):
+			global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
+		return
 	if Game.boss_phase:
 		_clamp_boss_arena()
 	elif WorldWrap.is_grid():
@@ -305,6 +372,57 @@ func _physics_process(delta: float) -> void:
 		global_position = p
 	elif not WorldWrap.open_x() or not WorldWrap.open_y():
 		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), 22.0)
+
+
+func _tick_march(delta: float) -> void:
+	var spd := _step_speed() * _march_speed
+	var step := spd * delta
+	_march_gone += step
+	var side := Vector2(-_march_dir.y, _march_dir.x)
+	var lateral := sin(_march_phase + _march_gone * _march_freq) * _march_weave
+	var want := _march_origin + _march_dir * _march_gone + side * lateral
+	var to := want - global_position
+	velocity = to.limit_length(spd * 1.35)
+	move_and_slide()
+
+
+func _tick_spiral(delta: float) -> void:
+	_spiral_ang += _spiral_spin * delta
+	_spiral_r = maxf(42.0, _spiral_r - 62.0 * delta)
+	if _spiral_r <= 42.0:
+		_spiral_r = 0.0
+		var chase := target.global_position - global_position
+		velocity = chase.normalized() * _step_speed() if chase.length_squared() > 1.0 else Vector2.ZERO
+		move_and_slide()
+		return
+	var want := target.global_position + Vector2.from_angle(_spiral_ang) * _spiral_r
+	var to := want - global_position
+	velocity = to.limit_length(_step_speed() * 1.5)
+	move_and_slide()
+
+
+## 화면 밖으로 빠지면 처치로 치지 않고 없앤다.
+func _march_should_vanish() -> bool:
+	if _march_gone < 180.0:
+		return false
+	if _march_gone > 4200.0:
+		return true
+	if target == null or not is_instance_valid(target):
+		return true
+	var half := get_viewport().get_visible_rect().size * 0.5
+	var rel := global_position - target.global_position
+	var ahead := rel.dot(_march_dir)
+	var side := Vector2(-_march_dir.y, _march_dir.x)
+	var lateral := absf(rel.dot(side))
+	var half_along := absf(_march_dir.x) * half.x + absf(_march_dir.y) * half.y
+	var half_side := absf(side.x) * half.x + absf(side.y) * half.y
+	if lateral > half_side + 150.0:
+		return true
+	if ahead > half_along + 130.0:
+		return true
+	if ahead < -(half_along + 220.0):
+		return true
+	return false
 
 
 func _step_speed() -> float:

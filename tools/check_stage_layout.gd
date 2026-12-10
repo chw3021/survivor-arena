@@ -151,12 +151,23 @@ func _check_tiles() -> bool:
 
 
 func _check_xp() -> bool:
-	# 예전 4 + level * 2 의 두 배. 1레벨 시작 요구량은 10.
-	var level := 2
-	var need := 8 + level * 4
-	var old := 4 + level * 2
-	if need != old * 2 or need != 16:
-		push_error("xp curve %d" % need)
+	var curve := WorldWrap
+	if int(curve.xp_required(1)) != 14:
+		push_error("xp start %s" % str(curve.xp_required(1)))
+		return false
+	var prev := 0
+	for lv in range(1, 31):
+		var need := int(curve.xp_required(lv))
+		if need <= prev:
+			push_error("xp not rising %d -> %d" % [prev, need])
+			return false
+		prev = need
+	var old_20 := 8 + 20 * 4
+	if int(curve.xp_required(20)) <= old_20 * 2:
+		push_error("xp curve still flat at 20")
+		return false
+	if int(curve.xp_required(20)) - int(curve.xp_required(10)) <= int(curve.xp_required(10)) - int(curve.xp_required(1)):
+		push_error("xp curve does not steepen")
 		return false
 	return true
 

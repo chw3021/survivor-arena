@@ -44,7 +44,8 @@ var magazine_count: int = 0
 
 var xp: int = 0
 var level: int = 1
-var xp_to_next: int = 10
+var xp_to_next: int = 14
+var _xp_fraction: float = 0.0
 
 var passives: Dictionary = {} # support id -> 1 (oneshot)
 var passive_tiers: Dictionary = {} # support id -> silver|gold|prism
@@ -2926,11 +2927,24 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 
 
 func add_xp(amount: int = 1) -> void:
-	xp += amount
+	_absorb_xp(float(amount))
+
+
+func add_xp_scaled(amount: int) -> void:
+	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul)
+
+
+func _absorb_xp(gain: float) -> void:
+	gain += _xp_fraction
+	var whole := int(floor(gain))
+	_xp_fraction = gain - float(whole)
+	if whole <= 0:
+		return
+	xp += whole
 	while xp >= xp_to_next:
 		xp -= xp_to_next
 		level += 1
-		xp_to_next = 8 + level * 4
+		xp_to_next = WorldWrap.xp_required(level)
 		leveled_up.emit(level)
 		_pending_levels.append(level)
 		_offer_kinds.append("level")

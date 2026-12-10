@@ -214,7 +214,7 @@ func _build_tune_panel() -> void:
 	_tune_root.offset_left = -280
 	_tune_root.offset_right = -12
 	_tune_root.offset_top = 158
-	_tune_root.offset_bottom = 392
+	_tune_root.offset_bottom = 428
 	_tune_root.z_index = 16
 	_tune_root.add_theme_stylebox_override("panel", _pixel_panel(Color(0.08, 0.06, 0.08, 0.92), Color(0.55, 0.32, 0.3), 2, 8))
 	root.add_child(_tune_root)
@@ -235,6 +235,7 @@ func _build_tune_panel() -> void:
 	box.add_child(_tune_slider("적 속도", 0.35, 1.6, Loadout.enemy_speed_mul, Loadout.set_enemy_speed_mul))
 	box.add_child(_tune_slider("이동 속도", 0.4, 1.6, Loadout.player_speed_mul, _on_tune_player))
 	box.add_child(_tune_slider("체력", 0.5, 3.0, Loadout.hp_mul, _on_tune_player_hp))
+	box.add_child(_tune_slider("경험치", 0.25, 2.0, Loadout.xp_mul, Loadout.set_xp_mul))
 
 
 func _tune_slider(caption: String, min_v: float, max_v: float, value: float, apply: Callable) -> Control:

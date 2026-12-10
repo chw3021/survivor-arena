@@ -18,6 +18,7 @@ var spawn_mul: float = 0.85
 var enemy_speed_mul: float = 0.7
 var player_speed_mul: float = 0.75
 var hp_mul: float = 1.0
+var xp_mul: float = 0.75
 var map_scale: float = 1.0
 var indoor_structures: bool = true
 
@@ -97,6 +98,10 @@ func set_player_speed_mul(value: float) -> void:
 
 func set_hp_mul(value: float) -> void:
 	hp_mul = clampf(value, 0.5, 3.0)
+
+
+func set_xp_mul(value: float) -> void:
+	xp_mul = clampf(value, 0.25, 2.0)
 
 
 func set_map_scale(value: float) -> void:
