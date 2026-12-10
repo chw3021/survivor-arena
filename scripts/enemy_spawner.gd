@@ -127,25 +127,32 @@ func _spawn_room() -> int:
 	return cap - live
 
 
+const PATTERN_SIZE := 20
+
+
+func spawn_pattern_now(kind: String) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	match kind:
+		"ring":
+			_spawn_ring(PATTERN_SIZE)
+		"spiral":
+			_spawn_spiral(PATTERN_SIZE)
+		"sweep":
+			_spawn_sweep(PATTERN_SIZE)
+		"pincer":
+			_spawn_pincer(PATTERN_SIZE)
+		"fan":
+			_spawn_fan(PATTERN_SIZE)
+		"snake":
+			_spawn_snake(PATTERN_SIZE)
+
+
 func _try_spawn_pattern() -> bool:
 	if player == null:
 		return false
-	var room := _spawn_room()
-	if room < 6:
-		return false
-	match randi() % 6:
-		0:
-			_spawn_ring(mini(room, 12))
-		1:
-			_spawn_sweep(mini(room, 8))
-		2:
-			_spawn_pincer(mini(room, 10))
-		3:
-			_spawn_spiral(mini(room, 10))
-		4:
-			_spawn_fan(mini(room, 8))
-		_:
-			_spawn_snake(mini(room, 8))
+	var kinds: Array[String] = ["ring", "spiral", "sweep", "pincer", "fan", "snake"]
+	spawn_pattern_now(kinds[randi() % kinds.size()])
 	return true
 
 
@@ -175,17 +182,16 @@ func _spawn_sweep(count: int) -> void:
 	var side := Vector2(-dir.y, dir.x)
 	var origin := _entry_point(dir)
 	for i in count:
-		var lateral := (float(i) - float(count - 1) * 0.5) * 40.0
+		var lateral := (float(i) - float(count - 1) * 0.5) * 34.0
 		var pos := origin + side * lateral
-		pos += Vector2(randf_range(-14.0, 14.0), randf_range(-10.0, 10.0))
+		pos += Vector2(randf_range(-10.0, 10.0), randf_range(-8.0, 8.0))
 		_march_enemy(pos, dir, 0.0, 0.0, 0.0, 2.6)
 
 
 func _spawn_pincer(count: int) -> void:
 	var dir := _sweep_dir()
-	var left := maxi(3, count / 2)
-	_spawn_sweep_line(dir, left, 38.0)
-	_spawn_sweep_line(-dir, count - left, 38.0)
+	_spawn_sweep_line(dir, count, 32.0)
+	_spawn_sweep_line(-dir, count, 32.0)
 
 
 func _spawn_sweep_line(dir: Vector2, count: int, spacing: float) -> void:
@@ -207,8 +213,8 @@ func _spawn_fan(count: int) -> void:
 	var far := player.global_position + dir * (along * 0.9)
 	for i in count:
 		var t := 0.5 if count <= 1 else float(i) / float(count - 1)
-		var pos := origin + side * lerpf(-32.0, 32.0, t)
-		var aim := far + side * lerpf(-230.0, 230.0, t) - pos
+		var pos := origin + side * lerpf(-150.0, 150.0, t)
+		var aim := far + side * lerpf(-460.0, 460.0, t) - pos
 		_march_enemy(pos, aim, 0.0, 0.0, 0.0, 3.05)
 
 
@@ -216,9 +222,9 @@ func _spawn_snake(count: int) -> void:
 	var dir := _sweep_dir()
 	var side := Vector2(-dir.y, dir.x)
 	var origin := _entry_point(dir)
-	var amp := 78.0
-	var freq := 0.018
-	var spacing := 34.0
+	var amp := 96.0
+	var freq := 0.016
+	var spacing := 28.0
 	for i in count:
 		var phase := -float(i) * spacing * freq
 		var pos := origin - dir * float(i) * spacing + side * sin(phase) * amp
