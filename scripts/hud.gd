@@ -183,6 +183,7 @@ func _build_admin_boss_btn() -> void:
 	_admin_btn_cache.name = "AdminBossBtn"
 	_admin_btn_cache.text = "ADMIN 보스"
 	_admin_btn_cache.custom_minimum_size = Vector2(120, 32)
+	_admin_btn_cache.focus_mode = Control.FOCUS_NONE
 	UiTheme.style_button(_admin_btn_cache, false)
 	UiTheme.apply_font(_admin_btn_cache, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_btn_cache.pressed.connect(_on_admin_boss_pressed)
@@ -192,6 +193,7 @@ func _build_admin_boss_btn() -> void:
 	_admin_level_btn.name = "AdminLevelBtn"
 	_admin_level_btn.text = "레벨업"
 	_admin_level_btn.custom_minimum_size = Vector2(120, 32)
+	_admin_level_btn.focus_mode = Control.FOCUS_NONE
 	UiTheme.style_button(_admin_level_btn, false)
 	UiTheme.apply_font(_admin_level_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_level_btn.pressed.connect(_admin_force_level_up)
@@ -201,6 +203,7 @@ func _build_admin_boss_btn() -> void:
 	_admin_god_btn.name = "AdminGodBtn"
 	_admin_god_btn.text = "무적 OFF"
 	_admin_god_btn.custom_minimum_size = Vector2(120, 32)
+	_admin_god_btn.focus_mode = Control.FOCUS_NONE
 	UiTheme.style_button(_admin_god_btn, false)
 	UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_god_btn.pressed.connect(_toggle_god_mode)
@@ -259,6 +262,7 @@ func _build_tune_panel() -> void:
 		var btn := Button.new()
 		btn.text = caption
 		btn.custom_minimum_size = Vector2(78, 32)
+		btn.focus_mode = Control.FOCUS_NONE
 		UiTheme.style_button(btn, false)
 		UiTheme.apply_font(btn, 14, Color(0.98, 0.9, 0.55), "semibold")
 		btn.pressed.connect(_spawn_pattern_now.bind(kind))
