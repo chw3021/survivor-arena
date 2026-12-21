@@ -276,8 +276,7 @@ func _tick_timers(delta: float) -> void:
 	dash_cd_left = maxf(0.0, dash_cd_left - delta)
 	invincible_left = maxf(0.0, invincible_left - delta)
 	_weapon_recoil = move_toward(_weapon_recoil, 0.0, delta * 24.0)
-	var was_reloading := reload_left > 0.0
-	reload_left = maxf(0.0, reload_left - delta)
+	_advance_reload(delta)
 	awaken_left = maxf(0.0, awaken_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
 
@@ -292,10 +291,6 @@ func _tick_timers(delta: float) -> void:
 		dash_left = maxf(0.0, dash_left - delta)
 		if dash_left <= 0.0:
 			_update_visual()
-
-	# 장전이 끝나야 탄이 찬다. 점사 await 중 빈 탄창을 즉시 채우면 재장전이 사라진다.
-	if was_reloading and reload_left <= 0.0:
-		_reset_ammo()
 
 	_refresh_ammo_label()
 	# ponytail: do not emit stats_changed every physics tick — HUD rebuilds trays on that signal.
@@ -642,13 +637,13 @@ func apply_magnet() -> void:
 		if node.has_method("begin_pull"):
 			node.begin_pull(self)
 	Vfx.ring(global_position, Color(0.55, 0.85, 1.0), 90.0, 0.35)
-	Sfx.play("pickup", 1.4, -2.0)
+	Sfx.play("magnet", 1.0, -4.0, 220)
 
 
 func apply_heart_heal() -> void:
 	hp = minf(max_hp, hp + max_hp * 0.2)
 	Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 12, 100.0, 0.35)
-	Sfx.play("pickup", 1.1, -4.0)
+	Sfx.play("heal", 1.0, -4.0, 160)
 	stats_changed.emit()
 
 
@@ -656,7 +651,7 @@ func apply_apple_heal() -> void:
 	var amount := maxf(14.0, max_hp * 0.12)
 	hp = minf(max_hp, hp + amount)
 	Vfx.burst(global_position, Color(0.9, 0.22, 0.2), 8, 70.0, 0.25)
-	Sfx.play("pickup", 1.2, 1.0)
+	Sfx.play("heal", 1.12, -5.0, 160)
 	stats_changed.emit()
 
 
@@ -666,7 +661,7 @@ func open_treasure() -> void:
 	_offer_kinds.append("chest")
 	_pending_passive_picks += 1
 	Vfx.burst(global_position, Color(1.0, 0.82, 0.28), 10, 90.0, 0.28)
-	Sfx.play("pickup", 0.9, -1.0)
+	Sfx.play("chest", 1.0, -3.0, 300)
 	call_deferred("_offer_passive_choice_if_needed")
 
 
@@ -792,7 +787,7 @@ func _try_switch_weapon() -> void:
 	_load_weapon_bag(other_id)
 	_apply_opening_buff()
 	attack_cooldown_left = maxf(attack_cooldown_left, 0.08)
-	Sfx.play("pickup", 1.25, -8.0)
+	Sfx.play("weapon_switch", 1.0, -3.0)
 	stats_changed.emit()
 
 
@@ -1454,8 +1449,8 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			vol_db = -4.0
 			gap = 30
 		"sniper":
-			pitch = randf_range(0.9, 1.02)
-			vol_db = 1.0
+			pitch = randf_range(0.93, 1.02)
+			vol_db = -1.0
 			gap = 80
 		"shotgun":
 			pitch = randf_range(0.88, 1.05)
@@ -2096,7 +2091,7 @@ func _detonate_grenade(
 				continue
 			_delayed_explode(trail_pts[i], 24.0, damage * 0.22, DamageTypes.Type.EXPLOSION, 0.12 + float(i) * 0.03)
 		_delayed_explode(pos, aoe * 0.7, damage * 0.3, DamageTypes.Type.EXPLOSION, 0.35)
-	Sfx.play("explosion", 1.0, -2.0, 80)
+	Sfx.play("explosion", randf_range(0.94, 1.06), -4.0, 95)
 
 
 func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int) -> void:
@@ -2638,7 +2633,7 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float) -> void:
 	await get_tree().create_timer(delay).timeout
 	_explode_at(pos, radius, dmg, dtype, 35.0, false)
-	Sfx.play("explosion", 1.05, -4.0)
+	Sfx.play("electric" if dtype == DamageTypes.Type.ELECTRIC else "explosion", 1.05, -7.0, 110)
 
 
 func _sniper_mark_count() -> int:
@@ -2936,7 +2931,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		if has_aug("mg_lead"):
 			ammo_left = mini(int(_current_weapon()["ammo"]), ammo_left + 3)
 		if has_aug("em_feedback"):
-			reload_left = maxf(0.0, reload_left - 0.35)
+			_advance_reload(0.35)
 	else:
 		if has_aug("ar_mp5") and randf() < 0.08:
 			precision_stacks = 0
@@ -2958,6 +2953,8 @@ func _absorb_xp(gain: float) -> void:
 	if whole <= 0:
 		return
 	xp += whole
+	if xp >= xp_to_next:
+		Sfx.play("level_up", 1.0, -2.5, 420)
 	while xp >= xp_to_next:
 		xp -= xp_to_next
 		level += 1
@@ -3342,7 +3339,7 @@ func _grant_offer_card(id: String) -> void:
 				passive_meta[id] = sst
 		_:
 			pass
-	Sfx.play("pickup", 1.15)
+	Sfx.play("heal" if kind == "heal" else "pickup", 1.0, -4.0)
 	if kind != "heal":
 		Vfx.burst(global_position, Color(1.0, 0.9, 0.4), 16, 120.0, 0.4)
 
@@ -3417,6 +3414,15 @@ func _try_manual_reload() -> void:
 	_start_reload(float(weapon["reload"]))
 
 
+func _advance_reload(seconds: float) -> void:
+	if reload_left <= 0.0:
+		return
+	reload_left = maxf(0.0, reload_left - seconds)
+	if reload_left == 0.0:
+		_reset_ammo()
+		Sfx.play("reload_ready", 1.0, -2.0, 100)
+
+
 func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
@@ -3439,7 +3445,7 @@ func _start_reload(duration: float) -> void:
 		pitch = randf_range(0.85, 0.95)
 	elif reload_key == "reload_energy":
 		pitch = randf_range(0.98, 1.08)
-	Sfx.play(reload_key, pitch, 0.0, 120)
+	Sfx.play(reload_key, pitch, -2.0, 120)
 	_refresh_ammo_label()
 
 

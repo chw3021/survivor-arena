@@ -8,7 +8,11 @@ extends Node
 const BUS_MASTER := "Master"
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
-const POOL := 10
+const POOL := 12
+# 전투음이 몰려도 레벨업, 보상, 장전 완료음은 끝까지 재생한다.
+const CUE_VOICES := 4
+const CUES := ["level_up", "victory", "chest", "reload_ready", "heal", "magnet"]
+const XP_STEPS := [1.0, 1.12246, 1.25992, 1.33484]
 const PLAYBACK_SAMPLE := 2
 const SFX_DIR := "res://assets/sfx/"
 const BGM_DIR := "res://assets/bgm/"
@@ -21,6 +25,7 @@ const BGM_ARENA_ROTATION: PackedStringArray = ["arena_a", "arena_b"]
 const SFX_IDS := [
 	"gunshot", "reload", "dash", "hurt", "hit",
 	"weapon_switch", "explosion", "electric", "pickup",
+	"xp", "gold", "heal", "magnet", "chest", "level_up", "victory", "reload_ready",
 	"shot_pistol", "shot_shotgun", "shot_assault", "shot_sniper",
 	"shot_mg", "shot_flame", "shot_taser", "shot_emp", "emp_shot", "emp_blast",
 	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy", "reload_flame",
@@ -34,7 +39,9 @@ var volume_sfx: float = 0.9
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
-var _cursor: int = 0
+var _xp_step := 0
+var _cursor := 0
+var _cue_cursor := 0
 var _last_ms: Dictionary = {}
 var _web_unlocked: bool = false
 var _bgm: AudioStreamPlayer
@@ -55,7 +62,7 @@ func _ready() -> void:
 	_ensure_buses()
 	_load_streams()
 
-	for i in POOL:
+	for i in POOL + CUE_VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
 		p.volume_db = 0.0
@@ -172,8 +179,19 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 	if OS.has_feature("web") and not _web_unlocked:
 		return
 	var now := Time.get_ticks_msec()
-	if now - int(_last_ms.get(key, -99999)) < gap_ms:
+	var elapsed := now - int(_last_ms.get(key, -99999))
+	var blast := key in ["explosion", "support_bomb", "support_mine"]
+	if blast:
+		gap_ms = maxi(gap_ms, 95)
+	if elapsed < gap_ms:
 		return
+	if key == "xp":
+		if now - int(_last_ms.get("level_up", -99999)) < 420:
+			return
+		_xp_step = (_xp_step + 1) % XP_STEPS.size() if elapsed < 380 else 0
+		pitch_scale = XP_STEPS[_xp_step]
+	elif blast and elapsed < 350:
+		volume_db -= 4.0
 	_last_ms[key] = now
 	_play_now(key, pitch_scale, volume_db)
 
@@ -248,8 +266,20 @@ func _ensure_bgm_playing() -> void:
 
 
 func _play_now(id: String, pitch: float, volume_db: float) -> void:
-	var p: AudioStreamPlayer = _players[_cursor]
-	_cursor = (_cursor + 1) % _players.size()
+	var cue := id in CUES
+	var start := POOL if cue else 0
+	var count := CUE_VOICES if cue else POOL
+	var index := _cue_cursor if cue else _cursor
+	# 빈 채널을 우선하고, 전부 사용 중일 때만 순환 교체한다.
+	for i in count:
+		if not _players[start + index].playing:
+			break
+		index = (index + 1) % count
+	var p := _players[start + index]
+	if cue:
+		_cue_cursor = (index + 1) % count
+	else:
+		_cursor = (index + 1) % count
 	p.stream = _streams[id]
 	p.pitch_scale = clampf(pitch, 0.7, 1.4)
 	p.volume_db = volume_db

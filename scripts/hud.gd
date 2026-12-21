@@ -1896,7 +1896,6 @@ func _admin_force_level_up() -> void:
 	if _pause_open:
 		_toggle_pause_modal()
 	player.add_xp(need)
-	Sfx.play("pickup", 1.05, -4.0)
 
 
 func _stat_label_for(stat_id: String, support_id: String = "") -> String:
@@ -2363,7 +2362,6 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 			_chest_skip_btn.visible = false
 		_chest_pick_mode = false
 	passive_select.visible = true
-	Sfx.play("pickup", 0.9, -4.0)
 
 
 func _fill_card(index: int, id: String) -> void:
@@ -2674,7 +2672,7 @@ func _on_stage_cleared() -> void:
 	_clear_pending = true
 	Game.running = false
 	_show_result(true)
-	Sfx.play("pickup", 0.75, -2.0)
+	Sfx.play("victory", 1.0, -2.0)
 
 
 func _finish_stage_clear() -> void:

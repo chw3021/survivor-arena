@@ -276,19 +276,19 @@ func _collect() -> void:
 		"gold":
 			if _player.has_method("add_gold"):
 				_player.add_gold(amount)
-			Sfx.play("pickup", randf_range(1.1, 1.25), -6.0)
+			Sfx.play("gold", randf_range(0.98, 1.02), -6.0, 90)
 			Vfx.burst(global_position, Color(1.0, 0.82, 0.25), 6, 70.0, 0.2)
 		"magnet":
 			if _player.has_method("apply_magnet"):
 				_player.apply_magnet()
 			else:
-				Sfx.play("pickup", 1.4, -2.0)
+				Sfx.play("magnet", 1.0, -4.0, 220)
 		"heart":
 			if _player.has_method("apply_heart_heal"):
 				_player.apply_heart_heal()
 			elif "hp" in _player and "max_hp" in _player:
 				_player.hp = minf(float(_player.max_hp), float(_player.hp) + float(_player.max_hp) * 0.2)
-			Sfx.play("pickup", 1.1, -4.0)
+				Sfx.play("heal", 1.0, -4.0, 160)
 			Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 8, 80.0, 0.25)
 		"apple":
 			if _player.has_method("apply_apple_heal"):
@@ -301,7 +301,7 @@ func _collect() -> void:
 				_player.add_xp_scaled(amount)
 			elif _player.has_method("add_xp"):
 				_player.add_xp(amount)
-			Sfx.play("pickup", randf_range(1.05, 1.2), -8.0)
+			Sfx.play("xp", 1.0, -7.0, 75)
 			var col := Color(0.4, 1.0, 0.75)
 			match xp_tier:
 				1:

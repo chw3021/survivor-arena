@@ -66,6 +66,11 @@ func _check_rooms() -> bool:
 	WorldWrap.configure("oval")
 	for scale in [0.7, 1.0, 1.6]:
 		WorldWrap.apply_map_scale(scale)
+		var size := WorldWrap.grid_bounds().size
+		var old_size: Vector2 = room * 2.0 * scale
+		if not is_equal_approx(size.x * size.y, 2.0 * old_size.x * old_size.y) or not is_equal_approx(size.aspect(), room.aspect()):
+			push_error("oval area or ratio changed at scale %s" % scale)
+			ok = false
 		var radii := WorldWrap.ROOM - Vector2.ONE * WorldWrap.box_pad()
 		for i in 32:
 			var dir := Vector2.from_angle(i * TAU / 32.0)
@@ -76,6 +81,9 @@ func _check_rooms() -> bool:
 				ok = false
 	WorldWrap.apply_map_scale(1.0)
 	WorldWrap.configure("open")
+	if WorldWrap.ROOM != room:
+		push_error("oval scale leaked into open layout")
+		ok = false
 	return ok
 
 

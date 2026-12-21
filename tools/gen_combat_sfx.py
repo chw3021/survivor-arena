@@ -103,217 +103,151 @@ def _scrape(dur: float = 0.1, vol: float = 0.35, seed: int = 1) -> np.ndarray:
 	return grit * env(n, 0.01, 0.04, 0.45, max(0.02, dur - 0.06)) * vol
 
 
-def mechanical_reload(style: str = "rifle") -> np.ndarray:
-	"""Mag-out / mag-in / bolt-back / bolt-forward. Plain mechanical, not click spam."""
-	seed_base = abs(hash("reload_" + style)) % (2**31)
-	rng = np.random.default_rng(seed_base)
-	bright = {"pistol": 0.9, "shotgun": 1.15, "rifle": 1.0, "heavy": 1.25, "energy": 0.7, "flame": 0.85}.get(style, 1.0)
-	acc = np.zeros(1)
-
-	def mag_out(t0: float) -> None:
-		nonlocal acc
-		# Release latch + plastic/metal scrape as mag drops.
-		acc = _place(acc, _metal_clack(0.028, 0.7 * bright, seed_base + 1), t0)
-		acc = _place(acc, _scrape(0.11, 0.38 * bright, seed_base + 2), t0 + 0.02)
-		acc = _place(acc, _metal_clack(0.035, 0.55 * bright, seed_base + 3), t0 + 0.12)
-
-	def mag_in(t0: float) -> None:
-		nonlocal acc
-		# Mag seat scrape then hard lock clack.
-		acc = _place(acc, _scrape(0.09, 0.42 * bright, seed_base + 11), t0)
-		acc = _place(acc, _metal_clack(0.045, 1.15 * bright, seed_base + 12), t0 + 0.08)
-		thud_n = int(0.06 * SR)
-		tt = np.arange(thud_n) / SR
-		thud = np.sin(2 * math.pi * 62.0 * tt) * np.exp(-tt * 38.0) * 0.55 * bright
-		acc = _place(acc, thud, t0 + 0.09)
-
-	def bolt_cycle(t0: float, heavy: bool = False) -> None:
-		nonlocal acc
-		# Pull back (longer scrape) then slam forward.
-		pull = 0.14 if heavy else 0.11
-		acc = _place(acc, _scrape(pull, 0.48 * bright, seed_base + 21), t0)
-		acc = _place(acc, _metal_clack(0.04, 0.85 * bright, seed_base + 22), t0 + 0.02)
-		fwd = t0 + pull + 0.02
-		acc = _place(acc, _metal_clack(0.05, 1.25 * bright, seed_base + 23), fwd)
-		acc = _place(acc, _scrape(0.04, 0.22 * bright, seed_base + 24), fwd + 0.01)
-
-	if style == "pistol":
-		mag_out(0.0)
-		mag_in(0.28)
-		bolt_cycle(0.52, False)
-	elif style == "shotgun":
-		# Pump: back then forward (no mag).
-		acc = _place(acc, _scrape(0.12, 0.55 * bright, seed_base + 31), 0.0)
-		acc = _place(acc, _metal_clack(0.04, 1.1 * bright, seed_base + 32), 0.04)
-		acc = _place(acc, _scrape(0.1, 0.5 * bright, seed_base + 33), 0.22)
-		acc = _place(acc, _metal_clack(0.05, 1.3 * bright, seed_base + 34), 0.3)
-		acc = _place(acc, _metal_clack(0.035, 0.9 * bright, seed_base + 35), 0.48)
-	elif style == "heavy":
-		mag_out(0.0)
-		mag_in(0.34)
-		bolt_cycle(0.62, True)
-	elif style == "energy":
-		# Capsule seat + charge latch (no cute chirp).
-		acc = _place(acc, _scrape(0.1, 0.3 * bright, seed_base + 41), 0.0)
-		acc = _place(acc, _metal_clack(0.04, 0.8 * bright, seed_base + 42), 0.1)
-		acc = _place(acc, _metal_clack(0.05, 1.0 * bright, seed_base + 43), 0.34)
-		n_tmp = int(0.55 * SR)
-		hiss = _one_pole_hp(rng.standard_normal(n_tmp), 2000.0) * env(n_tmp, 0.02, 0.12, 0.35, 0.2) * 0.16
-		growl = np.tanh(np.sin(2 * math.pi * 48.0 * np.arange(n_tmp) / SR) * 2.2) * env(n_tmp, 0.03, 0.15, 0.35, 0.18) * 0.18
-		acc = _place(acc, hiss + growl, 0.0)
-	elif style == "flame":
-		mag_out(0.0)
-		mag_in(0.3)
-		acc = _place(acc, _metal_clack(0.04, 0.9 * bright, seed_base + 51), 0.55)
-		n_tmp = int(0.5 * SR)
-		hiss = _one_pole_lp(_one_pole_hp(rng.standard_normal(n_tmp), 350.0), 3200.0)
-		acc = _place(acc, hiss * env(n_tmp, 0.04, 0.1, 0.35, 0.2) * 0.2, 0.05)
-	else:
-		# rifle / default
-		mag_out(0.0)
-		mag_in(0.3)
-		bolt_cycle(0.58, False)
-
-	n = len(acc)
-	if n < 8:
-		return _norm(acc, 0.9)
-	t = np.arange(n) / SR
-	bed = np.sin(2 * math.pi * 70.0 * t) * env(n, 0.01, 0.08, 0.12, 0.45) * 0.12
-	acc += bed
-	return _norm(acc, 0.9)
+def _time(duration: float) -> np.ndarray:
+	return np.arange(round(duration * SR)) / SR
 
 
-# --- gun reports ---------------------------------------------------------
+def _band(rng, t, low, high):
+	"""Unit RMS noise with soft band limits. Frequencies are in Hz."""
+	freq = np.fft.rfftfreq(len(t), 1 / SR)
+	window = 1 / np.sqrt((1 + (low / np.maximum(1, freq)) ** 6) * (1 + (freq / high) ** 8))
+	window[0] = 0
+	x = np.fft.irfft(np.fft.rfft(rng.standard_normal(len(t))) * window, n=len(t))
+	return x / max(1e-8, x.std())
 
 
-def gun_report(
-	dur: float = 0.14,
-	body_f0: float = 180.0,
-	body_f1: float = 48.0,
-	crack_hi: float = 2800.0,
-	boom: float = 0.85,
-	tail: float = 0.35,
-	room: float = 0.1,
-	seed: int = 42,
-) -> np.ndarray:
-	"""Real-ish report: sharp transient + mid body + short noise tail."""
+def _sweep(t, start, end, tau):
+	phase = end * t + (start - end) * tau * (1 - np.exp(-t / tau))
+	return np.sin(2 * np.pi * phase)
+
+
+def _finish(x, peak, room=0.0):
+	# Staggered, damped early reflections. Leave headroom for overlapping voices.
+	if room:
+		reflection = _one_pole_lp(x, 2400)
+		for delay, gain in [(0.024, .48), (.049, -.33), (.082, .26), (.141, .17)]:
+			x = _place(x, reflection * room * gain, delay)
+	x = _one_pole_hp(x, 32)
+	x = _norm(np.tanh(x), peak)
+	x[:22] *= np.linspace(0, 1, 22)
+	x[-440:] *= np.linspace(1, 0, 440) ** 2
+	return x
+
+
+def _latch(rng, pitch=1.0):
+	"""Spring, housing and short metallic resonances of a moving part."""
+	t = _time(.095)
+	strike = _band(rng, t, 1500, 7400) * np.exp(-t * 360)
+	strike += .52 * _band(rng, t, 220, 1350) * np.exp(-t * 105)
+	for hz, decay, level in [(265, 65, .62), (918, 65, .26), (2387, 78, .23), (3614, 100, .16)]:
+		strike += level * np.sin(2 * np.pi * hz * pitch * t) * np.exp(-t * decay)
+	return strike
+
+
+def mechanical_reload(style):
+	# The final bolt lock is triggered separately by the ammo timer.
+	pitch, spacing, seed = {
+		"pistol": (1.25, .22, 61), "rifle": (1., .31, 62), "heavy": (.67, .41, 63),
+		"shotgun": (.84, .24, 64), "energy": (1.42, .27, 65), "flame": (.75, .29, 66),
+	}[style]
 	rng = np.random.default_rng(seed)
-	n = int(dur * SR)
-	t = np.arange(n) / SR
-	# Transient crack (noise-led).
-	crack_n = max(8, int(0.018 * SR))
-	crack = _one_pole_hp(rng.standard_normal(crack_n), crack_hi) * env(crack_n, 0.0, 0.003, 0.08, 0.012)
-	crack = np.tanh(crack * 3.2)
-	# Mid grit body.
-	mid = _one_pole_hp(_one_pole_lp(rng.standard_normal(n), 4500.0), 350.0)
-	mid *= env(n, 0.0, 0.02, 0.18, max(0.04, dur - 0.05)) * 0.55
-	# Low boom sweep (sine body, short).
-	f = body_f0 + (body_f1 - body_f0) * (t / max(t[-1], 1e-9)) ** 1.7
-	phase = np.cumsum(f) / SR * 2.0 * math.pi
-	body = np.sin(phase) * env(n, 0.0, 0.025, 0.2, max(0.05, dur - 0.06)) * boom
-	# Noise tail / debris air.
-	noise_tail = _one_pole_lp(rng.standard_normal(n), 1800.0) * env(n, 0.01, 0.04, 0.25, max(0.05, dur - 0.08)) * tail
-	out = body + mid + noise_tail
-	out[:crack_n] += crack * 1.1
-	# Tiny early reflection (room).
-	if room > 0.0:
-		d = int(0.014 * SR)
-		echo = np.zeros_like(out)
-		echo[d:] = out[:-d] * room
-		out = out + _one_pole_lp(echo, 3500.0)
-	return _norm(np.tanh(out * 1.35), 0.92)
+	x = .55 * _latch(rng, pitch)
+	x = _place(x, .37 * _latch(rng, pitch * .73), .046)
+	for i in range(3 if style == "shotgun" else 1):
+		pos = spacing * (i + 1)
+		t = _time(.135)
+		slide = _band(rng, t, 600 * pitch, 4500) * np.sin(np.pi * t / .135)
+		x = _place(x, .13 * slide, pos - .124)
+		x = _place(x, .9 * _latch(rng, pitch * (1 + i * .085)), pos)
+		x = _place(x, .35 * _latch(rng, pitch * 1.25), pos + .029)
+	if style == "energy":
+		t = _time(.38)
+		x = _place(x, .25 * _sweep(t, 180, 940, .19) * np.sin(np.pi * t / .38) ** 2, spacing)
+	if style == "flame":
+		t = _time(.32)
+		x = _place(x, .24 * _band(rng, t, 1250, 5400) * np.exp(-t * 9), spacing)
+	if style == "heavy":
+		for i in range(4):
+			x = _place(x, .23 * _latch(rng, .78 + i * .08), spacing + .065 + i * .043)
+	return _finish(x, .65, .28)
 
 
-def shot_pistol() -> np.ndarray:
-	return gun_report(0.11, 160, 48, 3000, 0.8, 0.28, 0.07, 101)
-
-
-def shot_shotgun() -> np.ndarray:
-	# Boomier body, longer pellet spray.
-	base = gun_report(0.28, 120, 28, 1600, 1.05, 0.55, 0.14, 202)
-	rng = np.random.default_rng(203)
-	n = len(base)
-	pellets = _one_pole_hp(rng.standard_normal(n), 1200.0) * env(n, 0.0, 0.03, 0.35, 0.18) * 0.45
-	return _norm(base + pellets, 0.94)
-
-
-def shot_assault() -> np.ndarray:
-	return gun_report(0.08, 210, 65, 2400, 0.75, 0.22, 0.05, 303)
-
-
-def shot_sniper() -> np.ndarray:
-	# Louder crack + longer body / echo.
-	base = gun_report(0.36, 150, 32, 2200, 1.1, 0.5, 0.18, 404)
-	rng = np.random.default_rng(405)
-	n = len(base)
-	t = np.arange(n) / SR
-	crack2 = _one_pole_hp(rng.standard_normal(n), 3500.0) * np.exp(-t * 28.0) * 0.35
-	return _norm(base + crack2, 0.95)
-
-
-def shot_mg() -> np.ndarray:
-	return gun_report(0.055, 190, 55, 2000, 0.85, 0.18, 0.04, 505)
-
-
-def shot_flame() -> np.ndarray:
-	"""Fuel roar / whoosh — no beep."""
-	rng = np.random.default_rng(606)
-	dur = 0.22
-	n = int(dur * SR)
-	t = np.arange(n) / SR
-	roar = _one_pole_lp(rng.standard_normal(n), 1400.0)
-	roar = _one_pole_hp(roar, 70.0) * env(n, 0.02, 0.06, 0.55, 0.1) * 0.85
-	flutter = np.sin(2 * math.pi * (42.0 + 18.0 * np.sin(2 * math.pi * 9.0 * t)) * t)
-	flutter = _one_pole_lp(flutter, 600.0) * env(n, 0.03, 0.08, 0.45, 0.08) * 0.28
-	spit = _one_pole_hp(rng.standard_normal(n), 2200.0) * env(n, 0.0, 0.02, 0.12, 0.08) * 0.35
-	return _norm(np.tanh((roar + flutter + spit) * 1.4), 0.9)
-
-
-def gunshot() -> np.ndarray:
-	# Generic fallback: mid assault-ish report.
-	return gun_report(0.13, 200, 55, 2600, 0.88, 0.32, 0.09, 7)
-
-
-# --- explosions ----------------------------------------------------------
-
-
-def explosion_boom(dur: float = 0.55, depth: float = 1.0, seed: int = 777) -> np.ndarray:
-	"""Deep boom + crack + debris rumble. Not a cute pop."""
+def gun_report(duration, body, crack, seed, room):
+	"""Muzzle pop, pressure wave, gas tail and a distinct cycling action."""
 	rng = np.random.default_rng(seed)
-	n = int(dur * SR)
-	t = np.arange(n) / SR
-	# Sub boom
-	boom = np.sin(2 * math.pi * 38.0 * t) * np.exp(-t * 7.0) * 1.2 * depth
-	boom += np.sin(2 * math.pi * 22.0 * t) * np.exp(-t * 5.5) * 0.9 * depth
-	boom += np.sin(2 * math.pi * 55.0 * t) * np.exp(-t * 12.0) * 0.45
-	# Mid crack
-	crack_n = min(n, int(0.08 * SR))
-	crack = _one_pole_hp(rng.standard_normal(crack_n), 900.0)
-	crack = np.tanh(crack * 2.8) * env(crack_n, 0.0, 0.008, 0.2, 0.05)
-	# Debris rumble / grit tail
-	rumble = _one_pole_lp(rng.standard_normal(n), 380.0) * env(n, 0.0, 0.06, 0.4, 0.35) * 0.7
-	mid = _one_pole_hp(_one_pole_lp(rng.standard_normal(n), 2200.0), 180.0)
-	mid *= env(n, 0.0, 0.04, 0.3, 0.25) * 0.45
-	out = boom + rumble + mid
-	out[:crack_n] += crack * 0.95
-	# Soft room smear
-	d = int(0.022 * SR)
-	echo = np.zeros_like(out)
-	echo[d:] = out[:-d] * 0.22
-	out = out + _one_pole_lp(echo, 1200.0)
-	return _norm(np.tanh(out * 1.2), 0.94)
+	t = _time(duration)
+	x = .95 * _band(rng, t, 850, crack) * np.exp(-t * 158)
+	x += .68 * _band(rng, t, 260, 2100) * np.exp(-t * 10 / duration)
+	x += .59 * _band(rng, t, 75, 370) * np.exp(-t * 6 / duration)
+	x += .69 * _sweep(t, body * 3, body, .009) * np.exp(-t * 9 / duration)
+	x += .18 * _band(rng, t, 320, 1400) * np.exp(-t * 3.8 / duration)
+	x = _place(x, .22 * _latch(rng, body / 135), .045)
+	return _finish(x, .73, room)
 
 
-def support_bomb() -> np.ndarray:
-	return explosion_boom(0.5, 1.05, 888)
+def shot_pistol():
+	rng = np.random.default_rng(102)
+	x = gun_report(.19, 175, 6200, 102, .27)
+	# Light slide return and two much quieter brass bounces.
+	x = _place(x, .28 * _latch(rng, 1.38), .074)
+	t = _time(.086)
+	for delay, gain, freq in [(.162, .107, 2570), (.216, .054, 2820)]:
+		ring = np.sin(2 * np.pi * freq * t) + .55 * np.sin(2 * np.pi * 1.62 * freq * t)
+		x = _place(x, gain * ring * np.exp(-t * 68), delay)
+	return _finish(x, .67)
 
 
-def support_mine() -> np.ndarray:
-	# Slightly tighter / snappier than bomb.
-	return explosion_boom(0.38, 0.9, 999)
+def shot_sniper():
+	rng = np.random.default_rng(104)
+	x = gun_report(.56, 92, 7100, 104, .56)
+	# Supersonic snap, followed by a diffuse return from the far side of the arena.
+	t = _time(.036)
+	snap = _band(rng, t, 1800, 8350) * np.exp(-t * 178)
+	x = _place(.52 * snap, x, .013)
+	t = _time(.735)
+	tail = .24 * _band(rng, t, 150, 1250) + .095 * _band(rng, t, 1200, 4100)
+	tail *= (1 - np.exp(-t * 60)) * np.exp(-t * 6.7)
+	x = _place(x, tail, .093)
+	x = _place(x, .16 * _one_pole_lp(x[:int(.14 * SR)], 1850), .226)
+	return _finish(x, .72)
 
 
-# --- mortar (character unchanged; gain applied in main) ------------------
+def shot_shotgun():
+	rng = np.random.default_rng(212)
+	x = gun_report(.49, 84, 4200, 112, .58)
+	x = _place(x, .43 * _latch(rng, .78), .235)
+	t = _time(.12)
+	x = _place(x, .085 * _band(rng, t, 400, 4000) * np.sin(t * np.pi / .12), .24)
+	return _finish(_place(x, .48 * _latch(rng, .93), .35), .76)
+
+
+def shot_grenade():
+	t = _time(.32)
+	rng = np.random.default_rng(211)
+	x = _band(rng, t, 130, 960) * np.exp(-t * 34)
+	x += 1.2 * _sweep(t, 382, 79, .028) * np.exp(-t * 19)
+	return _finish(_place(x, .41 * _latch(rng, .77), .02), .72, .4)
+
+
+def shot_flame():
+	t = _time(.22)
+	rng = np.random.default_rng(572)
+	x = _band(rng, t, 70, 410) + .3 * _band(rng, t, 450, 2800)
+	return _finish(x * np.sin(t * np.pi / .22) ** 1.5, .52)
+
+
+def explosion_boom(duration, seed):
+	rng = np.random.default_rng(seed)
+	t = _time(duration)
+	x = 1.1 * _band(rng, t, 450, 4900) * np.exp(-t * 58)
+	x += .94 * _band(rng, t, 90, 650) * np.exp(-t * 8 / duration)
+	x += .84 * _sweep(t, 189, 46, .028) * np.exp(-t * 14)
+	x += 1.24 * _band(rng, t, 40, 118) * np.exp(-t * 4.1 / duration)
+	# The rumble outlasts the debris.
+	for delay in rng.uniform(.064, duration * .58, 14):
+		tick = _latch(rng, rng.uniform(.55, 1.5))
+		x = _place(x, tick * rng.uniform(.05, .28) * np.exp(-delay * 4), delay)
+	return _finish(x, .74, .62)
 
 
 def mortar_incoming() -> np.ndarray:
@@ -471,36 +405,46 @@ def hurt_impact() -> np.ndarray:
 	return _norm(thump + grit, 0.88)
 
 
-def hit_tick() -> np.ndarray:
-	rng = np.random.default_rng(1604)
-	dur = 0.06
-	n = int(dur * SR)
-	t = np.arange(n) / SR
-	tick = _one_pole_hp(rng.standard_normal(n), 1200.0) * env(n, 0.0, 0.008, 0.1, 0.03)
-	body = np.sin(2 * math.pi * 180.0 * t) * np.exp(-t * 55.0) * 0.45
-	return _norm(np.tanh(tick * 2.2 + body), 0.82)
+def hit_tick():
+	t = _time(.085)
+	x = _band(np.random.default_rng(75), t, 950, 3800) * np.exp(-t * 170)
+	x += .87 * _sweep(t, 458, 138, .006) * np.exp(-t * 60)
+	return _finish(x, .53)
 
 
-def weapon_switch_clack() -> np.ndarray:
-	"""Two plain metal seats, no musical arpeggio."""
-	acc = np.zeros(1)
-	acc = _place(acc, _metal_clack(0.035, 0.9, 71), 0.0)
-	acc = _place(acc, _scrape(0.05, 0.25, 72), 0.03)
-	acc = _place(acc, _metal_clack(0.04, 1.05, 73), 0.12)
-	return _norm(acc, 0.85)
+def chime(notes, spacing, decay, peak, bright=.22):
+	"""A struck glass tone with a short detuned overtone and a softer sustain."""
+	x = np.zeros(1)
+	t = _time(decay * 5)
+	for i, midi in enumerate(notes):
+		hz = 440 * 2 ** ((midi - 69) / 12)
+		tone = np.sin(2 * np.pi * hz * t) * np.exp(-t / decay)
+		tone += bright * np.sin(2 * np.pi * hz * 2.006 * t) * np.exp(-t * 2.5 / decay)
+		tone += bright * .65 * np.sin(2 * np.pi * hz * 3.92 * t) * np.exp(-t * 6 / decay)
+		tone *= 1 - np.exp(-t * 620)
+		x = _place(x, tone * .72, i * spacing)
+	return _finish(x, peak, .23 if decay > .06 else 0)
 
 
-def pickup_clink() -> np.ndarray:
-	"""Short metal pocket clink, not a chime ladder."""
-	rng = np.random.default_rng(1705)
-	acc = np.zeros(1)
-	acc = _place(acc, _metal_clack(0.03, 0.75, 81), 0.0)
-	acc = _place(acc, _metal_clack(0.025, 0.55, 82), 0.07)
-	n = max(len(acc), int(0.18 * SR))
-	if len(acc) < n:
-		acc = np.pad(acc, (0, n - len(acc)))
-	dust = _one_pole_hp(rng.standard_normal(n), 2500.0) * env(n, 0.0, 0.02, 0.1, 0.08) * 0.12
-	return _norm(acc + dust, 0.8)
+def reward_sounds():
+	rng = np.random.default_rng(737)
+	t = _time(.41)
+	pull = .38 * _sweep(t, 140, 1170, .31) + .15 * _band(rng, t, 550, 3500)
+	magnet = _finish(pull * np.sin(np.pi * t / .41) ** 2, .37)
+	lid = .56 * _latch(rng, .66)
+	lid = _place(lid, chime([62, 69, 74, 78], .055, .164, .47), .095)
+	return {
+		"pickup": chime([74, 81], .047, .069, .34),
+		"xp": chime([79], 0, .032, .29, .14),
+		"gold": chime([88, 95], .039, .046, .30, .47),
+		"heal": chime([66, 69, 74], .075, .11, .37, .14),
+		"chest": _finish(lid, .60, .18),
+		"magnet": magnet,
+		"level_up": chime([62, 66, 69, 76, 81], .078, .157, .45, .31),
+		"victory": chime([50, 57, 62, 66, 69, 74, 81, 86], .124, .28, .46),
+		"weapon_switch": _finish(_place(.45 * _latch(rng, .71), .53 * _latch(rng, 1.16), .089), .58),
+		"reload_ready": _finish(_place(.47 * _latch(rng, 1.16), .92 * _latch(rng, .85), .042), .66),
+	}
 
 
 def electric_crackle(dur: float = 0.45) -> np.ndarray:
@@ -548,31 +492,28 @@ def electric_crackle(dur: float = 0.45) -> np.ndarray:
 
 def main() -> None:
 	np.random.seed(7)
-	# Reloads
+	for style in ("pistol", "shotgun", "rifle", "heavy", "energy", "flame"):
+		write_wav(ROOT / ("reload_" + style + ".wav"), mechanical_reload(style))
 	write_wav(ROOT / "reload.wav", mechanical_reload("rifle"))
-	write_wav(ROOT / "reload_pistol.wav", mechanical_reload("pistol"))
-	write_wav(ROOT / "reload_shotgun.wav", mechanical_reload("shotgun"))
-	write_wav(ROOT / "reload_rifle.wav", mechanical_reload("rifle"))
-	write_wav(ROOT / "reload_heavy.wav", mechanical_reload("heavy"))
-	write_wav(ROOT / "reload_energy.wav", mechanical_reload("energy"))
-	write_wav(ROOT / "reload_flame.wav", mechanical_reload("flame"))
-	# Gunshots
-	write_wav(ROOT / "gunshot.wav", gunshot())
+	for key, sound in reward_sounds().items():
+		write_wav(ROOT / (key + ".wav"), sound)
+	write_wav(ROOT / "gunshot.wav", gun_report(.25, 150, 4500, 101, .32))
 	write_wav(ROOT / "shot_pistol.wav", shot_pistol())
 	write_wav(ROOT / "shot_shotgun.wav", shot_shotgun())
-	write_wav(ROOT / "shot_assault.wav", shot_assault())
+	write_wav(ROOT / "shot_assault.wav", gun_report(.155, 127, 5200, 103, .23))
 	write_wav(ROOT / "shot_sniper.wav", shot_sniper())
-	write_wav(ROOT / "shot_mg.wav", shot_mg())
+	write_wav(ROOT / "shot_mg.wav", gun_report(.132, 100, 3600, 105, .19))
 	write_wav(ROOT / "shot_flame.wav", shot_flame())
 	write_wav(ROOT / "shot_taser.wav", shot_laser_bazooka())
 	write_wav(ROOT / "charge_laser.wav", charge_laser_loop())
-	write_wav(ROOT / "shot_emp.wav", electric_crackle(0.35))
+	# Grenade launcher uses the legacy shot_emp key. EMP uses emp_shot.
+	write_wav(ROOT / "shot_emp.wav", shot_grenade())
 	write_wav(ROOT / "emp_shot.wav", shot_emp_dull())
 	write_wav(ROOT / "emp_blast.wav", emp_blast_dull())
 	# Explosions
-	write_wav(ROOT / "explosion.wav", explosion_boom(0.55, 1.0, 777))
-	write_wav(ROOT / "support_bomb.wav", support_bomb())
-	write_wav(ROOT / "support_mine.wav", support_mine())
+	write_wav(ROOT / "explosion.wav", explosion_boom(.96, 777))
+	write_wav(ROOT / "support_bomb.wav", explosion_boom(.71, 888))
+	write_wav(ROOT / "support_mine.wav", explosion_boom(.46, 999))
 	write_wav(ROOT / "support_mortar.wav", mortar_incoming(), gain=MORTAR_GAIN)
 	# Orbit laser + deploy (were leftover cute beeps)
 	write_wav(ROOT / "support_laser.wav", support_laser_beam())
@@ -583,8 +524,6 @@ def main() -> None:
 	write_wav(ROOT / "dash.wav", dash_whoosh())
 	write_wav(ROOT / "hurt.wav", hurt_impact())
 	write_wav(ROOT / "hit.wav", hit_tick())
-	write_wav(ROOT / "weapon_switch.wav", weapon_switch_clack())
-	write_wav(ROOT / "pickup.wav", pickup_clink())
 	print("done combat sfx (mortar gain=%.2f)" % MORTAR_GAIN)
 
 
