@@ -63,6 +63,18 @@ func _check_rooms() -> bool:
 	if WorldWrap.room_of(Vector2(room.x * 2.2, -room.y * 1.4)) != Vector2i.ZERO:
 		push_error("room wrap %s" % str(WorldWrap.room_of(Vector2(room.x * 2.2, -room.y * 1.4))))
 		ok = false
+	WorldWrap.configure("oval")
+	for scale in [0.7, 1.0, 1.6]:
+		WorldWrap.apply_map_scale(scale)
+		var radii := WorldWrap.ROOM - Vector2.ONE * WorldWrap.box_pad()
+		for i in 32:
+			var dir := Vector2.from_angle(i * TAU / 32.0)
+			var edge := WorldWrap.clamp_box(dir * radii * 2.0, WorldWrap.box_pad())
+			var inside := dir * radii * 0.5
+			if not edge.is_equal_approx(dir * radii) or WorldWrap.clamp_box(inside, WorldWrap.box_pad()) != inside:
+				push_error("oval clamp failed at %s" % edge)
+				ok = false
+	WorldWrap.apply_map_scale(1.0)
 	WorldWrap.configure("open")
 	return ok
 
@@ -92,6 +104,16 @@ func _check_pacing() -> bool:
 
 func _check_chest() -> bool:
 	var ok := true
+	var locked := ["sniper", "machine_gun"]
+	var ctx := {"locked_weapons": locked}
+	var cards := AugmentCatalog.roll_mixed_offer(ctx, 20)
+	if cards.size() != WeaponCatalog.pickable_ids().size() - locked.size():
+		push_error("wrong number of unlocked weapons")
+		ok = false
+	for card in cards + AugmentCatalog.chest_meta_pool(ctx):
+		if AugmentCatalog.get_by_id(card).get("weapon", "") in locked:
+			push_error("locked weapon offered")
+			ok = false
 	var meta_ctx := {
 		"weapons_picked_count": 1,
 		"owned_weapon_ids": ["pierce_pistol"],

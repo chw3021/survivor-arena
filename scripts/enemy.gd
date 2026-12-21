@@ -297,6 +297,11 @@ func begin_march(dir: Vector2, weave: float = 0.0, freq: float = 0.0, phase: flo
 	_march_phase = phase
 	_march_speed = maxf(0.4, speed_mul)
 	_march_exit = true
+	if WorldWrap.layout == "oval":
+		if (global_position / WorldWrap.ROOM).length_squared() > 1.0:
+			hide()
+			remove_from_group("enemies")
+			set_collision_layer_value(2, false)
 	_hold_left = 0.0
 	_spiral_r = 0.0
 	add_to_group("pattern_units")
@@ -359,6 +364,15 @@ func _physics_process(delta: float) -> void:
 		velocity = dir * spd
 		move_and_slide()
 	if _march_exit:
+		if WorldWrap.layout == "oval":
+			var inside := (global_position / WorldWrap.ROOM).length_squared() <= 1.0
+			if visible and not inside:
+				queue_free()
+				return
+			if inside and not visible:
+				show()
+				add_to_group("enemies")
+				set_collision_layer_value(2, true)
 		if _march_should_vanish():
 			queue_free()
 			return
@@ -368,11 +382,7 @@ func _physics_process(delta: float) -> void:
 	if Game.boss_phase:
 		_clamp_boss_arena()
 	elif WorldWrap.is_boxed():
-		var bounds := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
-		var p := global_position
-		p.x = clampf(p.x, bounds.position.x, bounds.end.x)
-		p.y = clampf(p.y, bounds.position.y, bounds.end.y)
-		global_position = p
+		global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
 	elif not WorldWrap.open_x() or not WorldWrap.open_y():
 		global_position = WorldWrap.clamp_closed(global_position, WorldWrap.room_of(global_position), WorldWrap.box_pad())
 
@@ -631,6 +641,8 @@ func take_damage(
 			"bomber":
 				knock *= 0.35
 		global_position += knock
+		if WorldWrap.layout == "oval" and not Game.boss_phase:
+			global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
 		Vfx.hit_spark(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))

@@ -11,6 +11,7 @@ const WALL_THICK := 28.0
 @onready var camera: Camera2D = $Entities/Player/Camera2D
 @onready var floor_poly: Polygon2D = $Arena/Floor
 
+var _edge: ColorRect
 var _arena_center: Vector2 = Vector2.ZERO
 var _arena_half: Vector2 = ARENA_HALF
 var _wall_root: Node2D
@@ -21,9 +22,13 @@ var _lane_walls: Node2D
 var _room: Vector2i = Vector2i.ZERO
 
 
+func _enter_tree() -> void:
+	var normal := Loadout.trial.is_empty()
+	WorldWrap.apply_map_scale(Loadout.map_scale if normal else 1.0)
+	WorldWrap.configure(Loadout.stage if normal else "oval")
+
+
 func _ready() -> void:
-	WorldWrap.apply_map_scale(Loadout.map_scale)
-	WorldWrap.configure(Loadout.stage)
 	Loadout.set_difficulty("normal")
 	Game.reset()
 	Sfx.ensure_web_unlocked()
@@ -38,6 +43,8 @@ func _ready() -> void:
 	camera.position_smoothing_speed = 8.0
 	_room = WorldWrap.room_of(player.global_position) if player != null else Vector2i.ZERO
 	_setup_bush_ground()
+	if WorldWrap.layout == "oval":
+		_set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
 	_spawn_world_props()
 	_fill_nearby_rooms(_room)
 	_sync_lane_walls()
@@ -83,7 +90,16 @@ func _begin_boss_arena() -> void:
 	# 아레나 고정
 	_arena_center = player.global_position
 	_arena_half = ARENA_HALF
-	_build_arena_walls()
+	if WorldWrap.layout == "oval":
+		_arena_half = Vector2(580, 360)
+		_set_oval_edge(_arena_center, _arena_half)
+		for group in ["world_props", "xp_gems"]:
+			for node in get_tree().get_nodes_in_group(group):
+				var pos: Vector2 = node.global_position
+				if WorldWrap.clamp_ellipse(pos, _arena_center, _arena_half - Vector2.ONE * WorldWrap.box_pad()) != pos:
+					node.queue_free()
+	else:
+		_build_arena_walls()
 	if _lane_walls != null:
 		_lane_walls.visible = false
 	_keep_floor_on_arena()
@@ -108,6 +124,9 @@ func clamp_to_boss_arena(node: Node2D, pad: float = -1.0) -> void:
 		return
 	if pad < 0.0:
 		pad = WorldWrap.box_pad()
+	if WorldWrap.layout == "oval":
+		node.global_position = WorldWrap.clamp_ellipse(node.global_position, _arena_center, _arena_half - Vector2.ONE * pad)
+		return
 	var p := node.global_position
 	var amin := _arena_min()
 	var amax := _arena_max()
@@ -136,6 +155,20 @@ func _build_arena_walls() -> void:
 	_add_tree_barrier(Rect2(amin.x - t, amax.y, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
 	_add_tree_barrier(Rect2(amin.x - t, amin.y, t, amax.y - amin.y), "boss_barriers")
 	_add_tree_barrier(Rect2(amax.x, amin.y, t, amax.y - amin.y), "boss_barriers")
+
+
+func _set_oval_edge(center: Vector2, radii: Vector2) -> void:
+	if _edge == null:
+		_edge = ColorRect.new()
+		_edge.name = "OvalEdge"
+		_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_edge.z_index = -1
+		_edge.material = ShaderMaterial.new()
+		_edge.material.shader = preload("res://scripts/oval_edge.gdshader")
+		$Arena.add_child(_edge)
+	_edge.size = Vector2(16384, 16384)
+	_edge.position = center - _edge.size * 0.5
+	_edge.material.set_shader_parameter("radii", radii)
 
 
 func _setup_bush_ground() -> void:
@@ -204,11 +237,7 @@ func _clamp_player_bounds() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	if WorldWrap.is_boxed():
-		var rect := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
-		var p := player.global_position
-		p.x = clampf(p.x, rect.position.x, rect.end.x)
-		p.y = clampf(p.y, rect.position.y, rect.end.y)
-		player.global_position = p
+		player.global_position = WorldWrap.clamp_box(player.global_position, WorldWrap.box_pad())
 		return
 	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
@@ -269,7 +298,7 @@ func _sync_lane_walls() -> void:
 		_lane_walls.z_index = -2
 		$Arena.add_child(_lane_walls)
 	_clear_group("lane_barriers")
-	if Game.boss_phase:
+	if Game.boss_phase or WorldWrap.layout == "oval":
 		return
 	if WorldWrap.is_boxed():
 		var bounds := WorldWrap.grid_bounds()

@@ -264,6 +264,8 @@ func _physics_process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_actions(delta)
 	move_and_slide()
+	if WorldWrap.layout == "oval" and not Game.boss_phase:
+		global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
 	_update_weapon_visual()
 	_resolve_enemy_touch(delta)
 	_tick_shield_contact(delta)
@@ -591,6 +593,8 @@ func _tick_weapon_idle(delta: float) -> void:
 
 
 func _try_dash() -> void:
+	if Loadout.trial == "grounded":
+		return
 	if dash_cd_left > 0.0 or dash_left > 0.0:
 		return
 	var move_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -1970,11 +1974,7 @@ func _clamp_point_to_room(pos: Vector2, margin: float) -> Vector2:
 	if Game.boss_phase:
 		return pos
 	if WorldWrap.is_boxed():
-		var rect := WorldWrap.grid_bounds().grow(-maxi(margin, WorldWrap.box_pad()))
-		return Vector2(
-			clampf(pos.x, rect.position.x, rect.end.x),
-			clampf(pos.y, rect.position.y, rect.end.y)
-		)
+		return WorldWrap.clamp_box(pos, maxf(margin, WorldWrap.box_pad()))
 	if not WorldWrap.open_x() or not WorldWrap.open_y():
 		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(global_position), maxf(margin, WorldWrap.box_pad()))
 	return pos
@@ -3018,6 +3018,7 @@ func _mixed_offer_ctx() -> Dictionary:
 		"weapon_picked": weapon_picked,
 		"weapons_picked_count": weapons_picked_count,
 		"owned_weapon_ids": owned_ids,
+		"locked_weapons": Loadout.locked_weapons(),
 		"weapon_tracks": tracks,
 		"weapon_id": weapon_id,
 		"band": current_meta_band(),
@@ -3034,7 +3035,7 @@ func _mixed_offer_ctx() -> Dictionary:
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
 	if weapons_picked_count < WEAPON_SLOT_COUNT:
-		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids())
+		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids(), Loadout.locked_weapons())
 		for aid in acquire:
 			if out.size() >= 3:
 				break
@@ -3239,7 +3240,7 @@ func reroll_offer() -> bool:
 
 func _apply_weapon_augment_pick(id: String, def: Dictionary) -> void:
 	var wid := str(def.get("weapon", ""))
-	if wid == "":
+	if wid == "" or wid in Loadout.locked_weapons():
 		return
 	if not _owns_weapon(wid):
 		if weapons_picked_count >= WEAPON_SLOT_COUNT:
@@ -3366,7 +3367,7 @@ func _close_offer() -> void:
 
 
 func _equip_run_weapon(id: String) -> void:
-	if WeaponCatalog.get_by_id(id).is_empty():
+	if id in Loadout.locked_weapons() or WeaponCatalog.get_by_id(id).is_empty():
 		return
 	_save_active_weapon_bag()
 	var target_slot := 0

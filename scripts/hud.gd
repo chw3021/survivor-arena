@@ -108,14 +108,24 @@ func _ready() -> void:
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 26, Color(0.94, 0.88, 0.8), "semibold")
 	help_label.text = "WASD 이동 | 마우스 조준/공격 | R 재장전 | Space 대시 | Esc 일시정지"
+	if Loadout.trial == "grounded":
+		help_label.text = help_label.text.replace("Space 대시", "대시 사용 불가")
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
 	_build_hurt_vignette()
 	_build_minimap()
 	_build_chest_layer()
 	_build_boss_bar()
-	_build_admin_boss_btn()
-	_build_tune_panel()
+	if Loadout.trial.is_empty():
+		_build_admin_boss_btn()
+		_build_tune_panel()
+	else:
+		var mode := Label.new()
+		mode.text = Loadout.TRIALS[Loadout.trial].title
+		mode.position = Vector2(94, 43)
+		UiTheme.apply_font(mode, 20, Color("ffdf96"), "semibold")
+		mode.add_theme_constant_override("outline_size", 5)
+		root.add_child(mode)
 	_ensure_card_buttons()
 	_build_reroll_button()
 	_build_pause_modal()
@@ -141,6 +151,8 @@ func _process(delta: float) -> void:
 
 
 func _sync_admin_bar() -> void:
+	if not Loadout.trial.is_empty():
+		return
 	if _admin_bar == null or not is_instance_valid(_admin_bar):
 		_admin_bar = root.find_child("AdminBar", true, false) as VBoxContainer
 	if _admin_btn_cache == null or not is_instance_valid(_admin_btn_cache):
@@ -331,7 +343,7 @@ func _toggle_god_mode() -> void:
 
 
 func _on_admin_boss_pressed() -> void:
-	if Game.boss_phase:
+	if Game.boss_phase or not Loadout.trial.is_empty():
 		return
 	if _pause_open:
 		_toggle_pause_modal()
@@ -449,10 +461,19 @@ func _build_minimap() -> void:
 	)
 	root.add_child(_minimap)
 	_minimap_cells.clear()
+	if WorldWrap.layout == "oval":
+		var oval := Polygon2D.new()
+		var points := PackedVector2Array()
+		for i in 64:
+			points.append(Vector2(34, 34) + Vector2.from_angle(TAU * i / 64.0) * Vector2(29, 16))
+		oval.polygon = points
+		oval.color = Color("984633")
+		_minimap.add_child(oval)
 	for y in 3:
 		for x in 3:
 			var room := ColorRect.new()
 			room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			room.visible = WorldWrap.layout != "oval"
 			room.position = Vector2(pad + x * (cell + gap), pad + y * (cell + gap))
 			room.size = Vector2(cell, cell)
 			room.color = Color(0.3, 0.2, 0.2, 0.95)
@@ -501,6 +522,8 @@ func _sync_minimap() -> void:
 
 
 func _minimap_spot(world: Vector2, origin_cell: Vector2i) -> Vector2:
+	if WorldWrap.layout == "oval":
+		return Vector2(34, 34) + world / WorldWrap.ROOM * Vector2(29, 16)
 	var rc := WorldWrap.room_of(world)
 	var rel := rc - origin_cell
 	if rel.x < 0 or rel.y < 0 or rel.x > 2 or rel.y > 2:
@@ -2619,6 +2642,8 @@ func _show_result(won: bool) -> void:
 		_result_title.text = "의식이 끊겼습니다"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.55, 0.48), "semibold")
 		_result_retry.visible = true
+	if won and not Game.unlock_notice.is_empty():
+		stats += "\n무기 해금  ·  " + Game.unlock_notice
 	_result_body.text = stats
 	UiTheme.apply_font(_result_body, 18, UiTheme.C_TEXT, "medium")
 	overlay.visible = true

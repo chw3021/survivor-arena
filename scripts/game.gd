@@ -8,6 +8,7 @@ signal stage_cleared
 
 const BOSS_TIME_SEC := 1800.0 # 30분 후 보스
 
+var unlock_notice := ""
 var kills: int = 0
 var elapsed: float = 0.0
 var wave: int = 1
@@ -22,7 +23,8 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	time_changed.emit(elapsed)
-	if not boss_phase and elapsed >= BOSS_TIME_SEC:
+	var boss_time := 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
+	if not boss_phase and elapsed >= boss_time:
 		boss_phase = true
 		boss_phase_started.emit()
 
@@ -39,7 +41,7 @@ func set_wave(value: int) -> void:
 
 ## 관리자용: 즉시 보스 페이즈 진입
 func force_boss_phase() -> void:
-	if boss_phase or cleared:
+	if boss_phase or cleared or not Loadout.trial.is_empty():
 		return
 	elapsed = maxf(elapsed, BOSS_TIME_SEC)
 	boss_phase = true
@@ -51,10 +53,13 @@ func notify_stage_clear() -> void:
 		return
 	cleared = true
 	running = false
+	if boss_phase:
+		unlock_notice = Loadout.complete_trial()
 	stage_cleared.emit()
 
 
 func reset() -> void:
+	unlock_notice = ""
 	kills = 0
 	elapsed = 0.0
 	wave = 1

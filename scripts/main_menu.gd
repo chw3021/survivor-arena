@@ -1,12 +1,13 @@
 extends Control
 
-## 풀블리드 히어로 메인 메뉴. 사이비 성소 톤.
+## 사막 메인 메뉴와 모드 선택.
 ## 무기는 인게임 1레벨에서 선택.
 
 const ICON_DIR := "res://assets/icons/"
 
 var _detail_id: String = ""
-var _stage_id: String = "open"
+var _selection: ColorRect
+var _menu_row: HBoxContainer
 var _hero: Control
 var _codex_overlay: ColorRect
 var _stage_btns: Dictionary = {}
@@ -23,6 +24,8 @@ var _stage_btns: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Game.running = false
+	Loadout.trial = ""
 	if not UiTheme.theme_changed.is_connected(_on_theme_changed):
 		UiTheme.theme_changed.connect(_on_theme_changed)
 	if legacy_layout:
@@ -51,14 +54,26 @@ func _rebuild_ui() -> void:
 
 
 func _setup_background() -> void:
-	var path := UiTheme.bg_texture_path()
-	if ResourceLoader.exists(path):
-		bg.texture = load(path)
-	else:
-		bg.texture = null
-		bg.modulate = Color(0.08, 0.1, 0.14)
-	# darker cinematic veil for hero readability
-	bg_dim.color = Color(0.04, 0.015, 0.02, 0.62)
+	bg.texture = preload("res://assets/dawn.png")
+	bg_dim.color = Color.TRANSPARENT
+
+
+func _menu_button(caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(132, 52)
+	UiTheme.apply_font(button, 24, Color("fff5dc"), "semibold")
+	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color.TRANSPARENT
+		if state != "normal":
+			style.border_width_bottom = 2
+			style.border_color = Color("ffd389")
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_color_override("font_hover_color", Color("ffda90"))
+	button.add_theme_color_override("font_focus_color", Color("ffda90"))
+	button.pressed.connect(action)
+	return button
 
 
 func _build_hero() -> void:
@@ -76,91 +91,138 @@ func _build_hero() -> void:
 	if detail_modal.get_parent() == $Root:
 		$Root.move_child(detail_modal, -1)
 
-	# Full-rect margins keep CTA/tip inside the safe area (no bottom clipping).
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 36)
-	_hero.add_child(margin)
-
-	var root_v := VBoxContainer.new()
-	root_v.mouse_filter = Control.MOUSE_FILTER_STOP
-	root_v.add_theme_constant_override("separation", 18)
-	margin.add_child(root_v)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	root_v.add_child(top)
-
-	var top_spacer := Control.new()
-	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(top_spacer)
-
-	var codex_btn := _make_btn("이단 도감", Vector2(140, 42))
-	codex_btn.pressed.connect(_open_codex)
-	top.add_child(codex_btn)
-	var settings_btn := _make_btn("설정", Vector2(110, 42))
-	settings_btn.pressed.connect(_open_settings)
-	top.add_child(settings_btn)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root_v.add_child(spacer)
-
-	var stack := VBoxContainer.new()
-	stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	stack.custom_minimum_size = Vector2(520, 0)
-	stack.add_theme_constant_override("separation", 14)
-	root_v.add_child(stack)
+	var shade := TextureRect.new()
+	var texture := GradientTexture2D.new()
+	texture.gradient = Gradient.new()
+	texture.gradient.colors = PackedColorArray([Color("39130e00"), Color("260d0ae8")])
+	texture.fill_from = Vector2.ZERO
+	texture.fill_to = Vector2.DOWN
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_top = 0.73
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero.add_child(shade)
 
 	var title := Label.new()
 	title.text = "SURVIVOR ARENA"
-	UiTheme.apply_font(title, 40, Color(0.96, 0.9, 0.84), "semibold")
-	stack.add_child(title)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.anchor_top = 0.38
+	title.anchor_bottom = 0.60
+	var lettering := FontVariation.new()
+	lettering.base_font = preload("res://fonts/BlackHanSans-Regular.ttf")
+	lettering.spacing_glyph = 14
+	title.add_theme_font_override("font", lettering)
+	title.add_theme_font_size_override("font_size", 78)
+	title.add_theme_color_override("font_color", Color("fffdf0"))
+	title.add_theme_color_override("font_shadow_color", Color("9a390865"))
+	title.add_theme_constant_override("shadow_outline_size", 6)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	_hero.add_child(title)
+	var emblem := Polygon2D.new()
+	emblem.color = Color("fff5dc")
+	emblem.polygon = PackedVector2Array([Vector2(-172, 0), Vector2(-8, -1), Vector2(0, -8), Vector2(8, -1), Vector2(172, 0), Vector2(8, 1), Vector2(0, 8), Vector2(-8, 1)])
+	title.add_child(emblem)
+	emblem.position = title.size * 0.5 + Vector2.DOWN * 52
+	title.resized.connect(func() -> void: emblem.position = title.size * 0.5 + Vector2.DOWN * 52)
 
-	var slogan := Label.new()
-	slogan.text = "성소를 깨고 고양이를 되찾아라"
-	slogan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(slogan, 18, Color(0.82, 0.68, 0.6), "medium")
-	stack.add_child(slogan)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.anchor_top = 0.78
+	_hero.add_child(center)
+	_menu_row = HBoxContainer.new()
+	_menu_row.add_theme_constant_override("separation", 24)
+	center.add_child(_menu_row)
+	_menu_row.add_child(_menu_button("일반 전투", _open_selection.bind("normal")))
+	_menu_row.add_child(_menu_button("승천", _open_selection.bind("rise")))
+	_menu_row.add_child(_menu_button("챌린지", _open_selection.bind("challenge")))
+	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
+	_menu_row.add_child(_menu_button("설정", _open_settings))
+	_selection = ColorRect.new()
+	_selection.color = Color("26100d99")
+	_selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_selection.visible = false
+	_hero.add_child(_selection)
 
-	var hint := Label.new()
-	hint.text = "맵을 고르세요"
-	UiTheme.apply_font(hint, 16, Color(0.82, 0.68, 0.6), "medium")
-	stack.add_child(hint)
 
-	var stage_box := VBoxContainer.new()
-	stage_box.add_theme_constant_override("separation", 8)
-	stack.add_child(stage_box)
+func _open_selection(mode: String) -> void:
+	for child in _selection.get_children():
+		child.queue_free()
+	_selection.show()
+	_menu_row.hide()
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_selection.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 740
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("321914f7")
+	frame.border_color = Color("e6ae6f")
+	frame.set_border_width_all(2)
+	frame.set_content_margin_all(34)
+	panel.add_theme_stylebox_override("panel", frame)
+	center.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 20)
+	panel.add_child(stack)
+	var header := HBoxContainer.new()
+	stack.add_child(header)
+	var title := _section_title({"normal": "일반 전투", "rise": "승천", "challenge": "챌린지"}[mode], 30)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	header.add_child(_menu_button("돌아가기", _close_selection))
+	if mode == "normal":
+		_build_normal_options(stack)
+		return
+	var rise := mode == "rise"
+	var goal := "30분 후 보스를 처치해 다음 단계를 여세요. 페널티는 누적됩니다." if rise else "5분간 생존한 뒤 보스를 처치하세요."
+	stack.add_child(_muted_label("타원형 성소  ·  " + goal, 17))
+	for id in (Loadout.ASCENSIONS if rise else Loadout.CHALLENGES):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		stack.add_child(row)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		var done: bool = id in Loadout.completed
+		var reward := "해금 완료" if done else "클리어 보상"
+		info.add_child(_section_title("%s    /    %s   %s" % [Loadout.TRIALS[id].title, reward, Loadout.reward_name(id)], 20))
+		info.add_child(_muted_label(Loadout.trial_rules(id), 16))
+		var available := Loadout.can_enter(id)
+		var start := _make_btn(("재도전" if done else "도전") if available else "잠김", Vector2(120, 54))
+		start.disabled = not available
+		start.pressed.connect(_start_run.bind(id))
+		row.add_child(start)
+
+
+func _close_selection() -> void:
+	_selection.hide()
+	_menu_row.show()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _selection.visible:
+		_close_selection()
+		get_viewport().set_input_as_handled()
+
+
+func _build_normal_options(stack: VBoxContainer) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	stack.add_child(grid)
 	_stage_btns.clear()
-	if Loadout.STAGE_NAMES.has(Loadout.stage):
-		_stage_id = Loadout.stage
-	var stage_ids: Array = Loadout.STAGE_ORDER
-	var col_count := 2
-	var row_count := int(ceil(float(stage_ids.size()) / float(col_count)))
-	for row_i in row_count:
-		var stage_row := HBoxContainer.new()
-		stage_row.add_theme_constant_override("separation", 10)
-		stage_box.add_child(stage_row)
-		for col_i in col_count:
-			var idx := row_i * col_count + col_i
-			if idx >= stage_ids.size():
-				break
-			var id := str(stage_ids[idx])
-			var db := _make_btn(str(Loadout.STAGE_NAMES[id]), Vector2(200, 44))
-			var captured := id
-			db.pressed.connect(func() -> void: _set_stage(captured))
-			stage_row.add_child(db)
-			_stage_btns[captured] = db
-	_set_stage(_stage_id)
+	for id in Loadout.STAGE_ORDER:
+		var button := _make_btn(Loadout.STAGE_NAMES[id], Vector2(214, 48))
+		button.pressed.connect(_set_stage.bind(id))
+		grid.add_child(button)
+		_stage_btns[id] = button
+	_set_stage(Loadout.stage)
 	stack.add_child(_build_test_panel())
-
-	var cta := _make_btn("의식 돌입", Vector2(240, 58))
+	var cta := _make_btn("전투 시작", Vector2(240, 54))
 	UiTheme.style_cta_button(cta)
 	cta.pressed.connect(_start_run)
 	stack.add_child(cta)
@@ -214,8 +276,8 @@ func _test_slider(caption: String, min_v: float, max_v: float, step: float, valu
 func _set_stage(id: String) -> void:
 	if not Loadout.STAGE_NAMES.has(id):
 		return
-	_stage_id = id
-	Loadout.set_stage(id)
+	if Loadout.stage != id:
+		Loadout.set_stage(id)
 	for key in _stage_btns.keys():
 		var b: Button = _stage_btns[key]
 		UiTheme.style_button(b, str(key) == id)
@@ -362,10 +424,10 @@ func _build_play_page() -> void:
 	_refresh_play_tip()
 
 
-func _start_run() -> void:
-	Loadout.set_difficulty("normal")
-	Loadout.set_stage(_stage_id)
-	WorldWrap.configure(_stage_id)
+func _start_run(id: String = "") -> void:
+	if not id.is_empty() and not Loadout.can_enter(id):
+		return
+	Loadout.trial = id
 	Sfx.ensure_web_unlocked()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

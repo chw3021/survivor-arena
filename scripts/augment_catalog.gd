@@ -871,7 +871,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	# 미보유 무기 획득: weapon: 카드가 아니라 무기별 실버 메타 중 랜덤 1장.
 	# 그 카드를 고르면 무기 장착 + 실버 메타가 동시에 적용된다.
 	if weapons_picked_count <= 0:
-		var wout: Array[String] = _silver_acquire_weapon_cards([])
+		var wout: Array[String] = _silver_acquire_weapon_cards([], ctx.get("locked_weapons", []))
 		var clipped: Array[String] = []
 		for id in wout:
 			if clipped.size() >= count:
@@ -884,7 +884,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 
 	# --- 두 번째 무기 슬롯: 미보유 무기의 실버 메타 1장씩 ---
 	if weapons_picked_count < 2:
-		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids)
+		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []))
 		if not seconds.is_empty():
 			guaranteed.append(str(seconds[0]))
 			for i in range(1, seconds.size()):
@@ -1017,7 +1017,7 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
 	if weapons_picked_count < 2:
-		for id in _silver_acquire_weapon_cards(owned_weapon_ids):
+		for id in _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", [])):
 			out.append(str(id))
 	for tr_v in weapon_tracks:
 		var tr: Dictionary = tr_v
@@ -1087,9 +1087,11 @@ static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
 
 
 ## 미보유 무기마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
-static func _silver_acquire_weapon_cards(owned_weapon_ids: Array) -> Array[String]:
+static func _silver_acquire_weapon_cards(owned_weapon_ids: Array, locked: Array = []) -> Array[String]:
 	var out: Array[String] = []
 	for wid in WeaponCatalog.pickable_ids():
+		if wid in locked:
+			continue
 		var already := false
 		for owned in owned_weapon_ids:
 			if str(owned) == wid:

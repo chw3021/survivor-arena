@@ -11,19 +11,88 @@ const SAVE_PATH := "user://survivor_settings.cfg"
 var primary_id: String = "pistol"
 var secondary_id: String = "pistol"
 var difficulty: String = "normal" # easy | normal | hard
-var stage: String = "open" # grid | room | ew | ns | open
+var stage: String = "oval"
 var ui_theme_id: String = "cult"
 # 시작 전 테스트. 세이브하지 않는다. 1.0 이 코드에 적힌 기본 속도/물량이다.
-var spawn_mul: float = 0.85
-var enemy_speed_mul: float = 0.7
-var player_speed_mul: float = 0.75
-var hp_mul: float = 1.0
-var xp_mul: float = 0.75
+var spawn_mul: float = 0.85:
+	get:
+		if trial.is_empty():
+			return spawn_mul
+		return 0.85 * (1.3 if trial == "rise_3" else 1.0)
+var enemy_speed_mul: float = 0.7:
+	get:
+		if trial.is_empty():
+			return enemy_speed_mul
+		return 0.7 * (1.2 if trial in ASCENSIONS or trial == "fragile" else 1.0)
+var player_speed_mul: float = 0.75:
+	get:
+		if trial.is_empty():
+			return player_speed_mul
+		return 0.75
+var hp_mul: float = 1.0:
+	get:
+		if trial.is_empty():
+			return hp_mul
+		return 0.5 if trial == "fragile" else (0.75 if ASCENSIONS.find(trial) >= 1 else 1.0)
+var xp_mul: float = 0.75:
+	get:
+		if trial.is_empty():
+			return xp_mul
+		return 0.75
 var map_scale: float = 1.0
 var indoor_structures: bool = true
 
-const STAGE_ORDER := ["grid", "room", "ew", "ns", "open"]
+# 일반 모드에서 조정한 테스트 값은 도전에 영향을 주지 않는다.
+const ASCENSIONS := ["rise_1", "rise_2", "rise_3"]
+const CHALLENGES := ["grounded", "fragile"]
+const TRIALS := {
+	"rise_1": {"title": "승천 1", "rule": "적 이동 속도 +20%", "weapon": "machine_gun"},
+	"rise_2": {"title": "승천 2", "rule": "최대 체력 -25%", "weapon": "sniper"},
+	"rise_3": {"title": "승천 3", "rule": "적 물량 +30%", "weapon": "taser"},
+	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
+	"fragile": {"title": "유리 심장", "rule": "최대 체력 -50%  ·  적 이동 속도 +20%", "weapon": "emp_launcher"},
+}
+var trial := ""
+var completed: Array[String] = []
+
+
+func can_enter(id: String) -> bool:
+	var index := ASCENSIONS.find(id)
+	return TRIALS.has(id) and (index <= 0 or ASCENSIONS[index - 1] in completed)
+
+
+func trial_rules(id: String) -> String:
+	if id in CHALLENGES:
+		return TRIALS[id].rule
+	var rules := PackedStringArray()
+	for i in range(ASCENSIONS.find(id) + 1):
+		rules.append(TRIALS[ASCENSIONS[i]].rule)
+	return "  ·  ".join(rules)
+
+
+func reward_name(id: String) -> String:
+	return WeaponCatalog.get_by_id(TRIALS[id].weapon)["name"]
+
+
+func locked_weapons() -> Array[String]:
+	var locked: Array[String] = []
+	for id in TRIALS:
+		if id not in completed:
+			locked.append(TRIALS[id].weapon)
+	return locked
+
+
+func complete_trial() -> String:
+	if not can_enter(trial) or trial in completed:
+		return ""
+	completed.append(trial)
+	save_settings()
+	return reward_name(trial)
+
+
+const STAGE_ORDER := ["oval", "grid", "room", "ew", "ns", "open"]
 const STAGE_NAMES := {
+	"oval": "타원형 성소",
 	"grid": "3x3 성소",
 	"room": "1x1 좁은 방",
 	"ew": "좌우 무한",
@@ -53,7 +122,7 @@ func difficulty_mult() -> float:
 
 
 func set_primary(id: String) -> void:
-	if WeaponCatalog.get_by_id(id).is_empty():
+	if id in locked_weapons() or WeaponCatalog.get_by_id(id).is_empty():
 		return
 	if id == secondary_id:
 		secondary_id = primary_id
@@ -63,7 +132,7 @@ func set_primary(id: String) -> void:
 
 
 func set_secondary(id: String) -> void:
-	if WeaponCatalog.get_by_id(id).is_empty():
+	if id in locked_weapons() or WeaponCatalog.get_by_id(id).is_empty():
 		return
 	if id == primary_id:
 		primary_id = secondary_id
@@ -126,6 +195,7 @@ func save_settings() -> void:
 	cfg.set_value("loadout", "secondary", secondary_id)
 	cfg.set_value("run", "difficulty", difficulty)
 	cfg.set_value("run", "stage", stage)
+	cfg.set_value("progress", "completed", completed)
 	cfg.set_value("ui", "theme", ui_theme_id)
 	cfg.set_value("audio", "master", Sfx.volume_master)
 	cfg.set_value("audio", "bgm", Sfx.volume_bgm)
@@ -141,7 +211,14 @@ func load_settings() -> void:
 	secondary_id = str(cfg.get_value("loadout", "secondary", secondary_id))
 	difficulty = str(cfg.get_value("run", "difficulty", difficulty))
 	var loaded_stage := str(cfg.get_value("run", "stage", stage))
-	if STAGE_NAMES.has(loaded_stage):
+	completed.clear()
+	for id in cfg.get_value("progress", "completed", []):
+		if TRIALS.has(id) and id not in completed:
+			completed.append(id)
+	# 이전 기본값이었던 사방 무한은 최초 업데이트 때 타원형으로 전환한다.
+	if loaded_stage == "open" and not cfg.has_section_key("progress", "completed"):
+		stage = "oval"
+	elif STAGE_NAMES.has(loaded_stage):
 		stage = loaded_stage
 	ui_theme_id = "cult"
 	Sfx.volume_master = clampf(float(cfg.get_value("audio", "master", Sfx.volume_master)), 0.0, 1.0)

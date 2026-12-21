@@ -41,6 +41,8 @@ func bind_game(player: Node, hud: Node) -> void:
 	var help: Label = _hud.get("help_label") as Label
 	if help != null:
 		help.text = "왼쪽 스틱 이동 | 오른쪽 스틱 조준/공격 | 대시 | 일시정지"
+		if Loadout.trial == "grounded":
+			help.text = help.text.replace("대시", "대시 사용 불가")
 
 
 func _should_enable() -> bool:
@@ -109,6 +111,7 @@ func _build() -> void:
 
 	var dash := Button.new()
 	dash.text = "대시"
+	dash.disabled = Loadout.trial == "grounded"
 	dash.custom_minimum_size = Vector2(108, 52)
 	dash.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	dash.offset_left = -290

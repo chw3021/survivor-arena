@@ -65,6 +65,7 @@ func _advance_wave() -> void:
 
 
 func clear_all_enemies() -> void:
+	get_tree().call_group("pattern_units", "queue_free")
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node):
 			node.queue_free()
@@ -275,10 +276,13 @@ func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> 
 
 func _clamp_pattern_pos(pos: Vector2) -> Vector2:
 	if WorldWrap.is_boxed():
-		var bounds := WorldWrap.grid_bounds().grow(-WorldWrap.box_pad())
-		pos.x = clampf(pos.x, bounds.position.x, bounds.end.x)
-		pos.y = clampf(pos.y, bounds.position.y, bounds.end.y)
-		return pos
+		var point := WorldWrap.clamp_box(pos, WorldWrap.box_pad())
+		if WorldWrap.layout == "oval" and point.distance_to(player.global_position) < 165.0:
+			# An outward spawn at the rim would collapse onto the player.
+			var inward := -player.global_position.normalized()
+			point = player.global_position + inward.rotated(randf_range(-0.65, 0.65)) * 380.0
+			point = WorldWrap.clamp_box(point, WorldWrap.box_pad())
+		return point
 	if not WorldWrap.open_x() or not WorldWrap.open_y():
 		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
 	return pos
@@ -320,6 +324,8 @@ func _spawn_pos_outside_view() -> Vector2:
 			_:
 				local = Vector2(outer.x, randf_range(-outer.y, outer.y))
 	var pos := player.global_position + local
+	if WorldWrap.layout == "oval":
+		return _clamp_pattern_pos(pos)
 	if not open_x or not open_y:
 		pos = WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
 	return pos

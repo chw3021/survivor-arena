@@ -2,7 +2,7 @@ class_name WorldWrap
 extends Object
 
 ## 구조물/격자 칸 크기. 카메라는 칸에 고정하지 않고 플레이어를 따라간다.
-## layout: grid 3x3 / room 1x1 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
+## layout: oval 타원 / grid 3x3 / room 1x1 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
 const ROOM_BASE := Vector2(1280, 720)
 static var ROOM := Vector2(1280, 720)
 const TILE := 128
@@ -18,6 +18,8 @@ static func apply_map_scale(scale: float) -> void:
 
 
 static func box_span() -> Vector2i:
+	if layout == "oval":
+		return Vector2i(2, 2)
 	if layout == "room":
 		return Vector2i(1, 1)
 	if layout == "grid":
@@ -40,6 +42,20 @@ static func grid_bounds() -> Rect2:
 		span = Vector2i(3, 3)
 	var origin := room_center(Vector2i.ZERO) - ROOM * 0.5
 	return Rect2(origin, ROOM * Vector2(span))
+
+
+static func clamp_ellipse(pos: Vector2, center: Vector2, radii: Vector2) -> Vector2:
+	var local := (pos - center) / radii
+	if local.length_squared() <= 1.0:
+		return pos
+	return center + local.normalized() * radii
+
+
+static func clamp_box(pos: Vector2, margin: float) -> Vector2:
+	if layout == "oval":
+		return clamp_ellipse(pos, Vector2.ZERO, ROOM - Vector2.ONE * margin)
+	var rect := grid_bounds().grow(-margin)
+	return pos.clamp(rect.position, rect.end)
 
 
 static func xp_required(current_level: int) -> int:
@@ -97,7 +113,7 @@ static func archetype_at(elapsed: float, pressure: float, roll: float) -> String
 
 
 static func configure(id: String) -> void:
-	if id == "grid" or id == "room" or id == "ew" or id == "ns" or id == "open":
+	if id == "oval" or id == "grid" or id == "room" or id == "ew" or id == "ns" or id == "open":
 		layout = id
 	else:
 		layout = "open"

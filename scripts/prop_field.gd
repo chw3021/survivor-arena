@@ -8,7 +8,7 @@ var _live: Dictionary = {}
 
 
 func ensure_room(parent: Node, cell: Vector2i) -> void:
-	if not Loadout.indoor_structures:
+	if Loadout.trial.is_empty() and not Loadout.indoor_structures:
 		return
 	if parent == null or _live.has(cell):
 		return
@@ -56,7 +56,9 @@ func _pick_spot(rng: RandomNumberGenerator, rect: Rect2, center: Vector2, cell: 
 			rng.randf_range(rect.position.x, rect.end.x),
 			rng.randf_range(rect.position.y, rect.end.y)
 		)
-		if cell == Vector2i.ZERO and pos.distance_to(center) < 150.0:
+		if WorldWrap.layout == "oval" and WorldWrap.clamp_box(pos, 125.0) != pos:
+			continue
+		if (WorldWrap.layout == "oval" and pos.length() < 150.0) or (cell == Vector2i.ZERO and pos.distance_to(center) < 150.0):
 			continue
 		var crowded := false
 		for other in spots:
