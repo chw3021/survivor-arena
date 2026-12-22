@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 		var l: Label = a["label"]
 		var t := float(a["t"]) + delta
 		a["t"] = t
-		if not is_instance_valid(l) or t >= LIFE:
+		if Game.cleared or not is_instance_valid(l) or t >= LIFE:
 			if is_instance_valid(l):
 				l.visible = false
 			_busy[idx] = false

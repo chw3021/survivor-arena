@@ -82,6 +82,11 @@ func locked_weapons() -> Array[String]:
 	return locked
 
 
+func weapon_progress() -> String:
+	var total := WeaponCatalog.pickable_ids().size()
+	return "%d/%d" % [total - locked_weapons().size(), total]
+
+
 func complete_trial() -> String:
 	if not can_enter(trial) or trial in completed:
 		return ""

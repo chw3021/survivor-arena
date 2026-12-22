@@ -9,6 +9,7 @@ signal stage_cleared
 const BOSS_TIME_SEC := 1800.0 # 30분 후 보스
 
 var unlock_notice := ""
+var previous_weapon_progress := ""
 var kills: int = 0
 var elapsed: float = 0.0
 var wave: int = 1
@@ -54,12 +55,14 @@ func notify_stage_clear() -> void:
 	cleared = true
 	running = false
 	if boss_phase:
+		previous_weapon_progress = Loadout.weapon_progress()
 		unlock_notice = Loadout.complete_trial()
 	stage_cleared.emit()
 
 
 func reset() -> void:
 	unlock_notice = ""
+	previous_weapon_progress = ""
 	kills = 0
 	elapsed = 0.0
 	wave = 1

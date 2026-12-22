@@ -8,6 +8,7 @@ const ICON_DIR := "res://assets/icons/"
 var _detail_id: String = ""
 var _selection: ColorRect
 var _menu_row: HBoxContainer
+var _menu_title: Label
 var _hero: Control
 var _codex_overlay: ColorRect
 var _stage_btns: Dictionary = {}
@@ -31,6 +32,7 @@ func _ready() -> void:
 	if legacy_layout:
 		legacy_layout.visible = false
 	_rebuild_ui()
+	settings_modal.visibility_changed.connect(_sync_landing)
 	settings_modal.visible = false
 	detail_modal.visible = false
 	Sfx.ensure_web_unlocked()
@@ -120,6 +122,7 @@ func _build_hero() -> void:
 	title.add_theme_color_override("font_shadow_color", Color("9a390865"))
 	title.add_theme_constant_override("shadow_outline_size", 6)
 	title.add_theme_constant_override("shadow_offset_y", 4)
+	_menu_title = title
 	_hero.add_child(title)
 	var emblem := Polygon2D.new()
 	emblem.color = Color("fff5dc")
@@ -138,41 +141,44 @@ func _build_hero() -> void:
 	_menu_row.add_child(_menu_button("일반 전투", _open_selection.bind("normal")))
 	_menu_row.add_child(_menu_button("승천", _open_selection.bind("rise")))
 	_menu_row.add_child(_menu_button("챌린지", _open_selection.bind("challenge")))
+	_menu_row.add_child(_menu_button("무기고 " + Loadout.weapon_progress(), _open_selection.bind("armory")))
 	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
 	_menu_row.add_child(_menu_button("설정", _open_settings))
 	_selection = ColorRect.new()
-	_selection.color = Color("26100d99")
+	_selection.color = UiTheme.C_DIM
 	_selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_selection.visible = false
 	_hero.add_child(_selection)
+
+
+func _sync_landing() -> void:
+	if not is_inside_tree() or not is_instance_valid(_codex_overlay):
+		return
+	var show_menu := not (_selection.visible or _codex_overlay.visible or settings_modal.visible)
+	_menu_row.visible = show_menu
+	_menu_title.visible = show_menu
 
 
 func _open_selection(mode: String) -> void:
 	for child in _selection.get_children():
 		child.queue_free()
 	_selection.show()
-	_menu_row.hide()
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_selection.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 740
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("321914f7")
-	frame.border_color = Color("e6ae6f")
-	frame.set_border_width_all(2)
-	frame.set_content_margin_all(34)
-	panel.add_theme_stylebox_override("panel", frame)
-	center.add_child(panel)
+	_sync_landing()
+	var panel := UiTheme.modal(_selection, 984 if mode == "armory" else 776)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 20)
 	panel.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _section_title({"normal": "일반 전투", "rise": "승천", "challenge": "챌린지"}[mode], 30)
+	var title := _section_title({"normal": "일반 전투", "rise": "승천", "challenge": "챌린지", "armory": "무기고"}[mode], 30)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	header.add_child(_menu_button("돌아가기", _close_selection))
+	var back := _make_btn("돌아가기", Vector2(112, 40))
+	back.pressed.connect(_close_selection)
+	header.add_child(back)
+	if mode == "armory":
+		_build_armory(stack)
+		return
 	if mode == "normal":
 		_build_normal_options(stack)
 		return
@@ -182,8 +188,20 @@ func _open_selection(mode: String) -> void:
 	for id in (Loadout.ASCENSIONS if rise else Loadout.CHALLENGES):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		stack.add_child(row)
+		var item := PanelContainer.new()
+		UiTheme.apply_slot(item)
+		stack.add_child(item)
+		item.add_child(row)
+		var icon := TextureRect.new()
+		icon.texture = _icon_for(Loadout.TRIALS[id].weapon)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.custom_minimum_size = Vector2(78, 54)
+		row.add_child(icon)
 		var info := VBoxContainer.new()
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.add_theme_constant_override("separation", 8)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		var done: bool = id in Loadout.completed
@@ -192,20 +210,101 @@ func _open_selection(mode: String) -> void:
 		info.add_child(_muted_label(Loadout.trial_rules(id), 16))
 		var available := Loadout.can_enter(id)
 		var start := _make_btn(("재도전" if done else "도전") if available else "잠김", Vector2(120, 54))
+		if available:
+			UiTheme.style_cta_button(start)
 		start.disabled = not available
 		start.pressed.connect(_start_run.bind(id))
 		row.add_child(start)
 
 
+func _build_armory(stack: VBoxContainer) -> void:
+	var summary := HBoxContainer.new()
+	stack.add_child(summary)
+	var count := _section_title("사용 가능  " + Loadout.weapon_progress(), 20)
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.add_theme_color_override("font_color", Color("ffd38a"))
+	summary.add_child(count)
+	summary.add_child(_section_title("낡은 권총은 시작 전용입니다. 첫 무기는 전투에서 선택하세요.", 16))
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	stack.add_child(grid)
+	# 해금 여부와 관계없이 기본 무기, 승천, 챌린지 순으로 자리를 유지한다.
+	var base_weapons := WeaponCatalog.pickable_ids()
+	var trials := Loadout.ASCENSIONS + Loadout.CHALLENGES
+	for id in trials:
+		base_weapons.erase(Loadout.TRIALS[id].weapon)
+	for wid in base_weapons:
+		grid.add_child(_armory_card(wid, "", false))
+	for id in trials:
+		var trial: Dictionary = Loadout.TRIALS[id]
+		grid.add_child(_armory_card(trial.weapon, trial.title, id not in Loadout.completed))
+
+
+func _armory_card(wid: String, trial: String, locked: bool) -> PanelContainer:
+	var weapon := WeaponCatalog.get_by_id(wid)
+	var card := PanelContainer.new()
+	card.name = wid
+	card.custom_minimum_size = Vector2(296, 114)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("281b1b") if locked else Color("543022")
+	style.border_color = Color("70534a") if locked else Color("ba7950")
+	style.set_border_width_all(1)
+	style.set_content_margin_all(14)
+	card.add_theme_stylebox_override("panel", style)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	card.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = _icon_for(wid)
+	icon.custom_minimum_size = Vector2(80, 76)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if locked:
+		icon.modulate = Color("bdb0ad")
+	row.add_child(icon)
+
+	var info := VBoxContainer.new()
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 6)
+	row.add_child(info)
+	var state := "기본 지급" if trial.is_empty() else "해금 완료"
+	if locked:
+		state = "잠김"
+	var badge := _section_title(state, 15)
+	badge.add_theme_color_override("font_color", Color("e8b29f") if locked else Color("ffd384"))
+	info.add_child(badge)
+	info.add_child(_section_title(weapon.name, 21))
+	var detail := "%s 클리어" % trial if locked else "%s  ·  장탄 %d발" % [WeaponCatalog.type_label(weapon.dmg_type), weapon.ammo]
+	var description := _section_title(detail, 15)
+	description.add_theme_color_override("font_color", Color("e2c5b3"))
+	info.add_child(description)
+	return card
+
+
 func _close_selection() -> void:
 	_selection.hide()
-	_menu_row.show()
+	_sync_landing()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _selection.visible:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	if settings_modal.visible:
+		settings_modal.hide()
+		Loadout.save_settings()
+	elif _codex_overlay.visible:
+		_codex_overlay.hide()
+	elif _selection.visible:
 		_close_selection()
-		get_viewport().set_input_as_handled()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _build_normal_options(stack: VBoxContainer) -> void:
@@ -217,6 +316,7 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 	_stage_btns.clear()
 	for id in Loadout.STAGE_ORDER:
 		var button := _make_btn(Loadout.STAGE_NAMES[id], Vector2(214, 48))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_set_stage.bind(id))
 		grid.add_child(button)
 		_stage_btns[id] = button
@@ -232,14 +332,14 @@ func _build_test_panel() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var head := Label.new()
-	head.text = "맵 조절"
-	UiTheme.apply_font(head, 15, Color(0.9, 0.78, 0.68), "semibold")
+	head.text = "전장 설정"
+	UiTheme.apply_font(head, 18, UiTheme.C_ACCENT, "semibold")
 	box.add_child(head)
 	box.add_child(_test_slider("맵 크기", 0.7, 1.6, 0.05, Loadout.map_scale, Loadout.set_map_scale))
 	var structures := CheckBox.new()
 	structures.text = "필드 구조물"
 	structures.button_pressed = Loadout.indoor_structures
-	UiTheme.apply_font(structures, 14, Color(0.9, 0.86, 0.8), "medium")
+	UiTheme.apply_font(structures, 16, UiTheme.C_TEXT)
 	structures.toggled.connect(Loadout.set_indoor_structures)
 	box.add_child(structures)
 	return box
@@ -251,7 +351,7 @@ func _test_slider(caption: String, min_v: float, max_v: float, step: float, valu
 	var name_l := Label.new()
 	name_l.text = caption
 	name_l.custom_minimum_size = Vector2(88, 0)
-	UiTheme.apply_font(name_l, 14, Color(0.9, 0.86, 0.8), "medium")
+	UiTheme.apply_font(name_l, 16, UiTheme.C_TEXT)
 	row.add_child(name_l)
 	var slider := HSlider.new()
 	slider.min_value = min_v
@@ -259,7 +359,7 @@ func _test_slider(caption: String, min_v: float, max_v: float, step: float, valu
 	slider.step = step
 	slider.value = value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size = Vector2(180, 22)
+	UiTheme.style_slider(slider)
 	row.add_child(slider)
 	var num := Label.new()
 	num.custom_minimum_size = Vector2(52, 0)
@@ -296,14 +396,10 @@ func _build_codex_overlay() -> void:
 	_codex_overlay.visible = false
 	_codex_overlay.z_index = 20
 	_codex_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_codex_overlay.color = Color(0.04, 0.02, 0.03, 0.9)
-	_codex_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_codex_overlay.color = UiTheme.C_DIM
 	$Root.add_child(_codex_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_codex_overlay.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(860, 560))
+	_codex_overlay.visibility_changed.connect(_sync_landing)
+	var panel := UiTheme.modal(_codex_overlay, 816)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 12)
 	panel.add_child(outer)
@@ -319,24 +415,8 @@ func _build_codex_overlay() -> void:
 	close.pressed.connect(func() -> void: _codex_overlay.visible = false)
 	head.add_child(close)
 
-	# reuse existing codex builder into a temp host then move children
-	var host := Control.new()
-	host.visible = false
-	add_child(host)
-	# build into scroll directly
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(scroll)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 14)
-	scroll.add_child(v)
-	v.add_child(_muted_label(
-		"사이비 광신도는 세 가지 유형으로 등장합니다.\n맞는 속성 무기로 공격하면 피해 x1.75, 안 맞으면 x0.65입니다.\n일반 속성은 항상 x1.0입니다."
-	))
-	_fill_codex_body(v)
-	host.queue_free()
+	outer.add_child(_muted_label("엘리트와 보스는 약점 속성에 1.75배, 다른 속성에 0.65배의 피해를 받습니다.\n일반 속성 공격과 일반 몬스터가 받는 피해는 항상 1배입니다.", 16))
+	_fill_codex_body(outer)
 
 
 ## PanelContainer 위에 코너 장식을 올리려면 Control 셸이 필요하다.
@@ -482,109 +562,32 @@ func _build_equip_page() -> void:
 
 
 func _fill_codex_body(v: VBoxContainer) -> void:
-	v.add_child(_section_title("이단 유형 / 상성 (엘리트·보스만)", 20))
-	var note := Label.new()
-	note.text = "일반 몬스터는 속성이 없습니다. 엘리트와 보스만 아래 상성이 적용됩니다."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(note, 14, UiTheme.C_MUTED, "medium")
-	v.add_child(note)
 	var entries := [
-		{
-			"armor": DamageTypes.Armor.LIGHT,
-			"title": "경무장 신도",
-			"weak": "폭발",
-			"desc": "얇은 예복. 화염방사기/유탄 같은 폭발 무기에 취약합니다. 빠르지만 내구가 낮습니다.",
-			"tip": "추천: 화염방사기, 유탄발사기",
-		},
-		{
-			"armor": DamageTypes.Armor.HEAVY,
-			"title": "중장 집행자",
-			"weak": "관통",
-			"desc": "두꺼운 의식용 갑주. 관통 탄환이 아니면 피해가 잘 안 들어갑니다. 체력이 높고 이동이 느립니다.",
-			"tip": "추천: 관통 권총, 자동화기, 샷건, 저격총",
-		},
-		{
-			"armor": DamageTypes.Armor.SPECIAL,
-			"title": "이능 사제",
-			"weak": "전격",
-			"desc": "이능 방호막. 전격과 EMP에 약합니다. EMP 속성은 매칭 시 x2.0까지 올라갑니다.",
-			"tip": "추천: 레이저 소총, EMP발사기",
-		},
+		[DamageTypes.Armor.LIGHT, DamageTypes.Type.EXPLOSION, "화염방사기, 유탄발사기", "얇은 예복을 입고 빠르게 접근합니다."],
+		[DamageTypes.Armor.HEAVY, DamageTypes.Type.PIERCE, "관통 권총, 자동화기, 샷건, 저격총", "두꺼운 갑주를 입고 이동하며 체력이 높습니다."],
+		[DamageTypes.Armor.SPECIAL, DamageTypes.Type.ELECTRIC, "레이저 소총, EMP발사기", "이능 방호막은 EMP 공격에 2배의 피해를 받습니다."],
 	]
-	for e in entries:
-		v.add_child(_codex_card(e))
-
-	var rule := PanelContainer.new()
-	UiTheme.apply_slot(rule, false)
-	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 6)
-	rule.add_child(rv)
-	var rh := Label.new()
-	rh.text = "속성 색상 가이드"
-	UiTheme.apply_font(rh, 16, UiTheme.C_TEXT, "semibold")
-	rv.add_child(rh)
-	for dtype in [DamageTypes.Type.NONE, DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC]:
+	for entry in entries:
+		var panel := PanelContainer.new()
+		UiTheme.apply_slot(panel)
+		v.add_child(panel)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size = Vector2(18, 18)
-		swatch.color = DamageTypes.TYPE_COLORS[dtype]
-		row.add_child(swatch)
-		var lab := Label.new()
-		lab.text = str(DamageTypes.TYPE_NAMES[dtype])
-		UiTheme.apply_font(lab, 14, UiTheme.type_color(dtype), "medium")
-		row.add_child(lab)
-		rv.add_child(row)
-	v.add_child(rule)
-
-
-func _codex_card(e: Dictionary) -> PanelContainer:
-	var armor: int = int(e["armor"])
-	var color: Color = DamageTypes.ARMOR_COLORS[armor]
-	var panel := PanelContainer.new()
-	UiTheme.apply_slot(panel, false)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	panel.add_child(h)
-
-	var badge := PanelContainer.new()
-	badge.custom_minimum_size = Vector2(88, 88)
-	var badge_style := StyleBoxFlat.new()
-	badge_style.bg_color = Color(color.r, color.g, color.b, 0.22)
-	badge_style.border_color = color
-	badge_style.set_border_width_all(2)
-	badge_style.set_corner_radius_all(4)
-	badge.add_theme_stylebox_override("panel", badge_style)
-	var badge_l := Label.new()
-	badge_l.text = str(DamageTypes.ARMOR_NAMES[armor])
-	badge_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.apply_font(badge_l, 14, color, "semibold")
-	badge.add_child(badge_l)
-	h.add_child(badge)
-
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 4)
-	h.add_child(col)
-	var title := Label.new()
-	title.text = str(e["title"])
-	UiTheme.apply_font(title, 18, UiTheme.C_TEXT, "semibold")
-	col.add_child(title)
-	var weak := Label.new()
-	weak.text = "약점 속성: %s" % str(e["weak"])
-	UiTheme.apply_font(weak, 14, color, "medium")
-	col.add_child(weak)
-	var desc := Label.new()
-	desc.text = str(e["desc"])
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(desc, 13, UiTheme.C_MUTED, "regular")
-	col.add_child(desc)
-	var tip := Label.new()
-	tip.text = str(e["tip"])
-	UiTheme.apply_font(tip, 13, UiTheme.readable_color(Color(0.7, 0.95, 0.85)), "medium")
-	col.add_child(tip)
-	return panel
+		row.add_theme_constant_override("separation", 18)
+		panel.add_child(row)
+		var badge := _section_title("%s 약점" % DamageTypes.TYPE_NAMES[entry[1]], 18)
+		badge.custom_minimum_size.x = 126
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.add_theme_color_override("font_color", DamageTypes.TYPE_COLORS[entry[1]].lightened(0.24))
+		row.add_child(badge)
+		var info := VBoxContainer.new()
+		info.add_theme_constant_override("separation", 6)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		info.add_child(_section_title(DamageTypes.ARMOR_NAMES[entry[0]], 20))
+		info.add_child(_muted_label(entry[3], 16))
+		var tip := _section_title("추천 무기    " + str(entry[2]), 15)
+		tip.add_theme_color_override("font_color", UiTheme.C_ACCENT)
+		info.add_child(tip)
 
 
 func _refresh_equip_page() -> void:
@@ -725,54 +728,7 @@ func _refresh_play_tip() -> void:
 func _build_settings_modal() -> void:
 	for c in settings_modal.get_children():
 		c.queue_free()
-	settings_modal.color = Color(UiTheme.C_DIM.r, UiTheme.C_DIM.g, UiTheme.C_DIM.b, 0.82)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	settings_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(560, 460))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	panel.add_child(v)
-	v.add_child(_section_title("설정", 22))
-	v.add_child(_muted_label("사운드", 15))
-	v.add_child(_volume_row("마스터", "master", Sfx.volume_master))
-	v.add_child(_volume_row("BGM", "bgm", Sfx.volume_bgm))
-	v.add_child(_volume_row("효과음", "sfx", Sfx.volume_sfx))
-	v.add_child(_muted_label("글꼴 Neo둥근모. 원본 글꼴은 1990년대에 김중태 한글문화원 원장에 의해 퍼블릭 도메인으로 공개되었습니다. 변환 및 추가적인 문자 디자인: Dalgona. SIL Open Font License 1.1", 13))
-	var close := _make_btn("닫기", Vector2(120, 44))
-	close.pressed.connect(func() -> void:
-		settings_modal.visible = false
-		Loadout.save_settings()
-	)
-	v.add_child(close)
-
-
-func _volume_row(label_text: String, key: String, value: float) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	var lab := Label.new()
-	lab.text = label_text
-	lab.custom_minimum_size = Vector2(90, 0)
-	UiTheme.apply_font(lab, 16, UiTheme.C_TEXT, "medium")
-	row.add_child(lab)
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.01
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value_changed.connect(func(v: float) -> void:
-		match key:
-			"master":
-				Sfx.volume_master = v
-			"bgm":
-				Sfx.volume_bgm = v
-			"sfx":
-				Sfx.volume_sfx = v
-		Sfx.apply_volumes()
-		Sfx.ensure_web_unlocked()
-	)
-	slider.set_value_no_signal(value)
-	row.add_child(slider)
-	return row
+	preload("res://scripts/audio_settings.gd").build(settings_modal)
 
 
 func _open_settings() -> void:
@@ -792,7 +748,10 @@ func _open_detail(id: String) -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	detail_modal.add_child(center)
-	var panel := _mount_skinned_panel(center, false, Vector2(560, 440))
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 560
+	UiTheme.apply_panel(panel)
+	center.add_child(panel)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	panel.add_child(body)

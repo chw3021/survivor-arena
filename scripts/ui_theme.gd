@@ -97,34 +97,29 @@ func bg_texture_path() -> String:
 func _apply_palette(id: String) -> void:
 	match id:
 		THEME_CULT:
-			# 사이비 광신도: 재/피/뼈. TFT 금테·보라 글로우 금지.
-			C_ACCENT = Color(0.72, 0.18, 0.22, 1.0)
-			C_ACCENT_WARM = Color(0.82, 0.48, 0.22, 1.0)
-			C_PANEL = Color(0.14, 0.1, 0.11, 0.94)
-			C_PANEL_INNER = Color(0.18, 0.12, 0.13, 0.96)
-			C_BTN = Color(0.28, 0.16, 0.16, 1.0)
-			C_BTN_HOVER = Color(0.4, 0.2, 0.2, 1.0)
-			C_BTN_ACTIVE = Color(0.55, 0.18, 0.2, 1.0)
-			C_BTN_CTA = Color(0.62, 0.16, 0.18, 1.0)
-			C_BTN_CTA_BORDER = Color(0.35, 0.08, 0.1, 1.0)
-			C_TEXT = Color(0.94, 0.9, 0.84, 1.0)
-			C_MUTED = Color(0.72, 0.64, 0.58, 1.0)
-			C_OUTLINE = Color(0.04, 0.02, 0.03, 0.9)
-			C_BORDER = Color(0.55, 0.28, 0.26, 0.95)
-			C_SLOT = Color(0.2, 0.14, 0.14, 0.98)
-			C_SLOT_SEL = Color(0.32, 0.16, 0.16, 0.98)
-			C_DIM = Color(0.06, 0.03, 0.04, 0.62)
-			corner_radius = 14
-			border_width = 2
-			bg_path = "res://assets/ui/menu_bg_cult.jpg"
-			style_mode = "texture"
-			skin_dir = SKIN_ROOT + "cult"
-			# panel_9slice ~95px; ornate corners need ~22px patch so frame does not stretch.
-			slice_margin = 22
-			shadow_size = 14
-			shadow_offset = Vector2(0, 5)
+			C_ACCENT = Color("ffc580")
+			C_ACCENT_WARM = Color("ffcb86")
+			C_PANEL = Color("381e19")
+			C_PANEL_INNER = Color("2e1a18")
+			C_BTN = Color("512b21")
+			C_BTN_HOVER = Color("77422a")
+			C_BTN_ACTIVE = Color("994128")
+			C_BTN_CTA = Color("ab4326")
+			C_BTN_CTA_BORDER = Color("ffba70")
+			C_TEXT = Color("fff1d6")
+			C_MUTED = Color("e0c0a7")
+			C_OUTLINE = Color("200d0bd9")
+			C_BORDER = Color("a26846")
+			C_SLOT = Color("301a18df")
+			C_SLOT_SEL = Color("61301f")
+			C_DIM = Color("1d0d0bbb")
+			corner_radius = 6
+			border_width = 1
+			bg_path = "res://assets/dawn.png"
+			style_mode = "flat"
+			shadow_size = 16
+			shadow_offset = Vector2(0, 6)
 			decor_enabled = false
-			decor_size = 20
 		THEME_GRUNGE:
 			C_ACCENT = Color(0.78, 0.22, 0.22, 1.0)
 			C_ACCENT_WARM = Color(0.9, 0.55, 0.25, 1.0)
@@ -352,12 +347,42 @@ func _texture_box(file_name: String, margin_l: float, margin_t: float, margin_r:
 	return box
 
 
+func modal(parent: Control, width: float) -> PanelContainer:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = width
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	apply_panel(panel)
+	center.add_child(panel)
+	return panel
+
+
+func style_slider(slider: HSlider) -> void:
+	slider.custom_minimum_size.y = 32
+	for state in ["slider", "grabber_area", "grabber_area_highlight"]:
+		var bar := StyleBoxFlat.new()
+		bar.set_corner_radius_all(3)
+		bar.bg_color = Color("210f0f") if state == "slider" else C_ACCENT_WARM
+		bar.content_margin_top = 3
+		bar.content_margin_bottom = 3
+		slider.add_theme_stylebox_override(state, bar)
+
+
 func apply_panel(panel: PanelContainer) -> void:
 	if panel == null:
 		return
 	if style_mode == "texture":
 		panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.add_theme_stylebox_override("panel", panel_style())
+	if theme_id == THEME_CULT:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://scripts/desert_panel.gdshader")
+		panel.material = mat
+		mat.set_shader_parameter("panel_size", panel.size)
+		panel.resized.connect(func() -> void: mat.set_shader_parameter("panel_size", panel.size))
 
 
 func apply_slot(panel: PanelContainer, selected: bool = false) -> void:
@@ -431,6 +456,12 @@ func panel_style(_accent: Color = Color(0.6, 0.65, 0.72, 0.9)) -> StyleBox:
 			return tex_box
 	var box := StyleBoxFlat.new()
 	box.bg_color = C_PANEL
+	if theme_id == THEME_CULT:
+		box.set_content_margin_all(32)
+		box.shadow_color = Color("10040580")
+		box.shadow_size = shadow_size
+		box.shadow_offset = shadow_offset
+		return box
 	box.set_corner_radius_all(corner_radius)
 	box.content_margin_left = 16
 	box.content_margin_right = 16
@@ -461,7 +492,7 @@ func slot_style(selected: bool = false) -> StyleBox:
 	box.border_color = C_ACCENT if selected else C_BORDER
 	box.set_border_width_all(border_width + (1 if selected else 0))
 	box.shadow_color = Color(0, 0, 0, 0.25)
-	box.shadow_size = 4
+	box.shadow_size = 2
 	box.shadow_offset = Vector2(0, 2)
 	return box
 
@@ -469,14 +500,14 @@ func slot_style(selected: bool = false) -> StyleBox:
 ## StyleBoxTexture.modulate 는 웹에서 버튼에 거의 안 먹어서, 버튼은 항상 Flat.
 func button_style(kind: String = "normal") -> StyleBox:
 	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(maxi(10, corner_radius - 2))
+	box.set_corner_radius_all(maxi(4, corner_radius - 2))
 	box.content_margin_left = 16
 	box.content_margin_right = 16
-	box.content_margin_top = 12
-	box.content_margin_bottom = 12
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
 	box.set_border_width_all(border_width)
 	box.shadow_color = Color(0, 0, 0, 0.28)
-	box.shadow_size = 4
+	box.shadow_size = 2
 	box.shadow_offset = Vector2(0, 2)
 	match kind:
 		"hover":
@@ -485,6 +516,14 @@ func button_style(kind: String = "normal") -> StyleBox:
 		"active", "pressed":
 			box.bg_color = C_BTN_ACTIVE
 			box.border_color = C_ACCENT
+		"disabled":
+			box.bg_color = Color("301b18")
+			box.border_color = Color("76503c")
+		"focus":
+			box.bg_color = Color.TRANSPARENT
+			box.set_border_width_all(2)
+			box.border_color = Color("ffe3ac")
+			box.shadow_size = 0
 		"cta":
 			box.bg_color = C_BTN_CTA
 			box.border_color = C_BTN_CTA_BORDER
@@ -545,12 +584,15 @@ func style_button(b: Button, active: bool = false) -> void:
 	b.add_theme_stylebox_override("normal", button_style(kind))
 	b.add_theme_stylebox_override("hover", button_style("hover"))
 	b.add_theme_stylebox_override("pressed", button_style("pressed"))
-	b.add_theme_stylebox_override("focus", button_style("hover"))
+	b.add_theme_stylebox_override("focus", button_style("focus"))
+	b.add_theme_stylebox_override("disabled", button_style("disabled"))
+	b.add_theme_color_override("font_disabled_color", Color("c1a18a"))
+	b.add_theme_color_override("font_hover_color", Color("ffdf9e"))
 
 
 func style_cta_button(b: Button) -> void:
-	apply_font(b, 16, button_label_color("cta"), "semibold")
+	style_button(b)
+	apply_font(b, 18, button_label_color("cta"), "semibold")
 	b.add_theme_stylebox_override("normal", button_style("cta"))
-	b.add_theme_stylebox_override("hover", button_style("cta"))
+	b.add_theme_stylebox_override("hover", button_style("active"))
 	b.add_theme_stylebox_override("pressed", button_style("pressed"))
-	b.add_theme_stylebox_override("focus", button_style("cta"))

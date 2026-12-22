@@ -21,7 +21,6 @@ var _pause_layer: ColorRect
 var _pause_panel: PanelContainer
 var _pause_stats: VBoxContainer
 var _pause_combat_stats: VBoxContainer
-var _pause_grid: GridContainer
 var _pause_help: Label
 var _pause_open: bool = false
 var _settings_layer: ColorRect
@@ -51,7 +50,7 @@ var _mark_used: int = 0
 var _chest_layer: ColorRect
 var _chest_open_btn: Button
 var _chest_discard_btn: Button
-var _chest_card_row: HBoxContainer
+var _choice_body: VBoxContainer
 var _chest_sprite: Sprite2D
 var _ray_root: Node2D
 var _chest_art: Node2D
@@ -104,7 +103,7 @@ func _ready() -> void:
 	overlay_label.visible = false
 	passive_select.visible = false
 	passive_select.z_index = 40
-	passive_select.color = Color(0.05, 0.03, 0.06, 0.9)
+	passive_select.color = UiTheme.C_DIM
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 26, Color(0.94, 0.88, 0.8), "semibold")
 	help_label.text = "WASD 이동 | 마우스 조준/공격 | R 재장전 | Space 대시 | Esc 일시정지"
@@ -114,6 +113,7 @@ func _ready() -> void:
 	_build_top_hud()
 	_build_hurt_vignette()
 	_build_minimap()
+	_build_choice_layout()
 	_build_chest_layer()
 	_build_boss_bar()
 	if Loadout.trial.is_empty():
@@ -587,20 +587,27 @@ func _chest_ui_visible() -> bool:
 	return _chest_layer != null and is_instance_valid(_chest_layer) and _chest_layer.visible
 
 
+func _build_choice_layout() -> void:
+	var panel := UiTheme.modal(passive_select, 380)
+	_choice_body = VBoxContainer.new()
+	_choice_body.add_theme_constant_override("separation", 20)
+	panel.add_child(_choice_body)
+	passive_title.reparent(_choice_body, false)
+	card_row.reparent(_choice_body, false)
+
+
 func _build_chest_layer() -> void:
 	_chest_layer = ColorRect.new()
 	_chest_layer.visible = false
 	_chest_layer.z_index = 45
-	_chest_layer.color = Color(0.04, 0.02, 0.03, 0.88)
+	_chest_layer.color = UiTheme.C_DIM
 	_chest_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(_chest_layer)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_chest_layer.add_child(center)
+	var panel := UiTheme.modal(_chest_layer, 360)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_child(box)
+	panel.add_child(box)
 	var title := Label.new()
 	title.text = "보물 상자"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -608,6 +615,7 @@ func _build_chest_layer() -> void:
 	box.add_child(title)
 	var art_host := Control.new()
 	art_host.custom_minimum_size = Vector2(220, 168)
+	art_host.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art_host)
 	_chest_art = Node2D.new()
 	_chest_art.position = Vector2(110, 84)
@@ -622,10 +630,6 @@ func _build_chest_layer() -> void:
 	_chest_sprite.z_index = 0
 	_chest_art.add_child(_chest_sprite)
 	_apply_chest_texture(false)
-	_chest_card_row = HBoxContainer.new()
-	_chest_card_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_chest_card_row.add_theme_constant_override("separation", 14)
-	box.add_child(_chest_card_row)
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 12)
@@ -633,7 +637,7 @@ func _build_chest_layer() -> void:
 	_chest_open_btn = Button.new()
 	_chest_open_btn.text = "열기"
 	_chest_open_btn.custom_minimum_size = Vector2(160, 48)
-	UiTheme.style_button(_chest_open_btn, true)
+	UiTheme.style_cta_button(_chest_open_btn)
 	_chest_open_btn.pressed.connect(_on_chest_open_pressed)
 	btn_row.add_child(_chest_open_btn)
 	_chest_discard_btn = Button.new()
@@ -647,14 +651,10 @@ func _build_chest_layer() -> void:
 	_chest_skip_btn.text = "버리기"
 	_chest_skip_btn.visible = false
 	_chest_skip_btn.custom_minimum_size = Vector2(160, 44)
-	_chest_skip_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_chest_skip_btn.offset_left = -80
-	_chest_skip_btn.offset_right = 80
-	_chest_skip_btn.offset_top = -70
-	_chest_skip_btn.offset_bottom = -26
+	_chest_skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiTheme.style_button(_chest_skip_btn, false)
 	_chest_skip_btn.pressed.connect(_on_chest_skip_pressed)
-	passive_select.add_child(_chest_skip_btn)
+	_choice_body.add_child(_chest_skip_btn)
 
 
 func _on_treasure_waiting() -> void:
@@ -662,6 +662,7 @@ func _on_treasure_waiting() -> void:
 	_chest_busy = false
 	_chest_open_btn.visible = true
 	_chest_open_btn.disabled = false
+	_chest_open_btn.text = "열기"
 	_chest_discard_btn.visible = false
 	_chest_layer.visible = true
 
@@ -676,8 +677,6 @@ func _apply_chest_texture(opened: bool) -> void:
 
 
 func _reset_chest_visual() -> void:
-	for child in _chest_card_row.get_children():
-		child.queue_free()
 	for child in _ray_root.get_children():
 		child.queue_free()
 	_apply_chest_texture(false)
@@ -690,7 +689,8 @@ func _on_chest_open_pressed() -> void:
 	if _chest_busy or player == null or not player.has_method("reveal_chest"):
 		return
 	_chest_busy = true
-	_chest_open_btn.visible = false
+	_chest_open_btn.disabled = true
+	_chest_open_btn.text = "여는 중"
 	var ids: Array[String] = player.reveal_chest()
 	_apply_chest_texture(true)
 	_play_chest_rays(ids.size())
@@ -871,20 +871,11 @@ func _ensure_card_buttons() -> void:
 
 func _build_reroll_button() -> void:
 	_reroll_btn = Button.new()
-	_reroll_btn.text = "리롤  10G"
-	_reroll_btn.custom_minimum_size = Vector2(160, 44)
-	_reroll_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_reroll_btn.anchor_left = 0.5
-	_reroll_btn.anchor_right = 0.5
-	_reroll_btn.anchor_top = 1.0
-	_reroll_btn.anchor_bottom = 1.0
-	_reroll_btn.offset_left = -80
-	_reroll_btn.offset_right = 80
-	_reroll_btn.offset_top = -70
-	_reroll_btn.offset_bottom = -26
+	_reroll_btn.custom_minimum_size = Vector2(210, 44)
+	_reroll_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiTheme.style_button(_reroll_btn, true)
 	_reroll_btn.pressed.connect(_on_reroll_pressed)
-	passive_select.add_child(_reroll_btn)
+	_choice_body.add_child(_reroll_btn)
 
 
 func _on_reroll_pressed() -> void:
@@ -903,7 +894,9 @@ func _refresh_reroll_btn() -> void:
 	if player.has_method("can_reroll_offer"):
 		can = bool(player.call("can_reroll_offer"))
 	_reroll_btn.disabled = not can
-	_reroll_btn.text = "리롤  %dG" % cost if can else "리롤 불가"
+	_reroll_btn.text = "다시 뽑기   %dG" % cost
+	if not can:
+		_reroll_btn.text = "다시 뽑기 사용 완료" if player.offer_rerolled else "골드 부족   %d / %dG" % [player.gold, cost]
 
 
 func _gem_tex(name: String) -> Texture2D:
@@ -1011,23 +1004,18 @@ func _set_type_badge(card: Control, dtype: int) -> void:
 
 func _make_augment_card(index: int) -> Control:
 	var wrap := PanelContainer.new()
-	wrap.custom_minimum_size = Vector2(248, 340)
+	wrap.custom_minimum_size = Vector2(272, 280)
 	wrap.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.97), Color(0.55, 0.28, 0.26), 2, 12))
 	var btn := Button.new()
 	btn.flat = true
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	btn.pressed.connect(_on_card_pressed.bind(index))
-	wrap.add_child(btn)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 8)
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 14
-	v.offset_right = -14
-	v.offset_top = 14
-	v.offset_bottom = -14
 	wrap.add_child(v)
 
 	var icon_col := VBoxContainer.new()
@@ -1064,20 +1052,30 @@ func _make_augment_card(index: int) -> Control:
 	var desc := Label.new()
 	desc.name = "DescLabel"
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	UiTheme.apply_font(desc, 13, Color(0.82, 0.78, 0.74), "medium")
+	desc.custom_minimum_size.y = 38
+	UiTheme.apply_font(desc, 16, UiTheme.C_TEXT)
 	v.add_child(desc)
 
 	var rank_l := Label.new()
 	rank_l.name = "RankLabel"
 	rank_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(rank_l, 13, Color(0.95, 0.8, 0.45), "semibold")
-	v.add_child(rank_l)
-
 	var badge_row := HBoxContainer.new()
 	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_row.add_theme_constant_override("separation", 8)
 	badge_row.add_child(_make_type_badge())
+	badge_row.add_child(rank_l)
 	v.add_child(badge_row)
+	# Keep the whole card clickable, including the icon and labels.
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color("ffc57612")
+	hover.set_corner_radius_all(4)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	wrap.add_child(btn)
 	return wrap
 
 
@@ -1228,6 +1226,7 @@ func _ensure_bottom_trays() -> void:
 	_weapon_tray.anchor_right = 1.0
 	_weapon_tray.anchor_top = 1.0
 	_weapon_tray.anchor_bottom = 1.0
+	_weapon_tray.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_weapon_tray.offset_left = -280
 	_weapon_tray.offset_right = -12
 	_weapon_tray.offset_top = -120
@@ -1259,7 +1258,7 @@ func _refresh_passive_weapon_tray() -> void:
 				cd = float(player.call("support_cd_ratio", sid))
 			_passive_tray.add_child(_make_tray_icon(sid, "", tier, cd, sid))
 		else:
-			_passive_tray.add_child(_make_tray_icon("weapon:pistol", "-", "empty"))
+			_passive_tray.add_child(_make_tray_icon("", "-", "empty"))
 	var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
 	for slot_i in range(2):
 		var wid := ""
@@ -1269,9 +1268,10 @@ func _refresh_passive_weapon_tray() -> void:
 			wid = str(player.weapon_id)
 		var is_active := slot_i == active_slot and wid != ""
 		if wid == "":
-			_weapon_tray.add_child(_make_tray_icon("weapon:pistol", "-", "empty"))
+			_weapon_tray.add_child(_make_tray_icon("", "빈 슬롯", "empty"))
 			continue
-		var caption := "Q" if is_active else str(slot_i + 1)
+		var weapon_name := str(WeaponCatalog.get_by_id(wid).get("name", wid))
+		var caption := weapon_name if is_active else "Q  " + weapon_name
 		_weapon_tray.add_child(_make_tray_icon("weapon:%s" % wid, caption, "weapon_active" if is_active else "weapon"))
 		var augs: Dictionary = {}
 		if player.has_method("weapon_augments_for"):
@@ -1321,7 +1321,7 @@ func _make_tray_icon(
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.texture = AugmentCatalog.icon_texture(id)
+	icon.texture = AugmentCatalog.icon_texture(id) if not id.is_empty() else null
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tier == "empty":
 		icon.modulate = Color(1, 1, 1, 0.25)
@@ -1338,7 +1338,8 @@ func _make_tray_icon(
 		var lab := Label.new()
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.text = caption
-		UiTheme.apply_font(lab, 11, Color(1.0, 0.82, 0.35), "medium")
+		var text_color := Color("ffdc83") if tier == "weapon_active" else Color("e0cfc7")
+		UiTheme.apply_font(lab, 15, text_color, "medium")
 		col.add_child(lab)
 	return panel
 
@@ -1349,46 +1350,18 @@ func _build_pause_modal() -> void:
 	_pause_layer.z_index = 28
 	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pause_layer.color = Color(0.03, 0.02, 0.04, 0.82)
+	_pause_layer.color = UiTheme.C_DIM
 	root.add_child(_pause_layer)
-
-	var bg := TextureRect.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.modulate = Color(1, 1, 1, 0.28)
-	var bg_path := str(UiTheme.bg_path)
-	if bg_path != "" and ResourceLoader.exists(bg_path):
-		bg.texture = load(bg_path)
-	elif ResourceLoader.exists("res://assets/ui/menu_bg_cult.jpg"):
-		bg.texture = load("res://assets/ui/menu_bg_cult.jpg")
-	_pause_layer.add_child(bg)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_pause_layer.add_child(center)
-
-	_pause_panel = PanelContainer.new()
-	_pause_panel.custom_minimum_size = Vector2(1000, 640)
-	_pause_panel.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.1, 0.07, 0.09, 0.94), Color(0.72, 0.38, 0.34), 3, 16)
-	)
-	UiTheme.apply_panel(_pause_panel)
-	center.add_child(_pause_panel)
-	UiTheme.decorate_panel(_pause_panel)
-
-	var shell := MarginContainer.new()
-	shell.add_theme_constant_override("margin_left", 16)
-	shell.add_theme_constant_override("margin_right", 16)
-	shell.add_theme_constant_override("margin_top", 14)
-	shell.add_theme_constant_override("margin_bottom", 12)
-	_pause_panel.add_child(shell)
+	_pause_panel = UiTheme.modal(_pause_layer, 672)
 
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
-	shell.add_child(body)
+	_pause_panel.add_child(body)
+	var heading := Label.new()
+	heading.text = "일시정지"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(heading, 26, UiTheme.C_TEXT, "semibold")
+	body.add_child(heading)
 
 	# Main: left combat stats, right weapons/supports
 	var main_row := HBoxContainer.new()
@@ -1400,27 +1373,19 @@ func _build_pause_modal() -> void:
 	var combat_panel := PanelContainer.new()
 	combat_panel.custom_minimum_size = Vector2(240, 0)
 	combat_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	combat_panel.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
-	)
+	UiTheme.apply_slot(combat_panel)
 	main_row.add_child(combat_panel)
-	var combat_pad := MarginContainer.new()
-	combat_pad.add_theme_constant_override("margin_left", 14)
-	combat_pad.add_theme_constant_override("margin_right", 14)
-	combat_pad.add_theme_constant_override("margin_top", 12)
-	combat_pad.add_theme_constant_override("margin_bottom", 12)
-	combat_panel.add_child(combat_pad)
 	var combat_col := VBoxContainer.new()
-	combat_col.add_theme_constant_override("separation", 10)
+	combat_col.add_theme_constant_override("separation", 20)
 	combat_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	combat_pad.add_child(combat_col)
+	combat_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	combat_panel.add_child(combat_col)
 	_pause_stats = VBoxContainer.new()
-	_pause_stats.add_theme_constant_override("separation", 8)
+	_pause_stats.add_theme_constant_override("separation", 10)
 	combat_col.add_child(_pause_stats)
 	_pause_combat_stats = VBoxContainer.new()
 	_pause_combat_stats.add_theme_constant_override("separation", 10)
-	_pause_combat_stats.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pause_combat_stats.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pause_combat_stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	combat_col.add_child(_pause_combat_stats)
 
@@ -1430,53 +1395,21 @@ func _build_pause_modal() -> void:
 	right_col.add_theme_constant_override("separation", 10)
 	main_row.add_child(right_col)
 
-	var weapon_panel := PanelContainer.new()
-	weapon_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weapon_panel.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
-	)
-	right_col.add_child(weapon_panel)
-	var weapon_pad := MarginContainer.new()
-	weapon_pad.add_theme_constant_override("margin_left", 8)
-	weapon_pad.add_theme_constant_override("margin_right", 8)
-	weapon_pad.add_theme_constant_override("margin_top", 8)
-	weapon_pad.add_theme_constant_override("margin_bottom", 8)
-	weapon_panel.add_child(weapon_pad)
 	_pause_weapon_row = HBoxContainer.new()
 	_pause_weapon_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_pause_weapon_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pause_weapon_row.add_theme_constant_override("separation", 10)
-	weapon_pad.add_child(_pause_weapon_row)
-
-	var support_panel := PanelContainer.new()
-	support_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	support_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	support_panel.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.88), Color(0.55, 0.32, 0.3), 2, 12)
-	)
-	right_col.add_child(support_panel)
-	var support_pad := MarginContainer.new()
-	support_pad.add_theme_constant_override("margin_left", 8)
-	support_pad.add_theme_constant_override("margin_right", 8)
-	support_pad.add_theme_constant_override("margin_top", 8)
-	support_pad.add_theme_constant_override("margin_bottom", 8)
-	support_panel.add_child(support_pad)
-	var support_center := CenterContainer.new()
-	support_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	support_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	support_pad.add_child(support_center)
 	_pause_passive_row = GridContainer.new()
 	_pause_passive_row.columns = 2
 	_pause_passive_row.add_theme_constant_override("h_separation", 10)
 	_pause_passive_row.add_theme_constant_override("v_separation", 10)
-	support_center.add_child(_pause_passive_row)
-
-	_pause_grid = GridContainer.new()
-	_pause_grid.columns = 3
-	_pause_grid.visible = false
-	body.add_child(_pause_grid)
+	for slots in [_pause_weapon_row, _pause_passive_row]:
+		var label := Label.new()
+		label.text = "장착 무기" if slots == _pause_weapon_row else "지원 장비"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiTheme.apply_font(label, 17, UiTheme.C_ACCENT, "semibold")
+		right_col.add_child(label)
+		slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		right_col.add_child(slots)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1486,7 +1419,7 @@ func _build_pause_modal() -> void:
 	var resume_btn := Button.new()
 	resume_btn.text = "계속하기"
 	resume_btn.custom_minimum_size = Vector2(130, 42)
-	UiTheme.style_button(resume_btn, true)
+	UiTheme.style_cta_button(resume_btn)
 	resume_btn.pressed.connect(func() -> void:
 		if _pause_open:
 			_toggle_pause_modal()
@@ -1508,7 +1441,7 @@ func _build_pause_modal() -> void:
 	btn_row.add_child(menu_btn)
 
 	_pause_help = Label.new()
-	_pause_help.text = "Esc - 복귀 / Q - 무기 전환 / 보석에 커서 - 상세"
+	_pause_help.text = "Esc  계속하기     Q  무기 전환     보석에 마우스를 올리면 상세 정보가 표시됩니다."
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_help, 13, Color(0.8, 0.68, 0.62), "medium")
 	body.add_child(_pause_help)
@@ -1605,24 +1538,13 @@ func _build_pause_tip_layer() -> void:
 	_pause_tip_layer.add_child(center)
 
 	var tip := PanelContainer.new()
-	tip.custom_minimum_size = Vector2(460, 360)
+	tip.custom_minimum_size.x = 480
 	tip.mouse_filter = Control.MOUSE_FILTER_STOP
-	tip.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.11, 0.08, 0.1, 0.98), Color(0.72, 0.42, 0.36), 3, 14)
-	)
+	UiTheme.apply_panel(tip)
 	center.add_child(tip)
-
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 16)
-	pad.add_theme_constant_override("margin_right", 16)
-	pad.add_theme_constant_override("margin_top", 14)
-	pad.add_theme_constant_override("margin_bottom", 14)
-	tip.add_child(pad)
-
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	pad.add_child(col)
+	tip.add_child(col)
 
 	_pause_tip_title = Label.new()
 	_pause_tip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1632,7 +1554,7 @@ func _build_pause_tip_layer() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 240)
+	scroll.custom_minimum_size = Vector2(0, 44)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 
@@ -1640,6 +1562,9 @@ func _build_pause_tip_layer() -> void:
 	_pause_tip_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pause_tip_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(_pause_tip_list)
+	_pause_tip_list.minimum_size_changed.connect(func() -> void:
+		scroll.custom_minimum_size.y = clampf(_pause_tip_list.get_combined_minimum_size().y, 44, 368)
+	)
 
 	var close := Button.new()
 	close.text = "닫기"
@@ -1655,74 +1580,8 @@ func _build_settings_modal() -> void:
 	_settings_layer.z_index = 35
 	_settings_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_settings_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_settings_layer.color = Color(0.04, 0.02, 0.03, 0.9)
 	root.add_child(_settings_layer)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_settings_layer.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 440)
-	panel.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.98), Color(0.55, 0.25, 0.25), 4))
-	center.add_child(panel)
-
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	panel.add_child(v)
-
-	var title := Label.new()
-	title.text = "설정"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.apply_font(title, 24, Color(0.94, 0.88, 0.8), "semibold")
-	v.add_child(title)
-
-	v.add_child(_pause_volume_row("마스터", "master", Sfx.volume_master))
-	v.add_child(_pause_volume_row("BGM", "bgm", Sfx.volume_bgm))
-	v.add_child(_pause_volume_row("효과음", "sfx", Sfx.volume_sfx))
-	var font_note := Label.new()
-	font_note.text = "글꼴 Neo둥근모. 원본 글꼴은 1990년대에 김중태 한글문화원 원장에 의해 퍼블릭 도메인으로 공개되었습니다. 변환 및 추가적인 문자 디자인: Dalgona. SIL Open Font License 1.1"
-	font_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.apply_font(font_note, 14, Color(0.82, 0.72, 0.66), "medium")
-	v.add_child(font_note)
-
-	var close := Button.new()
-	close.text = "닫기"
-	close.custom_minimum_size = Vector2(120, 42)
-	UiTheme.style_button(close, true)
-	close.pressed.connect(func() -> void:
-		_settings_layer.visible = false
-		Loadout.save_settings()
-	)
-	v.add_child(close)
-
-
-func _pause_volume_row(label_text: String, key: String, value: float) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	var lab := Label.new()
-	lab.text = label_text
-	lab.custom_minimum_size = Vector2(90, 0)
-	UiTheme.apply_font(lab, 16, UiTheme.C_TEXT, "medium")
-	row.add_child(lab)
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.01
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value_changed.connect(func(v: float) -> void:
-		match key:
-			"master":
-				Sfx.volume_master = v
-			"bgm":
-				Sfx.volume_bgm = v
-			"sfx":
-				Sfx.volume_sfx = v
-		Sfx.apply_volumes()
-		Sfx.ensure_web_unlocked()
-	)
-	slider.set_value_no_signal(value)
-	row.add_child(slider)
-	return row
+	preload("res://scripts/audio_settings.gd").build(_settings_layer)
 
 
 func _open_settings_modal() -> void:
@@ -1778,8 +1637,8 @@ func _refresh_pause_modal() -> void:
 			elif slot_i == 0:
 				wid = str(player.weapon_id)
 			if wid == "":
-				var empty := _make_bundle_slot("weapon:pistol", "silver", [0, 0, 0], "빈 슬롯", Callable(), 118.0)
-				empty.modulate = Color(1, 1, 1, 0.45)
+				var empty := _empty_bundle_slot("빈 무기 칸")
+				empty.modulate = Color(1, 1, 1, 0.78)
 				_pause_weapon_row.add_child(empty)
 				continue
 			var wband := band
@@ -1832,8 +1691,8 @@ func _refresh_pause_modal() -> void:
 					)
 				)
 			else:
-				var empty2 := _make_bundle_slot("heal_pack", "silver", [0, 0, 0], "빈 슬롯 %d" % (slot_i + 1), Callable(), 118.0)
-				empty2.modulate = Color(1, 1, 1, 0.4)
+				var empty2 := _empty_bundle_slot("빈 지원 칸 %d" % (slot_i + 1))
+				empty2.modulate = Color(1, 1, 1, 0.78)
 				_pause_passive_row.add_child(empty2)
 
 
@@ -2024,6 +1883,19 @@ func _make_band_gem_row(filled: int, band: String, owner: Dictionary = {}) -> HB
 	return row
 
 
+func _empty_bundle_slot(caption: String) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(142, 126)
+	UiTheme.apply_slot(panel)
+	var label := Label.new()
+	label.text = caption
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(label, 16, UiTheme.C_MUTED)
+	panel.add_child(label)
+	return panel
+
+
 func _make_bundle_slot(
 	id: String,
 	current_band: String,
@@ -2069,7 +1941,7 @@ func _make_bundle_slot(
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.texture = AugmentCatalog.icon_texture(id)
+	icon.texture = AugmentCatalog.icon_texture(id) if not id.is_empty() else null
 	icon_frame.add_child(icon)
 	var title := Label.new()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2305,7 +2177,7 @@ func _make_pause_slot(kind_text: String, id: String, caption: String, tier: Stri
 
 
 func _toggle_pause_modal() -> void:
-	if overlay.visible or passive_select.visible:
+	if overlay.visible or passive_select.visible or _chest_ui_visible():
 		return
 	if _pause_tip_layer != null and _pause_tip_layer.visible:
 		_hide_pause_tip()
@@ -2413,7 +2285,7 @@ func _fill_card(index: int, id: String) -> void:
 
 	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
 	var border_w := 2
-	var panel_bg := Color(0.12, 0.09, 0.1, 0.97)
+	var panel_bg := UiTheme.C_SLOT
 	match tier:
 		"silver":
 			border_col = Color(0.7, 0.72, 0.78, 1.0)
@@ -2424,11 +2296,11 @@ func _fill_card(index: int, id: String) -> void:
 		"weapon":
 			border_col = Color(0.85, 0.3, 0.3, 1.0)
 	if is_acquire:
-		border_col = Color(0.95, 0.28, 0.28, 1.0)
-		border_w = 3
-		panel_bg = Color(0.22, 0.08, 0.09, 0.98)
-	card.add_theme_stylebox_override("panel", _pixel_panel(panel_bg, border_col, border_w, 12))
-	card.modulate = Color(1.06, 1.0, 1.0, 1.0) if is_acquire else Color.WHITE
+		border_col = Color("e8a465")
+		panel_bg = Color("54291e")
+	var frame := _pixel_panel(panel_bg, border_col, border_w, 6)
+	frame.set_content_margin_all(14)
+	card.add_theme_stylebox_override("panel", frame)
 
 	var icon: TextureRect = card.find_child("Icon", true, false)
 	icon.texture = AugmentCatalog.icon_texture(id)
@@ -2441,7 +2313,7 @@ func _fill_card(index: int, id: String) -> void:
 		title_name = str(AugmentCatalog.get_by_id(stat_id).get("name", stat_id))
 	title_l.text = title_name
 	if is_acquire:
-		UiTheme.apply_font(title_l, 18, Color(1.0, 0.72, 0.68), "semibold")
+		UiTheme.apply_font(title_l, 18, UiTheme.C_TEXT, "semibold")
 	else:
 		UiTheme.apply_font(title_l, 18, Color(0.96, 0.94, 0.9), "semibold")
 	var meta_l: Label = card.find_child("MetaLabel", true, false)
@@ -2462,7 +2334,7 @@ func _fill_card(index: int, id: String) -> void:
 	else:
 		meta_l.text = type_name
 	if is_acquire:
-		UiTheme.apply_font(meta_l, 13, Color(1.0, 0.55, 0.5), "medium")
+		UiTheme.apply_font(meta_l, 13, UiTheme.C_ACCENT_WARM, "medium")
 	else:
 		UiTheme.apply_font(meta_l, 13, Color(0.78, 0.55, 0.48), "medium")
 	var desc_l: Label = card.find_child("DescLabel", true, false)
@@ -2520,9 +2392,9 @@ func _fill_card(index: int, id: String) -> void:
 
 	var rank_l: Label = card.find_child("RankLabel", true, false)
 	if is_acquire and acquire_weapon:
-		rank_l.text = "신규무기"
+		rank_l.text = "새 무기"
 	elif is_acquire and acquire_support:
-		rank_l.text = "신규지원"
+		rank_l.text = "새 지원"
 	elif kind == "weapon":
 		rank_l.text = "무기"
 	elif kind == "heal":
@@ -2543,7 +2415,7 @@ func _fill_card(index: int, id: String) -> void:
 	else:
 		rank_l.text = ""
 	if is_acquire:
-		UiTheme.apply_font(rank_l, 13, Color(1.0, 0.45, 0.42), "semibold")
+		UiTheme.apply_font(rank_l, 13, UiTheme.C_ACCENT_WARM, "semibold")
 	else:
 		UiTheme.apply_font(rank_l, 13, Color(0.95, 0.8, 0.45), "semibold")
 
@@ -2576,33 +2448,17 @@ func _select_card(index: int) -> void:
 
 
 func _build_result_modal() -> void:
-	overlay.color = Color(0.03, 0.02, 0.04, 0.84)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 320)
-	panel.add_theme_stylebox_override(
-		"panel",
-		_pixel_panel(Color(0.1, 0.07, 0.09, 0.96), Color(0.72, 0.38, 0.34), 3, 16)
-	)
-	UiTheme.apply_panel(panel)
-	center.add_child(panel)
-	UiTheme.decorate_panel(panel)
-	var shell := MarginContainer.new()
-	shell.add_theme_constant_override("margin_left", 28)
-	shell.add_theme_constant_override("margin_right", 28)
-	shell.add_theme_constant_override("margin_top", 24)
-	shell.add_theme_constant_override("margin_bottom", 22)
-	panel.add_child(shell)
+	overlay.color = UiTheme.C_DIM
+	var panel := UiTheme.modal(overlay, 546)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
-	shell.add_child(body)
+	panel.add_child(body)
 	_result_title = Label.new()
 	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_result_title)
 	_result_body = Label.new()
 	_result_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_body.add_theme_constant_override("line_spacing", 8)
 	body.add_child(_result_body)
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2611,11 +2467,11 @@ func _build_result_modal() -> void:
 	_result_retry = Button.new()
 	_result_retry.text = "다시 하기"
 	_result_retry.custom_minimum_size = Vector2(168, 46)
-	UiTheme.style_button(_result_retry, true)
+	UiTheme.style_cta_button(_result_retry)
 	_result_retry.pressed.connect(_retry_run)
 	btn_row.add_child(_result_retry)
 	_result_menu = Button.new()
-	_result_menu.text = "성소로"
+	_result_menu.text = "메인 메뉴"
 	_result_menu.custom_minimum_size = Vector2(168, 46)
 	UiTheme.style_button(_result_menu, false)
 	_result_menu.pressed.connect(_on_result_menu)
@@ -2631,17 +2487,21 @@ func _show_result(won: bool) -> void:
 			_pause_layer.visible = false
 	var gold := int(player.get("gold")) if player != null else 0
 	var t := int(Game.elapsed)
-	var stats := "처치 %d\n생존 %02d:%02d\n골드 %d" % [Game.kills, t / 60, t % 60, gold]
+	var stats := "처치  %d     생존  %02d:%02d     골드  %d" % [Game.kills, t / 60, t % 60, gold]
 	if won:
+		UiTheme.style_cta_button(_result_menu)
 		_result_title.text = "스테이지 클리어"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.86, 0.55), "semibold")
 		_result_retry.visible = false
 	else:
+		UiTheme.style_button(_result_menu)
 		_result_title.text = "의식이 끊겼습니다"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.55, 0.48), "semibold")
 		_result_retry.visible = true
 	if won and not Game.unlock_notice.is_empty():
-		stats += "\n무기 해금  ·  " + Game.unlock_notice
+		stats += "\n%s 해금  ·  해금 전 %s  /  해금 후 %s" % [
+			Game.unlock_notice, Game.previous_weapon_progress, Loadout.weapon_progress()
+		]
 	_result_body.text = stats
 	UiTheme.apply_font(_result_body, 18, UiTheme.C_TEXT, "medium")
 	overlay.visible = true
@@ -2703,7 +2563,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9 and not _pause_open and not _chest_ui_visible() and not overlay.visible:
 		_on_admin_boss_pressed()
 		get_viewport().set_input_as_handled()
 		return
