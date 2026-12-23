@@ -61,6 +61,19 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_buses()
 	_load_streams()
+	var heartbeat := AudioStreamWAV.new()
+	heartbeat.mix_rate = 22050
+	heartbeat.format = AudioStreamWAV.FORMAT_16_BITS
+	var pcm := PackedByteArray()
+	pcm.resize(17640)
+	for i in 8820:
+		var t := i/22050.0
+		var u := t if t < 0.16 else t-0.16
+		pcm.encode_s16(i*2,roundi(sin(u*TAU*(82-65*u))*exp(-26*u)*26000*(1.0 if t < 0.16 else 0.56)))
+	heartbeat.data = pcm
+	if OS.has_feature("web"):
+		AudioServer.register_stream_as_sample(heartbeat)
+	_streams["heartbeat"] = heartbeat
 
 	for i in POOL + CUE_VOICES:
 		var p := AudioStreamPlayer.new()
@@ -145,7 +158,7 @@ func ensure_web_unlocked() -> void:
 
 func play_charge(key: String, pitch_scale: float, volume_db: float) -> void:
 	## 같은 키를 루프로 유지하고 피치/음량만 갱신한다. 레이저 소총 충전용.
-	if _charge == null or not _streams.has(key):
+	if DisplayServer.get_name()=="headless" or _charge == null or not _streams.has(key):
 		return
 	if volume_master <= 0.001 or volume_sfx <= 0.001:
 		stop_charge()
@@ -173,7 +186,7 @@ func stop_charge() -> void:
 
 
 func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms: int = 35) -> void:
-	if not _streams.has(key) or _players.is_empty():
+	if DisplayServer.get_name() == "headless" or not _streams.has(key) or _players.is_empty():
 		return
 	if volume_master <= 0.001 or volume_sfx <= 0.001:
 		return
@@ -198,6 +211,8 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 
 
 func play_bgm(id: String = BGM_ID, force: bool = false) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var logical := _logical_bgm(id)
 	_pending_bgm = logical
 	_want_bgm = true
@@ -611,8 +626,8 @@ func _html_bgm_preload() -> void:
 			};
 			['bgm_lobby_a', 'bgm_lobby_b', 'arena_a', 'arena_b', 'sun_ritual'].forEach(function (id) {
 				if (!window.__saBgm[id]) {
-					var a = new Audio('bgm/' + id + '.ogg');
-					a.preload = 'auto';
+					var a = new Audio('bgm/' + id + '.ogg' + (window.arenaBuild ? '?v=' + window.arenaBuild : ''));
+					a.preload = id === 'bgm_lobby_a' ? 'auto' : 'metadata';
 					a.loop = false;
 					window.__saBindBgm(a, id);
 					window.__saBgm[id] = a;
@@ -643,7 +658,7 @@ func _html_bgm_play(id: String, _loop: bool) -> void:
 				});
 				var a = window.__saBgm[id];
 				if (!a) {
-					a = new Audio('bgm/' + id + '.ogg');
+					a = new Audio('bgm/' + id + '.ogg' + (window.arenaBuild ? '?v=' + window.arenaBuild : ''));
 					a.preload = 'auto';
 					a.loop = false;
 					window.__saBgm[id] = a;
@@ -716,3 +731,21 @@ func _html_bgm_set_volume() -> void:
 			});
 		})();
 	""" % JSON.stringify(vol))
+
+
+func shutdown() -> void:
+	stop_bgm()
+	stop_charge()
+	for player in _players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	if is_instance_valid(_bgm):
+		_bgm.stream = null
+	if is_instance_valid(_charge):
+		_charge.stream = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		shutdown()

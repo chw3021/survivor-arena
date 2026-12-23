@@ -122,6 +122,30 @@ func _build() -> void:
 	UiTheme.apply_font(dash, 16, Color(1, 0.96, 0.9), "semibold")
 	dash.pressed.connect(_on_dash)
 	_root.add_child(dash)
+	pause.position = Vector2(10,110)
+	for item in [[_move_stick,false],[_aim_stick,true],[dash,true]]:
+		var control: Control = item[0]
+		control.pivot_offset = Vector2(control.size.x if item[1] else 0,control.size.y)
+		control.scale = Vector2.ONE * float(Loadout.options.touch)
+		control.position.x += (-1 if item[1] else 1) * Loadout.options.inset
+		control.position.y -= Loadout.options.inset
+	dash.position.x -= maxf(0,150*(Loadout.options.touch-1))
+	for i in 2:
+		var btn := Button.new()
+		btn.text = ["교체","재장전"][i]
+		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		btn.size = Vector2(96,44)
+		btn.position = dash.position + Vector2(-105*i,-65)
+		UiTheme.style_button(btn)
+		btn.pressed.connect(_tap.bind(["weapon_next","reload"][i]))
+		_root.add_child(btn)
+
+
+func _tap(action: String) -> void:
+	Input.action_press(action)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release(action)
 
 
 func _process(_delta: float) -> void:

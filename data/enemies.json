@@ -1,0 +1,44 @@
+{
+  "elite": {
+    "hp": 2.4,
+    "speed": 88.0,
+    "speed_growth": 7.0,
+    "contact": 14.0
+  },
+  "boss": {
+    "hp": 8.0,
+    "speed": 70.0,
+    "speed_growth": 4.0,
+    "contact": 22.0
+  },
+  "walker": {
+    "hp": 0.45,
+    "speed": 72.0,
+    "speed_growth": 2.0,
+    "contact": 7.0
+  },
+  "puller": {
+    "hp": 1.05,
+    "speed": 46.0,
+    "speed_growth": 2.0,
+    "contact": 11.0
+  },
+  "bruiser": {
+    "hp": 1.45,
+    "speed": 52.0,
+    "speed_growth": 4.0,
+    "contact": 13.0
+  },
+  "bomber": {
+    "hp": 0.38,
+    "speed": 48.0,
+    "speed_growth": 3.0,
+    "contact": 8.0
+  },
+  "runner": {
+    "hp": 0.52,
+    "speed": 118.0,
+    "speed_growth": 6.0,
+    "contact": 9.0
+  }
+}

@@ -1,0 +1,84 @@
+"""Build the same versioned web site locally and on GitHub Pages."""
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+ASSETS = ROOT / "assets"
+OUT = ROOT / "build" / "web"
+
+
+def with_updater(html, page, build):
+    script = (SITE / "update.js").read_text(encoding="utf-8")
+    tag = f'<script data-page="{page}" data-build="{build}">\n{script}\n</script>'
+    marker = "</body>" if page == "launch" else "</head>"
+    if marker not in html:
+        raise ValueError(f"Missing {marker} in {page}")
+    return html.replace(marker, tag + "\n" + marker, 1)
+
+
+def assemble(out, build):
+    base = f"index-{build}"
+    game = out / (base + ".html")
+    html = game.read_text(encoding="utf-8")
+    for suffix in (".js", ".wasm", ".pck", ".audio.worklet.js", ".audio.position.worklet.js"):
+        if not (out / (base + suffix)).is_file():
+            raise FileNotFoundError(base + suffix)
+    if base + ".js" not in html or base + ".pck" not in html:
+        raise ValueError("Godot did not generate versioned game URLs")
+    # Godot syncs its virtual filesystem to IndexedDB before invoking onExit.
+    init = "const engine = new Engine(GODOT_CONFIG);"
+    if html.count(init) != 1:
+        raise ValueError("Godot shell changed: cannot install the save-before-update hook")
+    html = html.replace(init, "GODOT_CONFIG.onExit = window.arenaOnExit;\n" + init)
+    game.write_text(with_updater(html, "game", build), encoding="utf-8")
+
+    hub = (SITE / "index.html").read_text(encoding="utf-8")
+    hub = hub.replace("./play.html", f"./play.html?v={build}")
+    (out / "index.html").write_text(with_updater(hub, "hub", build), encoding="utf-8")
+    launch = (SITE / "play.html").read_text(encoding="utf-8")
+    (out / "play.html").write_text(with_updater(launch, "launch", ""), encoding="utf-8")
+
+    docs = out / "docs"
+    shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
+    for file in (ROOT / "docs").glob("meta-progress-flow*"):
+        if file.suffix in (".md", ".png"):
+            shutil.copy2(file, docs)
+    icons = ASSETS / "icons"
+    for name in ("held", "augments"):
+        shutil.copytree(icons / name, docs / "icons" / name, dirs_exist_ok=True)
+    for file in icons.iterdir():
+        if file.suffix in (".png", ".svg"):
+            shutil.copy2(file, docs / "icons")
+    (out / "bgm").mkdir(exist_ok=True)
+    for file in (ASSETS / "bgm").iterdir():
+        if file.suffix in (".ogg", ".wav"):
+            shutil.copy2(file, out / "bgm")
+
+    # Publish the pointer last, after every referenced file is available.
+    pointer = out / "BUILD_ID.tmp"
+    pointer.write_text(f"cache-bust={build}\nexecutable={base}\n", encoding="ascii")
+    pointer.replace(out / "BUILD_ID.txt")
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / ".gdignore").touch()
+    revision = os.environ.get("GITHUB_SHA", "")[:8]
+    build = f"{time.time_ns() // 1_000_000}-{revision}{secrets.token_hex(4)}"
+    engine = shutil.which("godot")
+    if not engine:
+        raise SystemExit("Godot not found on PATH")
+    # Let Godot name the engine, resource pack, worklets and splash consistently.
+    subprocess.run([engine, "--headless", "--path", ".", "--export-release", "Web",
+                    str(OUT / f"index-{build}.html")], cwd=ROOT, check=True)
+    assemble(OUT, build)
+    print(f"Built {build} in {OUT}")
+
+
+if __name__ == "__main__":
+    main()

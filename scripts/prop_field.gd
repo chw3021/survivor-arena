@@ -8,7 +8,7 @@ var _live: Dictionary = {}
 
 
 func ensure_room(parent: Node, cell: Vector2i) -> void:
-	if Loadout.trial.is_empty() and not Loadout.indoor_structures:
+	if Game.series.is_empty() and Loadout.trial.is_empty() and not Loadout.indoor_structures:
 		return
 	if parent == null or _live.has(cell):
 		return

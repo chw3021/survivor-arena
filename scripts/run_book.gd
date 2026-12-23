@@ -1,6 +1,7 @@
 extends RefCounted
 
 const HISTORY := "user://battles.dat"
+const AUTO := "user://autosave.dat"
 const SLOT := "user://expedition.dat"
 const PLAYER_FIELDS := [
 	"global_position", "blessings", "move_speed", "max_hp", "hp",
@@ -14,6 +15,11 @@ const PLAYER_FIELDS := [
 ]
 const RULES := ["stage", "trial", "perk", "spawn_mul", "enemy_speed_mul", "player_speed_mul", "hp_mul", "xp_mul", "map_scale", "indoor_structures"]
 const SPAWN := ["_wave", "_wave_timer", "_pattern_timer", "_spawn_timer", "_spawn_count"]
+var records := {}
+var favorites := []
+var range_log := []
+var auto_owned := false
+var resuming_auto := false
 var history: Array = []
 var best := {}
 var pending := {}
@@ -25,13 +31,16 @@ var active_slot := false
 
 func _init() -> void:
 	var book := read_data(HISTORY)
+	records = book.get("records", {})
+	favorites = book.get("favorites", [])
 	history = book.get("history", [])
 	best = book.get("best", {})
 	reset()
 
 
 func reset() -> void:
-	stats = {"damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": "", "gold": 0}
+	auto_owned = false
+	stats = {"hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": "", "gold": 0}
 	last = {}
 	active_slot = false
 
@@ -45,7 +54,7 @@ func finish(p, won: bool) -> Dictionary:
 	if not last.is_empty():
 		return last
 	var build := []
-	if Loadout.trial == "" and Loadout.perk != "":
+	if Game.series.is_empty() and Loadout.trial == "" and Loadout.perk != "":
 		build.append(Loadout.reward_name(Loadout.perk))
 	for id in p.blessings:
 		build.append("축복   /   %s × %d" % [AugmentCatalog.get_by_id(id).name, p.blessings[id]])
@@ -66,7 +75,7 @@ func finish(p, won: bool) -> Dictionary:
 			traits.append("%s +%d%%" % [{"dmg":"화력","cd":"주기","area":"범위"}.get(k, k), roundi(p.support_stat_total_pct(id, k)*100)])
 		build.append(AugmentCatalog.get_by_id(id).name + "   /   " + " · ".join(traits))
 	last = stats.duplicate(true)
-	last.merge({"build": build, "won": won, "mode": Loadout.STAGE_NAMES[Loadout.stage] if Loadout.trial.is_empty() else Loadout.TRIALS[Loadout.trial].title, "kills": Game.kills, "level": p.level, "time": int(Game.elapsed)})
+	last.merge({"build": build, "won": won, "mode": Game.mode_title(), "series": Game.series, "code": Game.code, "rounds": Game.round_no, "stamp": Time.get_unix_time_from_system(), "kills": Game.kills, "level": p.level, "time": int(Game.elapsed)})
 	if Loadout.developer or not Loadout.practice.is_empty():
 		return last
 	for w in WeaponCatalog.pickable_ids():
@@ -75,14 +84,87 @@ func finish(p, won: bool) -> Dictionary:
 	history.push_front(last)
 	if history.size() > 20:
 		history.pop_back()
-	if not write_data(HISTORY, {"history": history, "best": best}):
+	last.hits = recent_hits()
+	var key: String = last.mode
+	var score: Dictionary = records.get(key, {"kills":0,"time":0,"clear_time":0,"rounds":0})
+	for k in ["kills","time","rounds"]:
+		score[k] = maxi(score[k],last[k])
+	if won and score.clear_time == 0:
+		score.clear_time = last.time
+	elif won:
+		score.clear_time = mini(score.clear_time,last.time)
+	records[key] = score
+	if not save_history():
 		last["save_failed"] = true
 	if active_slot:
-		DirAccess.remove_absolute(SLOT)
+		discard(SLOT)
+	if auto_owned:
+		discard(AUTO)
 	return last
 
 
+func recent_hits() -> Array:
+	var hits: Array = stats.get("hits",[])
+	return hits.filter(func(h): return h[0] >= Game.elapsed - 10.0)
+
+
+func hurt(cause: String, amount: float) -> void:
+	stats.hits = recent_hits()
+	stats.hits.append([Game.elapsed, cause, amount])
+
+
+func save_history() -> bool:
+	return write_data(HISTORY, {"history":history,"best":best,"favorites":favorites,"records":records})
+
+
+func discard(path: String) -> void:
+	for suffix in ["",".bak"]:
+		if FileAccess.file_exists(path+suffix):
+			DirAccess.remove_absolute(path+suffix)
+
+
 func read_data(path: String) -> Dictionary:
+	for suffix in ["",".bak"]:
+		var data := read_one(path+suffix)
+		if data.is_empty():
+			continue
+		if path == HISTORY:
+			if data.get("history") is Array and data.get("best") is Dictionary:
+				return data
+		elif valid_slot(data):
+			return data
+	return {}
+
+
+func valid_slot(data: Dictionary) -> bool:
+	for key in ["rules","field","player","spawn","stats"]:
+		if not data.get(key) is Dictionary:
+			return false
+	for key in ["time","kills","final","center"]:
+		if not data.has(key):
+			return false
+	if not data.field.get("sites") is Array or data.field.sites.size() != 5:
+		return false
+	for site in data.field.sites:
+		if not site is Array or site.size() != 3 or not site[2] is Vector2:
+			return false
+	for section in [[data.rules,RULES],[data.player,PLAYER_FIELDS],[data.spawn,SPAWN]]:
+		for key in section[0]:
+			if not key in section[1]:
+				return false
+		for key in section[1]:
+			if not key in section[0]:
+				return false
+	if not data.rules.stage in Loadout.STAGE_NAMES or not data.rules.trial in Loadout.TRIALS.keys()+[""]:
+		return false
+	if data.get("series","") not in Game.SERIES.keys()+[""] or not data.get("round_no",0) is int:
+		return false
+	if data.get("series") == "rush" and not data.round_no in range(6):
+		return false
+	return data.stats.get("damage") is Dictionary and data.player.weapon_id is String and data.player.weapon_bags is Dictionary and data.center is Vector2
+
+
+func read_one(path: String) -> Dictionary:
 	if FileAccess.file_exists(path):
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file:
@@ -101,7 +183,13 @@ func write_data(path: String, data: Dictionary) -> bool:
 	file.flush()
 	var ok := file.get_error() == OK
 	file.close()
-	return ok and DirAccess.rename_absolute(path + ".tmp", path) == OK
+	if not ok or read_one(path+".tmp").is_empty():
+		return false
+	var previous := read_one(path)
+	var healthy: bool = previous.get("history") is Array and previous.get("best") is Dictionary if path==HISTORY else valid_slot(previous)
+	if healthy and DirAccess.copy_absolute(path,path+".bak") != OK:
+		return false
+	return DirAccess.rename_absolute(path + ".tmp", path) == OK
 
 
 func fields(obj, keys) -> Dictionary:
@@ -116,29 +204,42 @@ func apply_fields(obj, bag: Dictionary) -> void:
 		obj.set(k, bag[k])
 
 
-func suspend(scene) -> bool:
+func suspend(scene, automatic := false) -> bool:
 	var p = scene.player
-	if not p.alive or p.choosing_passive or Loadout.developer or not Loadout.practice.is_empty():
+	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or Loadout.developer or not Loadout.practice.is_empty():
 		return false
 	p._save_active_weapon_bag()
-	return write_data(SLOT, {"rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
+	var ok := write_data(AUTO if automatic else SLOT, {
+		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
+		"rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
+	if ok and automatic:
+		auto_owned = true
+	elif ok and auto_owned:
+		discard(AUTO)
+		auto_owned = false
+	return ok
 
 
-func prepare() -> bool:
-	pending = read_data(SLOT)
+func prepare(automatic := false) -> bool:
+	resuming_auto = automatic
+	pending = read_data(AUTO if automatic else SLOT)
 	for key in ["rules","field","player","spawn","stats","time","kills","final","center"]:
 		if not pending.has(key):
 			pending = {}
 			return false
 	old_rules = fields(Loadout, RULES)
+	Game.series = pending.get("series","")
+	Game.code = pending.get("code","")
 	apply_fields(Loadout, pending.rules)
 	return true
 
 
 func restore(scene) -> void:
 	var p = scene.player
+	Game.round_no = pending.get("round_no",0)
+	Game.next_final = pending.get("next_final",1800.0)
 	stats = pending.stats
 	Game.elapsed = pending.time
 	Game.kills = pending.kills
@@ -162,7 +263,8 @@ func restore(scene) -> void:
 		p.global_position = pos
 	scene.field.restore(pending.field)
 	scene.camera.reset_smoothing()
-	active_slot = true
+	active_slot = not resuming_auto
+	auto_owned = resuming_auto
 	pending = {}
 
 

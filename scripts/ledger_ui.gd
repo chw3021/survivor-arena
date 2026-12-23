@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-static func label(parent, caption: String, size := 17, color := Color("ffebcc"), wrap := false) -> Label:
+static func label(parent, caption: String, size := 17, color := Color("fff0d2"), wrap := false) -> Label:
 	var item := Label.new()
 	item.text = caption
 	UiTheme.apply_font(item, size, color)
@@ -67,6 +67,19 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 	for id in AugmentCatalog.weapon_stat_pool(wid):
 		stats.append(AugmentCatalog.get_by_id(id).name)
 	label(body,"강화 항목   /   " + " · ".join(stats), 15, UiTheme.C_MUTED, true)
+	var path := Control.new()
+	path.custom_minimum_size.y = 24
+	body.add_child(path)
+	path.draw.connect(func():
+		var step := path.size.x / AugmentCatalog.BANDS.size()
+		path.draw_line(Vector2(step/2,12),Vector2(path.size.x-step/2,12),UiTheme.C_BORDER,2)
+		for i in AugmentCatalog.BANDS.size():
+			var p := Vector2(step*(i+0.5),12)
+			var col := AugmentCatalog.band_star_color(AugmentCatalog.BANDS[i])
+			path.draw_circle(p,11,UiTheme.C_PANEL)
+			path.draw_arc(p,10,0,TAU,32,col,2,true)
+			path.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*5,p+Vector2.DOWN*6,p+Vector2.LEFT*5]),col)
+	)
 	var cols := row(body)
 	for tier in AugmentCatalog.BANDS:
 		var col := column(cols)
@@ -92,7 +105,7 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 
 
 static func summary(record: Dictionary) -> String:
-	return "%s   ·   %s    %02d:%02d    Lv.%d    처치 %d" % [record.mode,"승리" if record.won else "패배", record.time/60, record.time%60, record.level, record.kills]
+	return "%s   ·   %s    %02d:%02d    Lv.%d    처치 %d" % [TranslationServer.translate(record.mode),TranslationServer.translate("승리" if record.won else "패배"), record.time/60, record.time%60, record.level, record.kills]
 
 
 static func details(body, record: Dictionary, full := true) -> void:
@@ -126,6 +139,12 @@ static func details(body, record: Dictionary, full := true) -> void:
 		amount.custom_minimum_size.x = 162
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if full:
+		if not record.get("code","").is_empty():
+			label(body,"시드  ·  "+record.code,16,UiTheme.C_ACCENT)
+		if not record.get("hits",[]).is_empty():
+			label(body,"마지막 10초  ·  받은 피해",19,UiTheme.C_ACCENT)
+			for hit in record.hits:
+				label(body,"%02d:%02d    %s    −%.1f HP" % [int(hit[0])/60,int(hit[0])%60,hit[1],hit[2]],16)
 		label(body,"최종 장비와 특성", 19, UiTheme.C_ACCENT)
 		for line in record.build:
 			label(body, line, 16, UiTheme.C_TEXT, true)

@@ -11,6 +11,8 @@ const WALL_THICK := 28.0
 @onready var camera: Camera2D = $Entities/Player/Camera2D
 @onready var floor_poly: Polygon2D = $Arena/Floor
 
+var merge_clock := 0.0
+var auto_clock := 0.0
 var field
 var _edge: ColorRect
 var _arena_center: Vector2 = Vector2.ZERO
@@ -24,7 +26,9 @@ var _room: Vector2i = Vector2i.ZERO
 
 
 func _enter_tree() -> void:
-	var normal := Loadout.trial.is_empty() and Loadout.practice.is_empty()
+	if Game.series in ["seed","daily"]:
+		seed(Game.code.hash())
+	var normal := Game.series.is_empty() and Loadout.trial.is_empty() and Loadout.practice.is_empty()
 	WorldWrap.apply_map_scale(Loadout.map_scale if normal else 1.0)
 	WorldWrap.configure(Loadout.stage if normal else "oval")
 
@@ -46,7 +50,7 @@ func _ready() -> void:
 	_setup_bush_ground()
 	if WorldWrap.layout == "oval":
 		_set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
-	if Loadout.practice.is_empty():
+	if Loadout.practice.is_empty() and Game.series != "rush":
 		_spawn_world_props()
 		_fill_nearby_rooms(_room)
 	_sync_lane_walls()
@@ -77,6 +81,17 @@ func _setup_touch_controls() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Game.running:
+		merge_clock += _delta
+		if merge_clock >= 2.0:
+			merge_clock = 0
+			_merge_gems()
+	if Game.running and Loadout.options.autosave and not Loadout.developer and Loadout.practice.is_empty():
+		auto_clock += _delta
+		if auto_clock >= 60 and field.battle.transition <= 0 and not player.choosing_passive:
+			auto_clock = 0
+			if not Game.book.suspend(self,true):
+				Game.notice.emit("자동 저장 실패  ·  저장 공간을 확인하세요")
 	if Game.boss_phase:
 		_clamp_to_arena(player)
 		_keep_floor_on_arena()
@@ -379,3 +394,20 @@ func _spawn_barrier_tree(at: Vector2, group_name: String) -> void:
 		prop.seal_as_barrier()
 	prop.add_to_group(group_name)
 	prop.y_sort_origin = 0.0
+
+
+func _merge_gems() -> void:
+	# 한 지점의 같은 보석만 합치고 경험치의 소수점 계산과 레벨업 순서를 유지한다.
+	var positions := {}
+	for item in get_tree().get_nodes_in_group("xp_gems"):
+		if item.kind != "xp" or item._pulling or item._collecting or item.is_queued_for_deletion():
+			continue
+		var pos: Vector2 = item.global_position
+		if positions.has(pos):
+			var other = positions[pos]
+			if other.amount == item.amount and other.xp_tier == item.xp_tier:
+				other.stack += item.stack
+				item._collecting = true
+				Game.release_gem(item)
+		else:
+			positions[pos] = item

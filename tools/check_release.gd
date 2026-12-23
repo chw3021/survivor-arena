@@ -1,0 +1,214 @@
+extends SceneTree
+
+var game
+var loadout
+
+
+func _initialize():
+	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
+		push_error("Use isolated APPDATA under .godot/ui-preview")
+		quit(2)
+		return
+	create_timer(100.0,true,false,true).timeout.connect(func(): quit(1))
+	call_deferred("test")
+
+
+func screen(id):
+	await process_frame
+	await process_frame
+	if DisplayServer.get_name() != "headless":
+		for i in 11:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/release-"+id+".png")
+	print("PASS ",id)
+
+
+func choose():
+	await process_frame
+	await process_frame
+	for i in 6:
+		if current_scene.hud.passive_select.visible:
+			current_scene.hud._select_card(0)
+		await process_frame
+		if game.running:
+			return
+	assert(game.running)
+
+
+func test():
+	game = root.get_node("Game")
+	loadout = root.get_node("Loadout")
+	loadout.completed.clear()
+	loadout.options.guide = true
+	loadout.options.language = "ko"
+	TranslationServer.set_locale("ko")
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await scene_changed
+	var desk = current_scene.desk
+	var font = load("res://fonts/NotoSansKR-Regular.ttf")
+	for words in JSON.parse_string(FileAccess.get_file_as_string("res://data/messages.json")).values():
+		for i in words[1].length():
+			assert(font.has_char(words[1].unicode_at(i)),words[1])
+	assert(desk.tr("설정")=="설정")
+	await screen("title")
+	for id in ["modes","settings","credits","guide","compare","transfer","scores"]:
+		desk.call(id)
+		await screen(id)
+	assert(desk.import_progress("{}") == "잘못된 저장 코드")
+	assert(desk.import_progress(JSON.stringify({"format":"arena-1","best":{"shotgun":345},"completed":["rise_1","bad"],"records":{}}))=="가져오기 완료")
+	assert(loadout.completed.size()==1)
+	loadout.completed.clear()
+	for lang in ["en","ja"]:
+		TranslationServer.set_locale(lang)
+		assert(desk.tr("설정") != "설정")
+		desk.settings()
+		await screen(lang)
+	TranslationServer.set_locale("ko")
+	desk.launch("rush")
+	await scene_changed
+	await choose()
+	game.elapsed = 3
+	await process_frame
+	await process_frame
+	for i in 6:
+		var fight = current_scene.field.battle
+		assert(fight.index==i and is_instance_valid(fight.boss))
+		fight.boss.take_damage(100000)
+		await choose_if_needed()
+		if i<5:
+			fight._process(2.6)
+	assert(game.cleared and game.round_no==6 and loadout.completed.is_empty())
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene.desk.favorite(game.book.history[0])
+	var export_text = JSON.stringify({"format":"arena-1","best":game.book.best,"completed":[],"records":game.book.records,"history":game.book.history,"favorites":game.book.favorites})
+	game.book.favorites.clear()
+	assert(current_scene.desk.import_progress(export_text)=="가져오기 완료")
+	assert(not game.book.favorites.is_empty())
+	await screen("favorite")
+	current_scene.desk.launch("endless")
+	await scene_changed
+	await choose()
+	game.elapsed = 1801
+	await process_frame
+	await process_frame
+	var field = current_scene.field
+	field.battle.boss.take_damage(1000000)
+	await choose_if_needed()
+	field.battle._process(3.0)
+	assert(not game.cleared and not game.boss_phase and game.round_no==1)
+	game.elapsed = game.next_final + 1
+	await process_frame
+	await process_frame
+	assert(game.boss_phase and field.battle.index==5)
+	assert(game.book.suspend(current_scene))
+	var path = game.book.SLOT
+	var manual = FileAccess.get_file_as_bytes(path)
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene.desk.launch("seed","TEST-001")
+	await scene_changed
+	await choose()
+	current_scene.auto_clock = 61
+	await process_frame
+	await process_frame
+	assert(game.book.auto_owned and manual == FileAccess.get_file_as_bytes(path))
+	assert(game.book.suspend(current_scene,true))
+	var file := FileAccess.open(game.book.AUTO,FileAccess.WRITE)
+	file.store_var({"version":1})
+	file.close()
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene.desk.resume()
+	await screen("slots")
+	current_scene._resume(true)
+	await scene_changed
+	assert(game.series=="seed" and game.code=="TEST-001" and game.book.auto_owned)
+	game.book.hurt("old",5)
+	game.elapsed += 11
+	game.book.hurt("recent",8)
+	assert(game.book.recent_hits().size()==1)
+	current_scene.player.take_damage(90000,true)
+	await process_frame
+	assert(not FileAccess.file_exists(game.book.AUTO) and manual == FileAccess.get_file_as_bytes(path))
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene._resume()
+	await scene_changed
+	assert(game.series=="endless" and game.round_no==1 and game.boss_phase)
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene.desk.launch("daily")
+	await scene_changed
+	await choose()
+	game.elapsed = 301
+	await process_frame
+	await process_frame
+	current_scene.field.battle.boss.take_damage(1000000)
+	assert(game.cleared and loadout.completed.is_empty())
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene._start_run()
+	await scene_changed
+	await choose()
+	await screen("hud")
+	current_scene.hud._toggle_pause_modal()
+	await screen("pause")
+	current_scene.hud._weapon_sheet()
+	await screen("stats")
+	current_scene.hud._record_layer.hide()
+	current_scene.hud._toggle_pause_modal()
+	var p = current_scene.player
+	p.god_mode = true
+	p._equip_run_weapon("shotgun")
+	var before = p.sheet()
+	assert(not p.preview_trait("shotgun","sg_double").is_empty())
+	assert(before == p.sheet())
+	var pack = load("res://scenes/xp_gem.tscn")
+	for i in 2:
+		var item = game.take_gem(pack)
+		item.position = Vector2(700,320)
+		current_scene.entities.add_child(item)
+		item.setup_loot(p,"xp",2,1)
+	current_scene._merge_gems()
+	var stacked = false
+	for gem in get_nodes_in_group("xp_gems"):
+		if gem.stack == 2:
+			stacked = true
+	assert(stacked)
+	p._attack(Vector2.RIGHT)
+	for i in 140:
+		await physics_frame
+	assert(p._bolts.size()>0)
+	p._attack(Vector2.UP)
+	for i in 10:
+		await physics_frame
+	for i in 150:
+		current_scene.spawner._spawn_one()
+	var unit = current_scene.spawner._spawn_formed(p.position+Vector2(45,0),"walker")
+	unit._spawn_pickup(current_scene.entities,"xp",1)
+	await process_frame
+	for gem in get_nodes_in_group("xp_gems"):
+		gem._collect()
+	await process_frame
+	await process_frame
+	assert(game.gems.size()>0)
+	unit._spawn_pickup(current_scene.entities,"xp",1)
+	await process_frame
+	print("STRESS nodes ", get_node_count(), " memory ",Performance.get_monitor(Performance.MEMORY_STATIC))
+	current_scene.hud._go_menu()
+	await scene_changed
+	await process_frame
+	root.get_node("Sfx").shutdown()
+	for frame in 18:
+		await process_frame
+	print("RELEASE CHECKS PASSED")
+	quit(0)
+
+
+func choose_if_needed():
+	await process_frame
+	await process_frame
+	if current_scene.hud.passive_select.visible:
+		await choose()

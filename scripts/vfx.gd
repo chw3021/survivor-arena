@@ -20,20 +20,27 @@ var _shells: Array = []
 func burst(at: Vector2, color: Color, count: int = 10, speed: float = 140.0, life: float = 0.35) -> void:
 	if _scene() == null:
 		return
+	var reduced := bool(Loadout.options.low) or not get_viewport().get_visible_rect().grow(120).has_point(get_viewport().get_canvas_transform()*at)
 	if _active_flyers >= MAX_ACTIVE_FLYERS:
 		count = mini(count, 2)
 	elif _active_flyers > MAX_ACTIVE_FLYERS / 2:
 		count = mini(count, maxi(2, count / 2))
 	for i in range(count):
-		var glow := _make_poly(color, randf_range(3.0, 5.5), 0.35)
-		var core := _make_poly(Color(1, 1, 1, 0.9).lerp(color, 0.35), randf_range(1.4, 2.6), 1.0)
-		if not _add_to_scene(glow) or not _add_to_scene(core):
-			continue
-		glow.global_position = at
-		core.global_position = at
+		var size_a := randf_range(3.0, 5.5)
+		var size_b := randf_range(1.4, 2.6)
 		var dir := Vector2.RIGHT.rotated(randf() * TAU)
 		var dist := randf_range(speed * 0.35, speed)
 		var life_i := life * randf_range(0.7, 1.15)
+		if reduced and i >= 2:
+			continue
+		var glow := _make_poly(color, size_a, 0.35)
+		var core := _make_poly(Color(1, 1, 1, 0.9).lerp(color, 0.35), size_b, 1.0)
+		if not _add_to_scene(glow) or not _add_to_scene(core):
+			continue
+		glow.global_position = at
+		core.modulate.a *= Loadout.options.opacity
+		glow.modulate.a *= Loadout.options.opacity
+		core.global_position = at
 		_fly_pair(glow, core, dir * dist, life_i)
 
 
@@ -446,6 +453,7 @@ func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
 	ring(at, Color(1, 0.85, 0.45, 0.55), radius * 0.55, 0.16)
 	var core := _make_poly(Color(1, 1, 1, 0.95).lerp(color, 0.25), maxf(6.0, radius * 0.22), 1.0)
 	if _add_to_scene(core):
+		core.modulate.a *= Loadout.options.opacity
 		core.global_position = at
 		_fade_scale(core, 2.1, 0.14)
 
@@ -544,6 +552,8 @@ func projectile_visual(dtype: int, kind: String = "bullet") -> Node2D:
 
 func attach_trail(host: Node2D, color: Color, width: float = 10.0, length: int = 10) -> Line2D:
 	## host에 Line2D 트레일을 붙이고, 매 프레임 월드 좌표를 따라가게 한다.
+	if Loadout.options.low:
+		return null
 	var trail := Line2D.new()
 	trail.width = width
 	trail.default_color = Color(color.r, color.g, color.b, 0.75)
@@ -567,12 +577,14 @@ func attach_trail(host: Node2D, color: Color, width: float = 10.0, length: int =
 	wcurve.add_point(Vector2(1.0, 1.0))
 	trail.width_curve = wcurve
 	host.add_child(trail)
-	trail.modulate.a *= FX_ALPHA
-	_trails.append({"host": host, "trail": trail, "length": length, "pts": PackedVector2Array()})
+	trail.modulate.a *= FX_ALPHA * Loadout.options.opacity
+	_trails.append({"serial":host.get_meta("serial",0),"host": host, "trail": trail, "length": length, "pts": PackedVector2Array()})
 	return trail
 
 
 func trail_streak(at: Vector2, dir: Vector2, color: Color, length: float = 18.0) -> void:
+	if Loadout.options.low:
+		return
 	var streak := Line2D.new()
 	streak.width = 5.0
 	streak.default_color = Color(color.r, color.g, color.b, 0.7)
@@ -597,7 +609,7 @@ func _tick_shells(delta: float) -> void:
 	var i := 0
 	while i < _shells.size():
 		var job: Dictionary = _shells[i]
-		var spr: Sprite2D = job.get("spr")
+		var spr = job.get("spr")
 		if not is_instance_valid(spr):
 			_shells.remove_at(i)
 			continue
@@ -633,15 +645,15 @@ func _physics_process(delta: float) -> void:
 	var i := 0
 	while i < _trails.size():
 		var job: Dictionary = _trails[i]
-		var host: Node2D = job.get("host")
-		var trail: Line2D = job.get("trail")
-		if not is_instance_valid(host) or not is_instance_valid(trail):
+		var host = job.get("host")
+		var trail = job.get("trail")
+		if not is_instance_valid(host) or not host.is_inside_tree() or not is_instance_valid(trail) or job.get("serial",0) != host.get_meta("serial",0):
 			if is_instance_valid(trail):
 				_fade_out(trail, 0.12)
 			_trails.remove_at(i)
 			continue
 		var pts: PackedVector2Array = job["pts"]
-		var p := host.global_position
+		var p: Vector2 = host.global_position
 		if pts.is_empty() or pts[pts.size() - 1].distance_to(p) >= 3.0:
 			pts.append(p)
 			var max_len := int(job["length"])
@@ -873,3 +885,22 @@ func _pulse_then_free(node: Node2D, delay: float) -> void:
 	tw.tween_property(node, "scale", Vector2(1.35, 1.35), delay)
 	tw.tween_property(node, "modulate:a", 0.2, delay)
 	tw.chain().tween_callback(node.queue_free)
+
+
+func pixel(at: Vector2, offset: Vector2, color: Color, duration: float, width: int) -> void:
+	if Loadout.options.low or not Loadout.options.motion or not _scene():
+		return
+	if not get_viewport().get_visible_rect().grow(80).has_point(get_viewport().get_canvas_transform()*at):
+		return
+	var fragment := Polygon2D.new()
+	fragment.polygon = PackedVector2Array([Vector2.ZERO,Vector2(width,0),Vector2(width,width),Vector2(0,width)])
+	fragment.color = color
+	fragment.modulate.a = Loadout.options.opacity
+	fragment.position = at
+	fragment.z_index = 10
+	_scene().add_child(fragment)
+	var tween := fragment.create_tween().set_parallel()
+	tween.tween_property(fragment,"position",at+offset,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(fragment,"rotation",3.0,duration)
+	tween.tween_property(fragment,"modulate:a",0.0,duration)
+	tween.chain().tween_callback(fragment.queue_free)

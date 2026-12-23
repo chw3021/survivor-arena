@@ -5,6 +5,24 @@ extends Control
 
 var _t: float = 0.0
 var _done: bool = false
+const MENU := "res://scenes/main_menu.tscn"
+
+
+func start_loading() -> void:
+	_done = false
+	_t = 0
+
+
+func failed() -> void:
+	_done = true
+	tip.text = "메뉴를 불러오지 못했습니다."
+	var retry := Button.new()
+	retry.text = "다시 시도"
+	UiTheme.style_button(retry)
+	retry.pressed.connect(retry.queue_free)
+	retry.pressed.connect(start_loading)
+	$Center/VBox.add_child(retry)
+	retry.grab_focus()
 
 
 func _ready() -> void:
@@ -13,6 +31,7 @@ func _ready() -> void:
 	bar.value = 0.0
 	tip.text = "아레나 준비 중..."
 	Sfx.ensure_web_unlocked()
+	start_loading()
 
 
 func _apply_font() -> void:
@@ -24,13 +43,9 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	_t += delta
-	bar.value = minf(100.0, (_t / 1.35) * 100.0)
-	if _t < 0.45:
-		tip.text = "시스템 초기화..."
-	elif _t < 0.9:
-		tip.text = "무기 데이터 로드..."
-	else:
-		tip.text = "전장 진입 준비..."
-	if bar.value >= 100.0:
-		_done = true
-		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if _t < 0.05:
+		return
+	_done = true
+	bar.value = 100
+	if get_tree().change_scene_to_file(MENU) != OK:
+		failed()

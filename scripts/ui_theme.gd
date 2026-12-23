@@ -97,22 +97,22 @@ func bg_texture_path() -> String:
 func _apply_palette(id: String) -> void:
 	match id:
 		THEME_CULT:
-			C_ACCENT = Color("ffc580")
-			C_ACCENT_WARM = Color("ffcb86")
-			C_PANEL = Color("381e19")
-			C_PANEL_INNER = Color("2e1a18")
-			C_BTN = Color("512b21")
-			C_BTN_HOVER = Color("77422a")
-			C_BTN_ACTIVE = Color("994128")
-			C_BTN_CTA = Color("ab4326")
-			C_BTN_CTA_BORDER = Color("ffba70")
-			C_TEXT = Color("fff1d6")
-			C_MUTED = Color("e0c0a7")
-			C_OUTLINE = Color("200d0bd9")
-			C_BORDER = Color("a26846")
-			C_SLOT = Color("301a18df")
-			C_SLOT_SEL = Color("61301f")
-			C_DIM = Color("1d0d0bbb")
+			C_ACCENT = Color("e8b65c")
+			C_ACCENT_WARM = Color("ffce85")
+			C_PANEL = Color("292027")
+			C_PANEL_INNER = Color("201921")
+			C_BTN = Color("42302b")
+			C_BTN_HOVER = Color("644335")
+			C_BTN_ACTIVE = Color("854329")
+			C_BTN_CTA = Color("a34624")
+			C_BTN_CTA_BORDER = Color("ffd080")
+			C_TEXT = Color("fff0d2")
+			C_MUTED = Color("dbbfab")
+			C_OUTLINE = Color("130e12d9")
+			C_BORDER = Color("91663d")
+			C_SLOT = Color("211a20ed")
+			C_SLOT_SEL = Color("543325")
+			C_DIM = Color("130e16b8")
 			corner_radius = 6
 			border_width = 1
 			bg_path = "res://assets/dawn.png"
@@ -270,6 +270,7 @@ func _variation(_weight: int, _embolden: float) -> Font:
 		return null
 	var fv := FontVariation.new()
 	fv.base_font = base
+	fv.fallbacks = [preload("res://fonts/NotoSansKR-Regular.ttf")]
 	# 네오둥근모는 픽셀 그리드라 가짜 볼드를 주면 획이 번진다.
 	fv.variation_embolden = 0.0
 	return fv
@@ -289,6 +290,8 @@ func apply_font(node: Control, size: int = -1, color: Color = Color(-1, -1, -1, 
 	node.add_theme_font_override("font", f)
 	var use_size := size if size > 0 else 16
 	use_size = maxi(use_size, 14)
+	if Loadout.options.large and use_size <= 19:
+		use_size += 2
 	node.add_theme_font_size_override("font_size", use_size)
 	if color.r >= 0.0:
 		node.add_theme_color_override("font_color", color)
@@ -357,6 +360,12 @@ func modal(parent: Control, width: float) -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	apply_panel(panel)
 	center.add_child(panel)
+	panel.visibility_changed.connect(func():
+		if panel.is_visible_in_tree():
+			appear(panel)
+	)
+	if panel.is_visible_in_tree():
+		appear(panel)
 	return panel
 
 
@@ -517,8 +526,8 @@ func button_style(kind: String = "normal") -> StyleBox:
 			box.bg_color = C_BTN_ACTIVE
 			box.border_color = C_ACCENT
 		"disabled":
-			box.bg_color = Color("301b18")
-			box.border_color = Color("76503c")
+			box.bg_color = Color("261f25")
+			box.border_color = Color("634c44")
 		"focus":
 			box.bg_color = Color.TRANSPARENT
 			box.set_border_width_all(2)
@@ -578,7 +587,46 @@ func button_label_color(kind: String = "normal") -> Color:
 			return contrast_on(C_BTN)
 
 
+func respond(b: Button) -> void:
+	if b.has_meta("responsive"):
+		return
+	b.set_meta("responsive",true)
+	var update := func():
+		var color := Color.WHITE
+		if not b.disabled:
+			if b.button_pressed:
+				color = Color(0.85,0.8,0.76)
+			elif b.is_hovered() or b.has_focus():
+				color = Color(1.16,1.12,1.06)
+		var previous: Tween = b.get_meta("feedback") if b.has_meta("feedback") else null
+		if previous:
+			previous.kill()
+		if not Loadout.options.motion or not b.is_inside_tree():
+			b.modulate = color
+			return
+		var t := b.create_tween()
+		b.set_meta("feedback",t)
+		t.tween_property(b,"modulate",color,0.09)
+	for event in [b.mouse_entered,b.mouse_exited,b.focus_entered,b.focus_exited,b.button_up,b.button_down]:
+		event.connect(update,CONNECT_DEFERRED)
+
+
+func appear(node: Control) -> void:
+	var prev: Tween = node.get_meta("entrance") if node.has_meta("entrance") else null
+	if prev:
+		prev.kill()
+	node.modulate.a = 1.0
+	if Loadout.options.motion and node.is_inside_tree():
+		var t := node.create_tween()
+		node.set_meta("entrance",t)
+		node.modulate.a = 0.35
+		t.tween_property(node,"modulate:a",1.0,0.16)
+
+
 func style_button(b: Button, active: bool = false) -> void:
+	respond(b)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_ALL
 	var kind := "active" if active else "normal"
 	apply_font(b, 16, button_label_color(kind), "semibold")
 	b.add_theme_stylebox_override("normal", button_style(kind))

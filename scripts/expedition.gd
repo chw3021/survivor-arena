@@ -53,6 +53,7 @@ func _ready() -> void:
 	panel.hide()
 	if not Loadout.practice.is_empty():
 		return
+	setup_status()
 	for i in 5:
 		var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
 		var spot := Vector2.from_angle(TAU*i/5.0-0.7)*radii
@@ -84,7 +85,8 @@ func _ready() -> void:
 
 
 func announce(text: String) -> void:
-	toast.text = text
+	toast.text = "◆   "+tr(text)+"   ◆"
+	UiTheme.appear(toast)
 	message_left = 2.7
 
 
@@ -94,7 +96,7 @@ func begin_final(pos: Vector2) -> void:
 	action.hide()
 	storm.hide()
 	Game.storm = false
-	battle.begin(5, pos)
+	battle.begin(Game.round_no if Game.series == "rush" else 5, pos)
 	queue_redraw()
 
 
@@ -114,6 +116,8 @@ func _process(delta: float) -> void:
 	Game.shake_left = maxf(0, Game.shake_left-delta)
 	cam.offset = Vector2.from_angle(Game.elapsed*180)*Game.shake_left*28 if Loadout.shake and Game.running else Vector2.ZERO
 	toast.visible = Game.running and message_left > 0
+	if lessons:
+		lessons.visible = Game.running
 	action.visible = Game.running and nearby >= 0 and not Game.boss_phase
 	if practice_tools:
 		practice_tools.visible = Game.running
@@ -123,6 +127,7 @@ func _process(delta: float) -> void:
 	if practice_tools:
 		tick_range(delta)
 		return
+	tick_status(delta)
 	if Game.boss_phase:
 		return
 	var sand := fmod(Game.elapsed, 240.0) >= 215.0
@@ -320,11 +325,12 @@ func setup_range() -> void:
 	practice_tools = UI.row(hud.root)
 	practice_tools.position = Vector2(168, 64)
 	meter = UI.label(practice_tools,"", 19, Color("ffe596"))
-	meter.custom_minimum_size.x = 450
+	meter.custom_minimum_size.x = 360
 	meter.add_theme_constant_override("outline_size", 5)
 	UI.button(practice_tools,"무기 변경", choose_weapon)
 	UI.button(practice_tools,"특성 설정", training)
 	UI.button(practice_tools,"측정 초기화", reset_meter)
+	UI.button(practice_tools,"비교",compare_runs)
 	for i in 4:
 		var pos := Vector2((i-1.5)*212, -135)
 		var e = spawner._spawn_formed(pos,"bruiser","elite")
@@ -349,6 +355,22 @@ func tick_range(delta: float) -> void:
 	while samples.size() > 1 and samples[1].x < clock-3:
 		samples.pop_front()
 	meter.text = "3초 DPS  %.1f     누적 %d     최대 %d" % [(total-samples[0].y)/3.0, total, Game.book.stats.max]
+
+
+func compare_runs() -> void:
+	var body := open("사격장  /  측정 비교",780)
+	var names := []
+	for id in p.augments:
+		names.append(AugmentCatalog.get_by_id(id).name)
+	if total > 0:
+		var row := "%s   ·   3초 DPS %.1f    /    총 %d    /    최대 %d    %s" % [WeaponCatalog.get_by_id(p.weapon_id).name,(total-samples[0].y)/3.0,total,Game.book.stats.max," · ".join(names)]
+		if Game.book.range_log.is_empty() or Game.book.range_log[0] != row:
+			Game.book.range_log.push_front(row)
+			if Game.book.range_log.size() > 8:
+				Game.book.range_log.pop_back()
+	UI.label(body,"비교를 누른 시점의 기록  ·  최근 8회",16,UiTheme.C_ACCENT)
+	for row in Game.book.range_log:
+		UI.label(body,row,16,UiTheme.C_TEXT,true)
 
 
 func reset_meter() -> void:
@@ -405,7 +427,7 @@ func snapshot() -> Dictionary:
 		]))
 	for item in get_tree().get_nodes_in_group("xp_gems"):
 		if not item._collecting and not item.is_queued_for_deletion():
-			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier"]))
+			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier","stack"]))
 	if is_instance_valid(battle.boss):
 		data.step = battle.step
 		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position","armor"])
@@ -432,6 +454,7 @@ func restore(data: Dictionary) -> void:
 		get_parent().entities.add_child(item)
 		item.global_position = record.global_position
 		item.setup_loot(p, record.kind, record.amount, record.xp_tier)
+		item.stack = record.get("stack",1)
 	if data.guards > 0 and not Game.boss_phase:
 		summon_guards(data.guards)
 	if data.has("boss"):
@@ -440,3 +463,92 @@ func restore(data: Dictionary) -> void:
 		Game.book.apply_fields(battle.boss, data.boss)
 		battle.boss._apply_armor_visual()
 		battle.step = data.get("step", 0)
+
+var status: Label
+var lessons: HBoxContainer
+var lesson_index := 0
+var instructions: Label
+var status_clock := 0.0
+var danger := false
+
+
+func setup_status() -> void:
+	status = UI.label(hud.root,"",16,Color("ffe6b2"))
+	status.add_theme_constant_override("outline_size",5)
+	status.position = Vector2(101,69)
+	hud._minimap.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud._minimap.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed:
+			hud.toggle_map())
+	if Loadout.options.guide and Game.series.is_empty() and Loadout.trial.is_empty() and not Loadout.developer and Game.book.pending.is_empty():
+		lessons = UI.row(hud.root)
+		lessons.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		lessons.position = Vector2(get_viewport_rect().size.x/2-245,get_viewport_rect().size.y-138)
+		instructions = UI.label(lessons,"",17,Color.WHITE)
+		instructions.add_theme_constant_override("outline_size",5)
+		instructions.custom_minimum_size.x = 370
+		UI.button(lessons,"건너뛰기",end_guide)
+		lessons.hide()
+
+
+func end_guide() -> void:
+	lessons.queue_free()
+	lessons = null
+	Loadout.options.guide = false
+	Loadout.save_settings()
+
+
+func tick_status(delta: float) -> void:
+	if lessons:
+		lessons.visible = Game.running
+		var steps := ["이동  ·  WASD 또는 왼쪽 스틱으로 이동하세요","사격  ·  마우스 왼쪽 또는 오른쪽 스틱",tr("대시  ·  이동 중 %s 또는 LB") % Loadout.key_name("dash"),"성장  ·  경험치 보석을 모아 레벨을 올리세요"]
+		instructions.text = steps[lesson_index]
+		if [p.velocity.length_squared()>1,p.attack_count>0,p.dash_left>0,p.level>1][lesson_index]:
+			lesson_index += 1
+			if lesson_index == steps.size():
+				end_guide()
+	status_clock -= delta
+	if status_clock > 0:
+		return
+	status_clock = 0.1
+	status.position.x = 192 if hud._minimap.scale.x > 1 else 101
+	var lines := []
+	if not Game.boss_phase and battle.index < 0:
+		var target := Game.final_time()
+		if Loadout.trial not in Loadout.CHALLENGES and battle.next_index < 5:
+			target = minf(target,300*(battle.next_index+1))
+		var remaining := maxi(0,ceili(target-Game.elapsed))
+		lines.append("%s  %02d:%02d"%[tr("다음 보스"),remaining/60,remaining%60])
+	if Game.series in ["rush","endless"]:
+		lines.append("◆  %d%s" % [Game.round_no," / 6" if Game.series=="rush" else ""])
+	var goal: String = Loadout.options.goal
+	if goal in Loadout.TRIALS and goal not in Loadout.completed:
+		lines.append("◇  "+Loadout.TRIALS[goal].title+"  ·  "+Loadout.reward_name(goal))
+	var effects := []
+	for effect in [["shield",p.shield_left],["bolt",p.buff_as_left],["speed",p.buff_ms_left],["challenge",p.invincible_left],["storm",240-fmod(Game.elapsed,240) if Game.storm else 0]]:
+		if effect[1] > 0:
+			effects.append([effect[0],ceili(effect[1])])
+	if effects != hud.strip.effects:
+		hud.strip.effects = effects
+		hud.strip.queue_redraw()
+	if Loadout.developer:
+		lines.append("FPS %d   /   %d foes   /   %d nodes    F6 +50   F7 +300s"%[Engine.get_frames_per_second(),get_tree().get_node_count_in_group("enemies"),get_tree().get_node_count()])
+	status.text = "\n".join(lines)
+	var low: bool = p.hp <= p.max_hp*0.25
+	if low:
+		Sfx.play("heartbeat",1,-5,900)
+		hud._hurt_vig.visible = true
+		hud._hurt_mat.set_shader_parameter("amount",maxf(hud._hurt_alpha,0.18))
+	elif danger and hud._hurt_alpha <= 0:
+		hud._hurt_vig.hide()
+	danger = low
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not Loadout.developer or not Game.running or Game.boss_phase or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_F6:
+		for i in 50:
+			spawner._spawn_one()
+	elif event.keycode == KEY_F7:
+		Game.elapsed += 300

@@ -16,27 +16,27 @@ var ui_theme_id: String = "cult"
 # 시작 전 테스트. 세이브하지 않는다. 1.0 이 코드에 적힌 기본 속도/물량이다.
 var spawn_mul: float = 0.85:
 	get:
-		if trial.is_empty():
+		if trial.is_empty() and Game.series.is_empty():
 			return spawn_mul
 		return 0.85 * (1.3 if ascended(3) else 1.0)
 var enemy_speed_mul: float = 0.7:
 	get:
-		if trial.is_empty():
+		if trial.is_empty() and Game.series.is_empty():
 			return enemy_speed_mul
 		return 0.7 * (1.2 if trial in ASCENSIONS or trial == "fragile" else 1.0)
 var player_speed_mul: float = 0.75:
 	get:
-		if trial.is_empty():
+		if trial.is_empty() and Game.series.is_empty():
 			return player_speed_mul
 		return 0.75
 var hp_mul: float = 1.0:
 	get:
-		if trial.is_empty():
+		if trial.is_empty() and Game.series.is_empty():
 			return hp_mul
 		return 0.5 if trial == "fragile" else (0.75 if ascended(2) else 1.0)
 var xp_mul: float = 0.75:
 	get:
-		if trial.is_empty():
+		if trial.is_empty() and Game.series.is_empty():
 			return xp_mul
 		return 0.75
 var map_scale: float = 1.0
@@ -74,6 +74,8 @@ var developer := false
 var perk := ""
 var costume := ""
 var epithet := ""
+var options := {"low":false, "flash":true, "contrast":false, "large":false, "opacity":1.0,
+	"hud_scale":1.0, "hud_alpha":1.0, "rounds":true, "touch":1.0, "inset":0, "language":"ko", "goal":"", "guide":true, "autosave":true, "motion":true}
 var numbers := 2
 var shake := true
 var bindings := {}
@@ -85,7 +87,7 @@ func ascended(n: int) -> bool:
 
 
 func bonus(id: String) -> bool:
-	return trial.is_empty() and practice.is_empty() and perk == id and id in completed
+	return Game.series.is_empty() and trial.is_empty() and practice.is_empty() and perk == id and id in completed
 
 
 func weapon_trials() -> Array:
@@ -106,6 +108,7 @@ func bind_key(action: String, code: int) -> void:
 	InputMap.action_erase_events(action)
 	InputMap.action_add_event(action, key)
 	bindings[action] = code
+	add_pad(action)
 
 
 func can_enter(id: String) -> bool:
@@ -180,8 +183,34 @@ const DIFFICULTY_NAMES := {
 }
 
 
+const PAD := {"dash":JOY_BUTTON_LEFT_SHOULDER, "weapon_next":JOY_BUTTON_RIGHT_SHOULDER,
+	"reload":JOY_BUTTON_X, "active_item":JOY_BUTTON_Y}
+
+
+func add_pad(action: String) -> void:
+	if action in PAD:
+		var press := InputEventJoypadButton.new()
+		press.button_index = PAD[action]
+		InputMap.action_add_event(action,press)
+	elif action.begins_with("move_"):
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = JOY_AXIS_LEFT_X if action in ["move_left","move_right"] else JOY_AXIS_LEFT_Y
+		motion.axis_value = -1 if action in ["move_left","move_up"] else 1
+		InputMap.action_add_event(action,motion)
+
+
 func _ready() -> void:
+	for key in KEYS:
+		add_pad(key)
 	load_settings()
+	var messages: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/messages.json"))
+	for i in 2:
+		var catalog := Translation.new()
+		catalog.locale = ["en","ja"][i]
+		for msg in messages:
+			catalog.add_message(msg,messages[msg][i])
+		TranslationServer.add_translation(catalog)
+	TranslationServer.set_locale(options.language)
 
 
 func difficulty_mult() -> float:
@@ -269,13 +298,30 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", Sfx.volume_sfx)
 	for key in ["perk", "costume", "epithet", "numbers", "shake", "bindings"]:
 		cfg.set_value("preferences", key, get(key))
-	cfg.save(SAVE_PATH)
+	cfg.set_value("ui","options",options)
+	if cfg.save(SAVE_PATH+".tmp") != OK:
+		Game.notice.emit("설정 저장 실패")
+		return
+	var old := ConfigFile.new()
+	if old.load(SAVE_PATH) == OK and old.has_section("loadout"):
+		if DirAccess.copy_absolute(SAVE_PATH,SAVE_PATH+".bak") != OK:
+			Game.notice.emit("설정 백업 실패")
+			return
+	if DirAccess.rename_absolute(SAVE_PATH+".tmp",SAVE_PATH) != OK:
+		Game.notice.emit("설정 저장 실패")
 
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
-		return
+	if cfg.load(SAVE_PATH) != OK or not cfg.has_section("loadout"):
+		cfg = ConfigFile.new()
+		if cfg.load(SAVE_PATH+".bak") != OK:
+			return
+	var prefs = cfg.get_value("ui","options",{})
+	if prefs is Dictionary:
+		for key in options:
+			if key in prefs and typeof(prefs[key]) == typeof(options[key]):
+				options[key] = prefs[key]
 	for key in ["perk", "costume", "epithet", "numbers", "shake"]:
 		set(key, cfg.get_value("preferences", key, get(key)))
 	var saved_keys: Dictionary = cfg.get_value("preferences", "bindings", {})
@@ -301,3 +347,30 @@ func load_settings() -> void:
 	Sfx.volume_sfx = clampf(float(cfg.get_value("audio", "sfx", Sfx.volume_sfx)), 0.0, 1.0)
 	Sfx.apply_volumes()
 	settings_changed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if Game.running or not (event is InputEventJoypadButton or event is InputEventKey) or not event.is_pressed():
+		return
+	if not (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_left")):
+		return
+	var view := get_viewport()
+	if view.gui_get_focus_owner() or not get_tree().current_scene:
+		return
+	var first: Button
+	var z := -10000
+	for node in get_tree().current_scene.find_children("*","Button",true,false):
+		if node.disabled or not node.is_visible_in_tree() or node.focus_mode != Control.FOCUS_ALL:
+			continue
+		var parent = node
+		var height := 0
+		while parent:
+			if parent is CanvasItem:
+				height += parent.z_index
+			parent = parent.get_parent()
+		if height > z:
+			first = node
+			z = height
+	if first:
+		first.grab_focus()
+		view.set_input_as_handled()

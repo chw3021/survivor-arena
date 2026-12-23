@@ -77,15 +77,11 @@ func setup(
 	max_hp = 30.0 * difficulty
 	match rank:
 		"elite":
-			max_hp *= 2.4
-			move_speed = 88.0 + difficulty * 7.0
-			touch_damage = 14.0
+			_apply_profile("elite", difficulty)
 			cultist_title = "엘리트 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
 			archetype = "bruiser"
 		"boss":
-			max_hp *= 8.0
-			move_speed = 70.0 + difficulty * 4.0
-			touch_damage = 22.0
+			_apply_profile("boss", difficulty)
 			cultist_title = "보스 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
 			archetype = "bruiser"
 			add_to_group("boss")
@@ -100,25 +96,17 @@ func setup(
 func _apply_normal_archetype(difficulty: float) -> void:
 	match archetype:
 		"walker":
-			max_hp *= 0.45
-			move_speed = 72.0 + difficulty * 2.0
-			touch_damage = 7.0
+			_apply_profile("walker", difficulty)
 			cultist_title = "순례 신도"
 		"puller":
-			max_hp *= 1.05
-			move_speed = 46.0 + difficulty * 2.0
-			touch_damage = 11.0
+			_apply_profile("puller", difficulty)
 			_pull_cd = randf_range(1.4, 2.4)
 			cultist_title = "견인 사제"
 		"bruiser":
-			max_hp *= 1.45
-			move_speed = 52.0 + difficulty * 4.0
-			touch_damage = 13.0
+			_apply_profile("bruiser", difficulty)
 			cultist_title = "중장 신도"
 		"bomber":
-			max_hp *= 0.38
-			move_speed = 48.0 + difficulty * 3.0
-			touch_damage = 8.0
+			_apply_profile("bomber", difficulty)
 			_bomb_interval = maxf(2.4, 3.8 - difficulty * 0.08)
 			_bomb_delay = 0.85
 			_bomb_radius = 50.0 + difficulty * 2.0
@@ -129,14 +117,22 @@ func _apply_normal_archetype(difficulty: float) -> void:
 			cultist_title = "폭격 사제"
 		_:
 			archetype = "runner"
-			max_hp *= 0.52
-			move_speed = 118.0 + difficulty * 6.0
-			touch_damage = 9.0
+			_apply_profile("runner", difficulty)
 			cultist_title = "돌진 광신도"
 
 
 func _apply_armor_visual() -> void:
 	_clear_rank_art()
+	if Loadout.options.contrast and rank != "normal":
+		var badge = get_node_or_null("Weakness")
+		if not badge:
+			badge = Label.new()
+			badge.name = "Weakness"
+			badge.position = Vector2(-22,25)
+			UiTheme.apply_font(badge,15,Color.WHITE)
+			badge.add_theme_constant_override("outline_size",5)
+			add_child(badge)
+		badge.text = ["일반","폭발","관통","전격"][armor]
 	base_color = DamageTypes.ARMOR_COLORS[armor]
 	if rank == "elite":
 		_build_elite_look()
@@ -640,8 +636,10 @@ func take_damage(
 	Game.book.hit(source if source != "" else str(target.weapon_id), dealt)
 	var crit := DmgNumbers.pending_crit
 	DmgNumbers.pending_crit = false
+	if crit:
+		Vfx.pixel(global_position,Vector2(0,-28),Color.GOLD,0.19,7)
 	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), crit)
-	if body_visual:
+	if body_visual and Loadout.options.flash:
 		# Bright flash on hit (no await - WASM funcref safety under fire rate).
 		body_visual.color = Color(1.35, 1.35, 1.35)
 		_flash_left = 0.08
@@ -664,9 +662,11 @@ func take_damage(
 	if hp <= 0.0:
 		Game.add_kill()
 		Game.slain.emit(self)
+		for i in (16 if rank=="boss" else 4):
+			Vfx.pixel(global_position,Vector2.from_angle(i*2.4)*float(24+i*3),base_color,0.52 if rank=="boss" else 0.24,6)
 		_drop_loot()
 		Vfx.burst(global_position, base_color, 6, 80.0, 0.22)
-		if rank == "boss" and is_in_group("final_boss"):
+		if rank == "boss" and is_in_group("final_boss") and Game.series != "endless":
 			Game.notify_stage_clear()
 		call_deferred("queue_free")
 
@@ -717,7 +717,7 @@ func _drop_loot() -> void:
 
 func _spawn_pickup(parent: Node, kind: String, amount: int, tier: int = 0) -> void:
 	# Death often happens inside projectile body_entered; defer Area2D enter-tree.
-	var gem := XP_GEM_SCENE.instantiate() as Node2D
+	var gem: Node2D = Game.take_gem(XP_GEM_SCENE)
 	var pos := global_position + Vector2(randf_range(-10, 10), randf_range(-10, 10))
 	if gem.has_method("setup_loot"):
 		gem.setup_loot(target, kind, amount, tier)
@@ -725,3 +725,12 @@ func _spawn_pickup(parent: Node, kind: String, amount: int, tier: int = 0) -> vo
 		gem.setup(target, amount)
 	gem.position = pos
 	parent.call_deferred("add_child", gem)
+
+static var profiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/enemies.json"))
+
+
+func _apply_profile(id: String, difficulty: float) -> void:
+	var profile: Dictionary = profiles[id]
+	max_hp *= profile.hp
+	move_speed = profile.speed + difficulty * profile.speed_growth
+	touch_damage = profile.contact

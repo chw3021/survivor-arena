@@ -9,6 +9,7 @@ const MOVES := [
 	["nova", "slam"],
 	["rush", "fan", "summon", "wind", "wall", "nova", "slam"]
 ]
+var transition := 0.0
 var boss
 var p
 var spawner
@@ -58,11 +59,32 @@ func _slain(enemy) -> void:
 		warn(enemy.global_position, 62, 1.05, 10, "잔불")
 	if enemy != boss:
 		return
+	if Loadout.options.motion:
+		Vfx.ring(enemy.position,Color.GOLD,210,0.85)
+		Vfx.ring(enemy.position,Color("ffe4ae"),128,0.48)
+		# 사망 잔상만 느리게 재생해 전투 시간과 투사체 이동은 그대로 유지한다.
+		if not Loadout.options.low:
+			var ghost := Polygon2D.new()
+			ghost.polygon = enemy.body_visual.polygon
+			ghost.color = Color("ffdc9c99")
+			ghost.position = enemy.position
+			add_child(ghost)
+			var slow := ghost.create_tween().set_parallel()
+			slow.set_speed_scale(0.35)
+			slow.tween_property(ghost,"modulate:a",0.0,0.30)
+			slow.tween_property(ghost,"scale",Vector2(1.9,1.9),0.30)
+			slow.chain().tween_callback(ghost.queue_free)
 	hazards.clear()
 	queue_redraw()
 	rushing = 0.0
 	if is_instance_valid(altar):
 		altar.queue_free()
+	if Game.series in ["rush", "endless"]:
+		Game.round_no += 1
+	if Game.boss_phase and (Game.series == "endless" or (Game.series == "rush" and index < 5)):
+		transition = 2.5
+		if Game.series == "endless":
+			Game.next_final = Game.elapsed + 300.0
 	if index != 5:
 		p.rare_reward()
 		Game.notice.emit(NAMES[index] + " 격파")
@@ -131,6 +153,21 @@ func pattern(move: String) -> void:
 
 func _process(delta: float) -> void:
 	if not Game.running or not Loadout.practice.is_empty():
+		return
+	if transition > 0:
+		transition -= delta
+		if transition <= 0:
+			var world = get_parent().get_parent()
+			if Game.series == "rush":
+				begin(Game.round_no, world._arena_center + Vector2(0,-235))
+			else:
+				Game.boss_phase = false
+				world._boss_started = false
+				world._set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
+				p.position = WorldWrap.clamp_box(p.position, WorldWrap.box_pad())
+				get_parent().queue_redraw()
+				Sfx.play_bgm(Sfx.BGM_ARENA)
+				Game.notice.emit("무한 모드  ·  다음 태양의 사도까지 5분")
 		return
 	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < 5 and Game.elapsed >= (next_index+1)*300:
 		begin(next_index, spawner._clamp_pattern_pos(p.global_position + Vector2(300, -170)))

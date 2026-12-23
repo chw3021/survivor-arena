@@ -88,8 +88,8 @@ func _spawn_apply(idx: int, at: Vector2, amount: float, color: Color, crit: bool
 		_busy[idx] = false
 		return
 	var shown := int(round(amount))
-	l.text = str(shown)
-	var size_px := 18 if crit else 14
+	l.text = ("✦ " if crit else "") + str(shown)
+	var size_px := 21 if crit else 14
 	var col := Color(1.0, 0.55, 0.25) if crit else color
 	UiTheme.apply_font(l, size_px, col, "semibold")
 	l.visible = true

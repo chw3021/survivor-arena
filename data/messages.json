@@ -1,0 +1,834 @@
+{
+  "일반 전투": [
+    "Normal",
+    "通常バトル"
+  ],
+  "추가 전투": [
+    "Extra",
+    "追加バトル"
+  ],
+  "승천": [
+    "Ascension",
+    "昇天"
+  ],
+  "챌린지": [
+    "Challenges",
+    "挑戦"
+  ],
+  "무기고": [
+    "Armory",
+    "武器庫"
+  ],
+  "이단 도감": [
+    "Codex",
+    "図鑑"
+  ],
+  "전투 기록": [
+    "History",
+    "バトルログ"
+  ],
+  "설정": [
+    "Settings",
+    "設定"
+  ],
+  "이어하기": [
+    "Continue",
+    "続きから"
+  ],
+  "돌아가기": [
+    "Back",
+    "もどる"
+  ],
+  "전투 시작": [
+    "Start",
+    "バトル開始"
+  ],
+  "도전 시작": [
+    "Begin",
+    "挑戦開始"
+  ],
+  "전투 분석": [
+    "Report",
+    "バトル分析"
+  ],
+  "사격장에서 사용": [
+    "Try in range",
+    "発射場で試す"
+  ],
+  "도전 보상 장착": [
+    "Equip rewards",
+    "報酬を装備"
+  ],
+  "무기 성능 비교": [
+    "Compare weapons",
+    "武器の比較"
+  ],
+  "사격장": [
+    "Range",
+    "発射場"
+  ],
+  "무한 모드": [
+    "Endless",
+    "無限モード"
+  ],
+  "보스 러시": [
+    "Boss rush",
+    "ボスラッシュ"
+  ],
+  "일일 도전": [
+    "Daily",
+    "デイリー"
+  ],
+  "시드 입력": [
+    "Enter seed",
+    "シードを入力"
+  ],
+  "시드 전투": [
+    "Seeded run",
+    "シードバトル"
+  ],
+  "저장 데이터": [
+    "Save data",
+    "セーブデータ"
+  ],
+  "업데이트 및 제작진": [
+    "Updates & credits",
+    "更新とクレジット"
+  ],
+  "소리 및 키 설정": [
+    "Audio & keys",
+    "サウンド・キー"
+  ],
+  "플레이 안내": [
+    "How to play",
+    "遊び方"
+  ],
+  "저사양 모드": [
+    "Low graphics",
+    "低負荷表示"
+  ],
+  "피격 점멸": [
+    "Hit flash",
+    "被弾点滅"
+  ],
+  "색각 보조": [
+    "Color cues",
+    "色覚サポート"
+  ],
+  "큰 글자": [
+    "Large text",
+    "大きな文字"
+  ],
+  "전환 연출": [
+    "Motion",
+    "演出"
+  ],
+  "자동 저장": [
+    "Autosave",
+    "自動セーブ"
+  ],
+  "효과 불투명도": [
+    "Effect opacity",
+    "効果の濃さ"
+  ],
+  "터치 크기": [
+    "Touch size",
+    "タッチサイズ"
+  ],
+  "터치 여백": [
+    "Touch inset",
+    "タッチ余白"
+  ],
+  "전체 화면": [
+    "Fullscreen",
+    "全画面"
+  ],
+  "다시 시도": [
+    "Retry",
+    "再試行"
+  ],
+  "복사": [
+    "Copy",
+    "コピー"
+  ],
+  "가져오기": [
+    "Import",
+    "ロード"
+  ],
+  "가져오기 완료": [
+    "Imported",
+    "ロード完了"
+  ],
+  "잘못된 저장 코드": [
+    "Invalid save code",
+    "無効なセーブコード"
+  ],
+  "저장 실패": [
+    "Save failed",
+    "保存失敗"
+  ],
+  "즐겨찾기": [
+    "Favorites",
+    "お気に入り"
+  ],
+  "즐겨찾기 해제": [
+    "Unpin",
+    "解除"
+  ],
+  "기록 이미지 저장": [
+    "Save image",
+    "画像を保存"
+  ],
+  "모드별 최고 기록": [
+    "Personal bests",
+    "最高スコア"
+  ],
+  "전체": [
+    "All",
+    "すべて"
+  ],
+  "승리": [
+    "Victory",
+    "勝利"
+  ],
+  "패배": [
+    "Defeat",
+    "敗北"
+  ],
+  "최근순": [
+    "Newest",
+    "最新順"
+  ],
+  "처치순": [
+    "Kills",
+    "キル順"
+  ],
+  "생존순": [
+    "Survival",
+    "生存順"
+  ],
+  "다음 보스": [
+    "Next boss",
+    "次のボス"
+  ],
+  "건너뛰기": [
+    "Skip",
+    "スキップ"
+  ],
+  "대시": [
+    "Dash",
+    "ダッシュ"
+  ],
+  "재장전": [
+    "Reload",
+    "リロード"
+  ],
+  "상호작용": [
+    "Interact",
+    "調べる"
+  ],
+  "교체": [
+    "Swap",
+    "切替"
+  ],
+  "무기 교체": [
+    "Swap weapon",
+    "武器切替"
+  ],
+  "일시정지": [
+    "Pause",
+    "一時停止"
+  ],
+  "계속하기": [
+    "Resume",
+    "再開"
+  ],
+  "다시 하기": [
+    "Retry",
+    "再挑戦"
+  ],
+  "메인 메뉴": [
+    "Main menu",
+    "メインメニュー"
+  ],
+  "스테이지 클리어": [
+    "Stage clear",
+    "クリア"
+  ],
+  "무기 변경": [
+    "Weapon",
+    "武器切替"
+  ],
+  "특성 설정": [
+    "Traits",
+    "特性設定"
+  ],
+  "측정 초기화": [
+    "Reset",
+    "リセット"
+  ],
+  "비교": [
+    "Compare",
+    "比較"
+  ],
+  "무기": [
+    "Weapon",
+    "武器"
+  ],
+  "피해 × 탄수": [
+    "Damage × shots",
+    "威力 × 弾の量"
+  ],
+  "발사 간격": [
+    "Interval",
+    "間隔"
+  ],
+  "사거리": [
+    "Range",
+    "射程"
+  ],
+  "장탄": [
+    "Ammo",
+    "弾倉"
+  ],
+  "능력치": [
+    "Stats",
+    "能力"
+  ],
+  "목표 추적": [
+    "Track",
+    "追跡"
+  ],
+  "추적 해제": [
+    "Untrack",
+    "追跡解除"
+  ],
+  "타원형 성소": [
+    "Oval shrine",
+    "楕円の聖域"
+  ],
+  "3x3 성소": [
+    "3×3 shrine",
+    "3×3の聖域"
+  ],
+  "1x1 좁은 방": [
+    "Small room",
+    "小部屋"
+  ],
+  "좌우 무한": [
+    "Horizontal",
+    "左右無限"
+  ],
+  "상하 무한": [
+    "Vertical",
+    "上下無限"
+  ],
+  "사방 무한": [
+    "Open field",
+    "全方向無限"
+  ],
+  "다음 전투에서 안내 보기": [
+    "Show tips next run",
+    "次のバトルでガイドを表示"
+  ],
+  "자동 저장은 60초마다 최근 전투를 교체합니다. 수동 저장은 유지됩니다.": [
+    "Autosave updates every 60 seconds. Manual saves are kept.",
+    "60秒ごとに自動保存します。手動セーブは保持されます。"
+  ],
+  "별도 기록  ·  승천과 챌린지 해금에 영향을 주지 않습니다.": [
+    "Separate records. No Ascension or Challenge unlocks.",
+    "別スコア。昇天と挑戦の解放には影響しません。"
+  ],
+  "30분 후 태양의 사도를 격파하고 5분마다 다시 상대하세요.": [
+    "Defeat the Apostle at 30 minutes, then again every 5 minutes.",
+    "30分後に太陽の使徒を倒し、以後5分おきに戦います。"
+  ],
+  "2초 후 시작  ·  여섯 보스를 차례로 처치하세요.": [
+    "Starts in 2s. Defeat all six bosses in order.",
+    "2秒後に開始。ボス6体を順に倒しましょう。"
+  ],
+  "같은 시드는 같은 난수로 시작합니다. 해금 상태와 행동에 따라 결과가 달라집니다.": [
+    "Seeds set starting randomness. Unlocks and actions affect the outcome.",
+    "同じシードで開始します。解放データや行動により結果は異なります。"
+  ],
+  "WASD  ·  이동     /     마우스 왼쪽  ·  조준 및 사격": [
+    "WASD to move. Aim with the mouse and hold left click to fire.",
+    "WASDで移動、マウスで照準、左クリックで発射。"
+  ],
+  "Space  ·  대시     /     R  ·  재장전     /     Q  ·  무기 교체": [
+    "Space · Dash    R · Reload    Q · Swap weapon",
+    "Space · ダッシュ    R · リロード    Q · 武器切替"
+  ],
+  "E  ·  상호작용     /     M  ·  지도 확대     /     Esc  ·  일시정지": [
+    "E · Interact    M · Zoom map    Esc · Pause",
+    "E · 調べる    M · 地図拡大    Esc · 一時停止"
+  ],
+  "경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.": [
+    "Collect XP gems to level up and choose gear or traits.",
+    "EXPの宝石で成長し、装備や特性を選びます。"
+  ],
+  "일반 전투와 승천은 30분, 챌린지는 5분 뒤 최종 보스가 등장합니다.": [
+    "Final boss at 30 min in Normal and Ascension, 5 min in Challenges.",
+    "通常と昇天は30分、挑戦は5分で最終ボスが出現します。"
+  ],
+  "게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체": [
+    "Controller · Left stick move, right stick shoot, LB dash, RB swap",
+    "左スティック移動、右スティック発射、LBダッシュ、RB切替"
+  ],
+  "X 재장전   /   Y 상호작용   /   Start 일시정지   /   A 선택   /   B 뒤로": [
+    "X reload   Y interact   Start pause   A select   B back",
+    "Xリロード   Y調べる   Start一時停止   A決定   Bもどる"
+  ],
+  "무기별 최고 누적 피해": [
+    "Best weapon damage",
+    "武器別最大ダメージ"
+  ],
+  "기본 지급": [
+    "Starter",
+    "初期装備"
+  ],
+  "해금 완료": [
+    "Unlocked",
+    "解放済み"
+  ],
+  "최종 장비와 특성": [
+    "Final build",
+    "最終装備と特性"
+  ],
+  "마지막 10초  ·  받은 피해": [
+    "Last 10s · Incoming damage",
+    "直近10秒の被ダメージ"
+  ],
+  "사용 가능": [
+    "Available",
+    "使用可能"
+  ],
+  "수동 저장": [
+    "Manual",
+    "手動セーブ"
+  ],
+  "자동 저장 실패  ·  저장 공간을 확인하세요": [
+    "Autosave failed. Check storage.",
+    "自動保存失敗。空き容量を確認してください。"
+  ],
+  "아레나 준비 중...": [
+    "Loading arena…",
+    "準備中…"
+  ],
+  "닫기": [
+    "Close",
+    "閉じる"
+  ],
+  "저장 후 나가기": [
+    "Save and quit",
+    "保存して終了"
+  ],
+  "저장 코드 선택 완료": [
+    "Code selected",
+    "コードを決定しました"
+  ],
+  "해금 진행도와 최고 기록을 복사합니다. 가져오면 더 높은 기록을 유지합니다.": [
+    "Transfer unlocks and best scores. Higher records are kept.",
+    "解放データと最高スコアを転送します。良い方のスコアを保持します。"
+  ],
+  "다른 기기에서는 저장 코드를 붙여 넣으세요.": [
+    "Paste this code on your other device.",
+    "別の端末でコードを貼り付けてください。"
+  ],
+  "관통 권총": [
+    "Piercing pistol",
+    "貫通ピストル"
+  ],
+  "낡은 권총": [
+    "Old pistol",
+    "古いピストル"
+  ],
+  "자동화기": [
+    "Auto rifle",
+    "オートライフル"
+  ],
+  "샷건": [
+    "Shotgun",
+    "ショットガン"
+  ],
+  "화염방사기": [
+    "Flamethrower",
+    "火炎放射器"
+  ],
+  "저격총": [
+    "Sniper rifle",
+    "スナイパー"
+  ],
+  "기관총": [
+    "Machine gun",
+    "マシンガン"
+  ],
+  "레이저 소총": [
+    "Laser rifle",
+    "レーザーライフル"
+  ],
+  "유탄발사기": [
+    "Grenade launcher",
+    "グレネード"
+  ],
+  "EMP발사기": [
+    "EMP launcher",
+    "EMPランチャー"
+  ],
+  "일반": [
+    "Normal",
+    "通常"
+  ],
+  "폭발": [
+    "Blast",
+    "爆発"
+  ],
+  "관통": [
+    "Pierce",
+    "貫通"
+  ],
+  "전격": [
+    "Shock",
+    "電気"
+  ],
+  "피해": [
+    "Damage",
+    "ダメージ"
+  ],
+  "탄수": [
+    "Shots",
+    "弾の量"
+  ],
+  "확산": [
+    "Spread",
+    "拡散"
+  ],
+  "폭발 범위": [
+    "Blast radius",
+    "爆発エリア"
+  ],
+  "무기 상세": [
+    "Weapon stats",
+    "武器データ"
+  ],
+  "일반 신도": [
+    "Cultist",
+    "信徒"
+  ],
+  "경무장 신도": [
+    "Light cultist",
+    "けいそうの信徒"
+  ],
+  "중장 집행자": [
+    "Heavy enforcer",
+    "重装の執行者"
+  ],
+  "이능 사제": [
+    "Mystic priest",
+    "異能の司祭"
+  ],
+  "보스": [
+    "Boss",
+    "ボス"
+  ],
+  "모래 족쇄": [
+    "Sand shackles",
+    "砂の鎖"
+  ],
+  "유리 심장": [
+    "Glass heart",
+    "ガラスの心"
+  ],
+  "마지막 한 발": [
+    "Last round",
+    "最後の一発"
+  ],
+  "외로운 총잡이": [
+    "Lone gunner",
+    "孤独なガンナー"
+  ],
+  "침묵의 성소": [
+    "Silent shrine",
+    "静寂の聖域"
+  ],
+  "피의 계약": [
+    "Blood pact",
+    "血の契約"
+  ],
+  "끝없는 행진": [
+    "Long march",
+    "終わりなき行進"
+  ],
+  "도박사의 운명": [
+    "Gambler",
+    "ギャンブラー"
+  ],
+  "대시 사용 불가": [
+    "No dashing",
+    "ダッシュ不可"
+  ],
+  "최대 체력 -50%  ·  적 이동 속도 +20%": [
+    "HP -50%, enemy speed +20%",
+    "HP -50%、敵の速度 +20%"
+  ],
+  "탄창 1발 고정, 무기 피해 5배": [
+    "One round, 5× weapon damage",
+    "装弾1発、武器ダメージ5倍"
+  ],
+  "주무기 한 자루만 사용 가능": [
+    "One main weapon only",
+    "主武器は1つだけ"
+  ],
+  "지원 장비와 액티브 스킬 금지": [
+    "No support gear or active skills",
+    "支援装備とスキル禁止"
+  ],
+  "발사 시 체력 0.8 소모, 처치 시 2 회복": [
+    "Lose 0.8 HP per shot. Heal 2 per kill.",
+    "発射でHP-0.8、敵を倒すとHP+2"
+  ],
+  "멈춘 지 1초 후부터 초당 체력 6 감소": [
+    "Standing still for 1s costs 6 HP/s",
+    "停止1秒後からHP-6/s"
+  ],
+  "레벨업 보상 자동 무작위 획득": [
+    "Random level rewards",
+    "レベル報酬はランダム"
+  ],
+  "공격범위": [
+    "Range",
+    "エリア"
+  ],
+  "이동속도": [
+    "Speed",
+    "速度"
+  ],
+  "최대체력": [
+    "Max HP",
+    "最大HP"
+  ],
+  "회복": [
+    "Healing",
+    "回復"
+  ],
+  "피해량": [
+    "Damage",
+    "ダメージ"
+  ],
+  "쿨타임": [
+    "Cooldown",
+    "クールタイム"
+  ],
+  "전장 설정": [
+    "Field settings",
+    "マップ設定"
+  ],
+  "맵 크기": [
+    "Map size",
+    "マップの広さ"
+  ],
+  "필드 구조물": [
+    "Structures",
+    "建物"
+  ],
+  "완료": [
+    "Cleared",
+    "達成"
+  ],
+  "도전": [
+    "Start",
+    "挑む"
+  ],
+  "잠김": [
+    "Locked",
+    "ロック"
+  ],
+  "기본 수치  ·  장탄과 재장전은 특성 적용 전 기준입니다.": [
+    "Base stats before traits.",
+    "特性適用前の基本ステータスです。"
+  ],
+  "비교를 누른 시점의 기록  ·  최근 8회": [
+    "Last eight snapshots",
+    "直近8回のデータ"
+  ],
+  "조작": [
+    "Controls",
+    "操作"
+  ],
+  "이동  ·  WASD 또는 왼쪽 스틱으로 이동하세요": [
+    "Move with WASD or left stick",
+    "WASDか左スティックで移動"
+  ],
+  "사격  ·  마우스 왼쪽 또는 오른쪽 스틱": [
+    "Shoot with left click or right stick",
+    "左クリックか右スティックで発射"
+  ],
+  "대시  ·  이동 중 %s 또는 LB": [
+    "Dash with %s or LB while moving",
+    "移動中に%sかLBでダッシュ"
+  ],
+  "성장  ·  경험치 보석을 모아 레벨을 올리세요": [
+    "Collect XP gems to level up",
+    "EXPの宝石でレベルアップ"
+  ],
+  "최근 20판  ·  기록을 누르면 빌드가 표시됩니다.": [
+    "Last 20 runs · Select to inspect a build",
+    "直近20回の装備を確認できます"
+  ],
+  "해당하는 기록이 없습니다.": [
+    "No matching runs.",
+    "データがありません。"
+  ],
+  "전투를 마치면 기록이 남습니다.": [
+    "Complete a battle to see scores.",
+    "プレイ後にスコアを表示します。"
+  ],
+  "승천 1": [
+    "Ascension 1",
+    "昇天 1"
+  ],
+  "체력": [
+    "HP",
+    "HP"
+  ],
+  "세부 정보": [
+    "Details",
+    "詳細"
+  ],
+  "적 이동 속도 +20%": [
+    "Enemy speed +20%",
+    "敵の速度 +20%"
+  ],
+  "최대 체력 -25%": [
+    "Max HP -25%",
+    "最大HP -25%"
+  ],
+  "적 물량 +30%": [
+    "Enemy count +30%",
+    "敵の量 +30%"
+  ],
+  "회복량 -30%": [
+    "Healing -30%",
+    "回復量 -30%"
+  ],
+  "엘리트 출현 빈도 증가": [
+    "More elites",
+    "エリートがより多く出現"
+  ],
+  "레벨업 선택지 -1": [
+    "One fewer level-up option",
+    "レベルアップの候補 -1"
+  ],
+  "보스 공격 주기 단축 및 추가 장판": [
+    "Faster bosses and extra hazards",
+    "ボスのこうげき間隔短縮、ダメージエリア追加"
+  ],
+  "재장전 시간 +20%": [
+    "Reload time +20%",
+    "リロード時間 +20%"
+  ],
+  "적 처치 시 12% 확률로 지연 폭발": [
+    "12% chance of delayed blast on kill",
+    "敵を倒すと12%の確率で時間差で爆発"
+  ],
+  "태양의 사도 최종 각성": [
+    "Apostle's final awakening",
+    "太陽の使徒の最終覚醒"
+  ],
+  "승천 2": [
+    "Ascension 2",
+    "昇天 2"
+  ],
+  "승천 3": [
+    "Ascension 3",
+    "昇天 3"
+  ],
+  "승천 4": [
+    "Ascension 4",
+    "昇天 4"
+  ],
+  "승천 5": [
+    "Ascension 5",
+    "昇天 5"
+  ],
+  "승천 6": [
+    "Ascension 6",
+    "昇天 6"
+  ],
+  "승천 7": [
+    "Ascension 7",
+    "昇天 7"
+  ],
+  "승천 8": [
+    "Ascension 8",
+    "昇天 8"
+  ],
+  "승천 9": [
+    "Ascension 9",
+    "昇天 9"
+  ],
+  "승천 10": [
+    "Ascension 10",
+    "昇天 10"
+  ],
+  "HUD 크기": [
+    "HUD size",
+    "HUD サイズ"
+  ],
+  "HUD 불투명도": [
+    "HUD opacity",
+    "HUD 不透明度"
+  ],
+  "탄약 아이콘": [
+    "Ammo icons",
+    "弾アイコン"
+  ],
+  "전투 선택": [
+    "Select a mode",
+    "バトルモード"
+  ],
+  "비교 고정": [
+    "Pin weapon",
+    "比較に固定"
+  ],
+  "고정 해제": [
+    "Unpin",
+    "固定解除"
+  ],
+  "최고 누적 피해": [
+    "Best damage",
+    "最高累積ダメージ"
+  ],
+  "신기록": [
+    "Personal best",
+    "ベスト更新"
+  ],
+  "신규": [
+    "New",
+    "新規"
+  ],
+  "보유": [
+    "Owned",
+    "所持"
+  ],
+  "처치": [
+    "Kills",
+    "キル"
+  ],
+  "장전중": [
+    "Reload",
+    "リロード"
+  ],
+  "특성 트리": [
+    "Trait tree",
+    "特性ツリー"
+  ],
+  "%s 클리어": [
+    "Clear %s",
+    "%s クリア"
+  ],
+  "이전 단계 누적 효과": [
+    "Previous penalties",
+    "前の段階の効果"
+  ]
+}

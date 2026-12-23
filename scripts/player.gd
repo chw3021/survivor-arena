@@ -265,6 +265,17 @@ func _physics_process(delta: float) -> void:
 	_tick_passives(delta)
 	_handle_movement(delta)
 	_handle_actions(delta)
+	if velocity.length_squared() > 1 and Engine.get_physics_frames() % (3 if dash_left>0 else 13) == 0:
+		Vfx.pixel(position+Vector2(0,12),-velocity.normalized()*15,Color("ecd5ab"),0.22,5)
+		if dash_left > 0 and Loadout.options.motion and not Loadout.options.low:
+			var ghost := Polygon2D.new()
+			ghost.polygon = body_visual.polygon
+			ghost.color = Color(0.5,0.95,1.0,0.55*Loadout.options.opacity)
+			ghost.position = position
+			get_parent().add_child(ghost)
+			var fade := ghost.create_tween()
+			fade.tween_property(ghost,"modulate:a",0.0,0.18)
+			fade.tween_callback(ghost.queue_free)
 	move_and_slide()
 	if Loadout.trial == "march":
 		still_time = still_time + delta if get_position_delta().length_squared() < 0.0001 else 0.0
@@ -374,6 +385,11 @@ func _update_weapon_visual() -> void:
 	# Kick weapon back along aim (1~2px), then settle.
 	weapon_visual.position = dir * (20.0 - _weapon_recoil) + Vector2(0, -2)
 	weapon_visual.rotation = dir.angle()
+	if reload_left > 0 and reload_total > 0 and Loadout.options.motion:
+		var tilt := 0.85 if weapon_id in ["shotgun","sniper"] else 0.45
+		var lift := sin(PI*reload_left/reload_total)
+		weapon_visual.rotation += tilt*lift*signf(dir.x)
+		weapon_visual.position.y += lift*6
 	weapon_visual.flip_v = absf(dir.angle()) > PI * 0.5
 
 
@@ -432,7 +448,7 @@ func _slow_in_radius(pos: Vector2, radius: float, seconds: float, mul: float) ->
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
-		if e.global_position.distance_to(pos) > radius:
+		if e.global_position.distance_squared_to(pos) > radius*radius:
 			continue
 		if e.has_method("apply_slow"):
 			e.apply_slow(seconds, mul)
@@ -1451,7 +1467,17 @@ func _touch_controls() -> Node:
 	return touch
 
 
+func stick_aim() -> Vector2:
+	for pad in Input.get_connected_joypads():
+		var aim := Vector2(Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y))
+		if aim.length() > 0.32:
+			return aim.normalized()
+	return Vector2.ZERO
+
+
 func _wants_fire() -> bool:
+	if stick_aim() != Vector2.ZERO:
+		return true
 	var touch := _touch_controls()
 	if touch != null:
 		return bool(touch.get("aim_held"))
@@ -1459,6 +1485,9 @@ func _wants_fire() -> bool:
 
 
 func get_aim_dir() -> Vector2:
+	var stick := stick_aim()
+	if stick != Vector2.ZERO:
+		return stick
 	var touch := _touch_controls()
 	if touch != null:
 		if bool(touch.get("aim_held")):
@@ -1473,6 +1502,9 @@ func get_aim_dir() -> Vector2:
 
 
 func _on_attack_fired(weapon: Dictionary) -> void:
+	if weapon.kind == "projectile":
+		var aim := get_aim_dir()
+		Vfx.pixel(global_position+aim*14,Vector2(-aim.x*22,-20),Color("efbb62"),0.25,4)
 	var shot_key := WeaponCatalog.shot_sfx(weapon)
 	var pitch := randf_range(0.94, 1.08)
 	var vol_db := -2.0
@@ -1606,7 +1638,10 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	if split_depth <= 0:
 		Vfx.muzzle_flash(origin, dir, color)
 
-	var bolt := Area2D.new()
+	var bolt: Area2D = _bolts.pop_back() if not _bolts.is_empty() else Area2D.new()
+	var serial := int(bolt.get_meta("serial",0))+1
+	bolt.set_meta("serial",serial)
+	bolt.set_meta("retired",false)
 	bolt.collision_layer = 0
 	bolt.collision_mask = 2 | 16 # enemy + world props
 	bolt.monitoring = true
@@ -1668,7 +1703,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.set_meta("home_id", 0)
 	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
-	while is_instance_valid(bolt) and bool(bolt.get_meta("alive")):
+	while is_instance_valid(bolt) and bolt.get_meta("serial")==serial and bool(bolt.get_meta("alive")):
 		var traveled := float(bolt.get_meta("traveled"))
 		# ponytail: 잠금 후 사거리 무시. 12000은 적이 사라지지 않을 때의 상한.
 		var limit := 12000.0 if golden and int(bolt.get_meta("home_id")) != 0 else reach
@@ -1702,8 +1737,10 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 			streak_acc = 0.0
 			Vfx.trail_streak(bolt.global_position, move_dir, color, 12.0)
 		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
 
-	if is_instance_valid(bolt):
+	if is_instance_valid(bolt) and bolt.get_meta("serial")==serial:
 		_retire_area(bolt)
 
 
@@ -1736,7 +1773,7 @@ func _sweep_props(bolt: Area2D) -> void:
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if not is_instance_valid(prop):
 			continue
-		if bolt.global_position.distance_to(_prop_anchor(prop)) > 30.0:
+		if bolt.global_position.distance_squared_to(_prop_anchor(prop)) > 900.0:
 			continue
 		_on_bolt_body_entered(prop, bolt)
 		if not bool(bolt.get_meta("alive", false)):
@@ -1811,7 +1848,35 @@ func _retire_area(area: Area2D) -> void:
 	for c in area.get_children():
 		if c is CollisionShape2D:
 			(c as CollisionShape2D).set_deferred("disabled", true)
-	area.call_deferred("queue_free")
+	if not area.has_meta("serial"):
+		area.call_deferred("queue_free")
+	elif not area.get_meta("retired"):
+		area.set_meta("retired",true)
+		area.set_meta("alive",false)
+		call_deferred("_park_bolt",area)
+
+
+var _bolts: Array[Area2D] = []
+
+
+func _park_bolt(area: Area2D) -> void:
+	if not is_instance_valid(area):
+		return
+	if _bolts.size() >= 64 or not is_inside_tree():
+		area.queue_free()
+		return
+	for link in area.body_entered.get_connections():
+		area.body_entered.disconnect(link.callable)
+	area.get_parent().remove_child(area)
+	for child in area.get_children():
+		child.free()
+	_bolts.append(area)
+
+
+func _exit_tree() -> void:
+	for bolt in _bolts:
+		bolt.free()
+	_bolts.clear()
 
 
 func _bullet_tint() -> Dictionary:
@@ -2073,6 +2138,8 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 				trail_acc = 0.0
 				trail_pts.append(orb.global_position)
 		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
 
 	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
 		if to_point:
@@ -2167,6 +2234,8 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 			_detonate_emp_orb(orb, damage, aoe, dtype)
 			break
 		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
 
 	if is_instance_valid(orb) and not bool(orb.get_meta("exploded")):
 		if delayed:
@@ -2469,7 +2538,7 @@ func _laser_aoe_at(pos: Vector2, radius: float, dmg: float, knock: float) -> voi
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
-		if e.global_position.distance_to(pos) > radius:
+		if e.global_position.distance_squared_to(pos) > radius*radius:
 			continue
 		_deal_weapon_hit(e, dmg, DamageTypes.Type.PIERCE, false, knock, {"no_proc": true, "id": "orbit_laser"})
 
@@ -2826,7 +2895,7 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
-		if e.global_position.distance_to(pos) > radius:
+		if e.global_position.distance_squared_to(pos) > radius*radius:
 			continue
 		# no_proc: AOE must not re-enter on-hit explode traits (stack overflow)
 		_deal_weapon_hit(e, dmg, dtype, is_emp, knock, {"no_proc": true, "id": source})
@@ -3500,13 +3569,7 @@ func _start_reload(duration: float) -> void:
 	if reload_left > 0.0:
 		return
 	# 기본 재장전을 늘려, 사격 공백 동안 지원 무기가 잡몹을 정리하게 한다.
-	var mul := (1.0 - _stat_bonus("stat_reload")) * 1.4
-	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
-		mul *= 0.8
-	if has_aug("ar_momentum"):
-		mul *= 1.0 - 0.01 * float(momentum_stacks)
-	mul *= pow(0.9, int(blessings.get("sun_reload",0)))
-	reload_total = maxf(0.05, duration * mul * (1.2 if Loadout.ascended(8) else 1.0) * (0.9 if Loadout.bonus("rise_8") else 1.0))
+	reload_total = _reload_duration(duration)
 	reload_left = reload_total
 	ammo_left = 0
 	sniper_charge = 0.0
@@ -3521,6 +3584,43 @@ func _start_reload(duration: float) -> void:
 		pitch = randf_range(0.98, 1.08)
 	Sfx.play(reload_key, pitch, -2.0, 120)
 	_refresh_ammo_label()
+
+
+func _reload_duration(duration: float) -> float:
+	var mul := (1.0 - _stat_bonus("stat_reload")) * 1.4
+	if has_aug("gl_fast") or has_aug("sn_quick") or has_aug("mg_cool"):
+		mul *= 0.8
+	if has_aug("ar_momentum"):
+		mul *= 1.0 - 0.01 * float(momentum_stacks)
+	mul *= pow(0.9, int(blessings.get("sun_reload",0)))
+	return maxf(0.05, duration * mul * (1.2 if Loadout.ascended(8) else 1.0) * (0.9 if Loadout.bonus("rise_8") else 1.0))
+
+
+func sheet() -> Dictionary:
+	var w := _current_weapon()
+	var shape := _attack_shape(w)
+	return {"피해":w.damage,"장탄":w.ammo,"탄수":shape.pellets,"관통":w.pierce,
+		"사거리":shape.reach,"확산":shape.spread,"폭발 범위":shape.aoe,
+		"발사 간격":w.cooldown/maxf(0.2,attack_speed_mul),"재장전":_reload_duration(w.reload)}
+
+
+func preview_trait(wid: String, trait_id: String) -> String:
+	# 화면에 표시할 값은 트리에 연결하지 않은 플레이어 복제본에서 계산한다.
+	var sample = get_script().new()
+	sample.weapon_id = wid
+	sample.augments = weapon_augments_for(wid)
+	sample.stat_bonus_pct = weapon_stats_for(wid).bonus
+	for key in ["hp","max_hp","velocity","attack_speed_mul","momentum_stacks","blessings"]:
+		sample.set(key,get(key))
+	var before: Dictionary = sample.sheet()
+	sample.augments[trait_id] = 1
+	var after: Dictionary = sample.sheet()
+	sample.free()
+	var changes := []
+	for key in before:
+		if not is_equal_approx(before[key],after[key]):
+			changes.append("%s %s → %s"%[tr(key),snappedf(before[key],0.01),snappedf(after[key],0.01)])
+	return "   ".join(changes.slice(0,2))
 
 
 func _reset_ammo() -> void:
@@ -3696,6 +3796,7 @@ func take_damage(amount: float, from_self: bool = false, cause: String = "적의
 		return
 	if not from_self and (god_mode or invincible_left > 0.0 or shield_left > 0.0):
 		return
+	Game.book.hurt(cause,minf(amount,hp))
 	Game.book.stats.received += minf(amount, hp)
 	Game.book.stats.cause = cause
 	hp = maxf(0.0, hp - amount)
@@ -3842,12 +3943,9 @@ func _golden_lock(bolt: Area2D) -> Node2D:
 func _enemy_by_id(id: int) -> Node2D:
 	if id == 0:
 		return null
-	for body in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(body) or body.get_instance_id() != id:
-			continue
-		if "hp" in body and float(body.hp) <= 0.0:
-			return null
-		return body as Node2D
+	var target := instance_from_id(id) as Node2D
+	if is_instance_valid(target) and target.is_inside_tree() and target.is_in_group("enemies") and target.hp > 0:
+		return target
 	return null
 
 

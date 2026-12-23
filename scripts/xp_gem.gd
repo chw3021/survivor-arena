@@ -16,6 +16,7 @@ var xp_tier: int = 0 # 0 common .. 3 epic
 var _player: Node2D
 var _pulse: float = 0.0
 var _collecting: bool = false
+var stack := 1
 var _pulling: bool = false
 var _pull_speed: float = 0.0
 
@@ -41,7 +42,9 @@ func _ready() -> void:
 	collision_mask = 1
 	monitoring = true
 	monitorable = false
-	body_entered.connect(_on_body_entered)
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	$CollisionShape2D.disabled = false
 	add_to_group("xp_gems")
 	_ensure_sprite()
 	_apply_visual()
@@ -54,6 +57,7 @@ func setup(player: Node2D, xp_amount: int = 1) -> void:
 func setup_loot(player: Node2D, loot_kind: String, loot_amount: int = 1, tier: int = 0) -> void:
 	_player = player
 	kind = loot_kind
+	stack = 1
 	amount = maxi(1, loot_amount)
 	xp_tier = clampi(tier, 0, 3)
 	_ensure_sprite()
@@ -226,7 +230,11 @@ func _process(delta: float) -> void:
 	if not Game.running:
 		return
 	_pulse += delta * 6.0
-	var s := 1.0 + sin(_pulse) * 0.08
+	if _collecting:
+		return
+	if is_instance_valid(_player) and not _pulling and global_position.distance_squared_to(_player.global_position) > maxf(1200,attract_radius)*maxf(1200,attract_radius):
+		return
+	var s := 1.0 if Loadout.options.low else 1.0 + sin(_pulse) * 0.08
 	if _sprite and _sprite.visible:
 		var base := _sprite_base_scale()
 		_sprite.scale = Vector2(base * s, base * s)
@@ -270,7 +278,7 @@ func _collect() -> void:
 	# body_entered / physics flush: never free Area2D or flip monitoring inline.
 	_retire_collision()
 	if _player == null or not is_instance_valid(_player):
-		call_deferred("queue_free")
+		Game.call_deferred("release_gem", self)
 		return
 	match kind:
 		"gold":
@@ -298,9 +306,11 @@ func _collect() -> void:
 				_player.open_treasure()
 		_:
 			if _player.has_method("add_xp_scaled"):
-				_player.add_xp_scaled(amount)
+				for i in stack:
+					_player.add_xp_scaled(amount)
 			elif _player.has_method("add_xp"):
-				_player.add_xp(amount)
+				for i in stack:
+					_player.add_xp(amount)
 			Sfx.play("xp", 1.0, -7.0, 75)
 			var col := Color(0.4, 1.0, 0.75)
 			match xp_tier:
@@ -311,7 +321,7 @@ func _collect() -> void:
 				3:
 					col = Color(1.0, 0.8, 0.3)
 			Vfx.burst(global_position, col, 6, 70.0, 0.2)
-	call_deferred("queue_free")
+	Game.call_deferred("release_gem", self)
 
 
 func _retire_collision() -> void:

@@ -8,6 +8,11 @@ signal stage_cleared
 signal slain(enemy: Node2D)
 signal notice(text: String)
 var book = preload("res://scripts/run_book.gd").new()
+const SERIES := {"endless":"무한 모드", "rush":"보스 러시", "daily":"일일 도전", "seed":"시드 전투"}
+var series := ""
+var code := ""
+var round_no := 0
+var next_final := BOSS_TIME_SEC
 var storm := false
 var shake_left := 0.0
 
@@ -29,7 +34,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	time_changed.emit(elapsed)
-	var boss_time := 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
+	var boss_time := final_time()
 	if not boss_phase and elapsed >= boss_time:
 		boss_phase = true
 		boss_phase_started.emit()
@@ -59,7 +64,7 @@ func notify_stage_clear() -> void:
 		return
 	cleared = true
 	running = false
-	if boss_phase:
+	if boss_phase and series.is_empty():
 		previous_weapon_progress = Loadout.weapon_progress()
 		unlock_notice = Loadout.complete_trial()
 	stage_cleared.emit()
@@ -67,6 +72,8 @@ func notify_stage_clear() -> void:
 
 func reset() -> void:
 	book.reset()
+	round_no = 0
+	next_final = BOSS_TIME_SEC
 	storm = false
 	shake_left = 0.0
 	unlock_notice = ""
@@ -81,3 +88,57 @@ func reset() -> void:
 	kills_changed.emit(kills)
 	time_changed.emit(elapsed)
 	wave_changed.emit(wave)
+
+func final_time() -> float:
+	if series == "rush":
+		return 2.0
+	if series == "endless":
+		return next_final
+	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
+
+
+func set_series(mode: String, value := "") -> void:
+	series = mode
+	code = value.strip_edges().left(32)
+	Loadout.trial = ""
+	if mode == "daily":
+		code = Time.get_date_string_from_system(true)
+		Loadout.trial = Loadout.CHALLENGES[code.hash() % Loadout.CHALLENGES.size()]
+
+
+func mode_title() -> String:
+	if series in SERIES:
+		return SERIES[series]
+	return Loadout.STAGE_NAMES[Loadout.stage] if Loadout.trial.is_empty() else Loadout.TRIALS[Loadout.trial].title
+
+
+var gems: Array[Node2D] = []
+
+
+func take_gem(scene: PackedScene) -> Node2D:
+	if gems.is_empty():
+		return scene.instantiate()
+	var gem = gems.pop_back()
+	gem._collecting = false
+	gem._pulling = false
+	gem._pull_speed = 0
+	gem._pulse = 0
+	gem.request_ready()
+	return gem
+
+
+func release_gem(gem) -> void:
+	if not is_instance_valid(gem) or gem.is_queued_for_deletion():
+		return
+	if gems.size() >= 64:
+		gem.queue_free()
+	else:
+		gem.get_parent().remove_child(gem)
+		gem._player = null
+		gems.append(gem)
+
+
+func _exit_tree() -> void:
+	for gem in gems:
+		gem.free()
+	gems.clear()

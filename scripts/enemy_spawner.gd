@@ -10,6 +10,7 @@ extends Node2D
 @export var base_spawn_interval: float = 1.25
 @export var min_spawn_interval: float = 0.28
 
+var reserve: Array[Node2D] = []
 var player: Node2D
 var _spawn_timer: float = 0.0
 var _wave_timer: float = 0.0
@@ -22,6 +23,9 @@ var _pattern_timer: float = PATTERN_INTERVAL
 
 func setup(p: Node2D) -> void:
 	player = p
+	if enemy_scene:
+		for i in 12:
+			reserve.append(enemy_scene.instantiate())
 	_wave = 1
 	_wave_timer = wave_duration
 	_spawn_timer = 0.35
@@ -35,10 +39,13 @@ func _process(delta: float) -> void:
 		return
 	if not Game.running or Game.screen_lock:
 		return
-	if Game.boss_phase or not Loadout.practice.is_empty():
+	if Game.boss_phase or Game.series == "rush" or not Loadout.practice.is_empty():
 		return
 	if not ("alive" in player) or not player.alive:
 		return
+	# 추적 탄환과 지연 공격은 적의 인스턴스 ID를 기억하므로 새 개체만 준비한다.
+	if enemy_scene and reserve.size() < 12:
+		reserve.append(enemy_scene.instantiate())
 
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
@@ -74,7 +81,7 @@ func clear_all_enemies() -> void:
 func spawn_boss_at(pos: Vector2) -> Node2D:
 	if enemy_scene == null or player == null:
 		return null
-	var enemy := enemy_scene.instantiate() as Node2D
+	var enemy: Node2D = reserve.pop_back() if not reserve.is_empty() else enemy_scene.instantiate()
 	enemy.global_position = pos
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
@@ -267,7 +274,7 @@ func _sweep_dir() -> Vector2:
 func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> Node2D:
 	if enemy_scene == null or player == null:
 		return null
-	var enemy := enemy_scene.instantiate() as Node2D
+	var enemy: Node2D = reserve.pop_back() if not reserve.is_empty() else enemy_scene.instantiate()
 	enemy.global_position = pos
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
@@ -338,3 +345,9 @@ func _spawn_pos_outside_view() -> Vector2:
 func _view_half_extents() -> Vector2:
 	var rect := get_viewport().get_visible_rect()
 	return rect.size * 0.5
+
+
+func _exit_tree() -> void:
+	for unit in reserve:
+		unit.free()
+	reserve.clear()

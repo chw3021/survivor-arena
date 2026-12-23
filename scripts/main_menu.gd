@@ -5,6 +5,10 @@ extends Control
 
 const UI = preload("res://scripts/ledger_ui.gd")
 var _back := Callable()
+const Art = preload("res://scripts/sun_art.gd")
+var _actions: HBoxContainer
+var _armory_id := ""
+var _pin := ""
 const ICON_DIR := "res://assets/icons/"
 
 var _detail_id: String = ""
@@ -25,10 +29,19 @@ var _stage_btns: Dictionary = {}
 @onready var detail_modal: ColorRect = $Root/DetailModal
 
 
+var desk = preload("res://scripts/desk.gd").new()
+var history_filter := 0
+var history_order := 0
+
+
 func _ready() -> void:
+	add_child(desk)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Game.running = false
 	Game.book.return_to_menu()
+	if not Game.series.is_empty():
+		randomize()
+	Game.set_series("")
 	Loadout.trial = ""
 	Loadout.practice = ""
 	Loadout.developer = false
@@ -40,6 +53,7 @@ func _ready() -> void:
 	settings_modal.visibility_changed.connect(_sync_landing)
 	settings_modal.visible = false
 	detail_modal.visible = false
+	_sync_landing()
 	Sfx.ensure_web_unlocked()
 	Sfx.play_bgm(Sfx.lobby_bgm_for_theme(UiTheme.theme_id), false)
 
@@ -67,9 +81,11 @@ func _setup_background() -> void:
 
 func _menu_button(caption: String, action: Callable) -> Button:
 	var button := Button.new()
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	UiTheme.respond(button)
 	button.text = caption
-	button.custom_minimum_size = Vector2(108, 52)
-	UiTheme.apply_font(button, 22, Color("fff5dc"), "semibold")
+	button.custom_minimum_size = Vector2(94, 52)
+	UiTheme.apply_font(button, 19, Color("fff5dc"), "semibold")
 	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color.TRANSPARENT
@@ -110,14 +126,16 @@ func _build_hero() -> void:
 	shade.anchor_top = 0.73
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero.add_child(shade)
+	Art.place(_hero,"wind")
 
 	var title := Label.new()
 	title.text = "SURVIVOR ARENA"
+	UiTheme.appear(_hero)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title.anchor_top = 0.38
-	title.anchor_bottom = 0.60
+	title.anchor_top = 0.34
+	title.anchor_bottom = 0.56
 	var lettering := FontVariation.new()
 	lettering.base_font = preload("res://fonts/BlackHanSans-Regular.ttf")
 	lettering.spacing_glyph = 14
@@ -129,29 +147,37 @@ func _build_hero() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 4)
 	_menu_title = title
 	_hero.add_child(title)
-	var emblem := Polygon2D.new()
-	emblem.color = Color("fff5dc")
-	emblem.polygon = PackedVector2Array([Vector2(-172, 0), Vector2(-8, -1), Vector2(0, -8), Vector2(8, -1), Vector2(172, 0), Vector2(8, 1), Vector2(0, 8), Vector2(-8, 1)])
-	title.add_child(emblem)
-	emblem.position = title.size * 0.5 + Vector2.DOWN * 52
-	title.resized.connect(func() -> void: emblem.position = title.size * 0.5 + Vector2.DOWN * 52)
-
+	var seal := Art.place(title,"seal")
+	seal.position.y = 57
+	var launch := CenterContainer.new()
+	launch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	launch.anchor_top = 0.675
+	launch.anchor_bottom = 0.88
+	_hero.add_child(launch)
+	_actions = UI.row(launch)
+	var start := UI.button(_actions,"전투 시작",desk.modes)
+	UiTheme.style_cta_button(start)
+	UiTheme.apply_font(start,24,Art.LIGHT,"semibold")
+	start.custom_minimum_size = Vector2(230,62)
+	if desk.has_save():
+		var caption := tr("이어하기")
+		for path in [Game.book.SLOT,Game.book.AUTO]:
+			var slot: Dictionary = Game.book.read_data(path)
+			if not slot.is_empty():
+				var weapon := WeaponCatalog.get_by_id(slot.player.weapon_id)
+				caption += "    %02d:%02d  ·  %s" % [int(slot.time)/60,int(slot.time)%60,tr(weapon.get("name","—"))]
+				break
+		UI.button(_actions,caption,desk.resume).custom_minimum_size = Vector2(230,62)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.anchor_top = 0.78
+	center.anchor_top = 0.825
 	_hero.add_child(center)
-	_menu_row = HBoxContainer.new()
-	_menu_row.add_theme_constant_override("separation", 14)
-	if FileAccess.file_exists(Game.book.SLOT):
-		_menu_row.add_child(_menu_button("이어하기",_resume))
-	center.add_child(_menu_row)
-	_menu_row.add_child(_menu_button("일반 전투", _open_selection.bind("normal")))
-	_menu_row.add_child(_menu_button("승천", _open_selection.bind("rise")))
-	_menu_row.add_child(_menu_button("챌린지", _open_selection.bind("challenge")))
-	_menu_row.add_child(_menu_button("무기고 " + Loadout.weapon_progress(), _open_selection.bind("armory")))
+	_menu_row = UI.row(center)
+	_menu_row.add_theme_constant_override("separation",36)
+	_menu_row.add_child(_menu_button(tr("무기고")+" " + Loadout.weapon_progress(), _open_selection.bind("armory")))
 	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
-	_menu_row.add_child(_menu_button("설정", _open_settings))
+	_menu_row.add_child(_menu_button("설정", desk.settings))
 	_selection = ColorRect.new()
 	_selection.color = UiTheme.C_DIM
 	_selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -163,8 +189,19 @@ func _sync_landing() -> void:
 	if not is_inside_tree() or not is_instance_valid(_codex_overlay):
 		return
 	var show_menu := not (_selection.visible or _codex_overlay.visible or settings_modal.visible)
+	_actions.visible = show_menu
 	_menu_row.visible = show_menu
 	_menu_title.visible = show_menu
+	_web_landing(show_menu)
+
+
+func _exit_tree() -> void:
+	_web_landing(false)
+
+
+func _web_landing(visible_now: bool) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.arenaSetLanding?.(%s)" % JSON.stringify(visible_now))
 
 
 func _reset_panel(back := Callable()) -> void:
@@ -177,8 +214,8 @@ func _reset_panel(back := Callable()) -> void:
 
 
 func _open_selection(mode: String) -> void:
-	_reset_panel()
-	var panel := UiTheme.modal(_selection, 984 if mode != "normal" else 776)
+	_reset_panel(Callable() if mode == "armory" else desk.modes)
+	var panel := UiTheme.modal(_selection, 1100 if mode != "normal" else 776)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 20)
 	panel.add_child(stack)
@@ -201,23 +238,44 @@ func _open_selection(mode: String) -> void:
 	stack.add_child(_muted_label("타원형 성소  ·  " + goal, 17))
 	var ids := Loadout.ASCENSIONS if rise else Loadout.CHALLENGES
 	var content := UI.row(stack)
-	var list := GridContainer.new()
-	list.columns = 2
-	list.add_theme_constant_override("h_separation",8)
-	list.add_theme_constant_override("v_separation",8)
+	var list: Control
+	if rise:
+		list = Control.new()
+		list.custom_minimum_size = Vector2(464,390)
+		list.clip_contents = true
+		Art.place(list,"ascent")
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation",10)
+		grid.add_theme_constant_override("v_separation",10)
+		list = grid
 	content.add_child(list)
-	content.add_theme_constant_override("separation",22)
+	content.add_theme_constant_override("separation",24)
 	var detail := UI.column(content,13)
 	var selected: String = ids[0]
 	for id in ids:
 		if Loadout.can_enter(id) and id not in Loadout.completed:
 			selected = id
 			break
-	for id in ids:
+	for i in ids.size():
+		var id: String = ids[i]
 		var state := "완료" if id in Loadout.completed else ("도전" if Loadout.can_enter(id) else "잠김")
-		var btn := UI.button(list,"%s   ·   %s" % [Loadout.TRIALS[id].title,state],_trial_info.bind(detail,list,id))
+		var btn := UI.button(list,"",_trial_info.bind(detail,list,id))
 		btn.name = id
-		btn.custom_minimum_size = Vector2(194 if rise else 221,58)
+		btn.tooltip_text = tr(Loadout.TRIALS[id].title)+"  ·  "+tr(state)
+		if rise:
+			btn.position = Vector2(5+i*44,320-i*28)
+			btn.custom_minimum_size = Vector2(42,40)
+			btn.size = btn.custom_minimum_size
+			btn.text = str(i+1)
+		else:
+			btn.custom_minimum_size = Vector2(222,84)
+			btn.icon = Art.icon(id)
+			btn.add_theme_constant_override("icon_max_width",42)
+			btn.add_theme_constant_override("h_separation",14)
+			btn.text = tr(Loadout.TRIALS[id].title)+"\n"+tr(state)
+			btn.add_theme_color_override("icon_normal_color",Art.GOOD if state=="완료" else Art.GOLD)
 	_trial_info(detail,list,selected)
 
 
@@ -226,10 +284,34 @@ func _trial_info(detail, list, id: String) -> void:
 		detail.remove_child(c)
 		c.queue_free()
 	for b in list.get_children():
-		UiTheme.style_button(b,b.name == id)
+		if b is Button:
+			UiTheme.style_button(b,b.name == id)
+			if str(b.name) in Loadout.ASCENSIONS:
+				for state in ["normal","pressed","focus","hover"]:
+					b.get_theme_stylebox(state).set_content_margin_all(3)
+				if str(b.name) in Loadout.completed:
+					var box: StyleBoxFlat = b.get_theme_stylebox("normal")
+					box.border_color = Art.GOLD
+					box.shadow_color = Color(Art.GOLD,0.38)
+					box.shadow_size = 5
+				elif not Loadout.can_enter(b.name) and b.name != id:
+					b.get_theme_stylebox("normal").bg_color = Color("2a2227")
+				b.add_theme_color_override("font_color",Art.GOLD if str(b.name) in Loadout.completed else (Art.LIGHT if Loadout.can_enter(b.name) or b.name==id else Color("b19c94")))
+	UiTheme.appear(detail)
 	var d: Dictionary = Loadout.TRIALS[id]
 	var heading := UI.row(detail)
+	var crest := TextureRect.new()
+	crest.custom_minimum_size = Vector2(64,64)
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.texture = Art.icon(id if id in Loadout.CHALLENGES else "rise")
+	crest.modulate = Art.GOLD
+	heading.add_child(crest)
 	UI.label(heading,d.title,25,UiTheme.C_ACCENT)
+	if id not in Loadout.completed:
+		UI.button(heading,"추적 해제" if Loadout.options.goal == id else "목표 추적",desk.track.bind(id,detail,list))
+	var group: Array = Loadout.ASCENSIONS if id in Loadout.ASCENSIONS else Loadout.CHALLENGES
+	var cleared: int = group.filter(func(key): return key in Loadout.completed).size()
+	UI.label(detail,"%s    ·    %s %d / %d" % [tr("승천" if id in Loadout.ASCENSIONS else "챌린지"),tr("완료"),cleared,group.size()],16,Art.GOOD)
 	UI.label(detail,d.rule,19,UiTheme.C_TEXT,true)
 	var n := Loadout.ASCENSIONS.find(id)
 	if n > 0:
@@ -267,7 +349,7 @@ func _tree_page(wid: String) -> void:
 	_reset_panel(_open_selection.bind("armory"))
 	var body := UI.modal(_selection,WeaponCatalog.get_by_id(wid).name+"   /   특성 트리",1080,_close_selection)
 	UI.tree(UI.scroll(body,448),wid)
-	var locked := wid in Loadout.locked_weapons()
+	var locked: bool = wid in Loadout.locked_weapons()
 	UI.button(body,"해금 후 사격장 이용 가능" if locked else "사격장에서 사용",_practice.bind(wid),not locked).disabled = locked
 
 
@@ -279,16 +361,28 @@ func _practice(wid: String) -> void:
 
 func _history() -> void:
 	_reset_panel()
-	var body := UI.modal(_selection,"전투 기록",946,_close_selection)
+	var body := UI.modal(_selection,"전투 기록",1080,_close_selection)
+	var controls := UI.row(body)
+	UI.button(controls,["전체","승리","패배","즐겨찾기"][history_filter],_filter)
+	UI.button(controls,["최근순","처치순","생존순"][history_order],_sort)
+	UI.button(controls,"모드별 최고 기록",desk.scores)
 	var split := UI.row(body)
 	var list := UI.scroll(split,390)
 	list.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.get_parent().size_flags_stretch_ratio = 1.85
 	UI.label(list,"최근 20판  ·  기록을 누르면 빌드가 표시됩니다.",16,UiTheme.C_ACCENT)
-	for record in Game.book.history:
+	var entries: Array = Game.book.favorites.duplicate() if history_filter == 3 else Game.book.history.duplicate()
+	if history_order > 0:
+		var key := "kills" if history_order == 1 else "time"
+		entries.sort_custom(func(a,b): return a[key] > b[key])
+	var shown := 0
+	for record in entries:
+		if (history_filter == 1 and not record.won) or (history_filter == 2 and record.won):
+			continue
+		shown += 1
 		UI.button(list,UI.summary(record),_record.bind(record))
-	if Game.book.history.is_empty():
-		UI.label(list,"첫 전투를 마치면 이곳에 기록이 남습니다.")
+	if shown == 0:
+		UI.label(list,"해당하는 기록이 없습니다.")
 	var col := UI.column(split,14)
 	UI.label(col,"무기별 최고 누적 피해",17,UiTheme.C_ACCENT)
 	for id in WeaponCatalog.pickable_ids():
@@ -300,11 +394,24 @@ func _history() -> void:
 func _record(record: Dictionary) -> void:
 	_reset_panel(_history)
 	var body := UI.modal(_selection,UI.summary(record),866,_close_selection)
+	var actions := UI.row(body)
+	UI.button(actions,"즐겨찾기 해제" if record in Game.book.favorites else "즐겨찾기",desk.favorite.bind(record))
+	UI.button(actions,"기록 이미지 저장",desk.share).name = "SaveImage"
 	UI.details(UI.scroll(body,424),record)
 
 
-func _resume() -> void:
-	if Game.book.prepare():
+func _filter():
+	history_filter = (history_filter+1)%4
+	_history()
+
+
+func _sort():
+	history_order = (history_order+1)%3
+	_history()
+
+
+func _resume(automatic := false) -> void:
+	if Game.book.prepare(automatic):
 		get_tree().change_scene_to_file("res://scenes/main.tscn")
 	else:
 		_reset_panel()
@@ -340,81 +447,144 @@ func _wear(key: String,id: String) -> void:
 
 
 func _build_armory(stack: VBoxContainer) -> void:
-	var summary := HBoxContainer.new()
-	stack.add_child(summary)
-	var count := _section_title("사용 가능  " + Loadout.weapon_progress(), 20)
-	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	count.add_theme_color_override("font_color", Color("ffd38a"))
-	summary.add_child(count)
-	UI.label(summary,"무기를 눌러 특성 트리와 사격장을 확인하세요.",16)
+	var summary := UI.row(stack)
+	UI.label(summary,tr("사용 가능")+"   "+Loadout.weapon_progress(),20,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.button(summary,"무기 성능 비교",desk.compare)
 	UI.button(summary,"도전 보상 장착",_rewards)
-
+	_back = _leave_armory
+	var split := UI.row(stack)
+	split.add_theme_constant_override("separation",24)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	stack.add_child(grid)
-	# 해금 여부와 관계없이 기본 무기, 승천, 챌린지 순으로 자리를 유지한다.
-	var base_weapons := WeaponCatalog.pickable_ids()
-	var trials := Loadout.weapon_trials()
-	for id in trials:
-		base_weapons.erase(Loadout.TRIALS[id].weapon)
-	for wid in base_weapons:
-		grid.add_child(_armory_card(wid, "", false))
-	for id in trials:
-		var trial: Dictionary = Loadout.TRIALS[id]
-		grid.add_child(_armory_card(trial.weapon, trial.title, id not in Loadout.completed))
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	split.add_child(grid)
+	var detail := UI.column(split,10)
+	var ids := WeaponCatalog.pickable_ids()
+	var trials := {}
+	for id in Loadout.weapon_trials():
+		var wid: String = Loadout.TRIALS[id].weapon
+		ids.erase(wid)
+		trials[wid] = id
+	ids.append_array(trials.keys())
+	if _armory_id not in ids:
+		_armory_id = ids[0]
+	var seen := ConfigFile.new()
+	seen.load("user://armory_seen.cfg")
+	for wid in ids:
+		var trial: String = trials.get(wid,"")
+		var locked := trial != "" and trial not in Loadout.completed
+		var btn := UI.button(grid,"",_inspect_weapon.bind(wid,detail,grid,trials,seen,true))
+		btn.name = wid
+		btn.custom_minimum_size = Vector2(144,130)
+		btn.icon = _icon_for(wid)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width",76)
+		var state := "기본 지급" if trial=="" else ("잠김" if locked else "해금 완료")
+		if locked:
+			for k in ["normal","hover","focus","pressed"]:
+				btn.add_theme_color_override("icon_"+k+"_color",Color("211920"))
+			btn.tooltip_text = tr(Loadout.TRIALS[trial].title)+"  ·  "+tr("잠김")
+		elif trial!="" and not seen.has_section_key("read",wid):
+			state = "NEW"
+		btn.text = tr(WeaponCatalog.get_by_id(wid).name)+"\n"+tr(state)
+	_inspect_weapon(_armory_id,detail,grid,trials,seen,false)
 
 
-func _armory_card(wid: String, trial: String, locked: bool) -> PanelContainer:
-	var weapon := WeaponCatalog.get_by_id(wid)
-	var card := PanelContainer.new()
-	card.name = wid
-	card.custom_minimum_size = Vector2(296, 114)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("281b1b") if locked else Color("543022")
-	style.border_color = Color("70534a") if locked else Color("ba7950")
-	style.set_border_width_all(1)
-	style.set_content_margin_all(14)
-	card.add_theme_stylebox_override("panel", style)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	card.add_child(row)
+func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
+	_armory_id = wid
+	var locked: bool = wid in Loadout.locked_weapons()
+	if clicked and not locked and trials.has(wid):
+		seen.set_value("read",wid,true)
+		seen.save("user://armory_seen.cfg")
+	for btn in grid.get_children():
+		UiTheme.style_button(btn,btn.name==wid)
+		UiTheme.apply_font(btn,15,Art.GOLD if btn.name==wid or btn.text.ends_with("NEW") else Art.LIGHT)
+		if btn.name==wid and clicked:
+			btn.text = btn.text.replace("NEW",tr("해금 완료"))
+	for c in detail.get_children():
+		detail.remove_child(c)
+		c.queue_free()
+	var w := WeaponCatalog.get_by_id(wid)
+	var heading := UI.row(detail)
 	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(150,100)
 	icon.texture = _icon_for(wid)
-	icon.custom_minimum_size = Vector2(80, 76)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if locked:
-		icon.modulate = Color("bdb0ad")
-	row.add_child(icon)
-
-	var info := VBoxContainer.new()
+	icon.texture_filter = TEXTURE_FILTER_NEAREST
+	heading.add_child(icon)
+	var info := UI.column(heading,5)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 6)
-	row.add_child(info)
-	var state := "기본 지급" if trial.is_empty() else "해금 완료"
+	UI.label(info,w.name,24,Art.GOLD)
 	if locked:
-		state = "잠김"
-	var badge := _section_title(state, 15)
-	badge.add_theme_color_override("font_color", Color("e8b29f") if locked else Color("ffd384"))
-	info.add_child(badge)
-	info.add_child(_section_title(weapon.name, 21))
-	var detail := "%s 클리어" % trial if locked else "%s  ·  장탄 %d발" % [WeaponCatalog.type_label(weapon.dmg_type), weapon.ammo]
-	var description := _section_title(detail, 15)
-	description.add_theme_color_override("font_color", Color("e2c5b3"))
-	info.add_child(description)
-	var hit := Button.new()
-	hit.flat = true
-	hit.focus_mode = Control.FOCUS_NONE
-	hit.pressed.connect(_tree_page.bind(wid))
-	hit.mouse_entered.connect(func(): card.modulate = Color(1.25,1.2,1.15))
-	hit.mouse_exited.connect(func(): card.modulate = Color.WHITE)
-	card.add_child(hit)
-	return card
+		icon.self_modulate = Color("1a1316")
+		var padlock := TextureRect.new()
+		padlock.texture = Art.icon("lock")
+		padlock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		padlock.position = Vector2(57,32)
+		padlock.size = Vector2(36,36)
+		padlock.modulate = Art.GOLD
+		icon.add_child(padlock)
+		UI.label(info,tr("잠김")+"   /   "+tr("%s 클리어") % tr(Loadout.TRIALS[trials[wid]].title),16,Art.BAD)
+	else:
+		UI.label(info,WeaponCatalog.type_label(w.dmg_type),16,UiTheme.type_color(w.dmg_type))
+	UI.label(info,tr("최고 누적 피해")+"    "+str(roundi(Game.book.best.get(wid,0))),16)
+	var other := WeaponCatalog.get_by_id(_pin) if _pin!="" and _pin!=wid else {}
+	if not other.is_empty():
+		UI.label(detail,tr(w.name)+"    /    "+tr(other.name),16,Art.GOLD)
+	for stat in [["피해 × 탄수","damage"],["발사 간격","cooldown"],["사거리","range"],["장탄","ammo"],["재장전","reload"]]:
+		var key: String = stat[1]
+		var h := UI.row(detail)
+		UI.label(h,stat[0],16).custom_minimum_size.x = 108
+		var bar := ProgressBar.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.custom_minimum_size.y = 9
+		bar.show_percentage = false
+		bar.max_value = 0.001
+		for id in WeaponCatalog.pickable_ids():
+			bar.max_value = maxf(bar.max_value,_metric(WeaponCatalog.get_by_id(id),key))
+		bar.value = _metric(w,key)
+		for state in ["fill","background"]:
+			var st := StyleBoxFlat.new()
+			st.bg_color = Art.GOLD if state=="fill" else Art.INK
+			bar.add_theme_stylebox_override(state,st)
+		h.add_child(bar)
+		var color := Art.LIGHT
+		if not other.is_empty():
+			var diff := (_metric(w,key)-_metric(other,key))*(-1 if key in ["reload","cooldown"] else 1)
+			color = Art.LIGHT if is_zero_approx(diff) else (Art.GOOD if diff>0 else Art.BAD)
+		UI.label(h,_metric_text(w,key),16,color).custom_minimum_size.x = 92
+		if not other.is_empty():
+			UI.label(h,_metric_text(other,key),16,UiTheme.C_MUTED).custom_minimum_size.x = 92
+	var actions := UI.row(detail)
+	var pin_btn := UI.button(actions,"고정 해제" if _pin==wid else "비교 고정",func():
+		_pin = "" if _pin==wid else wid
+		_inspect_weapon(wid,detail,grid,trials,seen,true),_pin==wid)
+	pin_btn.name = "PinWeapon"
+	UI.button(actions,"특성 트리",_tree_page.bind(wid)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.button(detail,"해금 후 사격장 이용 가능" if locked else "사격장에서 사용",_practice.bind(wid),not locked).disabled = locked
+	UiTheme.appear(detail)
+
+
+func _leave_armory() -> void:
+	_back = Callable()
+	_pin = ""
+	_close_selection()
+
+
+func _metric(w: Dictionary,key: String) -> float:
+	return w.damage*w.pellets if key=="damage" else w[key]*(1.4 if key=="reload" else 1.0)
+
+
+func _metric_text(w: Dictionary,key: String) -> String:
+	if key=="damage":
+		return "%s × %d" % [w.damage,w.pellets]
+	return "%.3fs"%_metric(w,key) if key in ["cooldown","reload"] else str(w[key])
 
 
 func _close_selection() -> void:

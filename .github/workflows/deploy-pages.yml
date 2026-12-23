@@ -28,49 +28,14 @@ jobs:
           use-dotnet: false
           include-templates: true
 
-      - name: Export Web
+      - name: Import resources and run regression checks
         run: |
-          mkdir -p build/web
-          godot --headless --path . --export-release "Web" build/web/index.html
+          godot --headless --import
+          python3 tools/regression.py
+          node --test tools/check_web_update.cjs
 
-      - name: Assemble site hub and docs
-        run: |
-          # Godot entry becomes /play.html; hub + docs sit beside it.
-          BUILD_ID=$(git rev-parse --short HEAD)
-          mv build/web/index.html build/web/play.html
-          # Engine loads `${executable}.pck/.wasm` and ignores ?v= query bust on those paths.
-          # Rename the asset basename so the URL path itself changes every deploy.
-          BASE="index-${BUILD_ID}"
-          mv build/web/index.js "build/web/${BASE}.js"
-          mv build/web/index.wasm "build/web/${BASE}.wasm"
-          mv build/web/index.pck "build/web/${BASE}.pck"
-          mv build/web/index.audio.worklet.js "build/web/${BASE}.audio.worklet.js"
-          mv build/web/index.audio.position.worklet.js "build/web/${BASE}.audio.position.worklet.js"
-          sed -i "s/index\\.js/${BASE}.js/g; s/index\\.wasm/${BASE}.wasm/g; s/index\\.pck/${BASE}.pck/g; s/\"executable\":\"index\"/\"executable\":\"${BASE}\"/g" build/web/play.html
-          if ! grep -q 'cache-control' build/web/play.html; then
-            sed -i "s#<head>#<head>\\n<meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\" />\\n<meta http-equiv=\"Pragma\" content=\"no-cache\" />#" build/web/play.html
-          fi
-          cp site/index.html build/web/index.html
-          sed -i "s#\\./play\\.html#./play.html?v=${BUILD_ID}#g" build/web/index.html
-          mkdir -p build/web/docs
-          cp -r site/docs/. build/web/docs/
-          # Meta flow interactive docs: data + icons (+ optional md/png dumps)
-          cp -f docs/meta-progress-flow.md build/web/docs/ || true
-          cp -f docs/meta-progress-flow.png build/web/docs/ || true
-          cp -f docs/meta-progress-flow-weapons.png build/web/docs/ || true
-          cp -f docs/meta-progress-flow-supports.png build/web/docs/ || true
-          mkdir -p build/web/docs/icons
-          cp -r assets/icons/held build/web/docs/icons/
-          cp -r assets/icons/augments build/web/docs/icons/
-          # top-level weapon icons used as fallback
-          find assets/icons -maxdepth 1 -type f \( -name '*.png' -o -name '*.svg' \) -exec cp -f {} build/web/docs/icons/ \;
-          # HTML5 BGM outside PCK (see CompanyDefense godot-web-audio.md)
-          # play.html loads bgm/*.ogg (lobby_a/b, arena_a/b); keep wav for legacy fallbacks
-          mkdir -p build/web/bgm
-          cp -f assets/bgm/*.ogg build/web/bgm/
-          cp -f assets/bgm/*.wav build/web/bgm/
-          echo "cache-bust=${BUILD_ID}" > build/web/BUILD_ID.txt
-          echo "executable=${BASE}" >> build/web/BUILD_ID.txt
+      - name: Build versioned Web game, hub and docs
+        run: python3 tools/build_web.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

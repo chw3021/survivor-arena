@@ -58,7 +58,11 @@ var _chest_skip_btn: Button
 var _chest_pick_mode: bool = false
 var _chest_busy: bool = false
 var _clear_pending: bool = false
+var _banner: Control
 var _result_title: Label
+const Art = preload("res://scripts/sun_art.gd")
+var strip = preload("res://scripts/combat_strip.gd").new()
+var _shown_level := 0
 const UI = preload("res://scripts/ledger_ui.gd")
 var _result_details: VBoxContainer
 var _record_layer: ColorRect
@@ -112,6 +116,8 @@ func _ready() -> void:
 	_sync_keys()
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
+	root.add_child(strip)
+	_layout_trays.call_deferred()
 	_build_hurt_vignette()
 	_build_minimap()
 	_build_choice_layout()
@@ -120,9 +126,9 @@ func _ready() -> void:
 	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
-	elif Loadout.trial != "" or Loadout.epithet != "":
+	elif Game.series != "" or Loadout.trial != "" or Loadout.epithet != "":
 		var mode := Label.new()
-		mode.text = Loadout.TRIALS[Loadout.trial].title if Loadout.trial != "" else ""
+		mode.text = Game.mode_title() if Game.series != "" or Loadout.trial != "" else ""
 		if Loadout.epithet != "":
 			mode.text += "  " + Loadout.reward_name(Loadout.epithet).get_slice(" · ",1)
 		mode.position = Vector2(94, 43)
@@ -150,7 +156,8 @@ func _process(delta: float) -> void:
 	_recover_pending_offer()
 	_sync_admin_bar()
 	_sync_boss_bar()
-	_sync_minimap()
+	if Engine.get_process_frames() % (6 if Loadout.options.low else 2) == 0:
+		_sync_minimap()
 
 
 func _sync_admin_bar() -> void:
@@ -391,10 +398,14 @@ func _build_top_hud() -> void:
 	_top_xp.max_value = 1
 	_top_xp.value = 0
 	var xp_fg := StyleBoxFlat.new()
-	xp_fg.bg_color = Color(0.25, 0.55, 0.95)
+	xp_fg.bg_color = Color("d39139")
+	xp_fg.border_color = Art.GOLD
+	xp_fg.border_width_top = 3
 	xp_fg.set_corner_radius_all(0)
 	var xp_bg := StyleBoxFlat.new()
-	xp_bg.bg_color = Color(0.08, 0.08, 0.1)
+	xp_bg.bg_color = Art.INK
+	xp_bg.border_color = UiTheme.C_BORDER
+	xp_bg.border_width_bottom = 2
 	xp_bg.set_corner_radius_all(0)
 	_top_xp.add_theme_stylebox_override("fill", xp_fg)
 	_top_xp.add_theme_stylebox_override("background", xp_bg)
@@ -439,7 +450,22 @@ func _build_top_hud() -> void:
 	_top_gold = Label.new()
 	UiTheme.apply_font(_top_gold, 16, Color(1.0, 0.86, 0.35), "semibold")
 	stats.add_child(_top_gold)
-	top_right.visible = true
+	top_right.hide()
+	for item in [_top_xp,_top_lv,_top_timer,stats]:
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item.modulate.a = clampf(Loadout.options.hud_alpha,0.45,1)
+	_top_timer.add_theme_stylebox_override("normal", _pixel_panel(Color("171316dc"),UiTheme.C_BORDER,1,3))
+	_top_timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_top_timer.offset_top = 22
+	_top_timer.offset_bottom = 56
+	_top_timer.add_theme_font_size_override("font_size",20)
+	_top_timer.get_theme_stylebox("normal").set_content_margin_all(2)
+	for label in [_top_kills,_top_gold]:
+		var frame := _pixel_panel(Color("171316df"),UiTheme.C_BORDER,1,3)
+		frame.content_margin_top = 3
+		frame.content_margin_bottom = 3
+		label.add_theme_stylebox_override("normal",frame)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top_right.offset_top = 64
 	top_right.offset_bottom = 150
 	top_right.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.1, 0.12, 0.92), Color(0.55, 0.22, 0.22)))
@@ -460,9 +486,16 @@ func _build_minimap() -> void:
 	_minimap.custom_minimum_size = Vector2(span, span)
 	_minimap.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.9), Color(0.55, 0.28, 0.26), 2, 6)
+		_pixel_panel(Color("171316ee"), UiTheme.C_BORDER, 2, 12)
 	)
 	root.add_child(_minimap)
+	_minimap.modulate.a = strip.modulate.a
+	_minimap.draw.connect(func():
+		for i in 16:
+			var dir := Vector2.from_angle(TAU*i/16)
+			_minimap.draw_line(Vector2(34,34)+dir*28,Vector2(34,34)+dir*(33 if i%4==0 else 30),Art.GOLD)
+		_minimap.draw_colored_polygon(PackedVector2Array([Vector2(34,0),Vector2(38,9),Vector2(30,9)]),Art.LIGHT)
+	)
 	_minimap_cells.clear()
 	if WorldWrap.layout == "oval":
 		var oval := Polygon2D.new()
@@ -470,7 +503,7 @@ func _build_minimap() -> void:
 		for i in 64:
 			points.append(Vector2(34, 34) + Vector2.from_angle(TAU * i / 64.0) * Vector2(29, 16))
 		oval.polygon = points
-		oval.color = Color("984633")
+		oval.color = Color("895137")
 		_minimap.add_child(oval)
 	for y in 3:
 		for x in 3:
@@ -1013,11 +1046,11 @@ func _set_type_badge(card: Control, dtype: int) -> void:
 
 func _make_augment_card(index: int) -> Control:
 	var wrap := PanelContainer.new()
-	wrap.custom_minimum_size = Vector2(272, 280)
+	wrap.custom_minimum_size = Vector2(300, 370)
 	wrap.add_theme_stylebox_override("panel", _pixel_panel(Color(0.12, 0.09, 0.1, 0.97), Color(0.55, 0.28, 0.26), 2, 12))
 	var btn := Button.new()
 	btn.flat = true
-	btn.focus_mode = Control.FOCUS_NONE
+	btn.focus_mode = Control.FOCUS_ALL
 	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	btn.pressed.connect(_on_card_pressed.bind(index))
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1033,12 +1066,15 @@ func _make_augment_card(index: int) -> Control:
 	v.add_child(icon_col)
 
 	var icon_frame := PanelContainer.new()
-	icon_frame.custom_minimum_size = Vector2(84, 84)
-	icon_frame.add_theme_stylebox_override("panel", _pixel_panel(Color(0.08, 0.06, 0.07, 0.95), Color(0.4, 0.22, 0.2), 2, 10))
+	icon_frame.custom_minimum_size = Vector2(116, 120)
+	icon_frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	icon_col.add_child(icon_frame)
+	var aura := Art.place(icon_frame,"silver")
+	aura.name = "Aura"
 	var icon := TextureRect.new()
 	icon.name = "Icon"
-	icon.custom_minimum_size = Vector2(72, 72)
+	icon.custom_minimum_size = Vector2(98, 98)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1067,6 +1103,10 @@ func _make_augment_card(index: int) -> Control:
 	desc.custom_minimum_size.y = 38
 	UiTheme.apply_font(desc, 16, UiTheme.C_TEXT)
 	v.add_child(desc)
+	var change := VBoxContainer.new()
+	change.name = "Changes"
+	change.add_theme_constant_override("separation",2)
+	v.add_child(change)
 
 	var rank_l := Label.new()
 	rank_l.name = "RankLabel"
@@ -1085,7 +1125,77 @@ func _make_augment_card(index: int) -> Control:
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	wrap.add_child(btn)
+	for event in [btn.mouse_entered,btn.mouse_exited,btn.focus_entered,btn.focus_exited]:
+		event.connect(_lift_card.bind(wrap,btn),CONNECT_DEFERRED)
 	return wrap
+
+
+func _lift_card(card: Control,btn: Button) -> void:
+	if not card.is_visible_in_tree():
+		return
+	var raised := btn.has_focus() or btn.is_hovered()
+	card.pivot_offset = Vector2(card.size.x/2,card.size.y)
+	var old: Tween = card.get_meta("lift") if card.has_meta("lift") else null
+	if old:
+		old.kill()
+	var lift := card.create_tween()
+	card.set_meta("lift",lift)
+	var target := 1.024 if raised and Loadout.options.motion else 1.0
+	lift.tween_property(card,"scale",Vector2.ONE*target,0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _card_changes(card: Control,description: Label,values: String) -> void:
+	var box: VBoxContainer = card.find_child("Changes",true,false)
+	_free_children(box)
+	box.visible = not values.is_empty()
+	if not box.visible:
+		return
+	for line in values.split("   "):
+		var parts := line.split(" → ")
+		if parts.size()!=2:
+			continue
+		var key := parts[0].rsplit(" ",true,1)[0]
+		var lower := key in [tr("발사 간격"),tr("재장전"),tr("확산")]
+		var before := parts[0].rsplit(" ",true,1)[-1].to_float()
+		var after := parts[1].to_float()
+		var color := Art.GOOD if (after<before)==lower else Art.BAD
+		var h := UI.row(box)
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		UI.label(h,parts[0],15,UiTheme.C_MUTED)
+		UI.label(h,"→ "+parts[1],16,color)
+	description.text = tr(description.text.get_slice("\n",0))
+
+
+func _deal(card: Control,index: int) -> void:
+	var old: Tween = card.get_meta("deal") if card.has_meta("deal") else null
+	if old:
+		old.kill()
+	card.scale = Vector2.ONE
+	card.modulate = Color.WHITE
+	if not Loadout.options.motion:
+		return
+	card.modulate.a = 0.25
+	var tween := card.create_tween()
+	card.set_meta("deal",tween)
+	tween.tween_property(card,"modulate:a",1.0,0.16).set_delay(index*0.045)
+
+
+func _release_glow(card: Control) -> void:
+	if not Loadout.options.motion or Loadout.options.low or card.size.x<=0:
+		return
+	var glow := ColorRect.new()
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.color = Color(Art.GOLD,0.28)
+	glow.z_index = 39
+	root.add_child(glow)
+	glow.global_position = card.global_position
+	glow.size = card.size
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/card_dissolve.gdshader")
+	glow.material = mat
+	var t := glow.create_tween()
+	t.tween_method(func(a): mat.set_shader_parameter("fade",a),0.0,1.0,0.21)
+	t.tween_callback(glow.queue_free)
 
 
 func _free_children(node: Node) -> void:
@@ -1108,6 +1218,10 @@ func _refresh_text(_arg: Variant = null) -> void:
 		_top_xp.max_value = maxf(1.0, float(player.xp_to_next))
 		_top_xp.value = float(player.xp)
 	if _top_lv:
+		if _shown_level>0 and player.level>_shown_level and Loadout.options.motion:
+			_top_xp.self_modulate = Color(2,1.75,1.3)
+			_top_xp.create_tween().tween_property(_top_xp,"self_modulate",Color.WHITE,0.45)
+		_shown_level = player.level
 		_top_lv.text = "Lv %d" % int(player.level)
 	var t: int = int(Game.elapsed)
 	if _top_timer:
@@ -1116,7 +1230,7 @@ func _refresh_text(_arg: Variant = null) -> void:
 		else:
 			_top_timer.text = "%02d : %02d" % [t / 60, t % 60]
 	if _top_kills:
-		_top_kills.text = "처치 %d" % Game.kills
+		_top_kills.text = tr("처치")+" %d" % Game.kills
 	if _top_gold:
 		_top_gold.text = "G %d" % int(player.get("gold"))
 	_update_support_cd_overlays()
@@ -1157,7 +1271,7 @@ func _note_hurt_vignette() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var hp := float(player.get("hp"))
-	if _seen_hp >= 0.0 and hp < _seen_hp - 0.01:
+	if Loadout.options.flash and _seen_hp >= 0.0 and hp < _seen_hp - 0.01:
 		_hurt_alpha = 0.42
 		if _hurt_vig != null:
 			_hurt_vig.visible = true
@@ -1176,6 +1290,8 @@ func _tick_hurt_vignette(delta: float) -> void:
 
 
 func _refresh_all(_arg: Variant = null) -> void:
+	if is_instance_valid(player):
+		strip.attach(player)
 	_note_hurt_vignette()
 	_refresh_text()
 	_hide_stat_tray()
@@ -1244,6 +1360,33 @@ func _ensure_bottom_trays() -> void:
 	root.add_child(_weapon_tray)
 
 
+func _layout_trays() -> void:
+	# A save can be resumed and exited before this deferred layout runs.
+	if not is_inside_tree() or not is_instance_valid(player) or not player.is_inside_tree():
+		return
+	var touch := get_tree().get_first_node_in_group("touch_controls")
+	strip.mobile = touch != null and touch.enabled
+	strip.queue_redraw()
+	var lift := 0.0
+	if strip.mobile:
+		lift = 202.0 + Loadout.options.inset + maxf(0,150*(Loadout.options.touch-1))
+	for tray in [_weapon_tray,_passive_tray]:
+		tray.modulate.a = strip.modulate.a
+		tray.offset_bottom = -12-38*strip.hud_size-lift
+		tray.offset_top = tray.offset_bottom - 74
+		tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		tray.scale = Vector2.ONE*strip.hud_size
+		var pivot := func():
+			tray.pivot_offset = Vector2(tray.size.x if tray==_weapon_tray else 0,tray.size.y)
+		tray.resized.connect(pivot)
+		pivot.call()
+	_top_timer.pivot_offset = Vector2(80,0)
+	_top_timer.scale = Vector2.ONE*strip.hud_size
+	var stats := _top_kills.get_parent() as Control
+	stats.pivot_offset = Vector2(stats.size.x,0)
+	stats.scale = Vector2.ONE*strip.hud_size
+
+
 func _refresh_stat_tray() -> void:
 	_hide_stat_tray()
 
@@ -1267,7 +1410,7 @@ func _refresh_passive_weapon_tray() -> void:
 				cd = float(player.call("support_cd_ratio", sid))
 			_passive_tray.add_child(_make_tray_icon(sid, "", tier, cd, sid))
 		else:
-			_passive_tray.add_child(_make_tray_icon("", "-", "empty"))
+			_passive_tray.add_child(_make_tray_icon("", "", "empty"))
 	var active_slot := int(player.get("active_weapon_slot")) if player.get("active_weapon_slot") != null else 0
 	for slot_i in range(2):
 		var wid := ""
@@ -1277,7 +1420,7 @@ func _refresh_passive_weapon_tray() -> void:
 			wid = str(player.weapon_id)
 		var is_active := slot_i == active_slot and wid != ""
 		if wid == "":
-			_weapon_tray.add_child(_make_tray_icon("", "빈 슬롯", "empty"))
+			_weapon_tray.add_child(_make_tray_icon("", "", "empty"))
 			continue
 		var weapon_name := str(WeaponCatalog.get_by_id(wid).get("name", wid))
 		var caption := weapon_name if is_active else Loadout.key_name("weapon_next")+"  " + weapon_name
@@ -1312,7 +1455,7 @@ func _make_tray_icon(
 		"weapon":
 			border = Color(0.55, 0.28, 0.28)
 		"weapon_active":
-			border = Color(0.95, 0.45, 0.35)
+			border = Art.GOLD
 			bg = Color(0.18, 0.1, 0.1, 0.96)
 		"empty":
 			border = Color(0.35, 0.32, 0.34)
@@ -1335,6 +1478,12 @@ func _make_tray_icon(
 	if tier == "empty":
 		icon.modulate = Color(1, 1, 1, 0.25)
 	icon_wrap.add_child(icon)
+	if tier=="weapon_active":
+		var reload = preload("res://scripts/cd_overlay.gd").new()
+		reload.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		reload.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_wrap.add_child(reload)
+		strip.reload_cover = reload
 	if support_id != "":
 		var cd: Control = preload("res://scripts/cd_overlay.gd").new()
 		cd.name = "CdOverlay"
@@ -1435,6 +1584,7 @@ func _build_pause_modal() -> void:
 	)
 	btn_row.add_child(resume_btn)
 
+	UI.button(btn_row,"무기 상세",_weapon_sheet)
 	var settings_btn := Button.new()
 	settings_btn.text = "설정"
 	settings_btn.custom_minimum_size = Vector2(120, 42)
@@ -1601,6 +1751,7 @@ func _sync_keys() -> void:
 	for action in ["move_up","move_left","move_down","move_right"]:
 		move += Loadout.key_name(action)
 	var dash := "대시 사용 불가" if Loadout.trial == "grounded" else Loadout.key_name("dash")+" 대시"
+	help_label.hide()
 	help_label.text = "%s 이동  |  마우스 조준/공격  |  %s 재장전  |  %s  |  Esc 일시정지" % [move,Loadout.key_name("reload"),dash]
 	if _pause_help != null:
 		_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
@@ -2215,7 +2366,7 @@ func _show_blessings(lines: Array) -> void:
 
 
 func _suspend() -> void:
-	if FileAccess.file_exists(Game.book.SLOT) and not Game.book.active_slot and not _pause_help.has_meta("confirm"):
+	if (FileAccess.file_exists(Game.book.SLOT) or FileAccess.file_exists(Game.book.SLOT+".bak")) and not Game.book.active_slot and not _pause_help.has_meta("confirm"):
 		_pause_help.set_meta("confirm",true)
 		_pause_help.text = "이전 저장을 덮어쓰려면 저장 후 나가기를 다시 누르세요."
 		return
@@ -2272,6 +2423,7 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 		if i < _offer_ids.size():
 			card.visible = true
 			_fill_card(i, _offer_ids[i])
+			_deal(card,i)
 		else:
 			card.visible = false
 	if chest:
@@ -2334,28 +2486,17 @@ func _fill_card(index: int, id: String) -> void:
 		acquire_support = not bool(player.passives.has(support_id))
 	var is_acquire := acquire_weapon or acquire_support
 
-	var border_col: Color = Color(0.55, 0.22, 0.22, 1.0)
-	var border_w := 2
-	var panel_bg := UiTheme.C_SLOT
-	match tier:
-		"silver":
-			border_col = Color(0.7, 0.72, 0.78, 1.0)
-		"gold":
-			border_col = Color(0.9, 0.65, 0.2, 1.0)
-		"prism":
-			border_col = Color(0.7, 0.45, 0.9, 1.0)
-		"weapon":
-			border_col = Color(0.85, 0.3, 0.3, 1.0)
-	if is_acquire:
-		border_col = Color("e8a465")
-		panel_bg = Color("54291e")
-	elif kind in ["stat","augment"]:
-		border_w = 3
-		panel_bg = Color("493126")
-	var frame := _pixel_panel(panel_bg, border_col, border_w, 6)
-	frame.set_content_margin_all(14)
+	var material_key := "blessing" if kind=="blessing" else tier
+	var hue: Color = {"silver":Color("becbdc"),"gold":Art.GOLD,"prism":Color("c39af5"),"blessing":Color("ffcc68")}.get(material_key,Art.GOLD)
+	var aura = card.find_child("Aura",true,false)
+	aura.kind = material_key
+	aura.tint = hue
+	aura.clock = 0
+	aura.queue_redraw()
+	var frame := _pixel_panel(Art.INK.lerp(hue,0.105),hue,2,5)
+	frame.set_content_margin_all(15)
+	frame.border_width_top = 4
 	card.add_theme_stylebox_override("panel", frame)
-
 	var icon: TextureRect = card.find_child("Icon", true, false)
 	icon.texture = AugmentCatalog.icon_texture(id)
 	_set_type_badge(card, dtype)
@@ -2391,9 +2532,6 @@ func _fill_card(index: int, id: String) -> void:
 		UiTheme.apply_font(meta_l, 13, UiTheme.C_ACCENT_WARM, "medium")
 	else:
 		UiTheme.apply_font(meta_l, 13, Color(0.78, 0.55, 0.48), "medium")
-	if not is_acquire and kind in ["stat","augment"]:
-		meta_l.text = "◆ 보유  ·  " + meta_l.text
-		UiTheme.apply_font(meta_l, 13, UiTheme.C_ACCENT)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
@@ -2409,7 +2547,21 @@ func _fill_card(index: int, id: String) -> void:
 			desc_l.text = "%s\n+%d%%  >  +%d%%" % [def.desc,prev,prev+pct_p]
 	else:
 		desc_l.text = str(def.get("desc", ""))
+		if kind == "augment" and def.has("weapon"):
+			var preview: String = player.preview_trait(def.weapon,id)
+			if not preview.is_empty():
+				desc_l.text = tr(desc_l.text)+"\n"+preview
 
+	var values := ""
+	if desc_l.text.contains("\n") and ("  >  " in desc_l.text or " → " in desc_l.text):
+		values = desc_l.text.get_slice("\n",1).replace("  >  "," → ")
+	_card_changes(card,desc_l,values)
+	if is_acquire:
+		meta_l.text = tr("신규")+"   ·   "+meta_l.text if meta_l.text!="" else tr("신규")
+		UiTheme.apply_font(meta_l,15,Art.GOLD)
+	elif kind in ["stat","augment","pstat","passive_augment"]:
+		meta_l.text = tr("보유")+"   ·   "+meta_l.text
+		UiTheme.apply_font(meta_l,15,Art.GOOD)
 	var gem_row: HBoxContainer = card.find_child("GemRow", true, false)
 	var filled: int = 0
 	var gem_band: String = band
@@ -2500,6 +2652,7 @@ func _select_card(index: int) -> void:
 		return
 	Sfx.ensure_web_unlocked()
 	var id := _offer_ids[index]
+	_release_glow(_card_roots[index])
 	passive_select.visible = false
 	if _chest_skip_btn:
 		_chest_skip_btn.visible = false
@@ -2513,18 +2666,21 @@ func _select_card(index: int) -> void:
 
 func _build_result_modal() -> void:
 	overlay.color = UiTheme.C_DIM
-	var panel := UiTheme.modal(overlay, 718)
+	overlay.z_index = 70
+	var panel := UiTheme.modal(overlay, 806)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	panel.add_child(body)
 	_result_title = Label.new()
-	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_result_title)
+	_banner = Art.place(body,"win",112)
+	_banner.clip_contents = true
+	_banner.add_child(_result_title)
+	_result_title.position = Vector2(28,25)
 	_result_body = Label.new()
 	_result_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_body.add_theme_constant_override("line_spacing", 8)
 	body.add_child(_result_body)
-	_result_details = UI.column(body)
+	_result_details = UI.scroll(body,236)
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 12)
@@ -2559,25 +2715,55 @@ func _inspect_record() -> void:
 
 func _show_result(won: bool) -> void:
 	_free_children(_result_details)
-	UI.details(_result_details,Game.book.finish(player,won),false)
+	var previous: Dictionary = Game.book.records.get(Game.mode_title(),{}).duplicate()
+	var entry: Dictionary = Game.book.finish(player,won)
+	var best: bool = false
+	var score: Dictionary = Game.book.records.get(entry.mode,{})
+	for key in ["time","kills","rounds"]:
+		if score.get(key,0)>previous.get(key,0):
+			best = true
+	if won and score.get("clear_time",0)>0 and (previous.get("clear_time",0)==0 or score.clear_time < previous.clear_time):
+		best = true
+	_banner.set("kind","win" if won else "loss")
+	_banner.set("clock",0.0)
+	_banner.set("reward",won and not Game.unlock_notice.is_empty())
+	_banner.queue_redraw()
+	for child in _banner.get_children():
+		if child!=_result_title:
+			_banner.remove_child(child)
+			child.queue_free()
+	var tag := UI.label(_banner,tr(entry.mode)+"    /    "+tr("승리" if won else "패배"),16,Art.LIGHT)
+	tag.position = Vector2(30,65)
+	if best and not entry.get("save_failed",false):
+		tag.text += "     ◆  "+tr("신기록")
+	if not won:
+		var sigil := TextureRect.new()
+		sigil.texture = Art.cause_icon(entry.cause)
+		sigil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sigil.position = Vector2(642,22)
+		sigil.size = Vector2(66,66)
+		sigil.modulate = Art.LIGHT
+		_banner.add_child(sigil)
+	UI.details(_result_details,entry,false)
+	_result_details.get_parent().scroll_vertical = 0
 	passive_select.visible = false
 	_hide_pause_tip()
 	if _pause_open:
 		_pause_open = false
 		if _pause_layer != null:
 			_pause_layer.visible = false
-	var stats := UI.summary(Game.book.last)
+	var stats := ""
 	if Game.book.last.get("save_failed",false):
 		stats += "\n전투 기록 저장 실패"
 	if won:
-		UiTheme.style_cta_button(_result_menu)
+		UiTheme.style_button(_result_menu)
 		_result_title.text = "스테이지 클리어"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.86, 0.55), "semibold")
 		_result_retry.visible = true
 	else:
 		UiTheme.style_button(_result_menu)
 		_result_title.text = "의식이 끊겼습니다"
-		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.55, 0.48), "semibold")
+		UiTheme.apply_font(_result_title, 28, Color("ffc3a5"), "semibold")
 		_result_retry.visible = true
 	if won and not Game.unlock_notice.is_empty() and Loadout.trial not in Loadout.weapon_trials():
 		stats += "\n해금  ·  " + Game.unlock_notice
@@ -2585,9 +2771,23 @@ func _show_result(won: bool) -> void:
 		stats += "\n%s 해금  ·  해금 전 %s  /  해금 후 %s" % [
 			Game.unlock_notice, Game.previous_weapon_progress, Loadout.weapon_progress()
 		]
-	_result_body.text = stats
-	UiTheme.apply_font(_result_body, 18, UiTheme.C_TEXT, "medium")
+	_result_body.visible = not stats.is_empty()
+	_result_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result_body.text = stats.strip_edges()
+	UiTheme.apply_font(_result_body,18,Art.GOLD if won else Art.BAD,"medium")
 	overlay.visible = true
+	var totals := UI.label(_result_details,"",20,Art.LIGHT)
+	_result_details.move_child(totals,0)
+	var count := func(f: float):
+		var seconds := roundi(entry.time*f)
+		totals.text = "%02d:%02d     /     Lv.%d     /     %s %d" % [seconds/60,seconds%60,entry.level,tr("처치"),roundi(entry.kills*f)]
+	count.call(1.0)
+	if Loadout.options.motion:
+		totals.create_tween().tween_method(count,0.0,1.0,0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if won and not Game.unlock_notice.is_empty():
+			UiTheme.appear(_result_body)
+			_result_body.self_modulate = Color(1.5,1.65,2)
+			_result_body.create_tween().tween_property(_result_body,"self_modulate",Color.WHITE,0.85)
 
 
 func _on_result_menu() -> void:
@@ -2660,7 +2860,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M and Game.running:
+		toggle_map()
+		return
+	if event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START):
 		if overlay.visible:
 			if _clear_pending:
 				_finish_stage_clear()
@@ -2680,3 +2883,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_retry_run()
 		elif event.keycode == KEY_M:
 			_on_result_menu()
+
+
+func toggle_map() -> void:
+	_minimap.scale = Vector2.ONE * (2.2 if _minimap.scale.x < 2 else 1.0)
+
+
+func _weapon_sheet() -> void:
+	_free_children(_record_layer)
+	var body := UI.modal(_record_layer,WeaponCatalog.get_by_id(player.weapon_id).name,520,_record_layer.hide)
+	var info: Dictionary = player.sheet()
+	for key in info:
+		var line := UI.row(body)
+		UI.label(line,key,17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.label(line,str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else ""),17,UiTheme.C_ACCENT)
+	_record_layer.show()
