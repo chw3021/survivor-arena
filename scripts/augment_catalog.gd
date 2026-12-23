@@ -8,6 +8,16 @@ extends Object
 ## 첫 무기 픽 / 첫 지원 장비 픽이 실버 특성1(젬1)을 채움. 이후 능력치3 → 다음 밴드.
 
 const CHOICES := [
+	# 도전 보상으로 추가되는 무기별 실버 특성
+	{"id": "pp_sun", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "unlock": "last", "name": "일점 돌파", "desc": "관통 +2, 탄창 2발 감소", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sg_sun", "kind": "augment", "tier": "silver", "weapon": "shotgun", "unlock": "solo", "name": "좁은 길", "desc": "산탄 퍼짐 40% 감소, 피해 +15%", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ft_sun", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "unlock": "blood", "name": "붉은 숨결", "desc": "체력이 절반 이하면 피해 +45%", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ar_sun", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "unlock": "march", "name": "기동 사격", "desc": "이동 중 연사 속도 +25%", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "mg_sun", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "unlock": "rise_4", "name": "예비 탄띠", "desc": "탄창 +35발, 재장전 시간 +10%", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "sn_sun", "kind": "augment", "tier": "silver", "weapon": "sniper", "unlock": "rise_5", "name": "첫 빛", "desc": "탄창 첫 사격 피해 +35%", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "lz_sun", "kind": "augment", "tier": "silver", "weapon": "taser", "unlock": "rise_8", "name": "섬광", "desc": "충전 시간 25% 단축, 피해 -10%", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "gl_sun", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "unlock": "silent", "name": "열풍", "desc": "폭발 범위 +30%, 탄창 1발 감소", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "em_sun", "kind": "augment", "tier": "silver", "weapon": "emp_launcher", "unlock": "fortune", "name": "자기 가속", "desc": "탄속 +45%, 피해 +10%", "dmg_type": DamageTypes.Type.ELECTRIC},
 	# --- 무기 스탯 ---
 	{"id": "stat_damage", "kind": "stat", "tier": "basic", "name": "데미지 상승", "desc": "무기 피해 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
 	{"id": "stat_aspeed", "kind": "stat", "tier": "basic", "name": "공격속도 상승", "desc": "공격속도 증가", "max_rank": 1, "dmg_type": DamageTypes.Type.NONE},
@@ -273,7 +283,20 @@ const SHOT_INTERVAL_SUPPORTS := ["explosive_rounds", "emp_shockwave"]
 const NO_COOLDOWN_SUPPORTS := ["combat_drone"]
 
 
+const BLESSINGS := {
+	"sun_flare": {"name":"태양의 불꽃", "desc":"모든 주무기 피해 +12%", "icon":"stat_damage"},
+	"sun_quick": {"name":"바람의 문장", "desc":"이동 속도 +8%", "icon":"stat_aspeed"},
+	"sun_heart": {"name":"황금 심장", "desc":"최대 체력 +15, 체력 15 회복", "icon":"heal_pack"},
+	"sun_reload": {"name":"모래시계", "desc":"재장전 시간 10% 단축", "icon":"stat_reload"},
+	"sun_scope": {"name":"새벽의 눈", "desc":"주무기 사거리와 범위 +12%", "icon":"stat_range"},
+}
+
+
 static func get_by_id(id: String) -> Dictionary:
+	if BLESSINGS.has(id):
+		var d: Dictionary = BLESSINGS[id].duplicate()
+		d.merge({"id":id, "kind":"blessing","tier":"prism","dmg_type":DamageTypes.Type.NONE})
+		return d
 	if id == "heal_pack":
 		return {
 			"id": "heal_pack",
@@ -484,6 +507,8 @@ static func _card_weapon_id(id: String) -> String:
 
 
 static func icon_path(id: String) -> String:
+	if BLESSINGS.has(id):
+		return icon_path(BLESSINGS[id].icon)
 	var portrait := _weapon_portrait(_card_weapon_id(id))
 	if portrait != "":
 		return portrait
@@ -767,12 +792,14 @@ static func _has_tier_pick(weapon_id: String, tier: String, owned: Dictionary) -
 
 
 ## 원샷: 미보유 신규만. 티어당 1종 / gold_form 상호배타.
-static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary) -> Array[String]:
+static func _filter_augments(weapon_id: String, tier: String, owned: Dictionary, completed: Array = []) -> Array[String]:
 	var mutexes := _owned_mutex_groups(owned, weapon_id)
 	if _has_tier_pick(weapon_id, tier, owned):
 		return []
 	var fresh: Array[String] = []
 	for c in CHOICES:
+		if c.has("unlock") and c.unlock not in completed:
+			continue
 		if str(c.get("kind", "")) != "augment":
 			continue
 		if str(c.get("weapon", "")) != weapon_id:
@@ -871,7 +898,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	# 미보유 무기 획득: weapon: 카드가 아니라 무기별 실버 메타 중 랜덤 1장.
 	# 그 카드를 고르면 무기 장착 + 실버 메타가 동시에 적용된다.
 	if weapons_picked_count <= 0:
-		var wout: Array[String] = _silver_acquire_weapon_cards([], ctx.get("locked_weapons", []))
+		var wout: Array[String] = _silver_acquire_weapon_cards([], ctx.get("locked_weapons", []), ctx.get("completed", []))
 		var clipped: Array[String] = []
 		for id in wout:
 			if clipped.size() >= count:
@@ -884,7 +911,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 
 	# --- 두 번째 무기 슬롯: 미보유 무기의 실버 메타 1장씩 ---
 	if weapons_picked_count < 2:
-		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []))
+		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []), ctx.get("completed", []))
 		if not seconds.is_empty():
 			guaranteed.append(str(seconds[0]))
 			for i in range(1, seconds.size()):
@@ -902,14 +929,14 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 				continue
 			var mband := str(tr_meta.get("band", "silver"))
 			var mowned: Dictionary = tr_meta.get("augments", {})
-			var wmetas := _filter_augments(mwid, mband, mowned)
+			var wmetas := _filter_augments(mwid, mband, mowned, ctx.get("completed", []))
 			if wmetas.is_empty():
 				continue
 			guaranteed.append(str(wmetas[0]))
 			for i in range(1, wmetas.size()):
 				fillers.append(str(wmetas[i]))
 	elif weapon_id != "" and weapon_id != "pistol" and not trait_taken:
-		var wmetas_fallback := _filter_augments(weapon_id, band, owned_augments)
+		var wmetas_fallback := _filter_augments(weapon_id, band, owned_augments, ctx.get("completed", []))
 		if not wmetas_fallback.is_empty():
 			guaranteed.append(str(wmetas_fallback[0]))
 			for i in range(1, wmetas_fallback.size()):
@@ -1017,7 +1044,7 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
 	if weapons_picked_count < 2:
-		for id in _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", [])):
+		for id in _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []), ctx.get("completed", [])):
 			out.append(str(id))
 	for tr_v in weapon_tracks:
 		var tr: Dictionary = tr_v
@@ -1028,7 +1055,7 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 			continue
 		var mband := str(tr.get("band", "silver"))
 		var mowned: Dictionary = tr.get("augments", {})
-		for id2 in _filter_augments(mwid, mband, mowned):
+		for id2 in _filter_augments(mwid, mband, mowned, ctx.get("completed", [])):
 			out.append(str(id2))
 	for sid_v in owned_passives.keys():
 		var sid := str(sid_v)
@@ -1087,7 +1114,7 @@ static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
 
 
 ## 미보유 무기마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
-static func _silver_acquire_weapon_cards(owned_weapon_ids: Array, locked: Array = []) -> Array[String]:
+static func _silver_acquire_weapon_cards(owned_weapon_ids: Array, locked: Array = [], completed: Array = []) -> Array[String]:
 	var out: Array[String] = []
 	for wid in WeaponCatalog.pickable_ids():
 		if wid in locked:
@@ -1099,7 +1126,7 @@ static func _silver_acquire_weapon_cards(owned_weapon_ids: Array, locked: Array 
 				break
 		if already:
 			continue
-		var metas := _filter_augments(wid, "silver", {})
+		var metas := _filter_augments(wid, "silver", {}, completed)
 		if metas.is_empty():
 			continue
 		out.append(str(metas[0]))

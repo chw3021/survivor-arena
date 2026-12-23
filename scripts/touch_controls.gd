@@ -138,6 +138,8 @@ func _process(_delta: float) -> void:
 
 
 func _ui_blocking() -> bool:
+	if not Game.running:
+		return true
 	if _player != null and is_instance_valid(_player) and bool(_player.get("choosing_passive")):
 		return true
 	if _hud == null or not is_instance_valid(_hud):

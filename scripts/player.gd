@@ -15,6 +15,8 @@ signal treasure_waiting
 @export var dash_cooldown: float = 1.0
 @export var max_hp: float = 100.0
 
+var blessings := {}
+var still_time := 0.0
 var hp: float = 100.0
 var weapon_id: String = "pistol"
 const WEAPON_SLOT_COUNT := 2
@@ -171,11 +173,11 @@ func _setup_weapon_visual() -> void:
 
 
 func apply_run_tuning() -> void:
-	move_speed = _base_move_speed * Loadout.player_speed_mul
+	move_speed = _base_move_speed * Loadout.player_speed_mul * (1.1 if Loadout.bonus("rise_6") else 1.0) * (1.0 + 0.08 * blessings.get("sun_quick",0))
 	var ratio := 1.0
 	if max_hp > 0.0:
 		ratio = clampf(hp / max_hp, 0.0, 1.0)
-	max_hp = _base_max_hp * Loadout.hp_mul
+	max_hp = _base_max_hp * Loadout.hp_mul * (1.15 if Loadout.bonus("rise_4") else 1.0) + 15.0 * blessings.get("sun_heart",0)
 	hp = max_hp * ratio
 	_sync_hp_bar()
 
@@ -264,6 +266,10 @@ func _physics_process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_actions(delta)
 	move_and_slide()
+	if Loadout.trial == "march":
+		still_time = still_time + delta if get_position_delta().length_squared() < 0.0001 else 0.0
+		if still_time > 1.0:
+			take_damage(6.0 * delta, true, "끝없는 행진")
 	if WorldWrap.layout == "oval" and not Game.boss_phase:
 		global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
 	_update_weapon_visual()
@@ -624,6 +630,7 @@ func _try_dash() -> void:
 
 
 func add_gold(amount: int) -> void:
+	Game.book.stats.gold += maxi(0, amount)
 	gold = maxi(0, gold + amount)
 	stats_changed.emit()
 
@@ -640,8 +647,16 @@ func apply_magnet() -> void:
 	Sfx.play("magnet", 1.0, -4.0, 220)
 
 
+func heal(amount: float) -> void:
+	if hp >= max_hp or not alive:
+		return
+	var before := hp
+	hp = minf(max_hp, hp + amount * (0.7 if Loadout.ascended(4) else 1.0))
+	Game.book.stats.healed += hp - before
+
+
 func apply_heart_heal() -> void:
-	hp = minf(max_hp, hp + max_hp * 0.2)
+	heal(max_hp * 0.2)
 	Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 12, 100.0, 0.35)
 	Sfx.play("heal", 1.0, -4.0, 160)
 	stats_changed.emit()
@@ -649,7 +664,7 @@ func apply_heart_heal() -> void:
 
 func apply_apple_heal() -> void:
 	var amount := maxf(14.0, max_hp * 0.12)
-	hp = minf(max_hp, hp + amount)
+	heal(amount)
 	Vfx.burst(global_position, Color(0.9, 0.22, 0.2), 8, 70.0, 0.25)
 	Sfx.play("heal", 1.12, -5.0, 160)
 	stats_changed.emit()
@@ -787,6 +802,9 @@ func _try_switch_weapon() -> void:
 	_load_weapon_bag(other_id)
 	_apply_opening_buff()
 	attack_cooldown_left = maxf(attack_cooldown_left, 0.08)
+	if weapon_visual:
+		weapon_visual.modulate.a = 0.15
+		create_tween().tween_property(weapon_visual, "modulate:a", 1.0, 0.18)
 	Sfx.play("weapon_switch", 1.0, -3.0)
 	stats_changed.emit()
 
@@ -1023,6 +1041,15 @@ func _slot_rank(id: String) -> int:
 func _can_gain_new_slot_item(id: String) -> bool:
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
+	if def.has("unlock") and def.unlock not in Loadout.completed:
+		return false
+	if Loadout.trial == "silent" and kind in ["support", "passive_augment", "pstat"]:
+		return false
+	if Loadout.trial == "solo" and weapons_picked_count >= 1:
+		if kind == "weapon" or (kind == "augment" and not _owns_weapon(def.weapon)):
+			return false
+	if Loadout.trial == "last" and def.get("stat_id") == "stat_ammo":
+		return false
 	if kind == "heal" or kind == "pstat" or kind == "stat":
 		return true
 	if kind == "weapon":
@@ -1234,6 +1261,8 @@ func _charge_time() -> float:
 			t *= 1.12
 	# 연사력 상승 = 충전/조준 좁힘 속도 상승 (저격·레이저 공통)
 	var aspd := 1.0 + _stat_bonus("stat_aspeed")
+	if has_aug("lz_sun"):
+		t *= 0.75
 	t /= maxf(0.25, aspd)
 	return maxf(0.15, t)
 
@@ -1301,6 +1330,10 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		_start_reload(float(weapon["reload"]))
 		return
 
+	if Loadout.trial == "blood":
+		take_damage(0.8, true, "피의 계약")
+		if not alive:
+			return
 	var burst_n := maxi(1, int(weapon.get("burst", 1)))
 	var rifle_burst := weapon_id == "assault_rifle" and burst_n > 1
 	var ammo_cost := 1
@@ -1311,6 +1344,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
 		ammo_cost = 0
 		next_shot_guaranteed_crit = true
+	if Loadout.trial == "last":
+		ammo_cost = 1
 	if not rifle_burst:
 		ammo_left = maxi(0, ammo_left - ammo_cost)
 		if ammo_left <= 0 and has_aug("pp_last_round"):
@@ -1332,6 +1367,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		_kick_weapon_recoil()
 
 	var damage := float(weapon["damage"])
+	if has_aug("sn_sun") and ammo_left == int(weapon.ammo) - 1:
+		damage *= 1.35
 	if charged:
 		if has_aug("lz_high"):
 			damage *= 2.2
@@ -1371,8 +1408,12 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 				# await 중에 다음 점사가 겹치지 않게 먼저 막아 둔다.
 				attack_cooldown_left = gap * float(burst_n) + 0.25
 				for b in range(burst_n):
-					if ammo_left <= 0 or reload_left > 0.0:
+					if ammo_left <= 0 or reload_left > 0.0 or not alive or not Game.running:
 						break
+					if Loadout.trial == "blood" and b > 0:
+						take_damage(0.8, true, "피의 계약")
+						if not alive:
+							break
 					if ammo_cost > 0:
 						ammo_left = maxi(0, ammo_left - 1)
 					attack_count += 1
@@ -1489,7 +1530,7 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			var emp_r := 90.0 * area_es
 			var emp_dmg := (22.0 + 7.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
 			var emp_knock := 55.0 if has_support_effect("emp_shockwave", "emp_stun") else 35.0
-			_explode_at(global_position, emp_r, emp_dmg, DamageTypes.Type.ELECTRIC, emp_knock, true)
+			_explode_at(global_position, emp_r, emp_dmg, DamageTypes.Type.ELECTRIC, emp_knock, true, "emp_shockwave")
 			Vfx.ring(global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], emp_r, 0.22)
 			Sfx.play("electric", 0.95, -3.0, 40)
 			var hops := 0
@@ -1504,16 +1545,16 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 				var nxt := _nearest_enemy_excluding(hit, 160.0, {})
 				if nxt == null:
 					break
-				_deal_to(nxt, emp_dmg * 0.6, DamageTypes.Type.ELECTRIC, false, emp_knock * 0.7)
+				_deal_to(nxt, emp_dmg * 0.6, DamageTypes.Type.ELECTRIC, false, emp_knock * 0.7, "emp_shockwave")
 				Vfx.lightning(hit.global_position, nxt.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC])
 				hit = nxt
 			if has_support_effect("emp_shockwave", "emp_bind"):
 				_slow_in_radius(global_position, emp_r, 1.3, 0.5)
 			if has_support_effect("emp_shockwave", "emp_nova"):
 				Vfx.ring(global_position, Color(0.75, 0.9, 1.0, 0.8), emp_r * 1.28, 0.32)
-				_delayed_support_explode(global_position, emp_r * 1.15, emp_dmg * 0.55, DamageTypes.Type.ELECTRIC, 0.22, "electric")
+				_delayed_support_explode(global_position, emp_r * 1.15, emp_dmg * 0.55, DamageTypes.Type.ELECTRIC, 0.22, "electric", 0, "emp_shockwave")
 			if has_support_effect("emp_shockwave", "emp_pulse"):
-				_delayed_support_explode(global_position, emp_r * 0.55, emp_dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.38, "electric")
+				_delayed_support_explode(global_position, emp_r * 0.55, emp_dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.38, "electric", 0, "emp_shockwave")
 			if has_support_effect("emp_shockwave", "emp_core"):
 				for body_n in get_tree().get_nodes_in_group("enemies"):
 					if not is_instance_valid(body_n):
@@ -1522,15 +1563,15 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 					if victim.global_position.distance_to(global_position) > emp_r:
 						continue
 					if "hp" in victim and "max_hp" in victim and float(victim.hp) / maxf(1.0, float(victim.max_hp)) <= 0.4:
-						_deal_to(victim, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, false, 6.0)
+						_deal_to(victim, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, false, 6.0, "emp_shockwave")
 			if has_support_effect("emp_shockwave", "emp_after"):
-				_delayed_support_explode(global_position, emp_r * 0.7, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, 0.4, "emp_after")
+				_delayed_support_explode(global_position, emp_r * 0.7, emp_dmg * 0.5, DamageTypes.Type.ELECTRIC, 0.4, "emp_after", 0, "emp_shockwave")
 			if has_support_effect("emp_shockwave", "emp_blackout"):
 				Vfx.ring(global_position, Color(0.2, 0.28, 0.55, 0.85), emp_r * 1.05, 0.48)
 			if has_awakened("awaken_storm_lattice"):
 				for i in range(4):
 					var p := global_position + Vector2.RIGHT.rotated(TAU * 0.25 * float(i)) * 85.0
-					_delayed_explode(p, 40.0 * area_es, (10.0 + 3.0 * float(es_rank)) * pow_es, DamageTypes.Type.ELECTRIC, 0.25)
+					_delayed_explode(p, 40.0 * area_es, (10.0 + 3.0 * float(es_rank)) * pow_es, DamageTypes.Type.ELECTRIC, 0.25, "emp_shockwave")
 
 
 func _projectile_attack(dir: Vector2, weapon: Dictionary, damage_override: float = -1.0) -> void:
@@ -2081,16 +2122,16 @@ func _detonate_grenade(
 	var knock := 40.0
 	if has_aug("gl_thermobaric"):
 		knock = 70.0
-	_explode_at(pos, aoe, damage, dtype, knock, false)
+	_explode_at(pos, aoe, damage, dtype, knock, false, "grenade_launcher")
 	_try_consume_er_at(pos)
 	if has_aug("gl_napalm"):
-		_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false)
+		_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false, "grenade_launcher")
 	if leave_path_fire:
 		for i in range(trail_pts.size()):
 			if i % 2 != 0:
 				continue
-			_delayed_explode(trail_pts[i], 24.0, damage * 0.22, DamageTypes.Type.EXPLOSION, 0.12 + float(i) * 0.03)
-		_delayed_explode(pos, aoe * 0.7, damage * 0.3, DamageTypes.Type.EXPLOSION, 0.35)
+			_delayed_explode(trail_pts[i], 24.0, damage * 0.22, DamageTypes.Type.EXPLOSION, 0.12 + float(i) * 0.03, "grenade_launcher")
+		_delayed_explode(pos, aoe * 0.7, damage * 0.3, DamageTypes.Type.EXPLOSION, 0.35, "grenade_launcher")
 	Sfx.play("explosion", randf_range(0.94, 1.06), -4.0, 95)
 
 
@@ -2148,7 +2189,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	orb.set_meta("exploded", true)
 	var pos := orb.global_position
 	_retire_area(orb)
-	_explode_at(pos, aoe, damage, dtype, 40.0, true)
+	_explode_at(pos, aoe, damage, dtype, 40.0, true, "emp_launcher")
 	if has_aug("em_stun") or has_aug("em_blackout"):
 		var stun_r := aoe * (1.35 if has_aug("em_blackout") else 1.0)
 		var stun_t := 1.15 if has_aug("em_blackout") else 0.7
@@ -2163,7 +2204,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 			Vfx.ring(pos, Color(0.15, 0.2, 0.45, 0.9), stun_r, 0.35)
 	if has_aug("em_mine"):
 		Vfx.mine_marker(pos, 0.75, aoe * 0.35)
-		_delayed_explode(pos, aoe * 0.65, damage * 0.55, dtype, 0.75)
+		_delayed_explode(pos, aoe * 0.65, damage * 0.55, dtype, 0.75, "emp_launcher")
 	if has_aug("em_chain"):
 		var chained := 0
 		for body in get_tree().get_nodes_in_group("enemies"):
@@ -2173,13 +2214,13 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 			var dist := e.global_position.distance_to(pos)
 			if dist < 1.0 or dist > aoe * 1.8:
 				continue
-			_explode_at(e.global_position, aoe * 0.55, damage * 0.55, dtype, 20.0, true)
+			_explode_at(e.global_position, aoe * 0.55, damage * 0.55, dtype, 20.0, true, "emp_launcher")
 			chained += 1
 	if has_aug("em_storm"):
-		_delayed_explode(pos, aoe * 0.9, damage * 0.45, dtype, 0.35)
+		_delayed_explode(pos, aoe * 0.9, damage * 0.45, dtype, 0.35, "emp_launcher")
 	if has_awakened("awaken_storm_ark"):
 		for i in range(3):
-			_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4)
+			_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4, "emp_launcher")
 	Sfx.play("emp_blast", 0.92, -8.0, 80)
 
 
@@ -2218,24 +2259,24 @@ func _tick_passives(delta: float) -> void:
 		if has_support_effect("bomb_support", "bomb_shrapnel"):
 			for i in range(4):
 				var shard := pos + Vector2.RIGHT.rotated(TAU * float(i) / 4.0) * 52.0
-				_delayed_support_explode(shard, 26.0 * area_bs, bomb_dmg * 0.28, DamageTypes.Type.EXPLOSION, 0.22, "explosion")
+				_delayed_support_explode(shard, 26.0 * area_bs, bomb_dmg * 0.28, DamageTypes.Type.EXPLOSION, 0.22, "explosion", 0, "bomb_support")
 		if has_support_effect("bomb_support", "bomb_ring"):
 			for i in range(5):
 				var ring_at := pos + Vector2.RIGHT.rotated(TAU * float(i) / 5.0) * 70.0
-				_delayed_support_explode(ring_at, 30.0 * area_bs, bomb_dmg * 0.32, DamageTypes.Type.EXPLOSION, 0.45, "explosion")
+				_delayed_support_explode(ring_at, 30.0 * area_bs, bomb_dmg * 0.32, DamageTypes.Type.EXPLOSION, 0.45, "explosion", 0, "bomb_support")
 		if has_support_effect("bomb_support", "bomb_dual"):
 			_call_air_strike(pos + facing.orthogonal() * 55.0, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 0.95)
 		if has_support_effect("bomb_support", "bomb_carpet"):
 			for i in range(3):
 				_call_air_strike(pos + facing.orthogonal() * float(i - 1) * 40.0, 34.0 * area_bs, (10.0 + 3.0 * float(rank)) * pow_m, 1.05 + float(i) * 0.08)
 		if has_support_effect("bomb_support", "bomb_napalm"):
-			_delayed_support_explode(pos, 42.0 * area_bs, (12.0 + 4.0 * float(rank)) * pow_m, DamageTypes.Type.EXPLOSION, 1.35, "support_bomb")
+			_delayed_support_explode(pos, 42.0 * area_bs, (12.0 + 4.0 * float(rank)) * pow_m, DamageTypes.Type.EXPLOSION, 1.35, "support_bomb", 0, "bomb_support")
 		if artillery:
 			var pos_b := global_position + facing * 230.0
 			_call_air_strike(pos_b, 55.0 * area_bs, (16.0 + 6.0 * float(rank)) * pow_m, 0.9)
 			for i in range(3):
 				var mine_pos := pos + facing.orthogonal() * float(i - 1) * 42.0
-				_plant_mine(mine_pos, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 1.05)
+				_plant_mine(mine_pos, 48.0 * area_bs, (14.0 + 5.0 * float(rank)) * pow_m, 1.05, "bomb_support")
 
 	if has_support("auto_mine") and _auto_mine_cd <= 0.0:
 		var rank2: int = support_rank("auto_mine")
@@ -2245,11 +2286,11 @@ func _tick_passives(delta: float) -> void:
 			area_am *= 1.55
 			pow2 *= 1.3
 		_arm_support_cd("auto_mine", maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine"))
-		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0)
+		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0, "auto_mine")
 		if has_support_effect("auto_mine", "mine_trapnet"):
-			_plant_mine(global_position + facing.orthogonal() * 64.0, 42.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.2)
+			_plant_mine(global_position + facing.orthogonal() * 64.0, 42.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.2, "auto_mine")
 		if has_support_effect("auto_mine", "mine_twin"):
-			_plant_mine(global_position + facing * 70.0, 40.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.15)
+			_plant_mine(global_position + facing * 70.0, 40.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.15, "auto_mine")
 
 	if has_support("mortar_support") and _mortar_cd <= 0.0:
 		var rank_m: int = support_rank("mortar_support")
@@ -2268,17 +2309,17 @@ func _tick_passives(delta: float) -> void:
 			var shell_r := 30.0 * area_ms
 			if has_support_effect("mortar_support", "mortar_quake"):
 				shell_r *= 1.55
-			_call_mortar(at, shell_r, shell_dmg, delay_m)
+			_call_mortar(at, shell_r, shell_dmg, delay_m, "mortar_support")
 			if has_support_effect("mortar_support", "mortar_air"):
-				_delayed_support_explode(at + Vector2(0, -40), 32.0 * area_ms, (10.0 + 3.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m * 0.55, "explosion")
+				_delayed_support_explode(at + Vector2(0, -40), 32.0 * area_ms, (10.0 + 3.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m * 0.55, "explosion", 0, "mortar_support")
 			if has_support_effect("mortar_support", "mortar_cluster"):
 				for k in 3:
 					var frag := at + Vector2.RIGHT.rotated(float(k) * TAU / 3.0) * 28.0
-					_delayed_support_explode(frag, 24.0 * area_ms, (8.0 + 2.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m + 0.35, "support_bomb")
+					_delayed_support_explode(frag, 24.0 * area_ms, (8.0 + 2.0 * float(rank_m)) * pow_m2, DamageTypes.Type.EXPLOSION, delay_m + 0.35, "support_bomb", 0, "mortar_support")
 		if has_awakened("awaken_ordnance_grid"):
 			for i in 3:
 				var extra := _clamp_point_to_room(global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * 78.0, 48.0)
-				_call_mortar(extra, 36.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.08)
+				_call_mortar(extra, 36.0 * area_ms, (12.0 + 4.0 * float(rank_m)) * pow_m2, 1.05 + float(i) * 0.08, "mortar_support")
 
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
@@ -2381,16 +2422,16 @@ func _fire_orbit_laser(rank: int) -> void:
 	if has_support_effect("orbit_laser", "orbit_sun"):
 		Vfx.ring(end_pos, col, 56.0 * area_ol, 0.35)
 		Vfx.fire_patch(end_pos, 48.0 * area_ol, col, 0.7)
-		_explode_at(end_pos, 56.0 * area_ol, (16.0 + 5.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 18.0, false)
+		_explode_at(end_pos, 56.0 * area_ol, (16.0 + 5.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 18.0, false, "orbit_laser")
 	if has_support_effect("orbit_laser", "orbit_burn"):
 		Vfx.fire_patch(end_pos, 46.0 * area_ol, col, 1.05)
-		_explode_at(end_pos, 46.0 * area_ol, (12.0 + 4.0 * float(rank)) * pow_ol, DamageTypes.Type.EXPLOSION, 12.0, false)
+		_explode_at(end_pos, 46.0 * area_ol, (12.0 + 4.0 * float(rank)) * pow_ol, DamageTypes.Type.EXPLOSION, 12.0, false, "orbit_laser")
 	if has_support_effect("orbit_laser", "orbit_lance"):
 		_laser_aoe_at(end_pos, 20.0 * area_ol, (14.0 + 4.0 * float(rank)) * pow_ol, 16.0)
 		Vfx.burst(end_pos, col, 8, 80.0, 0.16)
 	if has_support_effect("orbit_laser", "orbit_pulse"):
 		Vfx.ring(end_pos, col, 48.0 * area_ol, 0.28)
-		_delayed_explode(end_pos, 36.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 0.12)
+		_delayed_explode(end_pos, 36.0 * area_ol, (10.0 + 3.0 * float(rank)) * pow_ol, DamageTypes.Type.PIERCE, 0.12, "orbit_laser")
 
 
 func _fire_orbit_laser_at(target: Vector2, rank: int) -> void:
@@ -2423,14 +2464,14 @@ func _laser_aoe_at(pos: Vector2, radius: float, dmg: float, knock: float) -> voi
 	Vfx.laser_blast(pos, col, radius)
 	if has_support_effect("orbit_laser", "orbit_linger"):
 		Vfx.fire_patch(pos, radius * 0.65, col, 0.4)
-		_delayed_explode(pos, radius * 0.65, dmg * 0.35, DamageTypes.Type.PIERCE, 0.18)
+		_delayed_explode(pos, radius * 0.65, dmg * 0.35, DamageTypes.Type.PIERCE, 0.18, "orbit_laser")
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
 		var e := body as Node2D
 		if e.global_position.distance_to(pos) > radius:
 			continue
-		_deal_weapon_hit(e, dmg, DamageTypes.Type.PIERCE, false, knock, {"no_proc": true})
+		_deal_weapon_hit(e, dmg, DamageTypes.Type.PIERCE, false, knock, {"no_proc": true, "id": "orbit_laser"})
 
 
 func _try_consume_er_at(pos: Vector2) -> void:
@@ -2447,27 +2488,27 @@ func _try_consume_er_at(pos: Vector2) -> void:
 	var knock := 55.0 if has_support_effect("explosive_rounds", "er_knock") else 30.0
 	var radius := 55.0 * area_er
 	var dmg := (18.0 + 6.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
-	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false)
+	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_big"):
 		Vfx.fire_patch(pos, radius, Color(1.0, 0.45, 0.12), 0.7)
 		Vfx.ring(pos, Color(1, 0.35, 0.08, 0.8), radius * 1.2, 0.28)
 	Sfx.play("support_bomb", 1.15, -5.0, 50)
 	if has_support_effect("explosive_rounds", "er_double"):
-		_delayed_explode(pos, radius * 0.75, dmg * 0.55, DamageTypes.Type.EXPLOSION, 0.14)
+		_delayed_explode(pos, radius * 0.75, dmg * 0.55, DamageTypes.Type.EXPLOSION, 0.14, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_trail"):
 		Vfx.fire_patch(pos, radius * 0.75, Color(1.0, 0.4, 0.1), 0.95)
-		_delayed_explode(pos, radius * 0.55, dmg * 0.35, DamageTypes.Type.EXPLOSION, 0.32)
+		_delayed_explode(pos, radius * 0.55, dmg * 0.35, DamageTypes.Type.EXPLOSION, 0.32, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_heat"):
-		_delayed_explode(pos, radius * 0.5, dmg * 0.4, DamageTypes.Type.EXPLOSION, 0.34)
+		_delayed_explode(pos, radius * 0.5, dmg * 0.4, DamageTypes.Type.EXPLOSION, 0.34, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_spread"):
-		_delayed_explode(pos + facing * 52.0, radius * 0.55, dmg * 0.45, DamageTypes.Type.EXPLOSION, 0.16)
+		_delayed_explode(pos + facing * 52.0, radius * 0.55, dmg * 0.45, DamageTypes.Type.EXPLOSION, 0.16, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_storm"):
 		for i in range(3):
 			var flame_at := pos + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * 40.0
 			Vfx.fire_patch(flame_at, 30.0, Color(1.0, 0.34, 0.08), 0.9)
-			_delayed_explode(flame_at, 28.0, dmg * 0.4, DamageTypes.Type.EXPLOSION, 0.18 + float(i) * 0.06)
+			_delayed_explode(flame_at, 28.0, dmg * 0.4, DamageTypes.Type.EXPLOSION, 0.18 + float(i) * 0.06, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_core"):
-		_explode_at(pos, radius * 0.65, dmg * 0.4, DamageTypes.Type.ELECTRIC, 8.0, false)
+		_explode_at(pos, radius * 0.65, dmg * 0.4, DamageTypes.Type.ELECTRIC, 8.0, false, "explosive_rounds")
 		Vfx.ring(pos, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], radius * 0.8, 0.2)
 	if has_support_effect("explosive_rounds", "er_bounce"):
 		var bounce_to: Node2D = null
@@ -2482,18 +2523,18 @@ func _try_consume_er_at(pos: Vector2) -> void:
 			best_d = d
 			bounce_to = e
 		if bounce_to != null:
-			_delayed_explode(bounce_to.global_position, radius * 0.7, dmg * 0.6, DamageTypes.Type.EXPLOSION, 0.12)
+			_delayed_explode(bounce_to.global_position, radius * 0.7, dmg * 0.6, DamageTypes.Type.EXPLOSION, 0.12, "explosive_rounds")
 	if has_awakened("awaken_ordnance_grid"):
-		_call_mortar(pos + facing * 40.0, 48.0 * area_er, (14.0 + 4.0 * float(er_rank)) * pow_er, 0.7)
+		_call_mortar(pos + facing * 40.0, 48.0 * area_er, (14.0 + 4.0 * float(er_rank)) * pow_er, 0.7, "explosive_rounds")
 
 
 func _call_air_strike(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 	Vfx.air_strike_mark(pos, delay, radius * 0.72)
 	Sfx.play("support_bomb", 0.9, -8.0, 40)
-	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_bomb")
+	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_bomb", 0, "bomb_support")
 
 
-func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
+func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float, source: String = "") -> void:
 	var at := pos
 	if has_support_effect("auto_mine", "mine_hop"):
 		var hop := _nearest_enemy(170.0)
@@ -2506,7 +2547,7 @@ func _plant_mine(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
 		_slow_in_radius(at, radius, 1.25, 0.55)
 	Vfx.mine_marker(at, delay, radius * 0.4)
 	Sfx.play("support_deploy", 1.05, -8.0, 50)
-	_delayed_support_explode(at, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine")
+	_delayed_support_explode(at, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mine", 0, source)
 
 
 func _support_fill_count(support_id: String) -> int:
@@ -2560,10 +2601,10 @@ func _apply_opening_buff() -> void:
 	move_speed_mul = maxf(move_speed_mul, 1.25)
 
 
-func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float) -> void:
+func _call_mortar(pos: Vector2, radius: float, dmg: float, delay: float, source: String = "") -> void:
 	Vfx.launch_mortar_shell(global_position + Vector2(0, -20), pos, delay)
 	Vfx.telegraph_strike(pos, Color(0.95, 0.62, 0.22), delay, radius * 0.7)
-	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mortar")
+	_delayed_support_explode(pos, radius, dmg, DamageTypes.Type.EXPLOSION, delay, "support_mortar", 0, source)
 
 
 func _support_flavor_fx(pos: Vector2, radius: float, dtype: int, sfx_key: String) -> void:
@@ -2587,7 +2628,7 @@ func _support_flavor_fx(pos: Vector2, radius: float, dtype: int, sfx_key: String
 		Vfx.ring(pos, elec, radius * 1.35, 0.32)
 
 
-func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, sfx_key: String, depth: int = 0) -> void:
+func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, sfx_key: String, depth: int = 0, source: String = "") -> void:
 	await get_tree().create_timer(delay).timeout
 	var knock := 35.0
 	if has_support_effect("auto_mine", "mine_pull"):
@@ -2598,7 +2639,7 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 		knock = 85.0
 	elif sfx_key == "support_mortar" and has_support_effect("mortar_support", "mortar_quake"):
 		knock = 70.0
-	_explode_at(pos, radius, dmg, dtype, knock, dtype == DamageTypes.Type.ELECTRIC)
+	_explode_at(pos, radius, dmg, dtype, knock, dtype == DamageTypes.Type.ELECTRIC, source)
 	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius * 1.25)
 	_support_flavor_fx(pos, radius, dtype, sfx_key)
 	var played := sfx_key
@@ -2612,11 +2653,11 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 	Sfx.play(played, 0.96 if played == "support_mortar" else 1.05, shot_db, shot_gap)
 	if depth == 0 and dtype == DamageTypes.Type.EXPLOSION and sfx_key == "support_mine":
 		if has_support_effect("auto_mine", "mine_chain"):
-			_delayed_support_explode(pos + Vector2(28, -10), radius * 0.65, dmg * 0.55, dtype, 0.18, "explosion", 1)
+			_delayed_support_explode(pos + Vector2(28, -10), radius * 0.65, dmg * 0.55, dtype, 0.18, "explosion", 1, source)
 		elif has_support_effect("auto_mine", "mine_cluster"):
 			for i in range(3):
 				var p2 := pos + Vector2.RIGHT.rotated(TAU * float(i) / 3.0) * (radius * 0.45)
-				_delayed_support_explode(p2, radius * 0.4, dmg * 0.35, dtype, 0.12 + float(i) * 0.05, "explosion", 1)
+				_delayed_support_explode(p2, radius * 0.4, dmg * 0.35, dtype, 0.12 + float(i) * 0.05, "explosion", 1, source)
 	if depth == 0 and sfx_key == "support_mine" and has_support_effect("auto_mine", "mine_flash"):
 		_slow_in_radius(pos, radius, 1.5, 0.45)
 	if depth == 0 and sfx_key == "support_mortar" and has_support_effect("mortar_support", "mortar_smoke"):
@@ -2630,9 +2671,9 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 				e.global_position = e.global_position.lerp(pos, 0.35)
 
 
-func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float) -> void:
+func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, source: String = "") -> void:
 	await get_tree().create_timer(delay).timeout
-	_explode_at(pos, radius, dmg, dtype, 35.0, false)
+	_explode_at(pos, radius, dmg, dtype, 35.0, false, source)
 	Sfx.play("electric" if dtype == DamageTypes.Type.ELECTRIC else "explosion", 1.05, -7.0, 110)
 
 
@@ -2709,12 +2750,12 @@ func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float =
 					continue
 				if (rail_rel - shot_dir * rail_along).length() > 22.0:
 					continue
-				_deal_weapon_hit(rail_e, dmg * 0.45, DamageTypes.Type.PIERCE, false, 10.0, {"no_proc": true, "no_curve": true})
+				_deal_weapon_hit(rail_e, dmg * 0.45, DamageTypes.Type.PIERCE, false, 10.0, {"no_proc": true, "no_curve": true, "id": "sniper_support"})
 		if has_support_effect("sniper_support", "ss_execute") and "hp" in enemy and "max_hp" in enemy:
 			if float(enemy.hp) / maxf(1.0, float(enemy.max_hp)) <= 0.35:
 				dmg *= 1.5
 				Vfx.burst(enemy.global_position, Color(1.0, 0.22, 0.16), 12, 100.0, 0.22)
-		_deal_to(enemy, dmg, DamageTypes.Type.PIERCE, false, 15.0)
+		_deal_to(enemy, dmg, DamageTypes.Type.PIERCE, false, 15.0, "sniper_support")
 		var splash_r := 22.0 + 160.0 * maxf(0.0, area_scale - 1.0)
 		if area_scale > 1.001:
 			for body in get_tree().get_nodes_in_group("enemies"):
@@ -2723,7 +2764,7 @@ func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float =
 				var near := body as Node2D
 				if near.global_position.distance_to(enemy.global_position) > splash_r:
 					continue
-				_deal_to(near, dmg * 0.45, DamageTypes.Type.PIERCE, false, 8.0)
+				_deal_to(near, dmg * 0.45, DamageTypes.Type.PIERCE, false, 8.0, "sniper_support")
 		if has_support_effect("sniper_support", "ss_pierce"):
 			var pdir := shot_dir
 			var span := 140.0 * area_scale
@@ -2738,7 +2779,7 @@ func _delayed_snipe(enemy: Node2D, dmg: float, delay: float, area_scale: float =
 					continue
 				if absf(rel.angle_to(pdir)) > 0.4:
 					continue
-				_deal_to(pe, dmg * 0.55, DamageTypes.Type.PIERCE, false, 10.0)
+				_deal_to(pe, dmg * 0.55, DamageTypes.Type.PIERCE, false, 10.0, "sniper_support")
 		Sfx.play("shot_sniper", 1.1, -2.0, 40)
 		Vfx.burst(enemy.global_position, shot_col, 8, 90.0, 0.22)
 		Vfx.ring(enemy.global_position, shot_col, splash_r, 0.15)
@@ -2752,7 +2793,7 @@ func _ghost_echo(body: Node, amount: float, dtype: int) -> void:
 		return
 	Vfx.burst((body as Node2D).global_position, Color(0.72, 0.86, 1.0), 5, 48.0, 0.12)
 	DmgNumbers.pending_crit = false
-	body.take_damage(amount, global_position, dtype, false, 0.0)
+	body.take_damage(amount, global_position, dtype, false, 0.0, "sniper")
 
 
 func _sniper_rail(hit: Node2D, dmg: float, dtype: int) -> void:
@@ -2779,7 +2820,7 @@ func _sniper_rail(hit: Node2D, dmg: float, dtype: int) -> void:
 		_deal_weapon_hit(e, dmg, dtype, false, 14.0, {"no_proc": true, "no_curve": true})
 
 
-func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: float, is_emp: bool) -> void:
+func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: float, is_emp: bool, source: String = "") -> void:
 	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius)
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
@@ -2788,7 +2829,7 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 		if e.global_position.distance_to(pos) > radius:
 			continue
 		# no_proc: AOE must not re-enter on-hit explode traits (stack overflow)
-		_deal_weapon_hit(e, dmg, dtype, is_emp, knock, {"no_proc": true})
+		_deal_weapon_hit(e, dmg, dtype, is_emp, knock, {"no_proc": true, "id": source})
 	for prop in get_tree().get_nodes_in_group("world_props"):
 		if not is_instance_valid(prop):
 			continue
@@ -2798,8 +2839,8 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 		_deal_weapon_hit(p, dmg, dtype, is_emp, 0.0, {"no_proc": true})
 
 
-func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float) -> void:
-	_deal_weapon_hit(body, amount, dtype, is_emp, knock, {})
+func _deal_to(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, source: String = "") -> void:
+	_deal_weapon_hit(body, amount, dtype, is_emp, knock, {"id": source})
 
 
 func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: float, dtype: int) -> void:
@@ -2817,7 +2858,7 @@ func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: f
 
 
 func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
-	if not body.has_method("take_damage"):
+	if not body.has_method("take_damage") or not Game.running or (body.is_in_group("enemies") and (body.ward or body.hp <= 0)):
 		return 0.0
 	# get() 이 없으면 null 이다. bool(null) 은 런타임 에러라 적 피해도 같이 죽는다.
 	if body.get("indestructible") == true:
@@ -2885,8 +2926,9 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 
 	var before_hp := float(body.hp) if "hp" in body else 0.0
 	DmgNumbers.pending_crit = is_crit
-	# Enemy/prop take_damage is 5-arg; player.take_damage is 2-arg. Never cross-call.
-	if body.is_in_group("enemies") or body.is_in_group("world_props"):
+	if body.is_in_group("enemies"):
+		body.take_damage(dmg, global_position, dtype, is_emp, knock, str(weapon.get("id", weapon_id)))
+	elif body.is_in_group("world_props"):
 		body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
@@ -2913,8 +2955,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
 			_explode_at((body as Node2D).global_position, 50.0, dmg * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
 			focus_stacks = 0
-	if has_aug("sg_lifesteal"):
-		hp = minf(max_hp, hp + dmg * 0.01)
+	if has_aug("sg_lifesteal") and body.is_in_group("enemies") and not body.ward:
+		heal(minf(before_hp,dmg) * 0.01)
 	if has_aug("mg_suppress") and body.has_method("apply_stun"):
 		body.apply_stun(0.15)
 
@@ -2963,7 +3005,7 @@ func _absorb_xp(gain: float) -> void:
 		_pending_levels.append(level)
 		_offer_kinds.append("level")
 		_pending_passive_picks += 1
-		hp = minf(max_hp, hp + 8.0)
+		heal(8.0)
 		stats_changed.emit()
 	call_deferred("_offer_passive_choice_if_needed")
 
@@ -3013,9 +3055,10 @@ func _mixed_offer_ctx() -> Dictionary:
 			})
 	return {
 		"weapon_picked": weapon_picked,
-		"weapons_picked_count": weapons_picked_count,
+		"weapons_picked_count": 2 if Loadout.trial == "solo" and weapon_picked else weapons_picked_count,
 		"owned_weapon_ids": owned_ids,
 		"locked_weapons": Loadout.locked_weapons(),
+		"completed": Loadout.completed,
 		"weapon_tracks": tracks,
 		"weapon_id": weapon_id,
 		"band": current_meta_band(),
@@ -3025,14 +3068,14 @@ func _mixed_offer_ctx() -> Dictionary:
 		"passives": passives,
 		"passive_augments": passive_augments,
 		"passive_meta": passive_meta.duplicate(true),
-		"passive_slot_full": _passive_slot_full(),
+		"passive_slot_full": _passive_slot_full() or Loadout.trial == "silent",
 	}
 
 
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
-	if weapons_picked_count < WEAPON_SLOT_COUNT:
-		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids(), Loadout.locked_weapons())
+	if weapons_picked_count < (1 if Loadout.trial == "solo" else WEAPON_SLOT_COUNT):
+		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids(), Loadout.locked_weapons(), Loadout.completed)
 		for aid in acquire:
 			if out.size() >= 3:
 				break
@@ -3111,8 +3154,24 @@ func discard_chest() -> void:
 	_close_offer()
 
 
+func rare_reward() -> void:
+	_offer_kinds.append("rare")
+	_pending_passive_picks += 1
+
+
+func _level_choices() -> Array[String]:
+	var count := 2 if Loadout.ascended(6) else 3
+	var choices := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
+	if choices.size() < count:
+		for id in _filter_gainable_options(_hard_fallback_options()):
+			if id not in choices:
+				choices.append(id)
+	choices.resize(mini(count, choices.size()))
+	return _pad_with_heal(choices, count)
+
+
 func _offer_passive_choice_if_needed() -> void:
-	if choosing_passive or _pending_passive_picks <= 0 or not alive:
+	if Game.cleared or choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
 	_active_offer_kind = "level"
 	if not _offer_kinds.is_empty():
@@ -3126,12 +3185,18 @@ func _offer_passive_choice_if_needed() -> void:
 		Game.running = false
 		treasure_waiting.emit()
 		return
+	elif _active_offer_kind == "rare":
+		options.assign(AugmentCatalog.BLESSINGS.keys())
+		options.shuffle()
+		options.resize(3)
+		title = "태양의 축복  ·  특성 선택"
 	else:
-		options = _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
-		if options.is_empty():
-			options = _hard_fallback_options()
-		else:
-			options = _pad_with_heal(options, 3)
+		options = _level_choices()
+		if Loadout.trial == "fortune":
+			var chosen: String = options.pick_random()
+			Game.notice.emit("운명의 선택  ·  " + str(AugmentCatalog.get_by_id(chosen).name))
+			apply_passive(chosen)
+			return
 		title = _offer_title_for(options)
 	_offer_options = options.duplicate()
 	_offer_title = title
@@ -3144,7 +3209,7 @@ func _offer_passive_choice_if_needed() -> void:
 func _offer_title_for(options: Array) -> String:
 	if weapons_picked_count == 0:
 		return "주무기 선택"
-	if weapons_picked_count < WEAPON_SLOT_COUNT:
+	if weapons_picked_count < WEAPON_SLOT_COUNT and Loadout.trial != "solo":
 		var only_weapons := true
 		for oid0 in options:
 			var id0 := str(oid0)
@@ -3213,7 +3278,7 @@ func _filter_gainable_options(raw: Array) -> Array[String]:
 
 
 func can_reroll_offer() -> bool:
-	return choosing_passive and not offer_rerolled and gold >= AugmentCatalog.REROLL_COST
+	return _active_offer_kind != "rare" and choosing_passive and not offer_rerolled and gold >= AugmentCatalog.REROLL_COST
 
 
 func reroll_offer() -> bool:
@@ -3226,8 +3291,7 @@ func reroll_offer() -> bool:
 		options = _chest_offer_options()
 		_offer_title = "보물 상자"
 	else:
-		options = _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
-		options = _pad_with_heal(options, 3)
+		options = _level_choices()
 		_offer_title = _offer_title_for(options)
 	_offer_options = options.duplicate()
 	stats_changed.emit()
@@ -3240,7 +3304,7 @@ func _apply_weapon_augment_pick(id: String, def: Dictionary) -> void:
 	if wid == "" or wid in Loadout.locked_weapons():
 		return
 	if not _owns_weapon(wid):
-		if weapons_picked_count >= WEAPON_SLOT_COUNT:
+		if weapons_picked_count >= WEAPON_SLOT_COUNT or (Loadout.trial == "solo" and weapons_picked_count > 0):
 			return
 		_equip_run_weapon(wid)
 		weapon_picked = weapons_picked_count >= 1
@@ -3286,9 +3350,18 @@ func apply_passive(id: String) -> void:
 
 
 func _grant_offer_card(id: String) -> void:
+	if not _can_gain_new_slot_item(id):
+		return
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", "support"))
 	match kind:
+		"blessing":
+			blessings[id] = int(blessings.get(id,0)) + 1
+			if id == "sun_heart":
+				max_hp += 15.0
+				heal(15.0)
+			elif id == "sun_quick":
+				apply_run_tuning()
 		"weapon":
 			# bare weapon 픽은 장착만. 실버 메타는 augment 카드로 같이 고른다.
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
@@ -3322,7 +3395,7 @@ func _grant_offer_card(id: String) -> void:
 					_advance_support_band_if_ready(sid)
 		"heal":
 			var amount := maxf(18.0, max_hp * 0.3)
-			hp = minf(max_hp, hp + amount)
+			heal(amount)
 			Vfx.burst(global_position, Color(0.45, 0.95, 0.55), 14, 110.0, 0.35)
 		"augment":
 			_apply_weapon_augment_pick(id, def)
@@ -3349,7 +3422,7 @@ func _close_offer() -> void:
 	if not _offer_kinds.is_empty():
 		_offer_kinds.remove_at(0)
 	_pending_passive_picks = maxi(0, _pending_passive_picks - 1)
-	if not was_chest and not _pending_levels.is_empty():
+	if not was_chest and _active_offer_kind == "level" and not _pending_levels.is_empty():
 		_pending_levels.remove_at(0)
 	choosing_passive = false
 	_chest_revealed = false
@@ -3432,7 +3505,8 @@ func _start_reload(duration: float) -> void:
 		mul *= 0.8
 	if has_aug("ar_momentum"):
 		mul *= 1.0 - 0.01 * float(momentum_stacks)
-	reload_total = maxf(0.05, duration * mul)
+	mul *= pow(0.9, int(blessings.get("sun_reload",0)))
+	reload_total = maxf(0.05, duration * mul * (1.2 if Loadout.ascended(8) else 1.0) * (0.9 if Loadout.bonus("rise_8") else 1.0))
 	reload_left = reload_total
 	ammo_left = 0
 	sniper_charge = 0.0
@@ -3452,7 +3526,7 @@ func _start_reload(duration: float) -> void:
 func _reset_ammo() -> void:
 	var weapon := _current_weapon()
 	var ammo := int(weapon["ammo"])
-	if has_aug("ar_roulette"):
+	if has_aug("ar_roulette") and Loadout.trial != "last":
 		ammo = randi_range(maxi(4, ammo / 2), ammo + 8)
 	ammo_left = ammo
 	reload_left = 0.0
@@ -3478,11 +3552,32 @@ func _current_weapon_id() -> String:
 
 func _current_weapon() -> Dictionary:
 	var w := _base_weapon().duplicate(true)
-	var dmg_mul := 1.0 + _stat_bonus("stat_damage")
+	var dmg_mul := 1.0 + _stat_bonus("stat_damage") + 0.12 * int(blessings.get("sun_flare",0))
 	var as_mul := 1.0 + _stat_bonus("stat_aspeed")
-	var range_mul := 1.0 + _stat_bonus("stat_range")
+	var range_mul := 1.0 + _stat_bonus("stat_range") + 0.12 * int(blessings.get("sun_scope",0))
 	var ammo_add := int(round(_stat_bonus("stat_ammo") * 100.0))
 
+	if has_aug("pp_sun"):
+		w.pierce = int(w.get("pierce", 0)) + 2
+		ammo_add -= 2
+	if has_aug("sg_sun"):
+		w.spread *= 0.6
+		dmg_mul *= 1.15
+	if has_aug("ft_sun") and hp <= max_hp * 0.5:
+		dmg_mul *= 1.45
+	if has_aug("ar_sun") and velocity.length() > 0.01:
+		as_mul *= 1.25
+	if has_aug("mg_sun"):
+		ammo_add += 35
+		w.reload *= 1.1
+	if has_aug("lz_sun"):
+		dmg_mul *= 0.9
+	if has_aug("gl_sun"):
+		w.aoe *= 1.3
+		ammo_add -= 1
+	if has_aug("em_sun"):
+		w.speed *= 1.45
+		dmg_mul *= 1.1
 	if has_aug("pp_magnum"):
 		dmg_mul *= 2.1
 		ammo_add -= 6
@@ -3565,6 +3660,12 @@ func _current_weapon() -> Dictionary:
 		w["ammo"] = maxi(1, int(w["ammo"]) + ammo_add)
 	if has_aug("pp_revolver") or has_aug("sg_auto") or has_aug("gl_barrage"):
 		w["cooldown"] = float(w["cooldown"]) * 0.85
+	if Loadout.trial == "last":
+		w.ammo = 1
+		w.burst = 1
+		w.damage *= 5.0
+	if Loadout.bonus("last"):
+		w.damage *= 1.1
 	return w
 
 
@@ -3573,7 +3674,8 @@ func _resolve_enemy_touch(delta: float) -> void:
 		return
 	for body in hitbox.get_overlapping_bodies():
 		if body.is_in_group("enemies"):
-			take_damage(12.0 * delta * 8.0)
+			if not body.dummy and not body.commanding and body.hp > 0:
+				take_damage(12.0 * delta * 8.0, false, body.cultist_title if body.cultist_title != "" else "적과 충돌")
 			break
 
 
@@ -3586,7 +3688,7 @@ func _tick_shield_contact(delta: float) -> void:
 			_deal_to(body, (8.0 + 4.0) * delta * 6.0, DamageTypes.Type.ELECTRIC, false, 8.0)
 
 
-func take_damage(amount: float, from_self: bool = false) -> void:
+func take_damage(amount: float, from_self: bool = false, cause: String = "적의 공격") -> void:
 	if not alive:
 		return
 	# 일시정지(Game.running)와 증강/상자 선택 중에는 예약된 폭발도 맞지 않는다.
@@ -3594,8 +3696,11 @@ func take_damage(amount: float, from_self: bool = false) -> void:
 		return
 	if not from_self and (god_mode or invincible_left > 0.0 or shield_left > 0.0):
 		return
+	Game.book.stats.received += minf(amount, hp)
+	Game.book.stats.cause = cause
 	hp = maxf(0.0, hp - amount)
 	if not from_self:
+		Game.shake_left = 0.11
 		Sfx.play("hurt", randf_range(0.9, 1.05))
 		_flash(Color(1.0, 0.35, 0.35))
 	stats_changed.emit()
@@ -3610,10 +3715,10 @@ func get_pause_combat_stats() -> Dictionary:
 	var cd := float(w.get("cooldown", 0.35)) / maxf(0.2, attack_speed_mul)
 	return {
 		"max_hp": max_hp,
-		"recovery": 8.0,
+		"recovery": 5.6 if Loadout.ascended(4) else 8.0,
 		"move_speed": move_speed * move_speed_mul,
-		"damage_pct": _stat_bonus("stat_damage"),
-		"range_pct": _stat_bonus("stat_range"),
+		"damage_pct": (1.0+_stat_bonus("stat_damage")+0.12*int(blessings.get("sun_flare",0))) * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
+		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),
 		"cooldown": cd,
 	}
 
@@ -3830,7 +3935,7 @@ func _update_visual() -> void:
 	elif awaken_left > 0.0:
 		body_visual.color = Color(1.0, 0.75, 0.25)
 	else:
-		body_visual.color = Color(0.25, 0.72, 0.95)
+		body_visual.color = {"rise_7": Color("adfff8"), "rise_9": Color("f2b765"), "blood": Color("fe5566")}.get(Loadout.costume, Color(0.25, 0.72, 0.95))
 
 
 func _flash(color: Color) -> void:

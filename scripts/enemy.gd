@@ -325,6 +325,10 @@ func _clear_march() -> void:
 	_march_weave = 0.0
 
 
+var dummy := false
+var ward := false
+var commanding := false
+
 func _physics_process(delta: float) -> void:
 	_hit_vfx_cd = maxf(0.0, _hit_vfx_cd - delta)
 	if _flash_left > 0.0:
@@ -338,7 +342,7 @@ func _physics_process(delta: float) -> void:
 	vuln_left = maxf(0.0, vuln_left - delta)
 	slow_left = maxf(0.0, slow_left - delta)
 	_tick_mark(delta)
-	if stun_left > 0.0:
+	if dummy or commanding or stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
 	if target == null or not is_instance_valid(target):
@@ -491,7 +495,7 @@ func _release_pull() -> void:
 	if target.has_method("apply_pull"):
 		target.apply_pull(global_position, 96.0)
 	if target.has_method("take_damage"):
-		target.take_damage(12.0)
+		target.take_damage(12.0, false, "끌어당기기")
 
 
 func _tick_bomber(delta: float) -> void:
@@ -542,7 +546,7 @@ func _delayed_enemy_bomb(pos: Vector2, delay: float, radius: float, dmg: float) 
 	if target.global_position.distance_to(pos) > radius:
 		return
 	if target.has_method("take_damage"):
-		target.take_damage(dmg)
+		target.take_damage(dmg, false, "폭격")
 
 
 func _clamp_boss_arena() -> void:
@@ -616,13 +620,24 @@ func take_damage(
 	from_pos: Vector2 = Vector2.ZERO,
 	dmg_type: int = DamageTypes.Type.NONE,
 	is_emp: bool = false,
-	knock_force: float = 40.0
+	knock_force: float = 40.0,
+	source: String = ""
 ) -> void:
+	if hp <= 0.0 or ward or not Game.running:
+		DmgNumbers.pending_crit = false
+		return
 	var mul := DamageTypes.multiplier(dmg_type, armor, is_emp)
 	if vuln_left > 0.0:
 		mul *= 1.25
 	var dealt := amount * mul
-	hp -= dealt
+	if dummy:
+		knock_force = 0.0
+	else:
+		dealt = minf(hp, dealt)
+		hp -= dealt
+	if rank == "boss" or is_in_group("shrine_guard"):
+		knock_force = 0.0
+	Game.book.hit(source if source != "" else str(target.weapon_id), dealt)
 	var crit := DmgNumbers.pending_crit
 	DmgNumbers.pending_crit = false
 	DmgNumbers.spawn(global_position, dealt, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE), crit)
@@ -648,9 +663,10 @@ func take_damage(
 		Vfx.hit_spark(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
 	if hp <= 0.0:
 		Game.add_kill()
+		Game.slain.emit(self)
 		_drop_loot()
 		Vfx.burst(global_position, base_color, 6, 80.0, 0.22)
-		if rank == "boss":
+		if rank == "boss" and is_in_group("final_boss"):
 			Game.notify_stage_clear()
 		call_deferred("queue_free")
 

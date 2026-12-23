@@ -18,7 +18,7 @@ var spawn_mul: float = 0.85:
 	get:
 		if trial.is_empty():
 			return spawn_mul
-		return 0.85 * (1.3 if trial == "rise_3" else 1.0)
+		return 0.85 * (1.3 if ascended(3) else 1.0)
 var enemy_speed_mul: float = 0.7:
 	get:
 		if trial.is_empty():
@@ -33,7 +33,7 @@ var hp_mul: float = 1.0:
 	get:
 		if trial.is_empty():
 			return hp_mul
-		return 0.5 if trial == "fragile" else (0.75 if ASCENSIONS.find(trial) >= 1 else 1.0)
+		return 0.5 if trial == "fragile" else (0.75 if ascended(2) else 1.0)
 var xp_mul: float = 0.75:
 	get:
 		if trial.is_empty():
@@ -43,17 +43,69 @@ var map_scale: float = 1.0
 var indoor_structures: bool = true
 
 # 일반 모드에서 조정한 테스트 값은 도전에 영향을 주지 않는다.
-const ASCENSIONS := ["rise_1", "rise_2", "rise_3"]
-const CHALLENGES := ["grounded", "fragile"]
+const ASCENSIONS := ["rise_1", "rise_2", "rise_3", "rise_4", "rise_5", "rise_6", "rise_7", "rise_8", "rise_9", "rise_10"]
+const CHALLENGES := ["grounded", "fragile", "last", "solo", "silent", "blood", "march", "fortune"]
 const TRIALS := {
 	"rise_1": {"title": "승천 1", "rule": "적 이동 속도 +20%", "weapon": "machine_gun"},
 	"rise_2": {"title": "승천 2", "rule": "최대 체력 -25%", "weapon": "sniper"},
 	"rise_3": {"title": "승천 3", "rule": "적 물량 +30%", "weapon": "taser"},
 	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
 	"fragile": {"title": "유리 심장", "rule": "최대 체력 -50%  ·  적 이동 속도 +20%", "weapon": "emp_launcher"},
+	"rise_4": {"title": "승천 4", "rule": "회복량 -30%", "reward": "시작 특성 · 생명력", "effect": "최대 체력 +15%"},
+	"rise_5": {"title": "승천 5", "rule": "엘리트 출현 빈도 증가", "reward": "칭호 · 추적자", "effect": ""},
+	"rise_6": {"title": "승천 6", "rule": "레벨업 선택지 -1", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
+	"rise_7": {"title": "승천 7", "rule": "보스 공격 주기 단축 및 추가 장판", "reward": "외형 · 서리불", "effect": ""},
+	"rise_8": {"title": "승천 8", "rule": "재장전 시간 +20%", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
+	"rise_9": {"title": "승천 9", "rule": "적 처치 시 12% 확률로 지연 폭발", "reward": "외형 · 잿빛 태양", "effect": ""},
+	"rise_10": {"title": "승천 10", "rule": "태양의 사도 최종 각성", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
+	"last": {"title": "마지막 한 발", "rule": "탄창 1발 고정, 무기 피해 5배", "reward": "무기 특성 · 정밀 사격", "effect": "무기 피해 +10%"},
+	"solo": {"title": "외로운 총잡이", "rule": "주무기 한 자루만 사용 가능", "reward": "칭호 · 독행자", "effect": ""},
+	"silent": {"title": "침묵의 성소", "rule": "지원 장비와 액티브 스킬 금지", "reward": "시작 특성 · 후원", "effect": "시작 골드 +25"},
+	"blood": {"title": "피의 계약", "rule": "발사 시 체력 0.8 소모, 처치 시 2 회복", "reward": "외형 · 진홍", "effect": ""},
+	"march": {"title": "끝없는 행진", "rule": "멈춘 지 1초 후부터 초당 체력 6 감소", "reward": "시작 특성 · 선봉", "effect": "시작 보호막 20초"},
+	"fortune": {"title": "도박사의 운명", "rule": "레벨업 보상 자동 무작위 획득", "reward": "칭호 · 행운의 주인", "effect": ""},
 }
 var trial := ""
 var completed: Array[String] = []
+
+
+var practice := ""
+var developer := false
+var perk := ""
+var costume := ""
+var epithet := ""
+var numbers := 2
+var shake := true
+var bindings := {}
+const KEYS := {"move_up": "위", "move_left": "왼쪽", "move_down": "아래", "move_right": "오른쪽", "dash": "대시", "weapon_next": "무기 교체", "reload": "재장전", "active_item": "상호작용"}
+
+
+func ascended(n: int) -> bool:
+	return ASCENSIONS.find(trial) >= n - 1
+
+
+func bonus(id: String) -> bool:
+	return trial.is_empty() and practice.is_empty() and perk == id and id in completed
+
+
+func weapon_trials() -> Array:
+	var ids := []
+	for id in TRIALS:
+		if TRIALS[id].has("weapon"):
+			ids.append(id)
+	return ids
+
+
+func key_name(action: String) -> String:
+	return OS.get_keycode_string(InputMap.action_get_events(action)[0].physical_keycode)
+
+
+func bind_key(action: String, code: int) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	InputMap.action_erase_events(action)
+	InputMap.action_add_event(action, key)
+	bindings[action] = code
 
 
 func can_enter(id: String) -> bool:
@@ -70,13 +122,22 @@ func trial_rules(id: String) -> String:
 	return "  ·  ".join(rules)
 
 
+func extra_reward(id: String) -> String:
+	for d in AugmentCatalog.CHOICES:
+		if d.get("unlock") == id:
+			return WeaponCatalog.get_by_id(d.weapon).name + " 특성 · " + d.name
+	return ""
+
+
 func reward_name(id: String) -> String:
+	if TRIALS[id].has("reward"):
+		return TRIALS[id].reward
 	return WeaponCatalog.get_by_id(TRIALS[id].weapon)["name"]
 
 
 func locked_weapons() -> Array[String]:
 	var locked: Array[String] = []
-	for id in TRIALS:
+	for id in weapon_trials():
 		if id not in completed:
 			locked.append(TRIALS[id].weapon)
 	return locked
@@ -92,7 +153,8 @@ func complete_trial() -> String:
 		return ""
 	completed.append(trial)
 	save_settings()
-	return reward_name(trial)
+	var extra := extra_reward(trial)
+	return reward_name(trial) + ("\n" + extra if extra != "" else "")
 
 
 const STAGE_ORDER := ["oval", "grid", "room", "ew", "ns", "open"]
@@ -205,6 +267,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master", Sfx.volume_master)
 	cfg.set_value("audio", "bgm", Sfx.volume_bgm)
 	cfg.set_value("audio", "sfx", Sfx.volume_sfx)
+	for key in ["perk", "costume", "epithet", "numbers", "shake", "bindings"]:
+		cfg.set_value("preferences", key, get(key))
 	cfg.save(SAVE_PATH)
 
 
@@ -212,6 +276,12 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
+	for key in ["perk", "costume", "epithet", "numbers", "shake"]:
+		set(key, cfg.get_value("preferences", key, get(key)))
+	var saved_keys: Dictionary = cfg.get_value("preferences", "bindings", {})
+	for key in saved_keys:
+		if KEYS.has(key):
+			bind_key(key, saved_keys[key])
 	primary_id = str(cfg.get_value("loadout", "primary", primary_id))
 	secondary_id = str(cfg.get_value("loadout", "secondary", secondary_id))
 	difficulty = str(cfg.get_value("run", "difficulty", difficulty))

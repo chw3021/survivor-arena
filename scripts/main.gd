@@ -11,6 +11,7 @@ const WALL_THICK := 28.0
 @onready var camera: Camera2D = $Entities/Player/Camera2D
 @onready var floor_poly: Polygon2D = $Arena/Floor
 
+var field
 var _edge: ColorRect
 var _arena_center: Vector2 = Vector2.ZERO
 var _arena_half: Vector2 = ARENA_HALF
@@ -23,7 +24,7 @@ var _room: Vector2i = Vector2i.ZERO
 
 
 func _enter_tree() -> void:
-	var normal := Loadout.trial.is_empty()
+	var normal := Loadout.trial.is_empty() and Loadout.practice.is_empty()
 	WorldWrap.apply_map_scale(Loadout.map_scale if normal else 1.0)
 	WorldWrap.configure(Loadout.stage if normal else "oval")
 
@@ -45,13 +46,24 @@ func _ready() -> void:
 	_setup_bush_ground()
 	if WorldWrap.layout == "oval":
 		_set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
-	_spawn_world_props()
-	_fill_nearby_rooms(_room)
+	if Loadout.practice.is_empty():
+		_spawn_world_props()
+		_fill_nearby_rooms(_room)
 	_sync_lane_walls()
 	_keep_floor_under_camera()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
-	if player.has_method("_offer_passive_choice_if_needed"):
+	field = preload("res://scripts/expedition.gd").new()
+	add_child(field)
+	if not Game.book.pending.is_empty():
+		Game.book.restore(self)
+	elif not Loadout.practice.is_empty():
+		field.setup_range()
+	else:
+		if Loadout.bonus("silent"):
+			player.add_gold(25)
+		if Loadout.bonus("march"):
+			player.shield_left = 20.0
 		player.call_deferred("_offer_passive_choice_if_needed")
 
 
@@ -104,9 +116,9 @@ func _begin_boss_arena() -> void:
 		_lane_walls.visible = false
 	_keep_floor_on_arena()
 	# 보스 소환 (중앙 약간 위)
-	var boss_pos := _arena_center + Vector2(0, -80)
+	var boss_pos := _arena_center + Vector2(0, -235)
 	if spawner.has_method("spawn_boss_at"):
-		spawner.spawn_boss_at(boss_pos)
+		field.begin_final(boss_pos)
 	Sfx.play("explosion", 0.7, 2.0)
 	Vfx.ring(_arena_center, Color(0.9, 0.3, 0.35), 120.0, 0.6)
 

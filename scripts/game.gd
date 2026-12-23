@@ -5,6 +5,11 @@ signal time_changed(seconds: float)
 signal wave_changed(value: int)
 signal boss_phase_started
 signal stage_cleared
+signal slain(enemy: Node2D)
+signal notice(text: String)
+var book = preload("res://scripts/run_book.gd").new()
+var storm := false
+var shake_left := 0.0
 
 const BOSS_TIME_SEC := 1800.0 # 30분 후 보스
 
@@ -20,7 +25,7 @@ var screen_lock: bool = false
 
 
 func _process(delta: float) -> void:
-	if not running:
+	if not running or not Loadout.practice.is_empty():
 		return
 	elapsed += delta
 	time_changed.emit(elapsed)
@@ -42,7 +47,7 @@ func set_wave(value: int) -> void:
 
 ## 관리자용: 즉시 보스 페이즈 진입
 func force_boss_phase() -> void:
-	if boss_phase or cleared or not Loadout.trial.is_empty():
+	if not Loadout.developer or boss_phase or cleared or not Loadout.trial.is_empty():
 		return
 	elapsed = maxf(elapsed, BOSS_TIME_SEC)
 	boss_phase = true
@@ -61,6 +66,9 @@ func notify_stage_clear() -> void:
 
 
 func reset() -> void:
+	book.reset()
+	storm = false
+	shake_left = 0.0
 	unlock_notice = ""
 	previous_weapon_progress = ""
 	kills = 0

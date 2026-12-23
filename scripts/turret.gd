@@ -93,26 +93,26 @@ func _physics_process(delta: float) -> void:
 		dmg *= 1.3
 		lifetime = maxf(lifetime, 1.0)
 	if owner_player != null and is_instance_valid(owner_player):
-		owner_player.call("_deal_to", target, dmg, damage_type, false, 10.0)
+		owner_player.call("_deal_to", target, dmg, damage_type, false, 10.0, "auto_turret")
 		shots += 1
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_suppress")) and target.has_method("apply_slow"):
 			target.apply_slow(0.45, 0.6)
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_slug")) and shots % 4 == 0 and owner_player.has_method("_explode_at"):
-			owner_player.call("_explode_at", target.global_position, 32.0 * range_mul, dmg * 0.5, DamageTypes.Type.EXPLOSION, 14.0, false)
+			owner_player.call("_explode_at", target.global_position, 32.0 * range_mul, dmg * 0.5, DamageTypes.Type.EXPLOSION, 14.0, false, "auto_turret")
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_link")):
 			var spark := _nearest_enemy_except(target, 150.0 * range_mul)
 			if spark != null and owner_player.has_method("_deal_to"):
-				owner_player.call("_deal_to", spark, dmg * 0.45, DamageTypes.Type.ELECTRIC, false, 6.0)
+				owner_player.call("_deal_to", spark, dmg * 0.45, DamageTypes.Type.ELECTRIC, false, 6.0, "auto_turret")
 				Vfx.lightning(target.global_position, spark.global_position, DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC], 0.1)
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_siege")) and shots % 6 == 0 and owner_player.has_method("_call_mortar"):
-			owner_player.call("_call_mortar", target.global_position, 30.0 * range_mul, dmg * 0.9, 0.45)
+			owner_player.call("_call_mortar", target.global_position, 30.0 * range_mul, dmg * 0.9, 0.45, "auto_turret")
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_twin")):
 			var other := _nearest_enemy_except(target, (360.0 if awakened else 320.0) * range_mul)
 			if other != null:
-				owner_player.call("_deal_to", other, dmg * 0.75, damage_type, false, 8.0)
+				owner_player.call("_deal_to", other, dmg * 0.75, damage_type, false, 8.0, "auto_turret")
 				Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[damage_type], 22.0)
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_shred")):
-			owner_player.call("_explode_at", target.global_position, 28.0 * range_mul, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false)
+			owner_player.call("_explode_at", target.global_position, 28.0 * range_mul, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false, "auto_turret")
 	Vfx.muzzle_flash(global_position + dir * 16.0, dir, DamageTypes.TYPE_COLORS[damage_type])
 	Vfx.trail_streak(target.global_position, dir, DamageTypes.TYPE_COLORS[damage_type], 28.0)
 	Sfx.play("shot_mg", 0.92 + float(rank) * 0.02, -7.0, 35)

@@ -1,0 +1,226 @@
+extends Node2D
+
+const NAMES := ["광신도 지휘관", "모래술사", "처형자", "대사제", "타락한 수호자", "태양의 사도"]
+const MOVES := [
+	["rush", "summon", "rush"],
+	["wind", "wall"],
+	["rush", "rush", "fan"],
+	["altar", "fan", "wind"],
+	["nova", "slam"],
+	["rush", "fan", "summon", "wind", "wall", "nova", "slam"]
+]
+var boss
+var p
+var spawner
+var index := -1
+var next_index := 0
+var phase := 0
+var step := 0
+var cooldown := 0.0
+var hazards := []
+var altar
+var ward_time := 0.0
+var rushing := 0.0
+var dash_hit := false
+var start := Vector2.ZERO
+var finish := Vector2.ZERO
+
+
+func _ready() -> void:
+	p = get_parent().p
+	spawner = get_parent().spawner
+	Game.slain.connect(_slain)
+	z_index = 6
+
+
+func begin(i: int, pos: Vector2) -> void:
+	hazards.clear()
+	rushing = 0.0
+	altar = null
+	index = i
+	boss = spawner.spawn_boss_at(pos)
+	boss.cultist_title = NAMES[i]
+	boss.max_hp = ceilf(boss.max_hp * (2.5 if i == 5 else 1.6))
+	boss.hp = boss.max_hp
+	if i == 5:
+		boss.add_to_group("final_boss")
+	step = 0
+	phase = 0
+	cooldown = 1.8
+	boss.begin_hold(1.2)
+	Game.notice.emit("◆  " + NAMES[i] + " 출현  ◆")
+	Vfx.ring(pos, Color("ffcd75"), 155, 1.1)
+	Sfx.play_bgm("sun_ritual")
+
+
+func _slain(enemy) -> void:
+	if Loadout.ascended(9) and randf() < 0.12:
+		warn(enemy.global_position, 62, 1.05, 10, "잔불")
+	if enemy != boss:
+		return
+	hazards.clear()
+	queue_redraw()
+	rushing = 0.0
+	if is_instance_valid(altar):
+		altar.queue_free()
+	if index != 5:
+		p.rare_reward()
+		Game.notice.emit(NAMES[index] + " 격파")
+		Sfx.play_bgm(Sfx.BGM_ARENA)
+	index = -1
+	boss = null
+
+
+func warn(pos: Vector2, r: float, delay: float, damage: float, kind: String, motion := Vector2.ZERO, duration := 0.18) -> void:
+	hazards.append({"pos":pos,"r":r,"t":delay,"delay":delay,"damage":damage,"kind":kind,"v":motion,"life":duration,"hit":0.0})
+
+
+func pattern(move: String) -> void:
+	var at: Vector2 = boss.global_position
+	var target: Vector2 = p.global_position
+	var dir := at.direction_to(target)
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	match move:
+		"rush":
+			start = at
+			finish = at + dir * clampf(at.distance_to(target) + 120, 230, 700)
+			if Game.boss_phase:
+				finish = WorldWrap.clamp_ellipse(finish, get_parent().get_parent()._arena_center, Vector2(545, 325))
+			elif WorldWrap.is_boxed():
+				finish = WorldWrap.clamp_box(finish, 55)
+			boss.commanding = true
+			rushing = 1.22
+			dash_hit = false
+			cooldown = 1.65
+		"fan", "nova":
+			var n := 9 if move == "fan" else 18
+			for i in n:
+				var angle := (i - 4) * 0.18 if n == 9 else i * TAU/n
+				var ray := dir.rotated(angle)
+				warn(at + ray*48, 15, 0.9, 12, "태양 탄막", ray * 225, 3.2)
+		"summon":
+			for i in 5:
+				var pos: Vector2 = at + Vector2.from_angle(i*TAU/5)*145
+				if not Game.boss_phase:
+					pos = spawner._clamp_pattern_pos(pos)
+				var minion = spawner._spawn_formed(pos, "walker")
+				minion.begin_hold(0.95)
+				Vfx.ring(pos, Color.GOLD, 38, 0.9)
+		"altar":
+			altar = spawner._spawn_formed(spawner._clamp_pattern_pos(at + dir.orthogonal()*185), "bruiser", "elite")
+			altar.commanding = true
+			altar.add_to_group("shrine_guard")
+			boss.ward = true
+			ward_time = 10.0
+			Game.notice.emit("대사제의 보호막  ·  연결된 제단을 파괴하세요")
+		"wind":
+			for i in 3:
+				var ray := dir.rotated((i-1)*0.55)
+				warn(at + ray*80, 54, 1.0, 9, "회오리", ray * 104, 4.6)
+		"wall":
+			for i in range(-4, 5):
+				if i != 1:
+					warn(target + dir.orthogonal()*i*66, 36, 1.35, 10, "모래 장벽", Vector2.ZERO, 3.8)
+		"slam":
+			warn(target, 145, 1.25, 22, "내려찍기")
+			warn(target, 205, 2.05, 16, "내려찍기")
+	if Loadout.ascended(7) or phase >= 2:
+		warn(target, 76, 1.1, 12, "태양 낙인")
+
+
+func _process(delta: float) -> void:
+	if not Game.running or not Loadout.practice.is_empty():
+		return
+	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < 5 and Game.elapsed >= (next_index+1)*300:
+		begin(next_index, spawner._clamp_pattern_pos(p.global_position + Vector2(300, -170)))
+		next_index += 1
+	if index >= 0 and is_instance_valid(boss):
+		tick_boss(delta)
+	if hazards.is_empty() and index < 0:
+		return
+	for h in hazards.duplicate():
+		h.t -= delta
+		if h.t > 0:
+			continue
+		if h.t <= -h.life:
+			hazards.erase(h)
+			continue
+		if h.t > -delta and h.kind == "내려찍기":
+			Game.shake_left = 0.22
+			Sfx.play("explosion")
+		h.pos += h.v*delta
+		h.hit -= delta
+		if h.hit <= 0 and p.global_position.distance_to(h.pos) <= h.r+7:
+			p.take_damage(h.damage, false, h.kind)
+			h.hit = 0.75
+	queue_redraw()
+
+
+func tick_boss(delta: float) -> void:
+	if boss.ward:
+		ward_time -= delta
+		if not is_instance_valid(altar) or altar.hp <= 0 or ward_time <= 0:
+			boss.ward = false
+			if is_instance_valid(altar):
+				altar.queue_free()
+	if index == 5:
+		var ratio: float = boss.hp / boss.max_hp
+		var next := 3 if Loadout.ascended(10) and ratio < 0.18 else (2 if ratio < 0.35 else (1 if ratio < 0.72 else 0))
+		if next > phase:
+			phase = next
+			cooldown = minf(cooldown, 0.5)
+			boss.cultist_title = NAMES[index] + "  ·  " + ["여명","정오","일식","최종 각성"][phase]
+			Game.notice.emit(boss.cultist_title)
+			Vfx.ring(boss.position, Color.GOLD, 245, 0.8)
+			boss.move_speed = 70.0 + spawner._difficulty() * 4.0 + phase * 14
+	if rushing > 0:
+		rushing = maxf(0, rushing-delta)
+		if rushing <= 0.32:
+			boss.global_position = finish.lerp(start, rushing/0.32)
+			if not dash_hit and boss.global_position.distance_to(p.global_position) < 42:
+				dash_hit = true
+				p.take_damage(17, false, "보스 돌진")
+				p.invincible_left = maxf(0.35, p.invincible_left)
+		if rushing <= 0:
+			boss.commanding = false
+		return
+	cooldown -= delta
+	if cooldown <= 0:
+		cooldown = (3.45 - phase * 0.56) * (0.78 if Loadout.ascended(7) else 1.0)
+		var count: int = MOVES[index].size()
+		if index == 5:
+			count = mini(count, 3+phase*2)
+		pattern(MOVES[index][step % count])
+		if phase == 3:
+			pattern("nova")
+		step += 1
+
+
+func _draw() -> void:
+	if index >= 0 and is_instance_valid(boss):
+		var at: Vector2 = boss.global_position
+		draw_arc(at, 40, 0, TAU, 40, Color("ffc85a"), 2)
+		for i in index+1:
+			var a := Vector2.from_angle(i*TAU/(index+1)+Game.elapsed)
+			draw_line(at+a*41, at+a*53, Color("ffe5a8"), 4)
+		if boss.ward and is_instance_valid(altar):
+			draw_line(at, altar.position, Color.AQUA, 3)
+			draw_circle(at, 50, Color("70fff754"))
+			draw_arc(altar.position, 36, 0, TAU, 32, Color.AQUA, 3)
+		if rushing > 0:
+			draw_line(start, finish, Color("ff502756"), 78)
+			draw_line(start, finish, Color("ffde87"), 3)
+			var dir := start.direction_to(finish)
+			for side in [-1, 1]:
+				draw_line(finish, finish-dir.rotated(side*0.52)*25, Color.GOLD, 4)
+	for h in hazards:
+		var active: bool = h.t <= 0
+		draw_circle(h.pos, h.r, Color("ff5923ce") if active else Color("d6241849"))
+		draw_arc(h.pos, h.r, 0, TAU, 36, Color("fff3a4") if active else Color("ff785b"), 2)
+		if not active:
+			draw_arc(h.pos, h.r, -PI/2, TAU*(1.0-h.t/h.delay)-PI/2, 32, Color("fff1ac"), 3)
+			if h.v != Vector2.ZERO:
+				draw_line(h.pos, h.pos+h.v*0.68, Color("ffb484a8"), 2)
+		elif h.kind == "회오리":
+			draw_arc(h.pos, h.r*0.62, h.t*6, h.t*6+4.5, 24, Color.WHITE, 3)

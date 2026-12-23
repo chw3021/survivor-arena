@@ -59,6 +59,9 @@ var _chest_pick_mode: bool = false
 var _chest_busy: bool = false
 var _clear_pending: bool = false
 var _result_title: Label
+const UI = preload("res://scripts/ledger_ui.gd")
+var _result_details: VBoxContainer
+var _record_layer: ColorRect
 var _result_body: Label
 var _result_retry: Button
 var _result_menu: Button
@@ -106,9 +109,7 @@ func _ready() -> void:
 	passive_select.color = UiTheme.C_DIM
 	passive_title.text = "성흔 선택"
 	UiTheme.apply_font(passive_title, 26, Color(0.94, 0.88, 0.8), "semibold")
-	help_label.text = "WASD 이동 | 마우스 조준/공격 | R 재장전 | Space 대시 | Esc 일시정지"
-	if Loadout.trial == "grounded":
-		help_label.text = help_label.text.replace("Space 대시", "대시 사용 불가")
+	_sync_keys()
 	UiTheme.apply_font(help_label, 14, Color(0.75, 0.8, 0.85), "medium")
 	_build_top_hud()
 	_build_hurt_vignette()
@@ -116,12 +117,14 @@ func _ready() -> void:
 	_build_choice_layout()
 	_build_chest_layer()
 	_build_boss_bar()
-	if Loadout.trial.is_empty():
+	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
-	else:
+	elif Loadout.trial != "" or Loadout.epithet != "":
 		var mode := Label.new()
-		mode.text = Loadout.TRIALS[Loadout.trial].title
+		mode.text = Loadout.TRIALS[Loadout.trial].title if Loadout.trial != "" else ""
+		if Loadout.epithet != "":
+			mode.text += "  " + Loadout.reward_name(Loadout.epithet).get_slice(" · ",1)
 		mode.position = Vector2(94, 43)
 		UiTheme.apply_font(mode, 20, Color("ffdf96"), "semibold")
 		mode.add_theme_constant_override("outline_size", 5)
@@ -151,7 +154,7 @@ func _process(delta: float) -> void:
 
 
 func _sync_admin_bar() -> void:
-	if not Loadout.trial.is_empty():
+	if not Loadout.developer:
 		return
 	if _admin_bar == null or not is_instance_valid(_admin_bar):
 		_admin_bar = root.find_child("AdminBar", true, false) as VBoxContainer
@@ -538,6 +541,14 @@ func _minimap_spot(world: Vector2, origin_cell: Vector2i) -> Vector2:
 
 func _sync_minimap_marks(origin_cell: Vector2i) -> void:
 	_mark_used = 0
+	var field = get_parent().field
+	if field:
+		for i in field.sites.size():
+			var site = field.sites[i]
+			if site.known and not site.used:
+				var dot := _minimap_spot(site.pos, origin_cell)
+				if dot.x >= 0:
+					_place_mark(dot, Color(field.HUES[i]), 6)
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(node):
 			continue
@@ -821,7 +832,7 @@ func _sync_boss_bar() -> void:
 		title = "보스"
 	if _boss_name.text != title:
 		_boss_name.text = title
-	var hp_text := "%d / %d" % [int(ceil(hp)), int(max_hp)]
+	var hp_text := "%d / %d" % [ceili(hp), ceili(max_hp)]
 	if _boss_hp.text != hp_text:
 		_boss_hp.text = hp_text
 
@@ -830,8 +841,6 @@ func _living_boss() -> Node:
 	if _boss_node != null and is_instance_valid(_boss_node) and float(_boss_node.get("hp")) > 0.0:
 		return _boss_node
 	_boss_node = null
-	if not Game.boss_phase:
-		return null
 	for node in get_tree().get_nodes_in_group("boss"):
 		if is_instance_valid(node) and float(node.get("hp")) > 0.0:
 			_boss_node = node
@@ -1271,7 +1280,7 @@ func _refresh_passive_weapon_tray() -> void:
 			_weapon_tray.add_child(_make_tray_icon("", "빈 슬롯", "empty"))
 			continue
 		var weapon_name := str(WeaponCatalog.get_by_id(wid).get("name", wid))
-		var caption := weapon_name if is_active else "Q  " + weapon_name
+		var caption := weapon_name if is_active else Loadout.key_name("weapon_next")+"  " + weapon_name
 		_weapon_tray.add_child(_make_tray_icon("weapon:%s" % wid, caption, "weapon_active" if is_active else "weapon"))
 		var augs: Dictionary = {}
 		if player.has_method("weapon_augments_for"):
@@ -1432,6 +1441,8 @@ func _build_pause_modal() -> void:
 	UiTheme.style_button(settings_btn, false)
 	settings_btn.pressed.connect(_open_settings_modal)
 	btn_row.add_child(settings_btn)
+	if Loadout.practice.is_empty() and not Loadout.developer:
+		UI.button(btn_row,"저장 후 나가기",_suspend)
 
 	var menu_btn := Button.new()
 	menu_btn.text = "메인 메뉴"
@@ -1581,7 +1592,18 @@ func _build_settings_modal() -> void:
 	_settings_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_settings_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(_settings_layer)
+	_settings_layer.visibility_changed.connect(_sync_keys)
 	preload("res://scripts/audio_settings.gd").build(_settings_layer)
+
+
+func _sync_keys() -> void:
+	var move := ""
+	for action in ["move_up","move_left","move_down","move_right"]:
+		move += Loadout.key_name(action)
+	var dash := "대시 사용 불가" if Loadout.trial == "grounded" else Loadout.key_name("dash")+" 대시"
+	help_label.text = "%s 이동  |  마우스 조준/공격  |  %s 재장전  |  %s  |  Esc 일시정지" % [move,Loadout.key_name("reload"),dash]
+	if _pause_help != null:
+		_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
 
 
 func _open_settings_modal() -> void:
@@ -1612,6 +1634,12 @@ func _refresh_pause_modal() -> void:
 		["시간", "%02d:%02d" % [t / 60, t % 60]],
 		["메타", AugmentCatalog.band_short(band)],
 	]
+	if not player.blessings.is_empty():
+		var blessings := []
+		for id in player.blessings:
+			blessings.append("%s × %d" % [AugmentCatalog.get_by_id(id).name,player.blessings[id]])
+		var view := UI.button(_pause_stats,"태양의 축복   ·   %d종" % blessings.size(),_show_blessings.bind(blessings))
+		view.custom_minimum_size.y = 30
 	for row in info_rows:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
@@ -1710,7 +1738,7 @@ func _refresh_pause_combat_stats() -> void:
 		snap = player.call("get_pause_combat_stats") as Dictionary
 	var rows: Array = [
 		["최대체력", "%d" % int(snap.get("max_hp", 0))],
-		["회복", "+%d/Lv" % int(snap.get("recovery", 0))],
+		["회복", "+%.1f/Lv" % float(snap.get("recovery", 0))],
 		["이동속도", "%d" % int(round(float(snap.get("move_speed", 0.0))))],
 		["피해량", "%+d%%" % int(round(float(snap.get("damage_pct", 0.0)) * 100.0))],
 		["공격범위", "%+d%%" % int(round(float(snap.get("range_pct", 0.0)) * 100.0))],
@@ -2176,7 +2204,31 @@ func _make_pause_slot(kind_text: String, id: String, caption: String, tier: Stri
 	return panel
 
 
+func _show_blessings(lines: Array) -> void:
+	_free_children(_record_layer)
+	var body := UI.modal(_record_layer,"보유한 축복",610,_record_layer.hide)
+	for i in lines.size():
+		var h := UI.row(body)
+		UI.label(h,lines[i],17,UiTheme.C_ACCENT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.label(h,AugmentCatalog.get_by_id(player.blessings.keys()[i]).desc,16)
+	_record_layer.show()
+
+
+func _suspend() -> void:
+	if FileAccess.file_exists(Game.book.SLOT) and not Game.book.active_slot and not _pause_help.has_meta("confirm"):
+		_pause_help.set_meta("confirm",true)
+		_pause_help.text = "이전 저장을 덮어쓰려면 저장 후 나가기를 다시 누르세요."
+		return
+	if Game.book.suspend(get_parent()):
+		_go_menu()
+	else:
+		_pause_help.text = "저장하지 못했습니다. 저장 공간을 확인하세요."
+
+
 func _toggle_pause_modal() -> void:
+	if _record_layer.visible:
+		_record_layer.hide()
+		return
 	if overlay.visible or passive_select.visible or _chest_ui_visible():
 		return
 	if _pause_tip_layer != null and _pause_tip_layer.visible:
@@ -2186,6 +2238,8 @@ func _toggle_pause_modal() -> void:
 		_settings_layer.visible = false
 		Loadout.save_settings()
 		return
+	_pause_help.remove_meta("confirm")
+	_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
 	_pause_open = not _pause_open
 	_pause_layer.visible = _pause_open
 	Game.running = not _pause_open
@@ -2211,9 +2265,6 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 		if _offer_ids.has(sid):
 			continue
 		_offer_ids.append(sid)
-	if not chest:
-		while _offer_ids.size() < 3:
-			_offer_ids.append(_offer_ids[0] if not _offer_ids.is_empty() else "stat_damage")
 	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	passive_title.text = title if title != "" else "성흔 선택"
 	for i in range(3):
@@ -2229,7 +2280,7 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 			_chest_skip_btn.visible = true
 	else:
 		_refresh_reroll_btn()
-		_reroll_btn.visible = true
+		_reroll_btn.visible = player._active_offer_kind != "rare"
 		if _chest_skip_btn:
 			_chest_skip_btn.visible = false
 		_chest_pick_mode = false
@@ -2298,6 +2349,9 @@ func _fill_card(index: int, id: String) -> void:
 	if is_acquire:
 		border_col = Color("e8a465")
 		panel_bg = Color("54291e")
+	elif kind in ["stat","augment"]:
+		border_w = 3
+		panel_bg = Color("493126")
 	var frame := _pixel_panel(panel_bg, border_col, border_w, 6)
 	frame.set_content_margin_all(14)
 	card.add_theme_stylebox_override("panel", frame)
@@ -2337,16 +2391,22 @@ func _fill_card(index: int, id: String) -> void:
 		UiTheme.apply_font(meta_l, 13, UiTheme.C_ACCENT_WARM, "medium")
 	else:
 		UiTheme.apply_font(meta_l, 13, Color(0.78, 0.55, 0.48), "medium")
+	if not is_acquire and kind in ["stat","augment"]:
+		meta_l.text = "◆ 보유  ·  " + meta_l.text
+		UiTheme.apply_font(meta_l, 13, UiTheme.C_ACCENT)
 	var desc_l: Label = card.find_child("DescLabel", true, false)
 	if kind == "stat":
 		var pct_w := int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
-		desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_w]
+		var before := roundi(player.weapon_stat_total_pct(weapon_target,stat_id)*100)
+		var unit := "발" if stat_id == "stat_ammo" else "%"
+		desc_l.text = "%s\n+%d%s  >  +%d%s" % [def.desc,before,unit,before+pct_w,unit]
 	elif kind == "pstat":
 		var pct_p := int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
 		if str(def.get("stat_key", "")) == "cd" and AugmentCatalog.support_uses_shot_interval(str(def.get("support", ""))):
 			desc_l.text = "%s\n%s" % [str(def.get("desc", "")), _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))]
 		else:
-			desc_l.text = "%s +%d%%" % [str(def.get("desc", "")), pct_p]
+			var prev := roundi(player.support_stat_total_pct(support_id,def.stat_key)*100)
+			desc_l.text = "%s\n+%d%%  >  +%d%%" % [def.desc,prev,prev+pct_p]
 	else:
 		desc_l.text = str(def.get("desc", ""))
 
@@ -2388,10 +2448,14 @@ func _fill_card(index: int, id: String) -> void:
 	elif player != null and player.has_method("meta_filled_in_band"):
 		filled = int(player.call("meta_filled_in_band"))
 	if gem_row:
+		gem_row.visible = kind != "blessing"
 		_fill_gems(gem_row, filled, gem_band)
 
 	var rank_l: Label = card.find_child("RankLabel", true, false)
-	if is_acquire and acquire_weapon:
+	if kind == "blessing":
+		meta_l.text = "희귀 축복   /   이번 전투 한정"
+		rank_l.text = "보유 %d개" % player.blessings.get(id,0)
+	elif is_acquire and acquire_weapon:
 		rank_l.text = "새 무기"
 	elif is_acquire and acquire_support:
 		rank_l.text = "새 지원"
@@ -2400,7 +2464,7 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "heal":
 		rank_l.text = "회복"
 	elif kind == "stat":
-		rank_l.text = "+%d%%" % int(round(AugmentCatalog.stat_bonus_pct(band) * 100.0))
+		rank_l.text = "+%d%s" % [roundi(AugmentCatalog.stat_bonus_pct(band)*100), "발" if stat_id == "stat_ammo" else "%"]
 	elif kind == "pstat":
 		if str(def.get("stat_key", "")) == "cd" and AugmentCatalog.support_uses_shot_interval(str(def.get("support", ""))):
 			rank_l.text = _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))
@@ -2449,7 +2513,7 @@ func _select_card(index: int) -> void:
 
 func _build_result_modal() -> void:
 	overlay.color = UiTheme.C_DIM
-	var panel := UiTheme.modal(overlay, 546)
+	var panel := UiTheme.modal(overlay, 718)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	panel.add_child(body)
@@ -2460,6 +2524,7 @@ func _build_result_modal() -> void:
 	_result_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_body.add_theme_constant_override("line_spacing", 8)
 	body.add_child(_result_body)
+	_result_details = UI.column(body)
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 12)
@@ -2470,6 +2535,13 @@ func _build_result_modal() -> void:
 	UiTheme.style_cta_button(_result_retry)
 	_result_retry.pressed.connect(_retry_run)
 	btn_row.add_child(_result_retry)
+	UI.button(btn_row,"빌드 상세",_inspect_record)
+	_record_layer = ColorRect.new()
+	_record_layer.color = UiTheme.C_DIM
+	root.add_child(_record_layer)
+	_record_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_record_layer.z_index = 95
+	_record_layer.hide()
 	_result_menu = Button.new()
 	_result_menu.text = "메인 메뉴"
 	_result_menu.custom_minimum_size = Vector2(168, 46)
@@ -2478,27 +2550,38 @@ func _build_result_modal() -> void:
 	btn_row.add_child(_result_menu)
 
 
+func _inspect_record() -> void:
+	_free_children(_record_layer)
+	var body := UI.modal(_record_layer,"전투 분석",824,_record_layer.hide)
+	UI.details(UI.scroll(body,442),Game.book.last)
+	_record_layer.show()
+
+
 func _show_result(won: bool) -> void:
+	_free_children(_result_details)
+	UI.details(_result_details,Game.book.finish(player,won),false)
 	passive_select.visible = false
 	_hide_pause_tip()
 	if _pause_open:
 		_pause_open = false
 		if _pause_layer != null:
 			_pause_layer.visible = false
-	var gold := int(player.get("gold")) if player != null else 0
-	var t := int(Game.elapsed)
-	var stats := "처치  %d     생존  %02d:%02d     골드  %d" % [Game.kills, t / 60, t % 60, gold]
+	var stats := UI.summary(Game.book.last)
+	if Game.book.last.get("save_failed",false):
+		stats += "\n전투 기록 저장 실패"
 	if won:
 		UiTheme.style_cta_button(_result_menu)
 		_result_title.text = "스테이지 클리어"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.86, 0.55), "semibold")
-		_result_retry.visible = false
+		_result_retry.visible = true
 	else:
 		UiTheme.style_button(_result_menu)
 		_result_title.text = "의식이 끊겼습니다"
 		UiTheme.apply_font(_result_title, 28, Color(1.0, 0.55, 0.48), "semibold")
 		_result_retry.visible = true
-	if won and not Game.unlock_notice.is_empty():
+	if won and not Game.unlock_notice.is_empty() and Loadout.trial not in Loadout.weapon_trials():
+		stats += "\n해금  ·  " + Game.unlock_notice
+	elif won and not Game.unlock_notice.is_empty():
 		stats += "\n%s 해금  ·  해금 전 %s  /  해금 후 %s" % [
 			Game.unlock_notice, Game.previous_weapon_progress, Loadout.weapon_progress()
 		]
@@ -2550,6 +2633,15 @@ func _go_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var field = get_parent().field
+	if _record_layer.visible or (field and field.panel.visible):
+		if event.is_action_pressed("ui_cancel"):
+			if _record_layer.visible:
+				_record_layer.hide()
+			else:
+				field.close()
+			get_viewport().set_input_as_handled()
+		return
 	if passive_select.visible and event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1, KEY_KP_1:
@@ -2563,7 +2655,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9 and not _pause_open and not _chest_ui_visible() and not overlay.visible:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9 and Loadout.developer and not _pause_open and not _chest_ui_visible() and not overlay.visible:
 		_on_admin_boss_pressed()
 		get_viewport().set_input_as_handled()
 		return

@@ -47,7 +47,7 @@ var _web_unlocked: bool = false
 var _bgm: AudioStreamPlayer
 var _bgm_id: String = ""
 var _pending_bgm: String = BGM_ID
-var _want_bgm: bool = true
+var _want_bgm: bool = DisplayServer.get_name() != "headless"
 var _unlock_tries: int = 0
 var _rot_next: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
 var _rot_current: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
@@ -96,7 +96,8 @@ func _ready() -> void:
 		set_process_unhandled_input(true)
 	else:
 		# Loadout가 설정을 올린 뒤 볼륨 반영 + BGM 시작
-		call_deferred("_boot_native_bgm")
+		if DisplayServer.get_name() != "headless":
+			call_deferred("_boot_native_bgm")
 
 
 func lobby_bgm_for_theme(_theme_id: String) -> String:
@@ -342,6 +343,7 @@ func _load_streams() -> void:
 	if not OS.has_feature("web"):
 		for bgm_id in BGM_LOBBY_ROTATION:
 			_load_native_bgm(bgm_id)
+		_load_native_bgm("sun_ritual")
 		for bgm_id in BGM_ARENA_ROTATION:
 			_load_native_bgm(bgm_id)
 
@@ -384,6 +386,8 @@ func _logical_bgm(id: String) -> String:
 
 
 func _rotation_of(logical: String) -> PackedStringArray:
+	if logical == "sun_ritual":
+		return PackedStringArray(["sun_ritual"])
 	if logical == BGM_LOBBY:
 		return BGM_LOBBY_ROTATION
 	if logical == BGM_ARENA:
@@ -605,7 +609,7 @@ func _html_bgm_preload() -> void:
 					else startFade();
 				});
 			};
-			['bgm_lobby_a', 'bgm_lobby_b', 'arena_a', 'arena_b'].forEach(function (id) {
+			['bgm_lobby_a', 'bgm_lobby_b', 'arena_a', 'arena_b', 'sun_ritual'].forEach(function (id) {
 				if (!window.__saBgm[id]) {
 					var a = new Audio('bgm/' + id + '.ogg');
 					a.preload = 'auto';

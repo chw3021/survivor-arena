@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 		return
 	if not Game.running or Game.screen_lock:
 		return
-	if Game.boss_phase:
+	if Game.boss_phase or not Loadout.practice.is_empty():
 		return
 	if not ("alive" in player) or not player.alive:
 		return
@@ -112,6 +112,8 @@ func _spawn_batch(count: int) -> void:
 		_spawn_count += 1
 		var rank := "normal"
 		var elite_every := 18 if Game.elapsed < 480.0 else 12
+		if Loadout.ascended(5):
+			elite_every = 7
 		if Game.elapsed >= 90.0 and _spawn_count % elite_every == 0:
 			rank = "elite"
 		_spawn_one(rank)
@@ -299,6 +301,8 @@ func _entities_root() -> Node:
 func _pick_archetype(rank: String) -> String:
 	if rank != "normal":
 		return "bruiser"
+	if Game.storm and randf() < 0.65:
+		return ["runner", "bomber"].pick_random()
 	return WorldWrap.archetype_at(Game.elapsed, WorldWrap.pressure_at(Game.elapsed), randf())
 
 

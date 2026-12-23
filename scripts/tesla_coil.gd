@@ -83,7 +83,7 @@ func _pulse() -> void:
 	var col := Color(0.82, 0.95, 1.0) if god else DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC]
 	var knock := 0.0 if _effect("tesla_pull") else 10.0
 	if owner_player.has_method("_explode_at"):
-		owner_player.call("_explode_at", global_position, radius, dmg, DamageTypes.Type.ELECTRIC, knock, false)
+		owner_player.call("_explode_at", global_position, radius, dmg, DamageTypes.Type.ELECTRIC, knock, false, "tesla_coil")
 	Vfx.ring(global_position, col, radius * (1.08 if god else 0.92), 0.16)
 	Sfx.play("electric", 1.02, -6.0, 40)
 	var bolts := 0
@@ -105,23 +105,23 @@ func _pulse() -> void:
 			if _effect("tesla_fork") and owner_player.has_method("_nearest_enemy_excluding") and owner_player.has_method("_deal_to"):
 				var en2: Node2D = owner_player.call("_nearest_enemy_excluding", en, 140.0, {})
 				if en2 != null:
-					owner_player.call("_deal_to", en2, dmg * 0.55, DamageTypes.Type.ELECTRIC, false, 8.0)
+					owner_player.call("_deal_to", en2, dmg * 0.55, DamageTypes.Type.ELECTRIC, false, 8.0, "tesla_coil")
 					Vfx.lightning(en.global_position, en2.global_position, col, 0.1)
 			bolts += 1
 	if _effect("tesla_flash"):
 		Vfx.ring(global_position, Color(0.92, 0.96, 1.0, 0.9), radius * 1.05, 0.2)
 	if _effect("tesla_twin") and owner_player.has_method("_explode_at"):
 		var twin_at := global_position + Vector2.RIGHT.rotated(Game.elapsed) * 48.0
-		owner_player.call("_explode_at", twin_at, radius * 0.45, dmg * 0.45, DamageTypes.Type.ELECTRIC, 6.0, false)
+		owner_player.call("_explode_at", twin_at, radius * 0.45, dmg * 0.45, DamageTypes.Type.ELECTRIC, 6.0, false, "tesla_coil")
 		Vfx.lightning(global_position, twin_at, col, 0.12)
 	if _effect("tesla_feed"):
 		lifetime += 0.4
 	if _effect("tesla_field") and owner_player.has_method("_delayed_support_explode"):
-		owner_player.call("_delayed_support_explode", global_position, radius * 0.65, dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.4, "electric")
+		owner_player.call("_delayed_support_explode", global_position, radius * 0.65, dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.4, "electric", 0, "tesla_coil")
 	if storm and owner_player.has_method("_delayed_explode"):
 		for i in range(3):
 			var lattice := global_position + Vector2.RIGHT.rotated(TAU * float(i) / 3.0 + Game.elapsed) * 64.0
-			owner_player.call("_delayed_explode", lattice, 34.0 * area, dmg * 0.55, DamageTypes.Type.ELECTRIC, 0.16 + float(i) * 0.08)
+			owner_player.call("_delayed_explode", lattice, 34.0 * area, dmg * 0.55, DamageTypes.Type.ELECTRIC, 0.16 + float(i) * 0.08, "tesla_coil")
 
 
 func _effect(effect_id: String) -> bool:

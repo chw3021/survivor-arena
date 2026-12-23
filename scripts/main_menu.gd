@@ -3,6 +3,8 @@ extends Control
 ## 사막 메인 메뉴와 모드 선택.
 ## 무기는 인게임 1레벨에서 선택.
 
+const UI = preload("res://scripts/ledger_ui.gd")
+var _back := Callable()
 const ICON_DIR := "res://assets/icons/"
 
 var _detail_id: String = ""
@@ -26,7 +28,10 @@ var _stage_btns: Dictionary = {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Game.running = false
+	Game.book.return_to_menu()
 	Loadout.trial = ""
+	Loadout.practice = ""
+	Loadout.developer = false
 	if not UiTheme.theme_changed.is_connected(_on_theme_changed):
 		UiTheme.theme_changed.connect(_on_theme_changed)
 	if legacy_layout:
@@ -63,8 +68,8 @@ func _setup_background() -> void:
 func _menu_button(caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(132, 52)
-	UiTheme.apply_font(button, 24, Color("fff5dc"), "semibold")
+	button.custom_minimum_size = Vector2(108, 52)
+	UiTheme.apply_font(button, 22, Color("fff5dc"), "semibold")
 	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color.TRANSPARENT
@@ -136,13 +141,16 @@ func _build_hero() -> void:
 	center.anchor_top = 0.78
 	_hero.add_child(center)
 	_menu_row = HBoxContainer.new()
-	_menu_row.add_theme_constant_override("separation", 24)
+	_menu_row.add_theme_constant_override("separation", 14)
+	if FileAccess.file_exists(Game.book.SLOT):
+		_menu_row.add_child(_menu_button("이어하기",_resume))
 	center.add_child(_menu_row)
 	_menu_row.add_child(_menu_button("일반 전투", _open_selection.bind("normal")))
 	_menu_row.add_child(_menu_button("승천", _open_selection.bind("rise")))
 	_menu_row.add_child(_menu_button("챌린지", _open_selection.bind("challenge")))
 	_menu_row.add_child(_menu_button("무기고 " + Loadout.weapon_progress(), _open_selection.bind("armory")))
 	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
+	_menu_row.add_child(_menu_button("전투 기록",_history))
 	_menu_row.add_child(_menu_button("설정", _open_settings))
 	_selection = ColorRect.new()
 	_selection.color = UiTheme.C_DIM
@@ -159,12 +167,18 @@ func _sync_landing() -> void:
 	_menu_title.visible = show_menu
 
 
-func _open_selection(mode: String) -> void:
+func _reset_panel(back := Callable()) -> void:
+	_back = back
 	for child in _selection.get_children():
+		_selection.remove_child(child)
 		child.queue_free()
 	_selection.show()
 	_sync_landing()
-	var panel := UiTheme.modal(_selection, 984 if mode == "armory" else 776)
+
+
+func _open_selection(mode: String) -> void:
+	_reset_panel()
+	var panel := UiTheme.modal(_selection, 984 if mode != "normal" else 776)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 20)
 	panel.add_child(stack)
@@ -185,36 +199,144 @@ func _open_selection(mode: String) -> void:
 	var rise := mode == "rise"
 	var goal := "30분 후 보스를 처치해 다음 단계를 여세요. 페널티는 누적됩니다." if rise else "5분간 생존한 뒤 보스를 처치하세요."
 	stack.add_child(_muted_label("타원형 성소  ·  " + goal, 17))
-	for id in (Loadout.ASCENSIONS if rise else Loadout.CHALLENGES):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var item := PanelContainer.new()
-		UiTheme.apply_slot(item)
-		stack.add_child(item)
-		item.add_child(row)
+	var ids := Loadout.ASCENSIONS if rise else Loadout.CHALLENGES
+	var content := UI.row(stack)
+	var list := GridContainer.new()
+	list.columns = 2
+	list.add_theme_constant_override("h_separation",8)
+	list.add_theme_constant_override("v_separation",8)
+	content.add_child(list)
+	content.add_theme_constant_override("separation",22)
+	var detail := UI.column(content,13)
+	var selected: String = ids[0]
+	for id in ids:
+		if Loadout.can_enter(id) and id not in Loadout.completed:
+			selected = id
+			break
+	for id in ids:
+		var state := "완료" if id in Loadout.completed else ("도전" if Loadout.can_enter(id) else "잠김")
+		var btn := UI.button(list,"%s   ·   %s" % [Loadout.TRIALS[id].title,state],_trial_info.bind(detail,list,id))
+		btn.name = id
+		btn.custom_minimum_size = Vector2(194 if rise else 221,58)
+	_trial_info(detail,list,selected)
+
+
+func _trial_info(detail, list, id: String) -> void:
+	for c in detail.get_children():
+		detail.remove_child(c)
+		c.queue_free()
+	for b in list.get_children():
+		UiTheme.style_button(b,b.name == id)
+	var d: Dictionary = Loadout.TRIALS[id]
+	var heading := UI.row(detail)
+	UI.label(heading,d.title,25,UiTheme.C_ACCENT)
+	UI.label(detail,d.rule,19,UiTheme.C_TEXT,true)
+	var n := Loadout.ASCENSIONS.find(id)
+	if n > 0:
+		UI.label(detail,"이전 단계 누적 효과",16,UiTheme.C_ACCENT)
+		UI.label(detail,Loadout.trial_rules(Loadout.ASCENSIONS[n-1]),16,UiTheme.C_MUTED,true)
+	elif n == 0:
+		UI.label(detail,"5분마다 중간 보스가 출현합니다. 처치하면 전투가 끝날 때까지 유지되는 축복을 선택할 수 있습니다.",16,UiTheme.C_MUTED,true)
+	var prize := PanelContainer.new()
+	UiTheme.apply_slot(prize)
+	detail.add_child(prize)
+	var inner := UI.row(prize)
+	if d.has("weapon"):
 		var icon := TextureRect.new()
-		icon.texture = _icon_for(Loadout.TRIALS[id].weapon)
+		icon.texture = _icon_for(d.weapon)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.custom_minimum_size = Vector2(78, 54)
-		row.add_child(icon)
-		var info := VBoxContainer.new()
-		info.alignment = BoxContainer.ALIGNMENT_CENTER
-		info.add_theme_constant_override("separation", 8)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var done: bool = id in Loadout.completed
-		var reward := "해금 완료" if done else "클리어 보상"
-		info.add_child(_section_title("%s    /    %s   %s" % [Loadout.TRIALS[id].title, reward, Loadout.reward_name(id)], 20))
-		info.add_child(_muted_label(Loadout.trial_rules(id), 16))
-		var available := Loadout.can_enter(id)
-		var start := _make_btn(("재도전" if done else "도전") if available else "잠김", Vector2(120, 54))
-		if available:
-			UiTheme.style_cta_button(start)
-		start.disabled = not available
-		start.pressed.connect(_start_run.bind(id))
-		row.add_child(start)
+		icon.custom_minimum_size = Vector2(86,64)
+		inner.add_child(icon)
+	var reward := UI.column(inner)
+	reward.alignment = BoxContainer.ALIGNMENT_CENTER
+	UI.label(reward,("획득 완료   /   " if id in Loadout.completed else "첫 승리 보상   /   ")+Loadout.reward_name(id),18,UiTheme.C_ACCENT,true)
+	var extra := Loadout.extra_reward(id)
+	if extra != "":
+		UI.label(reward,extra,16,UiTheme.C_TEXT,true)
+	if d.get("effect","") != "":
+		UI.label(reward,"일반 전투  ·  "+d.effect,16)
+	var pad := Control.new()
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(pad)
+	var can := Loadout.can_enter(id)
+	UI.button(detail,"도전 시작" if can else "이전 단계를 먼저 클리어하세요",_start_run.bind(id),can).disabled = not can
+
+
+func _tree_page(wid: String) -> void:
+	_reset_panel(_open_selection.bind("armory"))
+	var body := UI.modal(_selection,WeaponCatalog.get_by_id(wid).name+"   /   특성 트리",1080,_close_selection)
+	UI.tree(UI.scroll(body,448),wid)
+	var locked := wid in Loadout.locked_weapons()
+	UI.button(body,"해금 후 사격장 이용 가능" if locked else "사격장에서 사용",_practice.bind(wid),not locked).disabled = locked
+
+
+func _practice(wid: String) -> void:
+	if wid not in Loadout.locked_weapons():
+		Loadout.practice = wid
+		_start_run()
+
+
+func _history() -> void:
+	_reset_panel()
+	var body := UI.modal(_selection,"전투 기록",946,_close_selection)
+	var split := UI.row(body)
+	var list := UI.scroll(split,390)
+	list.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.get_parent().size_flags_stretch_ratio = 1.85
+	UI.label(list,"최근 20판  ·  기록을 누르면 빌드가 표시됩니다.",16,UiTheme.C_ACCENT)
+	for record in Game.book.history:
+		UI.button(list,UI.summary(record),_record.bind(record))
+	if Game.book.history.is_empty():
+		UI.label(list,"첫 전투를 마치면 이곳에 기록이 남습니다.")
+	var col := UI.column(split,14)
+	UI.label(col,"무기별 최고 누적 피해",17,UiTheme.C_ACCENT)
+	for id in WeaponCatalog.pickable_ids():
+		var h := UI.row(col)
+		UI.label(h,WeaponCatalog.get_by_id(id).name,16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.label(h,str(roundi(Game.book.best.get(id,0))),16,UiTheme.C_ACCENT)
+
+
+func _record(record: Dictionary) -> void:
+	_reset_panel(_history)
+	var body := UI.modal(_selection,UI.summary(record),866,_close_selection)
+	UI.details(UI.scroll(body,424),record)
+
+
+func _resume() -> void:
+	if Game.book.prepare():
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+	else:
+		_reset_panel()
+		var body := UI.modal(_selection,"이어하기",600,_close_selection)
+		UI.label(body,"저장된 전투를 읽을 수 없습니다.")
+
+
+func _rewards() -> void:
+	_reset_panel(_open_selection.bind("armory"))
+	var body := UI.modal(_selection,"도전 보상 장착",950,_close_selection)
+	UI.label(body,"시작·무기 특성은 일반 전투에만 적용됩니다. 외형과 칭호는 모든 모드에 적용됩니다.",16)
+	var cols := UI.row(body)
+	for key in ["perk","costume","epithet"]:
+		var col := UI.column(cols)
+		UI.label(col,{"perk":"시작 / 무기 특성","costume":"외형","epithet":"칭호"}[key],19,UiTheme.C_ACCENT)
+		UI.button(col,"기본",_wear.bind(key,""),Loadout.get(key)=="")
+		for id in Loadout.TRIALS:
+			var d: Dictionary = Loadout.TRIALS[id]
+			if not d.has("reward"):
+				continue
+			var slot := "perk" if d.effect != "" else ("costume" if d.reward.begins_with("외형") else "epithet")
+			if slot == key:
+				var got: bool = id in Loadout.completed
+				var caption := str(d.reward).get_slice(" · ",1)
+				caption += ("  ·  " + d.effect if not d.effect.is_empty() else "") if got else ("  /  "+d.title)
+				UI.button(col,caption,_wear.bind(key,id),Loadout.get(key)==id).disabled = not got
+
+
+func _wear(key: String,id: String) -> void:
+	Loadout.set(key,id)
+	Loadout.save_settings()
+	_rewards()
 
 
 func _build_armory(stack: VBoxContainer) -> void:
@@ -224,7 +346,8 @@ func _build_armory(stack: VBoxContainer) -> void:
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count.add_theme_color_override("font_color", Color("ffd38a"))
 	summary.add_child(count)
-	summary.add_child(_section_title("낡은 권총은 시작 전용입니다. 첫 무기는 전투에서 선택하세요.", 16))
+	UI.label(summary,"무기를 눌러 특성 트리와 사격장을 확인하세요.",16)
+	UI.button(summary,"도전 보상 장착",_rewards)
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -233,7 +356,7 @@ func _build_armory(stack: VBoxContainer) -> void:
 	stack.add_child(grid)
 	# 해금 여부와 관계없이 기본 무기, 승천, 챌린지 순으로 자리를 유지한다.
 	var base_weapons := WeaponCatalog.pickable_ids()
-	var trials := Loadout.ASCENSIONS + Loadout.CHALLENGES
+	var trials := Loadout.weapon_trials()
 	for id in trials:
 		base_weapons.erase(Loadout.TRIALS[id].weapon)
 	for wid in base_weapons:
@@ -284,10 +407,20 @@ func _armory_card(wid: String, trial: String, locked: bool) -> PanelContainer:
 	var description := _section_title(detail, 15)
 	description.add_theme_color_override("font_color", Color("e2c5b3"))
 	info.add_child(description)
+	var hit := Button.new()
+	hit.flat = true
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.pressed.connect(_tree_page.bind(wid))
+	hit.mouse_entered.connect(func(): card.modulate = Color(1.25,1.2,1.15))
+	hit.mouse_exited.connect(func(): card.modulate = Color.WHITE)
+	card.add_child(hit)
 	return card
 
 
 func _close_selection() -> void:
+	if _back.is_valid():
+		_back.call()
+		return
 	_selection.hide()
 	_sync_landing()
 
@@ -322,9 +455,16 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 		_stage_btns[id] = button
 	_set_stage(Loadout.stage)
 	stack.add_child(_build_test_panel())
+	var dev := CheckBox.new()
+	dev.text = "개발자 모드   ·   테스트 도구 표시, 기록과 저장 비활성화"
+	UiTheme.apply_font(dev,16,UiTheme.C_MUTED)
+	stack.add_child(dev)
 	var cta := _make_btn("전투 시작", Vector2(240, 54))
 	UiTheme.style_cta_button(cta)
-	cta.pressed.connect(_start_run)
+	cta.pressed.connect(func():
+		Loadout.developer = dev.button_pressed
+		_start_run()
+	)
 	stack.add_child(cta)
 
 

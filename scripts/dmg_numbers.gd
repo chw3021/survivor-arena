@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 		var l: Label = a["label"]
 		var t := float(a["t"]) + delta
 		a["t"] = t
-		if Game.cleared or not is_instance_valid(l) or t >= LIFE:
+		if not Game.running or not is_instance_valid(l) or t >= LIFE:
 			if is_instance_valid(l):
 				l.visible = false
 			_busy[idx] = false
@@ -62,6 +62,8 @@ func _process(delta: float) -> void:
 
 
 func spawn(at: Vector2, amount: float, color: Color = Color(1, 0.92, 0.75), crit: bool = false) -> void:
+	if Loadout.numbers == 0 or (Loadout.numbers == 1 and not crit):
+		return
 	if amount < 0.5:
 		return
 	var fid := Engine.get_process_frames()
