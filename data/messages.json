@@ -51,6 +51,18 @@
     "Report",
     "バトル分析"
   ],
+  "사격장에서 체험": [
+    "Try in range",
+    "発射場で試す"
+  ],
+  "체험": [
+    "Trial",
+    "お試し"
+  ],
+  "미해금 무기는 사격장에서만 사용할 수 있습니다.": [
+    "Locked weapons can only be used in the shooting range.",
+    "ロック中の武器は発射場でのみ使用できます。"
+  ],
   "사격장에서 사용": [
     "Try in range",
     "発射場で試す"

@@ -467,13 +467,21 @@ func reset_meter() -> void:
 
 
 func choose_weapon() -> void:
-	var body := open("사격장  /  사용 가능 무기")
+	var body := open(tr("사격장") + "  /  " + tr("무기 변경"))
+	var locked := Loadout.locked_weapons()
+	if not locked.is_empty():
+		UI.label(body, "미해금 무기는 사격장에서만 사용할 수 있습니다.", 16, UiTheme.C_ACCENT, true)
+	var list := UI.scroll(body, 450)
 	for id in WeaponCatalog.pickable_ids():
-		if id not in Loadout.locked_weapons():
-			UI.button(body, WeaponCatalog.get_by_id(id).name, change_weapon.bind(id), id == p.weapon_id)
+		var caption := tr(WeaponCatalog.get_by_id(id).name)
+		if id in locked:
+			caption += "  ·  " + tr("체험")
+		UI.button(list, caption, change_weapon.bind(id), id == p.weapon_id).name = id
 
 
 func change_weapon(id: String) -> void:
+	if Loadout.practice.is_empty() or id not in WeaponCatalog.pickable_ids():
+		return
 	Loadout.practice = id
 	get_tree().reload_current_scene()
 

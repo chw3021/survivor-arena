@@ -26,7 +26,7 @@ const BGM_FINAL := "apostle_of_the_sun"
 
 const BLASTS := ["explosion", "support_bomb", "support_mine", "emp_blast"]
 const SHOT_TRIM_DB := {
-	"gunshot": 7, "shot_pistol": 7, "shot_shotgun": 7, "shot_assault": 7,
+	"gunshot": 7, "shot_pistol": 7, "pistol_fire": 7, "shot_shotgun": 7, "shot_assault": 7,
 	"shot_sniper": 7, "shot_mg": 7, "shot_flame": 8, "shot_taser": 12,
 	"shot_emp": 7, "emp_shot": 8, "support_mortar": 7, "support_laser": 7, "electric": 7,
 }
@@ -36,7 +36,7 @@ const SFX_IDS := [
 	"gunshot", "reload", "dash", "hurt", "hit",
 	"weapon_switch", "explosion", "electric", "pickup",
 	"xp", "gold", "heal", "magnet", "chest", "level_up", "victory", "reload_ready",
-	"shot_pistol", "shot_shotgun", "shot_assault", "shot_sniper",
+	"shot_pistol", "pistol_fire", "shot_shotgun", "shot_assault", "shot_sniper",
 	"shot_mg", "shot_flame", "shot_taser", "shot_emp", "emp_shot", "emp_blast",
 	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy", "reload_flame",
 	"support_bomb", "support_mine", "support_mortar", "support_laser", "support_deploy",
@@ -44,7 +44,7 @@ const SFX_IDS := [
 ]
 
 const CHANNELS := {
-	"shots":["발사","shot_pistol",-9], "reloads":["재장전","reload_rifle",-2],
+	"shots":["발사","pistol_fire",-9], "reloads":["재장전","reload_rifle",-2],
 	"blasts":["폭발","support_bomb",-14], "impact":["피격 및 처치","hit",-5],
 	"items":["획득 및 보상","gold",-4], "ui":["메뉴","ui_click",-14],
 }

@@ -315,12 +315,16 @@ func _tree_page(wid: String) -> void:
 	_reset_panel(_open_selection.bind("armory"))
 	var body := UI.modal(_selection,WeaponCatalog.get_by_id(wid).name+"   /   특성 트리",1080,_close_selection)
 	UI.tree(UI.scroll(body,448),wid)
-	var locked: bool = wid in Loadout.locked_weapons()
-	UI.button(body,"해금 후 사격장 이용 가능" if locked else "사격장에서 사용",_practice.bind(wid),not locked).disabled = locked
+	_practice_button(body, wid)
+
+
+func _practice_button(parent: Control, wid: String) -> void:
+	var caption := "사격장에서 체험" if wid in Loadout.locked_weapons() else "사격장에서 사용"
+	UI.button(parent, caption, _practice.bind(wid), true).name = "PracticeWeapon"
 
 
 func _practice(wid: String) -> void:
-	if wid not in Loadout.locked_weapons():
+	if wid in WeaponCatalog.pickable_ids():
 		Loadout.practice = wid
 		_start_run()
 
@@ -533,7 +537,7 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		_inspect_weapon(wid,detail,grid,trials,seen,true),_pin==wid)
 	pin_btn.name = "PinWeapon"
 	UI.button(actions,"특성 트리",_tree_page.bind(wid)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UI.button(detail,"해금 후 사격장 이용 가능" if locked else "사격장에서 사용",_practice.bind(wid),not locked).disabled = locked
+	_practice_button(detail, wid)
 	UiTheme.appear(detail)
 
 

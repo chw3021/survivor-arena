@@ -3523,7 +3523,10 @@ func _close_offer() -> void:
 
 
 func _equip_run_weapon(id: String, preview := false) -> void:
-	if (not (preview and Loadout.developer) and id in Loadout.locked_weapons()) or WeaponCatalog.get_by_id(id).is_empty():
+	if WeaponCatalog.get_by_id(id).is_empty():
+		return
+	var range_trial := id == Loadout.practice and id in WeaponCatalog.pickable_ids()
+	if id in Loadout.locked_weapons() and not range_trial and not (preview and Loadout.developer):
 		return
 	_save_active_weapon_bag()
 	var target_slot := 0

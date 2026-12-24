@@ -94,6 +94,57 @@ func check_assets():
 	print("PASS sprite frames")
 
 
+func check_range():
+	loadout.completed.clear()
+	var locked = loadout.locked_weapons()
+	var records = game.book.history.duplicate(true)
+	assert("machine_gun" in locked and "sniper" in locked)
+	current_scene._open_selection("armory")
+	current_scene._selection.find_child("machine_gun",true,false).pressed.emit()
+	var trial = current_scene._selection.find_child("PracticeWeapon",true,false)
+	assert(trial.text == "사격장에서 체험" and not trial.disabled)
+	await screen("trial")
+	trial.pressed.emit()
+	await scene_changed
+	assert(current_scene.player.weapon_id == "machine_gun")
+	assert(not game.book.suspend(current_scene))
+	current_scene.field.choose_weapon()
+	await screen("range-weapons")
+	var panel = current_scene.field.panel
+	for id in WeaponCatalog.pickable_ids():
+		var btn = panel.find_child(id,true,false)
+		assert(btn and not btn.disabled and btn.text.ends_with("체험") == (id in locked))
+	panel.find_child("sniper",true,false).pressed.emit()
+	await scene_changed
+	assert(current_scene.player.weapon_id == "sniper")
+	current_scene.player._equip_run_weapon("machine_gun")
+	assert(current_scene.player.weapon_id == "sniper")
+	current_scene.hud._go_menu()
+	await scene_changed
+	assert(loadout.practice.is_empty() and loadout.locked_weapons() == locked)
+	current_scene._tree_page("emp_launcher")
+	current_scene._selection.find_child("PracticeWeapon",true,false).pressed.emit()
+	await scene_changed
+	assert(current_scene.player.weapon_id == "emp_launcher")
+	var numbers = root.get_node("DmgNumbers")
+	loadout.numbers = 2
+	numbers.spawn(Vector2(-125,0),123,Color.WHITE,true)
+	numbers.spawn(Vector2(125,0),45,Color.WHITE,false)
+	await screen("damage")
+	assert(numbers._pool[0].text == "123" and numbers._pool[0].critical)
+	assert(numbers._pool[1].text == "45" and not numbers._pool[1].critical)
+	for i in 36:
+		await process_frame
+	numbers.spawn(Vector2.ZERO,7)
+	await process_frame
+	await process_frame
+	assert(numbers._pool[0].text == "7" and not numbers._pool[0].critical)
+	current_scene.hud._go_menu()
+	await scene_changed
+	assert(game.book.history == records and loadout.locked_weapons() == locked)
+	assert(loadout.practice.is_empty())
+
+
 func test():
 	game = root.get_node("Game")
 	loadout = root.get_node("Loadout")
@@ -127,6 +178,11 @@ func test():
 			button(modal,"듣기").pressed.emit()
 			sliders[0].value = 100
 	modal.hide()
+	var pistol_clip = audio.CHANNELS.shots[1]
+	assert(audio._streams.has(pistol_clip))
+	for id in ["pistol","pierce_pistol","aw_pierce_pistol"]:
+		assert(WeaponCatalog.shot_sfx(WeaponCatalog.get_by_id(id)) == pistol_clip)
+	await check_range()
 	loadout.developer = true
 	var records = game.book.history.size()
 	current_scene._start_run()
