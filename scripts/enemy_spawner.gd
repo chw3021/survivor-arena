@@ -126,6 +126,25 @@ func _spawn_batch(count: int) -> void:
 		_spawn_one(rank)
 
 
+func spawn_chest_wave(count: int, wave: int) -> void:
+	if Game.boss_phase or Game.series == "rush" or not player.alive:
+		return
+	var n := mini(count, _spawn_room())
+	for i in n:
+		var angle := TAU * i / n + wave * 0.73
+		var offset := Vector2.from_angle(angle) * (280.0 + 40.0 * (i % 2))
+		var pos := _clamp_pattern_pos(player.global_position + offset)
+		# 좁은 맵에서 경계에 밀려 플레이어 바로 옆에 생성되는 것을 방지한다.
+		if pos.distance_to(player.global_position) < 165.0:
+			pos = _clamp_pattern_pos(player.global_position - offset)
+			if pos.distance_to(player.global_position) < 165.0:
+				continue
+		var kind := "runner" if (i + wave) % 3 == 0 else "walker"
+		var enemy := _spawn_formed(pos, kind)
+		enemy.begin_hold(0.55)
+		Vfx.ring(pos, Color("ff995b"), 30, 0.55)
+
+
 func _spawn_one(rank: String = "normal") -> void:
 	var archetype := _pick_archetype(rank)
 	_spawn_formed(_spawn_pos_outside_view(), archetype, rank)

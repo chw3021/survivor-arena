@@ -8,28 +8,34 @@ void vertex() {
 	local = VERTEX;
 }
 
-float grain(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-
 void fragment() {
-	vec2 edge = min(local, panel_size - local);
-	float d = min(edge.x, edge.y);
-	// Keep the StyleBox shadow outside the frame. Grain stays at native scale.
-	if (d >= 0.0) {
-		vec2 uv = local / panel_size;
-		float light = 1.0 - smoothstep(0.0, 0.93, length((uv - vec2(.5, -.09)) * vec2(1.1, .92)));
-		float grit = grain(floor(local)) * .052 + grain(floor(local / 3.0)) * .016 - .034;
-		vec3 base = mix(vec3(.091, .074, .096), vec3(.244, .166, .155), light);
-		float bands = sin(local.y * .21 + 3.0 * sin(local.x * .022 + uv.y * 8.));
-		base += .009 * bands + grit + .018 * smoothstep(0.0, 42.0, d);
-		vec3 rim = mix(vec3(.64, .368, .195), vec3(1., .827, .49), 1.0 - uv.y);
-		float rule = max(1.0 - step(2., d), .53 * (1.0 - step(.65, abs(d - 7.5))));
-		float diamond = abs(edge.x - 8.) + abs(edge.y - 8.);
-		rule = max(rule, 1.0 - step(5.5, diamond));
-		rule = max(rule, (1.0 - step(1., abs(edge.x + edge.y - 26.))) * step(7., d));
-		COLOR.rgb = mix(base, rim, rule);
+	vec2 p = floor(local / 3.0);
+	vec2 e = floor(min(local, panel_size - local) / 3.0);
+	float edge = min(min(e.x, e.y), e.x + e.y - 4.0);
+	float y = local.y / max(panel_size.y, 1.0);
+	float check = mod(p.x + p.y, 2.0);
+	vec3 ink = vec3(.067, .047, .118);
+	vec3 bronze = vec3(.64, .302, .208);
+	vec3 gold = vec3(1., .698, .303);
+	vec3 light = vec3(1., .9, .61);
+	// Dither between four bands of twilight, leaving the reading area quiet.
+	float band = floor(y * 3.0 + check * .42) / 3.0;
+	vec3 c = mix(vec3(.202,.146,.244), vec3(.105,.091,.168), band);
+	if (edge < 10.0 && check == 0.0) {
+		c += vec3(.042,.019,.025);
 	}
+	if (edge < 5.0) c = vec3(.38,.211,.262);
+	if (edge < 4.0) c = ink;
+	if (edge < 3.0) c = bronze;
+	if (edge < 2.0) c = y < .5 ? gold : mix(bronze, gold, .56);
+	if (edge < 1.0) c = ink;
+	// Corner stones, with a one-pixel glint on the upper facet.
+	float stone = abs(e.x-5.0) + abs(e.y-5.0);
+	if (stone <= 4.0) c = ink;
+	if (stone <= 3.0) c = gold;
+	if (stone <= 2.0) c = bronze;
+	if (stone <= 1.0) c = vec3(.97,.32,.21);
+	if (stone == 0.0) c = light;
+	if (edge < 0.0) discard;
+	COLOR.rgb = c;
 }

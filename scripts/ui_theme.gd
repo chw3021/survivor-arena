@@ -1,6 +1,6 @@
 extends Node
 
-## 메뉴/HUD 테마 팩. 기본=stone(플랫). grunge/clean/simple 은 9-slice 스킨.
+## 메뉴/HUD 테마 팩. 기본=cult(픽셀). grunge/clean/simple 은 9-slice 스킨.
 ## theme_changed 로 메뉴가 다시 그려진다.
 
 signal theme_changed(theme_id: String)
@@ -97,27 +97,27 @@ func bg_texture_path() -> String:
 func _apply_palette(id: String) -> void:
 	match id:
 		THEME_CULT:
-			C_ACCENT = Color("e8b65c")
-			C_ACCENT_WARM = Color("ffce85")
-			C_PANEL = Color("292027")
-			C_PANEL_INNER = Color("201921")
-			C_BTN = Color("42302b")
-			C_BTN_HOVER = Color("644335")
-			C_BTN_ACTIVE = Color("854329")
-			C_BTN_CTA = Color("a34624")
-			C_BTN_CTA_BORDER = Color("ffd080")
-			C_TEXT = Color("fff0d2")
-			C_MUTED = Color("dbbfab")
-			C_OUTLINE = Color("130e12d9")
-			C_BORDER = Color("91663d")
-			C_SLOT = Color("211a20ed")
-			C_SLOT_SEL = Color("543325")
-			C_DIM = Color("130e16b8")
-			corner_radius = 6
+			C_ACCENT = Color("ffc25c")
+			C_ACCENT_WARM = Color("ffe292")
+			C_PANEL = Color("241d35")
+			C_PANEL_INNER = Color("171529")
+			C_BTN = Color("403452")
+			C_BTN_HOVER = Color("66415a")
+			C_BTN_ACTIVE = Color("87384a")
+			C_BTN_CTA = Color("b53b32")
+			C_BTN_CTA_BORDER = Color("ffd479")
+			C_TEXT = Color("fff4da")
+			C_MUTED = Color("e3bfaf")
+			C_OUTLINE = Color("110b1aff")
+			C_BORDER = Color("9e6c60")
+			C_SLOT = Color("1d192eef")
+			C_SLOT_SEL = Color("663047")
+			C_DIM = Color("110a21c5")
+			corner_radius = 0
 			border_width = 1
 			bg_path = "res://assets/dawn.png"
 			style_mode = "flat"
-			shadow_size = 16
+			shadow_size = 0
 			shadow_offset = Vector2(0, 6)
 			decor_enabled = false
 		THEME_GRUNGE:
@@ -369,12 +369,33 @@ func modal(parent: Control, width: float) -> PanelContainer:
 	return panel
 
 
+func _knob(active: bool, track: bool) -> Texture2D:
+	var w := 18 if track else 9
+	var img := Image.create(w,9,false,Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(0,1,w,7), Color("110d20"))
+	img.fill_rect(Rect2i(1,2,w-2,5), Color("359583") if active else Color("52405a"))
+	var x := w-9 if active else 0
+	img.fill_rect(Rect2i(x,0,9,9),Color("110d20"))
+	img.fill_rect(Rect2i(x+1,1,7,7),Color("ac5c33") if active else Color("795365"))
+	img.fill_rect(Rect2i(x+1,1,7,5),C_ACCENT if active else C_MUTED)
+	img.fill_rect(Rect2i(x+2,1,5,1),C_TEXT)
+	img.resize(w*2,18,Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
+
+
+func style_toggle(toggle: Button) -> void:
+	toggle.add_theme_icon_override("checked",_knob(true,true))
+	toggle.add_theme_icon_override("unchecked",_knob(false,true))
+
+
 func style_slider(slider: HSlider) -> void:
 	slider.custom_minimum_size.y = 32
+	slider.add_theme_icon_override("grabber",_knob(false,false))
+	slider.add_theme_icon_override("grabber_highlight",_knob(true,false))
 	for state in ["slider", "grabber_area", "grabber_area_highlight"]:
 		var bar := StyleBoxFlat.new()
-		bar.set_corner_radius_all(3)
-		bar.bg_color = Color("210f0f") if state == "slider" else C_ACCENT_WARM
+		bar.anti_aliasing = false
+		bar.bg_color = Color("120f21") if state == "slider" else C_ACCENT_WARM
 		bar.content_margin_top = 3
 		bar.content_margin_bottom = 3
 		slider.add_theme_stylebox_override(state, bar)
@@ -491,6 +512,8 @@ func slot_style(selected: bool = false) -> StyleBox:
 			if selected:
 				tex_box.modulate = Color(1.08, 1.02, 0.95, 1.0).lerp(C_ACCENT, 0.25)
 			return tex_box
+	if theme_id == THEME_CULT:
+		return pixel_box(C_SLOT_SEL if selected else C_SLOT, C_ACCENT if selected else C_BORDER, 10, 10)
 	var box := StyleBoxFlat.new()
 	box.bg_color = C_SLOT_SEL if selected else C_SLOT
 	box.set_corner_radius_all(maxi(8, corner_radius - 2))
@@ -506,10 +529,49 @@ func slot_style(selected: bool = false) -> StyleBox:
 	return box
 
 
-## StyleBoxTexture.modulate 는 웹에서 버튼에 거의 안 먹어서, 버튼은 항상 Flat.
+# 2px 단위로 그린 모서리와 음영을 공유하고, 콘텐츠 여백은 컨트롤별로 둔다.
+var _frames := {}
+
+
+func pixel_box(bg: Color, rim: Color, mx := 10, my := 8) -> StyleBoxTexture:
+	var key := bg.to_html() + rim.to_html()
+	if not _frames.has(key):
+		var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+		var ink := Color("110d20")
+		for y in 12:
+			for x in 12:
+				var dx := mini(x, 11-x)
+				var dy := mini(y, 11-y)
+				var edge := mini(mini(dx,dy), dx+dy-2)
+				if edge < 0:
+					continue
+				var col := bg
+				if edge == 0:
+					col = ink
+				elif edge == 1:
+					col = rim.lightened(0.3) if y < 3 else (rim.darkened(0.33) if y > 8 else rim)
+				elif edge == 2:
+					col = bg.lightened(0.15) if y < 4 else bg.darkened(0.42)
+				elif y == 8:
+					col = bg.darkened(0.22)
+				if dx == 2 and dy == 2:
+					col = rim.lightened(0.55)
+				img.set_pixel(x,y,col)
+		img.resize(24,24,Image.INTERPOLATE_NEAREST)
+		_frames[key] = ImageTexture.create_from_image(img)
+	var box := StyleBoxTexture.new()
+	box.texture = _frames[key]
+	for side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
+		box.set_texture_margin(side,10)
+		box.set_content_margin(side, my if side in [SIDE_TOP,SIDE_BOTTOM] else mx)
+	return box
+
+
+
 func button_style(kind: String = "normal") -> StyleBox:
 	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(maxi(4, corner_radius - 2))
+	if theme_id != THEME_CULT:
+		box.set_corner_radius_all(maxi(4, corner_radius - 2))
 	box.content_margin_left = 16
 	box.content_margin_right = 16
 	box.content_margin_top = 8
@@ -539,6 +601,8 @@ func button_style(kind: String = "normal") -> StyleBox:
 		_:
 			box.bg_color = C_BTN
 			box.border_color = C_BORDER
+	if theme_id == THEME_CULT and kind != "focus":
+		return pixel_box(box.bg_color, box.border_color, 16, 8)
 	return box
 
 

@@ -51,7 +51,9 @@ func begin(i: int, pos: Vector2) -> void:
 	boss.begin_hold(1.2)
 	Game.notice.emit("◆  " + NAMES[i] + " 출현  ◆")
 	Vfx.ring(pos, Color("ffcd75"), 155, 1.1)
-	Sfx.play_bgm("sun_ritual")
+	# 전투 순서에 따라 결정하므로 이어하기와 곡 반복은 순서에 영향을 주지 않는다.
+	var track: String = Sfx.BGM_FINAL if i == 5 else Sfx.BGM_MIDBOSSES[i % Sfx.BGM_MIDBOSSES.size()]
+	Sfx.play_bgm(track)
 
 
 func _slain(enemy) -> void:

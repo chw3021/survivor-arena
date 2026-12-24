@@ -39,6 +39,10 @@ def assemble(out, build):
 
     hub = (SITE / "index.html").read_text(encoding="utf-8")
     hub = hub.replace("./play.html", f"./play.html?v={build}")
+    shutil.copy2(ASSETS / "dawn.png", out / f"dawn-{build}.png")
+    hub = hub.replace("./dawn.png", f"./dawn-{build}.png")
+    for name in ("NeoDunggeunmo.ttf", "NeoDunggeunmo-OFL.txt"):
+        shutil.copy2(ROOT / "fonts" / name, out / name)
     (out / "index.html").write_text(with_updater(hub, "hub", build), encoding="utf-8")
     launch = (SITE / "play.html").read_text(encoding="utf-8")
     (out / "play.html").write_text(with_updater(launch, "launch", ""), encoding="utf-8")

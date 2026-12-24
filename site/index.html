@@ -4,102 +4,97 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Survivor Arena</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #0c0809;
-      --text: #f3e9df;
-      --muted: #b79f93;
-      --accent: #d24545;
-      --line: rgba(212, 137, 110, 0.28);
+    @font-face {
+      font-family: Neo;
+      src: url("./NeoDunggeunmo.ttf") format("truetype");
+      font-display: swap;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      color: var(--text);
-      font-family: "IBM Plex Sans KR", system-ui, sans-serif;
-      background:
-        radial-gradient(900px 520px at 12% -10%, #3a171b 0%, transparent 55%),
-        radial-gradient(700px 420px at 90% 10%, #241018 0%, transparent 50%),
-        linear-gradient(180deg, #140c0e, var(--bg));
+      min-height: 100svh;
       display: grid;
-      place-items: center;
-      padding: 2rem;
+      align-items: center;
+      justify-items: end;
+      padding: 3rem 6vw;
+      background: #21182e;
+      color: #fff4da;
+      font: 1rem/1.6 Neo, monospace;
+      word-break: keep-all;
     }
-    @media (max-width: 720px) {
-      body { padding: 1.1rem; }
-      .cta { display: flex; width: 100%; min-height: 52px; }
+    .desert {
+      position: fixed;
+      inset: 0;
+      height: 100%;
+      width: 100%;
+      object-fit: cover;
+      object-position: 20% center;
+      image-rendering: pixelated;
+      z-index: -1;
     }
     main {
-      width: min(720px, 100%);
+      width: min(42vw, 29rem);
+      background: #251c33;
+      border: 4px solid #361832;
+      box-shadow: inset 0 4px #493153, 0 0 0 3px #ffbd58, 0 0 0 6px #211329, 0 12px 0 6px #36112966;
+      padding: clamp(1.35rem, 3.4vw, 3rem);
     }
-    .eyebrow {
-      color: var(--accent);
-      letter-spacing: 0.14em;
-      font-size: 0.78rem;
-      font-weight: 600;
-      margin: 0 0 0.8rem;
-    }
+    .eyebrow { margin: 0 0 1rem; color: #ffbf5c; letter-spacing: .1em; }
     .brand {
-      font-family: Syne, sans-serif;
-      font-weight: 800;
-      font-size: clamp(2.8rem, 9vw, 4.4rem);
-      letter-spacing: -0.04em;
-      line-height: 0.95;
-      margin: 0 0 1rem;
+      font: inherit;
+      font-size: clamp(3rem, 6vw, 5rem);
+      line-height: .94;
+      margin: 0;
+      letter-spacing: .015em;
+      color: #ffeaba;
+      text-transform: uppercase;
+      text-shadow: 0 .05em #e67536, 0 .1em #9e2535, .05em .1em #130e20;
     }
-    .lead {
-      margin: 0 0 2rem;
-      color: var(--muted);
-      font-size: 1.05rem;
-      line-height: 1.65;
-      max-width: 34rem;
-    }
+    .lead { margin: 1.75rem 0; }
     .cta {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 220px;
-      padding: 0.95rem 1.4rem;
-      border-radius: 4px;
+      display: block;
+      padding: .7rem;
+      text-align: center;
+      background: #ac362e;
+      color: #fff4da;
+      font-size: 1.25rem;
       text-decoration: none;
-      color: #fff;
-      background: linear-gradient(180deg, #d24b4b, #9e2d31);
-      border: 1px solid #f0a0a0;
-      font-weight: 700;
-      font-size: 1.05rem;
-      box-shadow: 0 10px 30px rgba(180, 40, 40, 0.28);
+      border: 2px solid #ffcb78;
+      box-shadow: inset 0 4px #da593b, inset 0 -5px #752337, 0 4px #130d23;
     }
-    .cta:hover { filter: brightness(1.06); }
-    .links {
-      margin-top: 1.2rem;
-      display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
+    .cta::before { content: "▶ "; color: #ffcd64; }
+    .cta:hover, .cta:focus-visible { background: #d54b33; }
+    .links { margin-top: 1.3rem; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+    .links a { color: #ffc667; text-underline-offset: .3em; }
+    .links a:hover { color: #fff4da; }
+    footer { margin-top: 1.5rem; font-size: .875rem; color: #cfabc1; }
+    @media (orientation: portrait) {
+      body { display: block; padding: 0; }
+      .desert { display: block; position: static; width: 100%; height: auto; }
+      main { position: relative; width: min(90%, 32rem); margin: -6vw auto 2rem; }
+      .brand { font-size: clamp(2.3rem, 10vw, 3.75rem); }
+      .lead { margin: 1.25rem 0; }
     }
-    .links a {
-      color: var(--muted);
-      text-decoration: none;
-      border-bottom: 1px solid transparent;
-    }
-    .links a:hover {
-      color: var(--text);
-      border-bottom-color: var(--line);
-    }
-    footer {
-      margin-top: 2.8rem;
-      color: var(--muted);
-      font-size: 0.84rem;
+    @media (max-height: 610px) and (orientation: landscape) {
+      body { padding: 1.1rem 4vw; }
+      main { padding: 1rem; width: min(62vw, 27rem); font-size: .9375rem; line-height: 1.4; }
+      .brand { font-size: min(6.5vw, 2.25rem); }
+      .brand br { display: none; }
+      .lead, footer, .links { margin: .75rem 0 0; }
+      .lead { margin-bottom: .75rem; }
+      .eyebrow { display: none; }
+      .cta { padding: .5rem; }
+      footer { font-size: .75rem; }
     }
   </style>
 </head>
 <body>
+  <img class="desert" src="./dawn.png" alt="">
   <main>
     <p class="eyebrow">CULT RITUAL SURVIVAL</p>
-    <h1 class="brand">Survivor<br>Arena</h1>
+    <h1 class="brand">Survivor <br>Arena</h1>
     <p class="lead">사이비 광신도에게 빼앗긴 고양이를 되찾는 뱀서라이크. 성소에서 출격하고, 전투 중 성흔으로 무장을 각성하세요. 휴대폰은 가로로 두고 열어 주세요.</p>
     <a class="cta" href="./play.html">성소에서 출격</a>
     <div class="links">

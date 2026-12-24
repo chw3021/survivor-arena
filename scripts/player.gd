@@ -3562,7 +3562,7 @@ func _advance_reload(seconds: float) -> void:
 	reload_left = maxf(0.0, reload_left - seconds)
 	if reload_left == 0.0:
 		_reset_ammo()
-		Sfx.play("reload_ready", 1.0, -2.0, 100)
+		Sfx.finish_reload(weapon_id)
 
 
 func _start_reload(duration: float) -> void:
@@ -3582,7 +3582,7 @@ func _start_reload(duration: float) -> void:
 		pitch = randf_range(0.85, 0.95)
 	elif reload_key == "reload_energy":
 		pitch = randf_range(0.98, 1.08)
-	Sfx.play(reload_key, pitch, -2.0, 120)
+	Sfx.start_reload(weapon_id, reload_key, pitch, reload_total)
 	_refresh_ammo_label()
 
 

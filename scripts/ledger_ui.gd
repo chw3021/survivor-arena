@@ -76,9 +76,11 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 		for i in AugmentCatalog.BANDS.size():
 			var p := Vector2(step*(i+0.5),12)
 			var col := AugmentCatalog.band_star_color(AugmentCatalog.BANDS[i])
-			path.draw_circle(p,11,UiTheme.C_PANEL)
-			path.draw_arc(p,10,0,TAU,32,col,2,true)
-			path.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*6,p+Vector2.RIGHT*5,p+Vector2.DOWN*6,p+Vector2.LEFT*5]),col)
+			path.draw_rect(Rect2(p-Vector2(10,10),Vector2(20,20)),UiTheme.C_PANEL)
+			path.draw_rect(Rect2(p-Vector2(9,9),Vector2(18,18)),col,false,2)
+			for y in range(-2,3):
+				var half := 5-2*absi(y)
+				path.draw_rect(Rect2(p+Vector2(-half,y*2-1),Vector2(half*2,2)),col)
 	)
 	var cols := row(body)
 	for tier in AugmentCatalog.BANDS:

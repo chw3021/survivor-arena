@@ -81,6 +81,7 @@ static func build(layer: ColorRect) -> void:
 		nums.text = "피해 숫자  ·  "+amounts[Loadout.numbers]
 	)
 	var shake := CheckBox.new()
+	UiTheme.style_toggle(shake)
 	shake.text = "화면 흔들림"
 	shake.button_pressed = Loadout.shake
 	shake.toggled.connect(func(on): Loadout.shake = on)

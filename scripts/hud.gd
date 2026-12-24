@@ -362,20 +362,8 @@ func _on_admin_boss_pressed() -> void:
 	_refresh_all()
 
 
-func _pixel_panel(bg: Color, border: Color, bw: int = 3, radius: int = 8) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(0, 3)
-	return sb
+func _pixel_panel(bg: Color, border: Color, _bw: int = 3, _radius: int = 8) -> StyleBoxTexture:
+	return UiTheme.pixel_box(bg, border)
 
 
 func _diamond_points(size: float) -> PackedVector2Array:
@@ -398,8 +386,8 @@ func _build_top_hud() -> void:
 	_top_xp.max_value = 1
 	_top_xp.value = 0
 	var xp_fg := StyleBoxFlat.new()
-	xp_fg.bg_color = Color("d39139")
-	xp_fg.border_color = Art.GOLD
+	xp_fg.bg_color = Color("ec812f")
+	xp_fg.border_color = Color("ffda6c")
 	xp_fg.border_width_top = 3
 	xp_fg.set_corner_radius_all(0)
 	var xp_bg := StyleBoxFlat.new()
@@ -410,6 +398,11 @@ func _build_top_hud() -> void:
 	_top_xp.add_theme_stylebox_override("fill", xp_fg)
 	_top_xp.add_theme_stylebox_override("background", xp_bg)
 	root.add_child(_top_xp)
+	_top_xp.draw.connect(func():
+		for x in range(0,int(_top_xp.size.x),32):
+			_top_xp.draw_rect(Rect2(x,2,2,17),Color("150f2755"))
+		_top_xp.draw_rect(Rect2(0,17,_top_xp.size.x,3),Color("10091a50"))
+	)
 
 	_top_lv = Label.new()
 	_top_lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -454,14 +447,14 @@ func _build_top_hud() -> void:
 	for item in [_top_xp,_top_lv,_top_timer,stats]:
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item.modulate.a = clampf(Loadout.options.hud_alpha,0.45,1)
-	_top_timer.add_theme_stylebox_override("normal", _pixel_panel(Color("171316dc"),UiTheme.C_BORDER,1,3))
+	_top_timer.add_theme_stylebox_override("normal", _pixel_panel(Color("171226dc"),UiTheme.C_BORDER,1,3))
 	_top_timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_top_timer.offset_top = 22
 	_top_timer.offset_bottom = 56
 	_top_timer.add_theme_font_size_override("font_size",20)
 	_top_timer.get_theme_stylebox("normal").set_content_margin_all(2)
 	for label in [_top_kills,_top_gold]:
-		var frame := _pixel_panel(Color("171316df"),UiTheme.C_BORDER,1,3)
+		var frame := _pixel_panel(Color("171226df"),UiTheme.C_BORDER,1,3)
 		frame.content_margin_top = 3
 		frame.content_margin_bottom = 3
 		label.add_theme_stylebox_override("normal",frame)
@@ -486,25 +479,24 @@ func _build_minimap() -> void:
 	_minimap.custom_minimum_size = Vector2(span, span)
 	_minimap.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color("171316ee"), UiTheme.C_BORDER, 2, 12)
+		_pixel_panel(Color("171226ee"), UiTheme.C_BORDER, 2, 12)
 	)
 	root.add_child(_minimap)
 	_minimap.modulate.a = strip.modulate.a
-	_minimap.draw.connect(func():
-		for i in 16:
-			var dir := Vector2.from_angle(TAU*i/16)
-			_minimap.draw_line(Vector2(34,34)+dir*28,Vector2(34,34)+dir*(33 if i%4==0 else 30),Art.GOLD)
-		_minimap.draw_colored_polygon(PackedVector2Array([Vector2(34,0),Vector2(38,9),Vector2(30,9)]),Art.LIGHT)
-	)
 	_minimap_cells.clear()
-	if WorldWrap.layout == "oval":
-		var oval := Polygon2D.new()
-		var points := PackedVector2Array()
-		for i in 64:
-			points.append(Vector2(34, 34) + Vector2.from_angle(TAU * i / 64.0) * Vector2(29, 16))
-		oval.polygon = points
-		oval.color = Color("895137")
-		_minimap.add_child(oval)
+	_minimap.draw.connect(func():
+		for y in 3:
+			_minimap.draw_rect(Rect2(32-y*2,6+y*2,4+y*4,2),Art.GOLD)
+		for x in [6,58]:
+			_minimap.draw_rect(Rect2(x,32,4,4),Art.GOLD)
+		_minimap.draw_rect(Rect2(32,58,4,4),Art.GOLD)
+		if WorldWrap.layout == "oval":
+			for y in range(-8,8):
+				var w := roundi(14.5*sqrt(1-pow((y+0.5)/8,2)))*2
+				_minimap.draw_rect(Rect2(34-w,34+2*y,w*2,2),Color("ad6042"))
+				if absi(y) < 7:
+					_minimap.draw_rect(Rect2(36-w,34+2*y,w*2-4,2),Color("693646"))
+	)
 	for y in 3:
 		for x in 3:
 			var room := ColorRect.new()
@@ -1121,7 +1113,7 @@ func _make_augment_card(index: int) -> Control:
 	# Keep the whole card clickable, including the icon and labels.
 	var hover := StyleBoxFlat.new()
 	hover.bg_color = Color("ffc57612")
-	hover.set_corner_radius_all(4)
+	hover.anti_aliasing = false
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	wrap.add_child(btn)
@@ -1460,12 +1452,13 @@ func _make_tray_icon(
 		"empty":
 			border = Color(0.35, 0.32, 0.34)
 			bg = Color(0.07, 0.06, 0.07, 0.75)
-	panel.add_theme_stylebox_override("panel", _pixel_panel(bg, border, 2 if tier != "weapon_active" else 3))
+	var is_weapon := tier in ["weapon_active","weapon"]
+	panel.add_theme_stylebox_override("panel", UiTheme.pixel_box(bg, border, 7 if is_weapon else 10))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	panel.add_child(col)
 	var icon_wrap := Control.new()
-	icon_wrap.custom_minimum_size = Vector2(36, 36)
+	icon_wrap.custom_minimum_size = Vector2(56 if is_weapon else 36, 36)
 	icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(icon_wrap)
 	var icon := TextureRect.new()
@@ -1476,8 +1469,23 @@ func _make_tray_icon(
 	icon.texture = AugmentCatalog.icon_texture(id) if not id.is_empty() else null
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tier == "empty":
-		icon.modulate = Color(1, 1, 1, 0.25)
+		icon_wrap.draw.connect(func():
+			var p := (icon_wrap.size/2).round()
+			icon_wrap.draw_rect(Rect2(p-Vector2(6,2),Vector2(12,4)),Color("69567677"))
+			icon_wrap.draw_rect(Rect2(p-Vector2(2,6),Vector2(4,12)),Color("69567677"))
+		)
 	icon_wrap.add_child(icon)
+	if tier in ["silver","gold","prism"] and support_id.is_empty():
+		var gem := Control.new()
+		gem.custom_minimum_size.y = 16
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(gem)
+		gem.draw.connect(func():
+			var p := (gem.size/2).round()
+			gem.draw_rect(Rect2(p-Vector2(6,3),Vector2(12,6)),border)
+			gem.draw_rect(Rect2(p-Vector2(3,6),Vector2(6,12)),border)
+			gem.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),Art.LIGHT)
+		)
 	if tier=="weapon_active":
 		var reload = preload("res://scripts/cd_overlay.gd").new()
 		reload.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2495,7 +2503,6 @@ func _fill_card(index: int, id: String) -> void:
 	aura.queue_redraw()
 	var frame := _pixel_panel(Art.INK.lerp(hue,0.105),hue,2,5)
 	frame.set_content_margin_all(15)
-	frame.border_width_top = 4
 	card.add_theme_stylebox_override("panel", frame)
 	var icon: TextureRect = card.find_child("Icon", true, false)
 	icon.texture = AugmentCatalog.icon_texture(id)

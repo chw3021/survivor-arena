@@ -71,9 +71,15 @@ func test():
 	game.elapsed = 3
 	await process_frame
 	await process_frame
+	var audio = root.get_node("Sfx")
+	var tracks := ["rite_of_red_sand_1","rite_of_red_sand_2","rite_of_red_sand_1","rite_of_red_sand_2","rite_of_red_sand_1","apostle_of_the_sun"]
 	for i in 6:
 		var fight = current_scene.field.battle
 		assert(fight.index==i and is_instance_valid(fight.boss))
+		assert(audio._pending_bgm == tracks[i])
+		assert(audio._streams[tracks[i]].loop and audio._streams[tracks[i]].get_length() > 60.0)
+		if DisplayServer.get_name() != "headless":
+			assert(audio._bgm.stream == audio._streams[tracks[i]] and audio._bgm.playing)
 		fight.boss.take_damage(100000)
 		await choose_if_needed()
 		if i<5:
@@ -102,6 +108,7 @@ func test():
 	await process_frame
 	await process_frame
 	assert(game.boss_phase and field.battle.index==5)
+	assert(audio._pending_bgm == "apostle_of_the_sun")
 	assert(game.book.suspend(current_scene))
 	var path = game.book.SLOT
 	var manual = FileAccess.get_file_as_bytes(path)

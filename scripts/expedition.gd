@@ -3,8 +3,14 @@ extends Node2D
 const UI = preload("res://scripts/ledger_ui.gd")
 const PICKUP := preload("res://scenes/xp_gem.tscn")
 const PLACES := ["저주받은 제단","봉인된 보물상자","떠돌이 상인","오아시스","태양의 신전"]
+enum Site { ALTAR, CHEST, MERCHANT, OASIS, TEMPLE }
+# PLACES 순서. 상인은 구매 후에도 계속 이용할 수 있다.
+const RESPAWN_SECONDS := [150.0, 180.0, 0.0, 90.0, 180.0]
+const CHEST_SECONDS := 12.0
+const CHEST_RADIUS := 115
+const CHEST_WAVES := [6, 7, 8, 9]
 const HUES := ["ff8870","ffdd75","ffc07f","79f5db","ffd06a"]
-const TIPS := ["최대 체력의 20%를 바치고 특성 선택","원의 안에서 12초 버티기","장비 구매 또는 특성 교체","체력 40% 회복 · 20초간 공격 속도 증가","수호자를 처치하고 축복 획득"]
+const TIPS := ["최대 체력의 20%를 바치고 특성 선택","봉인 해제 중 적이 몰려옵니다","장비 구매 또는 특성 교체","체력 40% 회복 · 20초간 공격 속도 증가","수호자를 처치하고 축복 획득"]
 var p
 var spawner
 var hud
@@ -54,9 +60,9 @@ func _ready() -> void:
 	if not Loadout.practice.is_empty():
 		return
 	setup_status()
-	for i in 5:
+	for i in PLACES.size():
 		var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
-		var spot := Vector2.from_angle(TAU*i/5.0-0.7)*radii
+		var spot := Vector2.from_angle(TAU*i/PLACES.size()-0.7)*radii
 		if WorldWrap.layout != "oval":
 			spot += WorldWrap.room_center(WorldWrap.room_of(p.position))
 		for obj in get_tree().get_nodes_in_group("world_props"):
@@ -65,7 +71,7 @@ func _ready() -> void:
 		var marker := UI.label(root, PLACES[i], 15, Color(HUES[i]))
 		marker.add_theme_constant_override("outline_size", 5)
 		marker.hide()
-		sites.append({"pos":spot, "known":false, "used":false, "marker":marker})
+		sites.append({"pos":spot, "known":false, "used":false, "remaining":0.0, "marker":marker})
 	storm = TextureRect.new()
 	var sand := GradientTexture2D.new()
 	sand.fill = GradientTexture2D.FILL_RADIAL
@@ -91,6 +97,11 @@ func announce(text: String) -> void:
 
 
 func begin_final(pos: Vector2) -> void:
+	# 최종전 진입 시 필드 적은 처치 보상 없이 정리된다. 무한 모드 복귀에 대비한다.
+	if guards > 0:
+		guards = 0
+		_consume(Site.TEMPLE)
+	nearby = -1
 	for site in sites:
 		site.marker.hide()
 	action.hide()
@@ -103,9 +114,10 @@ func begin_final(pos: Vector2) -> void:
 func _slain(enemy) -> void:
 	if Loadout.trial == "blood":
 		p.heal(2.0)
-	if enemy.is_in_group("solar_guard"):
+	if guards > 0 and enemy.is_in_group("solar_guard"):
 		guards -= 1
 		if guards == 0:
+			_consume(Site.TEMPLE)
 			p.add_gold(20)
 			p.rare_reward()
 			announce("신전 수복  ·  골드 +20")
@@ -128,7 +140,8 @@ func _process(delta: float) -> void:
 		tick_range(delta)
 		return
 	tick_status(delta)
-	if Game.boss_phase:
+	if Game.boss_phase or Game.screen_lock:
+		action.hide()
 		return
 	var sand := fmod(Game.elapsed, 240.0) >= 215.0
 	if sand != Game.storm:
@@ -141,9 +154,19 @@ func _process(delta: float) -> void:
 		var s: Dictionary = sites[i]
 		var marker: Label = s.marker
 		marker.visible = false
-		if s.used:
-			continue
 		var dist: float = p.position.distance_to(s.pos)
+		if s.used:
+			if i == Site.TEMPLE and guards > 0:
+				continue
+			s.remaining = maxf(0.0, s.remaining - delta)
+			if s.remaining > 0:
+				if dist < 240 and not sand:
+					var seconds := ceili(s.remaining)
+					marker.text = "%s  ·  %02d:%02d" % [tr(PLACES[i]), seconds/60, seconds%60]
+					_show_marker(marker, get_canvas_transform()*s.pos)
+				continue
+			s.used = false
+			Vfx.ring(s.pos, Color(HUES[i]), 64, 0.55)
 		if dist < 640:
 			s.known = true
 		if s.known and not sand:
@@ -155,25 +178,57 @@ func _process(delta: float) -> void:
 				var angle := (point-screen*0.5).angle()
 				var direction: String = ["동","남동","남","남서","서","북서","북","북동"][posmod(roundi(angle*4/PI), 8)]
 				marker.text = "%s  %s  %dm" % [direction, PLACES[i], dist/10]
-			marker.reset_size()
-			marker.position = clamped - Vector2(marker.size.x*0.5, 82)
-			marker.visible = true
-		if dist < (115 if i == 1 else 82):
+			_show_marker(marker, clamped)
+		if dist < (CHEST_RADIUS if i == Site.CHEST else 82):
 			nearby = i
-	if nearby == 1:
-		progress += delta
-		if progress >= 12:
-			sites[1].used = true
-			p.open_treasure()
-			nearby = -1
+	if nearby == Site.CHEST:
+		_defend_chest(delta)
+	action.visible = nearby >= 0
 	if nearby >= 0:
-		action.text = ("봉인 해제  %.1f / 12초" % progress) if nearby == 1 else "%s    %s  ·  %s" % [Loadout.key_name("active_item"), PLACES[nearby], TIPS[nearby]]
-		action.disabled = nearby == 1
+		if nearby == Site.CHEST:
+			action.text = "%s  ·  %.1f / %d초" % [tr(TIPS[nearby]), progress, CHEST_SECONDS]
+		else:
+			action.text = "%s    %s  ·  %s" % [Loadout.key_name("active_item"), PLACES[nearby], TIPS[nearby]]
+		action.disabled = nearby == Site.CHEST
 		action.reset_size()
 		action.position = Vector2((screen.x-action.size.x)/2, screen.y-182)
 		if Input.is_action_just_pressed("active_item"):
 			interact()
 	queue_redraw()
+
+
+func _show_marker(marker: Label, point: Vector2) -> void:
+	marker.reset_size()
+	var at := point - Vector2(marker.size.x*0.5, 82)
+	var hero: Vector2 = get_canvas_transform()*p.position
+	# 플레이어가 표식 아래를 지날 때 머리 위 탄약 수치를 가리지 않는다.
+	if absf(point.x-hero.x) < marker.size.x*0.5+40 and at.y > hero.y-82 and at.y < hero.y+40:
+		at.y = hero.y-82
+	marker.position = at.round()
+	marker.visible = true
+
+
+func _consume(index: int) -> void:
+	sites[index].used = true
+	sites[index].remaining = RESPAWN_SECONDS[index]
+	sites[index].marker.hide()
+	if nearby == index:
+		nearby = -1
+		action.hide()
+
+
+func _defend_chest(delta: float) -> void:
+	# 누적 점유 시간으로만 웨이브를 결정해 재진입과 이어하기에 중복 소환을 막는다.
+	var before := progress
+	progress = minf(CHEST_SECONDS, progress + delta)
+	for wave in CHEST_WAVES.size():
+		var start := CHEST_SECONDS * wave / CHEST_WAVES.size()
+		if before <= start and start < progress:
+			spawner.spawn_chest_wave(CHEST_WAVES[wave], wave)
+	if progress >= CHEST_SECONDS:
+		_consume(Site.CHEST)
+		progress = 0.0
+		p.open_treasure()
 
 
 func _draw() -> void:
@@ -185,30 +240,32 @@ func _draw() -> void:
 			continue
 		var at: Vector2 = s.pos
 		var c := Color(HUES[i])
-		var r := 115 if i == 1 else 66
+		var r := CHEST_RADIUS if i == Site.CHEST else 66
 		draw_circle(at, r, Color(c, 0.10))
 		draw_arc(at, r, 0, TAU, 48, Color(c, 0.68), 2)
-		if i == 1 and progress > 0:
-			draw_arc(at, r, -PI/2, TAU*progress/12-PI/2, 48, c, 5)
+		if i == Site.CHEST and progress > 0:
+			draw_arc(at, r, -PI/2, TAU*progress/CHEST_SECONDS-PI/2, 48, c, 5)
 		for k in 8:
 			var ray := Vector2.from_angle(TAU*k/8+Game.elapsed*0.25)
 			draw_line(at+ray*(r-8), at+ray*r, c, 3)
+		if i == Site.CHEST and at.distance_to(p.position) < 48:
+			continue
 		draw_circle(at, 26, Color("301b1c"))
 		draw_arc(at, 26, 0, TAU, 20, c, 2)
 		match i:
-			0:
+			Site.ALTAR:
 				draw_polyline(PackedVector2Array([at+Vector2(-15, -12), at+Vector2(0, 15), at+Vector2(15, -12), at+Vector2(-15, -12)]), c, 3)
-			1:
+			Site.CHEST:
 				draw_rect(Rect2(at-Vector2(16, 11), Vector2(32, 22)), c, false, 3)
 				draw_line(at+Vector2(-15, -2), at+Vector2(15, -2), c, 3)
 				draw_circle(at, 5, c)
-			2:
+			Site.MERCHANT:
 				draw_circle(at, 13, c)
 				draw_rect(Rect2(at-Vector2(5, 5), Vector2(10, 10)), Color("301b1c"))
-			3:
+			Site.OASIS:
 				draw_line(at-Vector2(13, 0), at+Vector2(13, 0), c, 7)
 				draw_line(at-Vector2(0, 13), at+Vector2(0, 13), c, 7)
-			4:
+			Site.TEMPLE:
 				draw_circle(at, 9, c)
 				for k in 8:
 					var dir := Vector2.from_angle(k*TAU/8)
@@ -216,35 +273,34 @@ func _draw() -> void:
 
 
 func interact() -> void:
-	if not Game.running or nearby < 0 or nearby == 1 or sites[nearby].used:
+	if not Game.running or Game.boss_phase or Game.screen_lock or nearby < 0 or nearby == Site.CHEST or sites[nearby].used:
 		return
 	match nearby:
-		0:
+		Site.ALTAR:
 			if p.hp <= p.max_hp*0.2:
 				announce("체력이 부족합니다")
 				return
 			p.take_damage(p.max_hp*0.2, true,"제단")
 			p.rare_reward()
-		2:
+		Site.MERCHANT:
 			shop()
 			return
-		3:
+		Site.OASIS:
 			p.heal(p.max_hp*0.4)
 			p.stats_changed.emit()
 			p.buff_as_left = 20
 			p.attack_speed_mul = 1.45
 			announce("오아시스  ·  20초간 공격 속도 +45%")
-		4:
+		Site.TEMPLE:
 			summon_guards(3)
-	sites[nearby].used = true
-	nearby = -1
+	_consume(nearby)
 	Sfx.play("pickup")
 
 
 func summon_guards(n: int) -> void:
 	guards = n
 	for i in n:
-		var e = spawner._spawn_formed(spawner._clamp_pattern_pos(sites[4].pos+Vector2.from_angle(i*TAU/n)*185),"bruiser","elite")
+		var e = spawner._spawn_formed(spawner._clamp_pattern_pos(sites[Site.TEMPLE].pos+Vector2.from_angle(i*TAU/n)*185),"bruiser","elite")
 		e.add_to_group("solar_guard")
 		e.max_hp *= 1.6
 		e.hp = e.max_hp
@@ -412,9 +468,10 @@ func pick_trait(id: String) -> void:
 
 
 func snapshot() -> Dictionary:
-	var data := {"next":battle.next_index, "sites":[], "guards":guards,"progress":progress}
+	var data := {"next":battle.next_index, "sites":[], "cooldowns":[], "guards":guards,"progress":progress}
 	for s in sites:
 		data.sites.append([s.used, s.known, s.pos])
+		data.cooldowns.append(s.remaining)
 	data.enemies = []
 	data.loot = []
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -437,11 +494,15 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> void:
 	battle.next_index = data.next
+	# 기존 저장의 세 칸짜리 위치 레코드는 유지하고 사용한 장소에만 대기 시간을 적용한다.
+	var cooldowns: Array = data.get("cooldowns", [])
 	for i in sites.size():
 		sites[i].used = data.sites[i][0]
 		sites[i].known = data.sites[i][1]
 		sites[i].pos = data.sites[i][2]
-	progress = data.progress
+		var remaining: float = cooldowns[i] if i < cooldowns.size() else RESPAWN_SECONDS[i]
+		sites[i].remaining = remaining if sites[i].used else 0.0
+	progress = 0.0 if sites[Site.CHEST].used else clampf(data.progress,0.0,CHEST_SECONDS)
 	for record in data.get("enemies", []):
 		var e = spawner._spawn_formed(record.global_position, record.archetype, record.rank)
 		Game.book.apply_fields(e, record)

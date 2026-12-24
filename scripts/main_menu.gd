@@ -14,7 +14,7 @@ const ICON_DIR := "res://assets/icons/"
 var _detail_id: String = ""
 var _selection: ColorRect
 var _menu_row: HBoxContainer
-var _menu_title: Label
+var _menu_title: Control
 var _hero: Control
 var _codex_overlay: ColorRect
 var _stage_btns: Dictionary = {}
@@ -75,6 +75,7 @@ func _rebuild_ui() -> void:
 
 
 func _setup_background() -> void:
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bg.texture = preload("res://assets/dawn.png")
 	bg_dim.color = Color.TRANSPARENT
 
@@ -87,12 +88,8 @@ func _menu_button(caption: String, action: Callable) -> Button:
 	button.custom_minimum_size = Vector2(94, 52)
 	UiTheme.apply_font(button, 19, Color("fff5dc"), "semibold")
 	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color.TRANSPARENT
-		if state != "normal":
-			style.border_width_bottom = 2
-			style.border_color = Color("ffd389")
-		button.add_theme_stylebox_override(state, style)
+		var base := Color("30182ff5") if state == "normal" else Color("702942")
+		button.add_theme_stylebox_override(state, UiTheme.pixel_box(base, Color("bb6650") if state == "normal" else Art.GOLD, 18, 8))
 	button.add_theme_color_override("font_hover_color", Color("ffda90"))
 	button.add_theme_color_override("font_focus_color", Color("ffda90"))
 	button.pressed.connect(action)
@@ -114,41 +111,9 @@ func _build_hero() -> void:
 	if detail_modal.get_parent() == $Root:
 		$Root.move_child(detail_modal, -1)
 
-	var shade := TextureRect.new()
-	var texture := GradientTexture2D.new()
-	texture.gradient = Gradient.new()
-	texture.gradient.colors = PackedColorArray([Color("39130e00"), Color("260d0ae8")])
-	texture.fill_from = Vector2.ZERO
-	texture.fill_to = Vector2.DOWN
-	shade.texture = texture
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.anchor_top = 0.73
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero.add_child(shade)
 	Art.place(_hero,"wind")
-
-	var title := Label.new()
-	title.text = "SURVIVOR ARENA"
+	_menu_title = Art.place(_hero,"wordmark")
 	UiTheme.appear(_hero)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title.anchor_top = 0.34
-	title.anchor_bottom = 0.56
-	var lettering := FontVariation.new()
-	lettering.base_font = preload("res://fonts/BlackHanSans-Regular.ttf")
-	lettering.spacing_glyph = 14
-	title.add_theme_font_override("font", lettering)
-	title.add_theme_font_size_override("font_size", 78)
-	title.add_theme_color_override("font_color", Color("fffdf0"))
-	title.add_theme_color_override("font_shadow_color", Color("9a390865"))
-	title.add_theme_constant_override("shadow_outline_size", 6)
-	title.add_theme_constant_override("shadow_offset_y", 4)
-	_menu_title = title
-	_hero.add_child(title)
-	var seal := Art.place(title,"seal")
-	seal.position.y = 57
 	var launch := CenterContainer.new()
 	launch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	launch.anchor_top = 0.675
@@ -156,6 +121,10 @@ func _build_hero() -> void:
 	_hero.add_child(launch)
 	_actions = UI.row(launch)
 	var start := UI.button(_actions,"전투 시작",desk.modes)
+	start.icon = Art.icon("speed")
+	start.add_theme_constant_override("icon_max_width",32)
+	start.add_theme_constant_override("h_separation",12)
+	start.add_theme_color_override("icon_normal_color",Art.GOLD)
 	UiTheme.style_cta_button(start)
 	UiTheme.apply_font(start,24,Art.LIGHT,"semibold")
 	start.custom_minimum_size = Vector2(230,62)
@@ -173,7 +142,7 @@ func _build_hero() -> void:
 	center.anchor_top = 0.825
 	_hero.add_child(center)
 	_menu_row = UI.row(center)
-	_menu_row.add_theme_constant_override("separation",36)
+	_menu_row.add_theme_constant_override("separation",12)
 	_menu_row.add_child(_menu_button(tr("무기고")+" " + Loadout.weapon_progress(), _open_selection.bind("armory")))
 	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
@@ -290,12 +259,9 @@ func _trial_info(detail, list, id: String) -> void:
 				for state in ["normal","pressed","focus","hover"]:
 					b.get_theme_stylebox(state).set_content_margin_all(3)
 				if str(b.name) in Loadout.completed:
-					var box: StyleBoxFlat = b.get_theme_stylebox("normal")
-					box.border_color = Art.GOLD
-					box.shadow_color = Color(Art.GOLD,0.38)
-					box.shadow_size = 5
+					b.add_theme_stylebox_override("normal", UiTheme.pixel_box(UiTheme.C_BTN_ACTIVE if b.name == id else Color("523348"), Art.GOLD, 3, 3))
 				elif not Loadout.can_enter(b.name) and b.name != id:
-					b.get_theme_stylebox("normal").bg_color = Color("2a2227")
+					b.add_theme_stylebox_override("normal", UiTheme.pixel_box(Art.INK,Color("5b4761"),3,3))
 				b.add_theme_color_override("font_color",Art.GOLD if str(b.name) in Loadout.completed else (Art.LIGHT if Loadout.can_enter(b.name) or b.name==id else Color("b19c94")))
 	UiTheme.appear(detail)
 	var d: Dictionary = Loadout.TRIALS[id]
@@ -626,6 +592,7 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 	_set_stage(Loadout.stage)
 	stack.add_child(_build_test_panel())
 	var dev := CheckBox.new()
+	UiTheme.style_toggle(dev)
 	dev.text = "개발자 모드   ·   테스트 도구 표시, 기록과 저장 비활성화"
 	UiTheme.apply_font(dev,16,UiTheme.C_MUTED)
 	stack.add_child(dev)
@@ -647,6 +614,7 @@ func _build_test_panel() -> Control:
 	box.add_child(head)
 	box.add_child(_test_slider("맵 크기", 0.7, 1.6, 0.05, Loadout.map_scale, Loadout.set_map_scale))
 	var structures := CheckBox.new()
+	UiTheme.style_toggle(structures)
 	structures.text = "필드 구조물"
 	structures.button_pressed = Loadout.indoor_structures
 	UiTheme.apply_font(structures, 16, UiTheme.C_TEXT)

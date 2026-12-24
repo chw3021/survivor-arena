@@ -9,9 +9,9 @@ const BUS_MASTER := "Master"
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
 const POOL := 12
-# 전투음이 몰려도 레벨업, 보상, 장전 완료음은 끝까지 재생한다.
+# 전투음이 몰려도 레벨업, 보상음은 끝까지 재생한다.
 const CUE_VOICES := 4
-const CUES := ["level_up", "victory", "chest", "reload_ready", "heal", "magnet"]
+const CUES := ["level_up", "victory", "chest", "heal", "magnet"]
 const XP_STEPS := [1.0, 1.12246, 1.25992, 1.33484]
 const PLAYBACK_SAMPLE := 2
 const SFX_DIR := "res://assets/sfx/"
@@ -21,8 +21,18 @@ const BGM_ARENA := "arena"
 const BGM_ID := BGM_LOBBY # 기본/부팅용 (메뉴). 실제 파일은 로테이션
 const BGM_LOBBY_ROTATION: PackedStringArray = ["bgm_lobby_a", "bgm_lobby_b"]
 const BGM_ARENA_ROTATION: PackedStringArray = ["arena_a", "arena_b"]
+const BGM_MIDBOSSES: PackedStringArray = ["rite_of_red_sand_1", "rite_of_red_sand_2"]
+const BGM_FINAL := "apostle_of_the_sun"
+
+const BLASTS := ["explosion", "support_bomb", "support_mine", "emp_blast"]
+const SHOT_TRIM_DB := {
+	"gunshot": 7, "shot_pistol": 7, "shot_shotgun": 7, "shot_assault": 7,
+	"shot_sniper": 7, "shot_mg": 7, "shot_flame": 8, "shot_taser": 12,
+	"shot_emp": 7, "emp_shot": 8, "support_mortar": 7, "support_laser": 7, "electric": 7,
+}
 
 const SFX_IDS := [
+	"reload_sniper", "reload_grenade", "reload_catch", "reload_pump",
 	"gunshot", "reload", "dash", "hurt", "hit",
 	"weapon_switch", "explosion", "electric", "pickup",
 	"xp", "gold", "heal", "magnet", "chest", "level_up", "victory", "reload_ready",
@@ -39,6 +49,9 @@ var volume_sfx: float = 0.9
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
+var _reload: AudioStreamPlayer
+var _last_blast := -99999
+var _last_shot := -99999
 var _xp_step := 0
 var _cursor := 0
 var _cue_cursor := 0
@@ -75,7 +88,7 @@ func _ready() -> void:
 		AudioServer.register_stream_as_sample(heartbeat)
 	_streams["heartbeat"] = heartbeat
 
-	for i in POOL + CUE_VOICES:
+	for i in POOL + CUE_VOICES + 1:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
 		p.volume_db = 0.0
@@ -84,6 +97,8 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 
+	# 장전은 전용 채널에서만 재생해 무기 전환과 장전 완료 시 이전 소리를 끊는다.
+	_reload = _players.back()
 	_charge = AudioStreamPlayer.new()
 	_charge.bus = BUS_SFX
 	_charge.volume_db = 0.0
@@ -185,6 +200,24 @@ func stop_charge() -> void:
 		_charge.stop()
 
 
+func start_reload(weapon: String, key: String, pitch: float, duration: float) -> void:
+	match weapon.trim_prefix("aw_"):
+		"sniper": key = "reload_sniper"
+		"grenade_launcher": key = "reload_grenade"
+	if _streams.has(key):
+		var clip: AudioStream = _streams[key]
+		pitch = maxf(pitch, clip.get_length() / maxf(duration, 0.1))
+	play(key, pitch, -2.0, 0)
+
+
+func finish_reload(weapon: String) -> void:
+	var key := "reload_ready"
+	match weapon.trim_prefix("aw_"):
+		"shotgun": key = "reload_pump"
+		"grenade_launcher", "flamethrower", "emp_launcher", "taser": key = "reload_catch"
+	play(key, 1.0, -2.0, 0)
+
+
 func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms: int = 35) -> void:
 	if DisplayServer.get_name() == "headless" or not _streams.has(key) or _players.is_empty():
 		return
@@ -194,9 +227,6 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 		return
 	var now := Time.get_ticks_msec()
 	var elapsed := now - int(_last_ms.get(key, -99999))
-	var blast := key in ["explosion", "support_bomb", "support_mine"]
-	if blast:
-		gap_ms = maxi(gap_ms, 95)
 	if elapsed < gap_ms:
 		return
 	if key == "xp":
@@ -204,17 +234,39 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 			return
 		_xp_step = (_xp_step + 1) % XP_STEPS.size() if elapsed < 380 else 0
 		pitch_scale = XP_STEPS[_xp_step]
-	elif blast and elapsed < 350:
-		volume_db -= 4.0
+	elif key in BLASTS:
+		# 같은 순간 발생한 폭탄, 지뢰, 연쇄 폭발은 한 번만 들려준다.
+		var separation := now - _last_blast
+		if separation < 120:
+			return
+		volume_db = minf(volume_db - 9.0, -13.0)
+		if separation < 400:
+			volume_db -= 4.0
+		_last_blast = now
+	elif SHOT_TRIM_DB.has(key):
+		volume_db -= float(SHOT_TRIM_DB[key])
+		if now - _last_shot < 90:
+			volume_db -= 3.0
+		_last_shot = now
+	elif key == "weapon_switch":
+		_reload.stop()
 	_last_ms[key] = now
 	_play_now(key, pitch_scale, volume_db)
 
 
+func _bgm_files() -> PackedStringArray:
+	return BGM_LOBBY_ROTATION + BGM_ARENA_ROTATION + BGM_MIDBOSSES + PackedStringArray([BGM_FINAL])
+
+
+func _is_boss_track(id: String) -> bool:
+	return id == BGM_FINAL or BGM_MIDBOSSES.has(id)
+
+
 func play_bgm(id: String = BGM_ID, force: bool = false) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	var logical := _logical_bgm(id)
 	_pending_bgm = logical
+	if DisplayServer.get_name() == "headless":
+		return
 	_want_bgm = true
 	if OS.has_feature("web"):
 		if not force and not _web_unlocked:
@@ -282,6 +334,16 @@ func _ensure_bgm_playing() -> void:
 
 
 func _play_now(id: String, pitch: float, volume_db: float) -> void:
+	var p := _reload if id.begins_with("reload") else _next_voice(id)
+	p.stream = _streams[id]
+	p.pitch_scale = clampf(pitch, 0.7, 1.4)
+	p.volume_db = volume_db
+	if AudioServer.get_bus_index(p.bus) < 0:
+		p.bus = BUS_MASTER
+	p.play()
+
+
+func _next_voice(id: String) -> AudioStreamPlayer:
 	var cue := id in CUES
 	var start := POOL if cue else 0
 	var count := CUE_VOICES if cue else POOL
@@ -296,12 +358,7 @@ func _play_now(id: String, pitch: float, volume_db: float) -> void:
 		_cue_cursor = (index + 1) % count
 	else:
 		_cursor = (index + 1) % count
-	p.stream = _streams[id]
-	p.pitch_scale = clampf(pitch, 0.7, 1.4)
-	p.volume_db = volume_db
-	if AudioServer.get_bus_index(p.bus) < 0:
-		p.bus = BUS_MASTER
-	p.play()
+	return p
 
 
 func _try_web_unlock(event: InputEvent) -> void:
@@ -356,10 +413,7 @@ func _load_streams() -> void:
 		_streams[id] = stream
 
 	if not OS.has_feature("web"):
-		for bgm_id in BGM_LOBBY_ROTATION:
-			_load_native_bgm(bgm_id)
-		_load_native_bgm("sun_ritual")
-		for bgm_id in BGM_ARENA_ROTATION:
+		for bgm_id in _bgm_files():
 			_load_native_bgm(bgm_id)
 
 	_alog("loaded count=%d" % _streams.size())
@@ -376,7 +430,7 @@ func _load_native_bgm(bgm_id: String) -> void:
 		return
 	bgm_stream = bgm_stream.duplicate()
 	if bgm_stream is AudioStreamOggVorbis:
-		bgm_stream.loop = false
+		bgm_stream.loop = _is_boss_track(bgm_id)
 	elif bgm_stream is AudioStreamWAV:
 		(bgm_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
 	_streams[bgm_id] = bgm_stream
@@ -401,8 +455,6 @@ func _logical_bgm(id: String) -> String:
 
 
 func _rotation_of(logical: String) -> PackedStringArray:
-	if logical == "sun_ritual":
-		return PackedStringArray(["sun_ritual"])
 	if logical == BGM_LOBBY:
 		return BGM_LOBBY_ROTATION
 	if logical == BGM_ARENA:
@@ -454,7 +506,7 @@ func _is_bgm_playing() -> bool:
 func _start_bgm_file(file_id: String) -> void:
 	_bgm_id = file_id
 	if OS.has_feature("web"):
-		_html_bgm_play(file_id, false)
+		_html_bgm_play(file_id, _is_boss_track(file_id))
 		return
 	if _bgm == null or not _streams.has(file_id):
 		_alog("play_bgm skip: bgm=%s has=%s" % [_bgm != null, _streams.has(file_id)])
@@ -624,7 +676,7 @@ func _html_bgm_preload() -> void:
 					else startFade();
 				});
 			};
-			['bgm_lobby_a', 'bgm_lobby_b', 'arena_a', 'arena_b', 'sun_ritual'].forEach(function (id) {
+			%s.forEach(function (id) {
 				if (!window.__saBgm[id]) {
 					var a = new Audio('bgm/' + id + '.ogg' + (window.arenaBuild ? '?v=' + window.arenaBuild : ''));
 					a.preload = id === 'bgm_lobby_a' ? 'auto' : 'metadata';
@@ -633,12 +685,12 @@ func _html_bgm_preload() -> void:
 					window.__saBgm[id] = a;
 				}
 			});
-			console.log('[Audio/html] preload lobby+arena rotation');
+			console.log('[Audio/html] preload lobby, arena and bosses');
 		})();
-	""")
+	""" % JSON.stringify(Array(_bgm_files())))
 
 
-func _html_bgm_play(id: String, _loop: bool) -> void:
+func _html_bgm_play(id: String, loop_track: bool) -> void:
 	if not OS.has_feature("web"):
 		return
 	var vol := clampf(volume_bgm * volume_master, 0.0, 1.0)
@@ -664,7 +716,8 @@ func _html_bgm_play(id: String, _loop: bool) -> void:
 					window.__saBgm[id] = a;
 				}
 				if (window.__saBindBgm) window.__saBindBgm(a, id);
-				a.__saAlt = true;
+				a.loop = %s;
+				a.__saAlt = !a.loop;
 				a.__saLoop = false;
 				a.__saFading = false;
 				if (a.__saFadeIn) { clearInterval(a.__saFadeIn); a.__saFadeIn = null; }
@@ -681,7 +734,7 @@ func _html_bgm_play(id: String, _loop: bool) -> void:
 				console.warn('[Audio/html] play error', e);
 			}
 		})();
-	""" % [JSON.stringify(vol), JSON.stringify(id)]
+	""" % [JSON.stringify(vol), JSON.stringify(id), JSON.stringify(loop_track)]
 	JavaScriptBridge.eval(js)
 	_alog("html5 play_bgm(%s) vol=%.2f" % [id, vol])
 

@@ -36,8 +36,7 @@ func modes() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size.y = 116
 		btn.icon = menu.Art.icon(key)
-		btn.add_theme_color_override("icon_normal_color",menu.Art.GOLD)
-		btn.add_theme_constant_override("icon_max_width",65)
+		btn.add_theme_constant_override("icon_max_width",64)
 		btn.add_theme_constant_override("h_separation",18)
 		UiTheme.apply_font(btn,21,UiTheme.C_TEXT,"semibold")
 	var date := Time.get_date_string_from_system(true)
@@ -53,8 +52,7 @@ func modes() -> void:
 		var launch_btn := UI.button(line,Game.SERIES[pair[0]],launch.bind(pair[0]))
 		launch_btn.custom_minimum_size.x = 192
 		launch_btn.icon = menu.Art.icon(pair[0])
-		launch_btn.add_theme_constant_override("icon_max_width",30)
-		launch_btn.add_theme_color_override("icon_normal_color",UiTheme.C_ACCENT)
+		launch_btn.add_theme_constant_override("icon_max_width",32)
 		UI.label(line,pair[1],16,UiTheme.C_TEXT,true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := UI.row(body)
 	var input := LineEdit.new()
@@ -146,6 +144,7 @@ func settings() -> void:
 	var captions := {"rounds":"탄약 아이콘","low":"저사양 모드","flash":"피격 점멸","contrast":"색각 보조","large":"큰 글자","motion":"전환 연출","autosave":"자동 저장"}
 	for key in captions:
 		var toggle := CheckButton.new()
+		UiTheme.style_toggle(toggle)
 		toggle.text = captions[key]
 		toggle.button_pressed = Loadout.options[key]
 		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL

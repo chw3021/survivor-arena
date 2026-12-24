@@ -119,6 +119,17 @@ func test():
 	await show_screen("event")
 	field.interact()
 	assert(field.sites[3].used)
+	var oasis = field.sites[3]
+	game.running = false
+	field._process(100.0)
+	assert(oasis.used and oasis.remaining == 90.0)
+	game.running = true
+	field._process(89.0)
+	assert(oasis.used and oasis.remaining == 1.0 and not field.action.visible)
+	field._process(1.0)
+	assert(not oasis.used and field.nearby == 3)
+	field.interact()
+	assert(oasis.used and oasis.remaining == 90.0)
 	player.position = field.sites[0].pos
 	await process_frame
 	await process_frame
@@ -132,6 +143,8 @@ func test():
 	await process_frame
 	field.interact()
 	assert(field.guards == 3)
+	field._process(1.0)
+	assert(field.sites[4].used and field.sites[4].remaining == 180.0)
 	for foe in get_nodes_in_group("solar_guard"):
 		foe.take_damage(100000)
 	await process_frame
@@ -139,10 +152,45 @@ func test():
 	assert(field.guards == 0 and player.gold >= 70)
 	hud._select_card(0)
 	player.position = field.sites[1].pos
-	field.progress = 11.9999
+	var initial = get_nodes_in_group("enemies")
+	field._process(0.5)
+	assert(get_node_count_in_group("enemies") == initial.size()+6)
+	player.position = field.sites[1].pos + Vector2(150,0)
+	field._process(5.0)
+	assert(field.progress == 0.5)
+	player.position = field.sites[1].pos
+	field._process(0.5)
+	assert(get_node_count_in_group("enemies") == initial.size()+6)
+	for expected in [13,21,30]:
+		field._process(3.0)
+		assert(get_node_count_in_group("enemies") == initial.size()+expected)
+	for foe in get_nodes_in_group("enemies"):
+		if foe not in initial:
+			assert(foe.position.distance_to(player.position) >= 165.0)
+			foe.queue_free()
+	assert(field.progress == 10.0)
+	# 복원 시 주변 적과 전리품은 실제 체크포인트 테스트에서 별도로 확인한다.
+	var partial = field.snapshot()
+	partial.enemies = []
+	partial.loot = []
+	field.progress = 0.0
+	field.restore(partial)
+	assert(field.progress == 10.0)
+	var before_finish = get_node_count_in_group("enemies")
+	field._process(2.0)
+	assert(get_node_count_in_group("enemies") == before_finish)
+	assert(field.sites[1].used and field.progress == 0.0)
 	await process_frame
 	await process_frame
 	assert(hud._chest_ui_visible())
+	var legacy = field.snapshot()
+	legacy.enemies = []
+	legacy.loot = []
+	legacy.erase("cooldowns")
+	legacy.progress = 12.01
+	field.restore(legacy)
+	assert(field.progress == 0 and field.sites[1].remaining == 180)
+	assert(field.sites[3].remaining == 90)
 	hud._hide_chest()
 	hud._on_chest_discard_pressed()
 	game.elapsed = 216
@@ -156,6 +204,7 @@ func test():
 	await show_screen("pause")
 	var e = current_scene.spawner._spawn_formed(player.position+Vector2(184, 53),"walker")
 	e.hp = 14.5
+	var left = field.sites[3].remaining
 	assert(game.book.suspend(current_scene))
 	hud._go_menu()
 	await scene_changed
@@ -166,18 +215,27 @@ func test():
 	hud = current_scene.hud
 	assert(game.elapsed >= 301 and player.gold >= 70 and field.battle.index == 0 and field.sites[3].used)
 	assert(get_nodes_in_group("enemies").any(func(enemy): return is_equal_approx(enemy.hp, 14.5)))
+	assert(is_equal_approx(field.sites[3].remaining, left))
+	assert(field.sites[1].used and field.progress == 0.0)
+	player.position = Vector2.ZERO
+	field._process(181.0)
+	for site in field.sites:
+		assert(not site.used)
+	print("OK repeatable sites, treasure waves, cooldown save")
 	player.god_mode = true
 	for i in 5:
 		game.elapsed = (i+1)*300+1
 		await process_frame
 		await process_frame
 		assert(field.battle.index == i)
+		assert(root.get_node("Sfx")._pending_bgm == ("rite_of_red_sand_1" if i % 2 == 0 else "rite_of_red_sand_2"))
 		for move in field.battle.MOVES[i]:
 			field.battle.pattern(move)
 			await process_frame
 		field.battle.boss.ward = false
 		field.battle.boss.take_damage(100000)
 		await show_screen("reward"+str(i))
+		assert(root.get_node("Sfx")._pending_bgm == "arena")
 		assert(not game.cleared and hud.passive_select.visible and hud._offer_ids.size() == 3)
 		hud._select_card(0)
 		await process_frame
@@ -194,6 +252,7 @@ func test():
 	hud = current_scene.hud
 	field = current_scene.field
 	assert(game.boss_phase and field.battle.boss.hp == remaining)
+	assert(root.get_node("Sfx")._pending_bgm == "apostle_of_the_sun")
 	field.battle.boss.take_damage(100000)
 	await show_screen("result")
 	assert(game.cleared and not FileAccess.file_exists(game.book.SLOT))
