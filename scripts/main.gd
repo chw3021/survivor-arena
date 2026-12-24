@@ -82,6 +82,7 @@ func _setup_touch_controls() -> void:
 
 func _process(_delta: float) -> void:
 	if Game.running:
+		Game.book.sample(player)
 		merge_clock += _delta
 		if merge_clock >= 2.0:
 			merge_clock = 0

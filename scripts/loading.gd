@@ -3,14 +3,16 @@ extends Control
 @onready var bar: ProgressBar = $Center/VBox/Bar
 @onready var tip: Label = $Center/VBox/Tip
 
-var _t: float = 0.0
+var _started := false
 var _done: bool = false
 const MENU := "res://scenes/main_menu.tscn"
 
 
 func start_loading() -> void:
 	_done = false
-	_t = 0
+	_started = false
+	bar.value = 0
+	tip.text = "아레나 준비 중..."
 
 
 func failed() -> void:
@@ -39,13 +41,25 @@ func _apply_font() -> void:
 	UiTheme.apply_font(tip, 16)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _done:
 		return
-	_t += delta
-	if _t < 0.05:
+	if not _started:
+		_started = true
+		if ResourceLoader.load_threaded_request(MENU,"PackedScene") != OK:
+			failed()
 		return
+	var progress := []
+	var status := ResourceLoader.load_threaded_get_status(MENU,progress)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not progress.is_empty():
+			bar.value = progress[0]*100
+		return
+	if status != ResourceLoader.THREAD_LOAD_LOADED:
+		failed()
+		return
+	var scene := ResourceLoader.load_threaded_get(MENU) as PackedScene
 	_done = true
 	bar.value = 100
-	if get_tree().change_scene_to_file(MENU) != OK:
+	if scene == null or get_tree().change_scene_to_packed(scene) != OK:
 		failed()

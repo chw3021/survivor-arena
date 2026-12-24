@@ -74,7 +74,7 @@ var developer := false
 var perk := ""
 var costume := ""
 var epithet := ""
-var options := {"low":false, "flash":true, "contrast":false, "large":false, "opacity":1.0,
+var options := {"number_scale":1.0, "shake_power":1.0, "mute_unfocused":false, "duck":true, "cursor":true, "low":false, "flash":true, "contrast":false, "large":false, "opacity":1.0,
 	"hud_scale":1.0, "hud_alpha":1.0, "rounds":true, "touch":1.0, "inset":0, "language":"ko", "goal":"", "guide":true, "autosave":true, "motion":true}
 var numbers := 2
 var shake := true
@@ -296,6 +296,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master", Sfx.volume_master)
 	cfg.set_value("audio", "bgm", Sfx.volume_bgm)
 	cfg.set_value("audio", "sfx", Sfx.volume_sfx)
+	for channel in Sfx.mix:
+		cfg.set_value("mix",channel,Sfx.mix[channel])
 	for key in ["perk", "costume", "epithet", "numbers", "shake", "bindings"]:
 		cfg.set_value("preferences", key, get(key))
 	cfg.set_value("ui","options",options)
@@ -345,17 +347,52 @@ func load_settings() -> void:
 	Sfx.volume_master = clampf(float(cfg.get_value("audio", "master", Sfx.volume_master)), 0.0, 1.0)
 	Sfx.volume_bgm = clampf(float(cfg.get_value("audio", "bgm", Sfx.volume_bgm)), 0.0, 1.0)
 	Sfx.volume_sfx = clampf(float(cfg.get_value("audio", "sfx", Sfx.volume_sfx)), 0.0, 1.0)
+	for channel in Sfx.mix:
+		Sfx.mix[channel] = clampf(float(cfg.get_value("mix",channel,1.0)),0,1)
 	Sfx.apply_volumes()
 	settings_changed.emit()
+
+
+func _front_modal() -> Control:
+	var top: Control
+	var height := -10000
+	for panel in get_tree().get_nodes_in_group("modal_focus"):
+		if not panel.is_visible_in_tree() or panel.is_queued_for_deletion():
+			continue
+		var z := 0
+		var parent: Node = panel
+		while parent:
+			if parent is CanvasItem:
+				z += parent.z_index
+			parent = parent.get_parent()
+		if z >= height:
+			height = z
+			top = panel
+	return top
 
 
 func _input(event: InputEvent) -> void:
 	if Game.running or not (event is InputEventJoypadButton or event is InputEventKey) or not event.is_pressed():
 		return
-	if not (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_left")):
+	if not (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_focus_prev") or event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_left")):
 		return
 	var view := get_viewport()
-	if view.gui_get_focus_owner() or not get_tree().current_scene:
+	var owner := view.gui_get_focus_owner()
+	var modal := _front_modal()
+	if modal:
+		var back := event.is_action_pressed("ui_focus_prev")
+		if not owner or not modal.is_ancestor_of(owner) or back or event.is_action_pressed("ui_focus_next"):
+			var items := modal.find_children("*","Control",true,false).filter(func(c):
+				return c.is_visible_in_tree() and c.focus_mode == Control.FOCUS_ALL and not (c is BaseButton and c.disabled))
+			if items.size()>0:
+				var idx: int = items.find(owner)
+				var step := -1 if back else 1
+				if idx<0:
+					idx = 0 if back else -1
+				items[posmod(idx+step,items.size())].grab_focus()
+				view.set_input_as_handled()
+		return
+	if owner or not get_tree().current_scene:
 		return
 	var first: Button
 	var z := -10000

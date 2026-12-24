@@ -24,6 +24,12 @@ func _draw() -> void:
 
 	_draw_reload_ring()
 	_draw_aim_preview()
+	if Game.running and Loadout.options.cursor and player._touch_controls() == null and player.stick_aim() == Vector2.ZERO:
+		var at := get_local_mouse_position().round()
+		var color := Color("85fff8") if Loadout.options.contrast else Color("ffe694")
+		for dir in [Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT]:
+			draw_line(at+dir*6,at+dir*15,Color("251422"),5)
+			draw_line(at+dir*7,at+dir*14,color,2)
 
 
 func _draw_reload_ring() -> void:
@@ -32,23 +38,11 @@ func _draw_reload_ring() -> void:
 	if reload_left <= 0.0 or reload_total <= 0.001:
 		return
 	var ratio: float = 1.0 - clampf(reload_left / reload_total, 0.0, 1.0)
-	var center := Vector2(0.0, -58.0)
-	var radius := 14.0
-	draw_arc(center, radius, 0.0, TAU, 48, Color(0.05, 0.05, 0.08, 0.55), 4.0, true)
-	var start := -PI * 0.5
-	var end := start + TAU * ratio
-	var col := Color(1.0, 0.78, 0.28, 0.95)
-	draw_arc(center, radius, start, end, 48, col, 4.0, true)
-	# 진행 파이 채우기 (얇은 부채)
-	if ratio > 0.001:
-		var pts: PackedVector2Array = PackedVector2Array()
-		pts.append(center)
-		var steps := maxi(2, int(36.0 * ratio))
-		for i in range(steps + 1):
-			var t := float(i) / float(steps)
-			var a := lerpf(start, end, t)
-			pts.append(center + Vector2(cos(a), sin(a)) * (radius - 2.0))
-		draw_colored_polygon(pts, Color(1.0, 0.72, 0.22, 0.35))
+	draw_rect(Rect2(-30,-50,60,12),Color("170f26"))
+	for i in 9:
+		var color := Color("ffd05a") if i < floori(ratio*9) else Color("654451")
+		draw_rect(Rect2(-26+i*6,-47,4,6),color)
+	draw_rect(Rect2(-26,-41,roundf(52*ratio),2), Color("fff2b0"))
 
 
 func _draw_aim_preview() -> void:

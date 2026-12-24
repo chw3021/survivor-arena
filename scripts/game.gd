@@ -64,7 +64,7 @@ func notify_stage_clear() -> void:
 		return
 	cleared = true
 	running = false
-	if boss_phase and series.is_empty():
+	if boss_phase and series.is_empty() and not Loadout.developer and Loadout.practice.is_empty():
 		previous_weapon_progress = Loadout.weapon_progress()
 		unlock_notice = Loadout.complete_trial()
 	stage_cleared.emit()

@@ -1,5 +1,7 @@
 extends Node2D
 
+const SpriteBank = preload("res://scripts/sprite_bank.gd")
+
 const NAMES := ["광신도 지휘관", "모래술사", "처형자", "대사제", "타락한 수호자", "태양의 사도"]
 const MOVES := [
 	["rush", "summon", "rush"],
@@ -41,6 +43,7 @@ func begin(i: int, pos: Vector2) -> void:
 	index = i
 	boss = spawner.spawn_boss_at(pos)
 	boss.cultist_title = NAMES[i]
+	SpriteBank.bind(boss, "boss_%d" % (i+1))
 	boss.max_hp = ceilf(boss.max_hp * (2.5 if i == 5 else 1.6))
 	boss.hp = boss.max_hp
 	if i == 5:
@@ -49,7 +52,7 @@ func begin(i: int, pos: Vector2) -> void:
 	phase = 0
 	cooldown = 1.8
 	boss.begin_hold(1.2)
-	Game.notice.emit("◆  " + NAMES[i] + " 출현  ◆")
+	get_parent().boss_banner(("최종전" if i == 5 else "중간 보스") + "   /   " + NAMES[i])
 	Vfx.ring(pos, Color("ffcd75"), 155, 1.1)
 	# 전투 순서에 따라 결정하므로 이어하기와 곡 반복은 순서에 영향을 주지 않는다.
 	var track: String = Sfx.BGM_FINAL if i == 5 else Sfx.BGM_MIDBOSSES[i % Sfx.BGM_MIDBOSSES.size()]
@@ -66,6 +69,8 @@ func _slain(enemy) -> void:
 		Vfx.ring(enemy.position,Color("ffe4ae"),128,0.48)
 		# 사망 잔상만 느리게 재생해 전투 시간과 투사체 이동은 그대로 유지한다.
 		if not Loadout.options.low:
+			for k in 24:
+				Vfx.pixel(enemy.position,Vector2.from_angle(k*TAU/24)*(90+35*(k%3)),Color("ffcd75"),0.65,4,90)
 			var ghost := Polygon2D.new()
 			ghost.polygon = enemy.body_visual.polygon
 			ghost.color = Color("ffdc9c99")
@@ -89,7 +94,7 @@ func _slain(enemy) -> void:
 			Game.next_final = Game.elapsed + 300.0
 	if index != 5:
 		p.rare_reward()
-		Game.notice.emit(NAMES[index] + " 격파")
+		get_parent().boss_banner(NAMES[index] + " 격파")
 		Sfx.play_bgm(Sfx.BGM_ARENA)
 	index = -1
 	boss = null
@@ -100,6 +105,7 @@ func warn(pos: Vector2, r: float, delay: float, damage: float, kind: String, mot
 
 
 func pattern(move: String) -> void:
+	SpriteBank.cue(boss,"attack")
 	var at: Vector2 = boss.global_position
 	var target: Vector2 = p.global_position
 	var dir := at.direction_to(target)
@@ -210,7 +216,7 @@ func tick_boss(delta: float) -> void:
 			phase = next
 			cooldown = minf(cooldown, 0.5)
 			boss.cultist_title = NAMES[index] + "  ·  " + ["여명","정오","일식","최종 각성"][phase]
-			Game.notice.emit(boss.cultist_title)
+			get_parent().boss_banner(boss.cultist_title)
 			Vfx.ring(boss.position, Color.GOLD, 245, 0.8)
 			boss.move_speed = 70.0 + spawner._difficulty() * 4.0 + phase * 14
 	if rushing > 0:
@@ -256,6 +262,10 @@ func _draw() -> void:
 	for h in hazards:
 		var active: bool = h.t <= 0
 		draw_circle(h.pos, h.r, Color("ff5923ce") if active else Color("d6241849"))
+		draw_arc(h.pos, h.r, 0, TAU, 36, Color("33191ec9"), 5)
+		if Loadout.options.contrast:
+			for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+				draw_line(h.pos+dir*h.r,h.pos+dir*(h.r-9),Color.WHITE,3)
 		draw_arc(h.pos, h.r, 0, TAU, 36, Color("fff3a4") if active else Color("ff785b"), 2)
 		if not active:
 			draw_arc(h.pos, h.r, -PI/2, TAU*(1.0-h.t/h.delay)-PI/2, 32, Color("fff1ac"), 3)

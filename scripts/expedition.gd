@@ -19,6 +19,8 @@ var sites := []
 var guards := 0
 var progress := 0.0
 var toast: Label
+var banner: Label
+var banner_left := 0.0
 var message_left := 0.0
 var action: Button
 var nearby := -1
@@ -30,6 +32,7 @@ var samples := []
 var total := 0.0
 var practice_tools: HBoxContainer
 var targets := []
+var lab = preload("res://scripts/play_lab.gd").new()
 
 
 func _ready() -> void:
@@ -48,6 +51,11 @@ func _ready() -> void:
 	toast.position.y = 120
 	toast.add_theme_constant_override("outline_size", 6)
 	toast.z_index = 16
+	banner = UI.label(root,"",20,Color("ffe2a0"))
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_stylebox_override("normal",UiTheme.pixel_box(Color("391c20ef"),Color("e49a53"),18,7))
+	banner.z_index = 17
+	banner.hide()
 	action = UI.button(root,"상호작용", interact, true)
 	action.hide()
 	action.z_index = 15
@@ -60,6 +68,8 @@ func _ready() -> void:
 	if not Loadout.practice.is_empty():
 		return
 	setup_status()
+	if Loadout.developer:
+		UI.button(hud._admin_bar,"테스트 도구",lab.show_tools.bind(self))
 	for i in PLACES.size():
 		var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
 		var spot := Vector2.from_angle(TAU*i/PLACES.size()-0.7)*radii
@@ -88,6 +98,15 @@ func _ready() -> void:
 	storm.z_index = -1
 	storm.hide()
 	z_index = 3
+
+
+func boss_banner(text: String) -> void:
+	banner.text = "◆    " + text + "    ◆"
+	banner.reset_size()
+	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP,Control.PRESET_MODE_KEEP_SIZE)
+	banner.position.y = 116
+	banner_left = 1.85
+	UiTheme.appear(banner)
 
 
 func announce(text: String) -> void:
@@ -126,8 +145,9 @@ func _slain(enemy) -> void:
 func _process(delta: float) -> void:
 	var cam = get_parent().camera
 	Game.shake_left = maxf(0, Game.shake_left-delta)
-	cam.offset = Vector2.from_angle(Game.elapsed*180)*Game.shake_left*28 if Loadout.shake and Game.running else Vector2.ZERO
-	toast.visible = Game.running and message_left > 0
+	cam.offset = Vector2.from_angle(Game.elapsed*180)*Game.shake_left*28*float(Loadout.options.shake_power) if Loadout.shake and Game.running else Vector2.ZERO
+	banner.visible = Game.running and banner_left > 0
+	toast.visible = Game.running and message_left > 0 and not banner.visible
 	if lessons:
 		lessons.visible = Game.running
 	action.visible = Game.running and nearby >= 0 and not Game.boss_phase
@@ -135,7 +155,11 @@ func _process(delta: float) -> void:
 		practice_tools.visible = Game.running
 	if not Game.running:
 		return
-	message_left -= delta
+	if Loadout.developer and lab.hitboxes:
+		queue_redraw()
+	banner_left -= delta
+	if not banner.visible:
+		message_left -= delta
 	if practice_tools:
 		tick_range(delta)
 		return
@@ -166,6 +190,8 @@ func _process(delta: float) -> void:
 					_show_marker(marker, get_canvas_transform()*s.pos)
 				continue
 			s.used = false
+			if s.known and message_left <= 0 and banner_left <= 0 and not sand:
+				announce(PLACES[i] + "  ·  다시 이용 가능")
 			Vfx.ring(s.pos, Color(HUES[i]), 64, 0.55)
 		if dist < 640:
 			s.known = true
@@ -232,6 +258,8 @@ func _defend_chest(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Loadout.developer and lab.hitboxes:
+		lab.draw_shapes(self)
 	if Game.boss_phase:
 		return
 	for i in sites.size():
@@ -243,6 +271,8 @@ func _draw() -> void:
 		var r := CHEST_RADIUS if i == Site.CHEST else 66
 		draw_circle(at, r, Color(c, 0.10))
 		draw_arc(at, r, 0, TAU, 48, Color(c, 0.68), 2)
+		if i == nearby and Loadout.options.motion:
+			draw_arc(at,r+6+sin(Game.elapsed*4)*3,0,TAU,48,Color(c,0.45),2)
 		if i == Site.CHEST and progress > 0:
 			draw_arc(at, r, -PI/2, TAU*progress/CHEST_SECONDS-PI/2, 48, c, 5)
 		for k in 8:
@@ -572,7 +602,8 @@ func tick_status(delta: float) -> void:
 	if status_clock > 0:
 		return
 	status_clock = 0.1
-	status.position.x = 192 if hud._minimap.scale.x > 1 else 101
+	if not Loadout.developer:
+		status.position.x = 192 if hud._minimap.scale.x > 1 else 101
 	var lines := []
 	if not Game.boss_phase and battle.index < 0:
 		var target := Game.final_time()
@@ -593,7 +624,8 @@ func tick_status(delta: float) -> void:
 		hud.strip.effects = effects
 		hud.strip.queue_redraw()
 	if Loadout.developer:
-		lines.append("FPS %d   /   %d foes   /   %d nodes    F6 +50   F7 +300s"%[Engine.get_frames_per_second(),get_tree().get_node_count_in_group("enemies"),get_tree().get_node_count()])
+		status.position = Vector2(12,216)
+		lines.append(lab.metrics(self))
 	status.text = "\n".join(lines)
 	var low: bool = p.hp <= p.max_hp*0.25
 	if low:
@@ -606,9 +638,13 @@ func tick_status(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Loadout.developer or not Game.running or Game.boss_phase or not event is InputEventKey or not event.pressed or event.echo:
+	if not Loadout.developer or not Game.running or not Loadout.practice.is_empty() or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F6:
+	if event.keycode == KEY_F8:
+		lab.show_tools(self)
+	elif Game.boss_phase:
+		return
+	elif event.keycode == KEY_F6:
 		for i in 50:
 			spawner._spawn_one()
 	elif event.keycode == KEY_F7:

@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const SpriteBank = preload("res://scripts/sprite_bank.gd")
+
 const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 
 @export var max_hp: float = 30.0
@@ -89,6 +91,8 @@ func setup(
 			_apply_normal_archetype(difficulty)
 	hp = max_hp
 	_bomb_cd = randf_range(0.4, 1.2)
+	if rank != "boss" and not has_meta("art"):
+		SpriteBank.bind(self, "elite" if rank == "elite" else archetype)
 	_apply_armor_visual()
 
 
@@ -262,6 +266,7 @@ func _add_rank_poly(points: PackedVector2Array, color: Color, z: int) -> void:
 	poly.color = color
 	poly.z_index = z
 	poly.set_meta("rank_art", true)
+	poly.visible = not has_meta("art")
 	add_child(poly)
 
 
@@ -334,6 +339,8 @@ func _physics_process(delta: float) -> void:
 	if not Game.running or Game.screen_lock:
 		velocity = Vector2.ZERO
 		return
+	if has_meta("art"):
+		SpriteBank.move(self,velocity)
 	stun_left = maxf(0.0, stun_left - delta)
 	vuln_left = maxf(0.0, vuln_left - delta)
 	slow_left = maxf(0.0, slow_left - delta)
@@ -449,6 +456,7 @@ func _tick_charger(delta: float) -> void:
 	else:
 		velocity = to_player.normalized() * spd
 		if dist < 210.0 and dist > 48.0 and _dash_cd <= 0.0:
+			SpriteBank.cue(self,"attack")
 			_dash_left = 0.28
 			_dash_cd = 2.6
 	move_and_slide()
@@ -467,6 +475,7 @@ func _tick_puller(delta: float) -> void:
 		return
 	_pull_cd = maxf(0.0, _pull_cd - delta)
 	if _pull_cd <= 0.0 and dist < 360.0 and dist > 36.0:
+		SpriteBank.cue(self,"attack")
 		_pull_cd = 4.4
 		_pull_windup = 0.55
 		Vfx.enemy_mark(global_position, 0.55, 96.0)
@@ -518,6 +527,7 @@ func _tick_bomber(delta: float) -> void:
 		return
 	_bomb_cd = maxf(0.0, _bomb_cd - delta)
 	if _bomb_cd <= 0.0:
+		SpriteBank.cue(self,"attack")
 		_bomb_cd = _bomb_interval
 		_fire_bombard()
 
@@ -658,8 +668,10 @@ func take_damage(
 			global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
+		SpriteBank.cue(self,"hurt")
 		Vfx.hit_spark(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
 	if hp <= 0.0:
+		SpriteBank.cue(self,"death")
 		Game.add_kill()
 		Game.slain.emit(self)
 		for i in (16 if rank=="boss" else 4):

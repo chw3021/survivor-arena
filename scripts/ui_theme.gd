@@ -360,6 +360,7 @@ func modal(parent: Control, width: float) -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	apply_panel(panel)
 	center.add_child(panel)
+	panel.add_to_group("modal_focus")
 	panel.visibility_changed.connect(func():
 		if panel.is_visible_in_tree():
 			appear(panel)
@@ -655,6 +656,7 @@ func respond(b: Button) -> void:
 	if b.has_meta("responsive"):
 		return
 	b.set_meta("responsive",true)
+	b.pressed.connect(Sfx.click)
 	var update := func():
 		var color := Color.WHITE
 		if not b.disabled:
@@ -672,7 +674,7 @@ func respond(b: Button) -> void:
 		b.set_meta("feedback",t)
 		t.tween_property(b,"modulate",color,0.09)
 	for event in [b.mouse_entered,b.mouse_exited,b.focus_entered,b.focus_exited,b.button_up,b.button_down]:
-		event.connect(update,CONNECT_DEFERRED)
+		event.connect(update)
 
 
 func appear(node: Control) -> void:

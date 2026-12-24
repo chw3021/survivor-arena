@@ -43,6 +43,17 @@ const SFX_IDS := [
 	"charge_laser",
 ]
 
+const CHANNELS := {
+	"shots":["발사","shot_pistol",-9], "reloads":["재장전","reload_rifle",-2],
+	"blasts":["폭발","support_bomb",-14], "impact":["피격 및 처치","hit",-5],
+	"items":["획득 및 보상","gold",-4], "ui":["메뉴","ui_click",-14],
+}
+var mix := {"shots":1.0,"reloads":1.0,"blasts":1.0,"impact":1.0,"items":1.0,"ui":1.0}
+var _outgoing: AudioStreamPlayer
+var _fade: Tween
+var _unfocused := false
+var _paused := false
+var _preview: AudioStreamPlayer
 var volume_master: float = 1.0
 var volume_bgm: float = 0.72
 var volume_sfx: float = 0.9
@@ -112,6 +123,15 @@ func _ready() -> void:
 		_bgm.volume_db = 0.0
 		_bgm.finished.connect(_on_bgm_track_finished)
 		add_child(_bgm)
+		_outgoing = AudioStreamPlayer.new()
+		_outgoing.bus = BUS_BGM
+		add_child(_outgoing)
+	_streams["ui_click"] = _streams["reload_catch"]
+	_preview = AudioStreamPlayer.new()
+	_preview.bus = BUS_SFX
+	if OS.has_feature("web"):
+		_preview.playback_type = PLAYBACK_SAMPLE
+	add_child(_preview)
 
 	_alog("ready web=%s streams=%d" % [OS.has_feature("web"), _streams.size()])
 
@@ -191,7 +211,7 @@ func play_charge(key: String, pitch_scale: float, volume_db: float) -> void:
 		_charge_key = key
 		_charge.play()
 	_charge.pitch_scale = clampf(pitch_scale, 0.7, 1.4)
-	_charge.volume_db = volume_db
+	_charge.volume_db = volume_db + _trim(key)
 
 
 func stop_charge() -> void:
@@ -264,6 +284,8 @@ func _is_boss_track(id: String) -> bool:
 
 func play_bgm(id: String = BGM_ID, force: bool = false) -> void:
 	var logical := _logical_bgm(id)
+	if logical == BGM_LOBBY and _paused:
+		set_paused(false)
 	_pending_bgm = logical
 	if DisplayServer.get_name() == "headless":
 		return
@@ -299,17 +321,37 @@ func stop_bgm() -> void:
 	if OS.has_feature("web"):
 		_html_bgm_stop()
 	elif _bgm:
+		if _fade:
+			_fade.kill()
 		_bgm.stop()
+		_outgoing.stop()
+
+
+func set_paused(value: bool) -> void:
+	_paused = value
+	_sync_levels()
+
+
+func _master_gain() -> float:
+	return 0.0 if _unfocused and Loadout.options.mute_unfocused else volume_master
+
+
+func _music_gain() -> float:
+	return volume_bgm*(0.45 if _paused and Loadout.options.duck else 1.0)
 
 
 func apply_volumes() -> void:
-	_set_bus_linear(BUS_MASTER, volume_master)
-	_set_bus_linear(BUS_BGM, volume_bgm)
+	_sync_levels()
+	_ensure_bgm_playing()
+
+
+func _sync_levels() -> void:
+	_set_bus_linear(BUS_MASTER, _master_gain())
+	_set_bus_linear(BUS_BGM, _music_gain())
 	_set_bus_linear(BUS_SFX, volume_sfx)
 	if OS.has_feature("web"):
 		_html_bgm_set_volume()
-	# 볼륨을 0→복구하거나 설정 로드 후 BGM이 꺼져 있으면 재시작
-	_ensure_bgm_playing()
+
 
 
 func _ensure_bgm_playing() -> void:
@@ -333,11 +375,39 @@ func _ensure_bgm_playing() -> void:
 		play_bgm(logical, true)
 
 
-func _play_now(id: String, pitch: float, volume_db: float) -> void:
-	var p := _reload if id.begins_with("reload") else _next_voice(id)
+func _channel(id: String) -> String:
+	if id in BLASTS:
+		return "blasts"
+	if id.begins_with("reload") or id == "weapon_switch":
+		return "reloads"
+	if id == "ui_click":
+		return "ui"
+	if id in ["hurt","hit","heartbeat","dash"]:
+		return "impact"
+	if id in ["gold","xp","magnet","level_up","chest","heal","victory","pickup"]:
+		return "items"
+	return "shots"
+
+
+func _trim(id: String) -> float:
+	return linear_to_db(maxf(0.00001, mix[_channel(id)]))
+
+
+func preview(category: String) -> void:
+	ensure_web_unlocked()
+	var info: Array = CHANNELS[category]
+	_play_now(info[1],1.0,info[2],true)
+
+
+func click() -> void:
+	play("ui_click",1.0,-14.0,80)
+
+
+func _play_now(id: String, pitch: float, volume_db: float, demo := false) -> void:
+	var p := _preview if demo else (_reload if id.begins_with("reload") else _next_voice(id))
 	p.stream = _streams[id]
 	p.pitch_scale = clampf(pitch, 0.7, 1.4)
-	p.volume_db = volume_db
+	p.volume_db = volume_db + _trim(id)
 	if AudioServer.get_bus_index(p.bus) < 0:
 		p.bus = BUS_MASTER
 	p.play()
@@ -511,8 +581,24 @@ func _start_bgm_file(file_id: String) -> void:
 	if _bgm == null or not _streams.has(file_id):
 		_alog("play_bgm skip: bgm=%s has=%s" % [_bgm != null, _streams.has(file_id)])
 		return
+	if _fade:
+		_fade.kill()
+	_outgoing.stop()
+	var blending: bool = _bgm.playing and _bgm.stream != _streams[file_id]
+	if blending:
+		_bgm.finished.disconnect(_on_bgm_track_finished)
+		var old := _bgm
+		_bgm = _outgoing
+		_outgoing = old
+		_bgm.finished.connect(_on_bgm_track_finished)
 	_bgm.stream = _streams[file_id]
+	_bgm.volume_linear = 0.0 if blending else 1.0
 	_bgm.play()
+	if blending:
+		_fade = create_tween().set_parallel()
+		_fade.tween_property(_outgoing,"volume_linear",0.0,0.42)
+		_fade.tween_property(_bgm,"volume_linear",1.0,0.42)
+		_fade.chain().tween_callback(_outgoing.stop)
 	_alog("native play_bgm(%s)" % file_id)
 
 
@@ -551,6 +637,9 @@ func _install_web_bgm_ended() -> void:
 func _ensure_buses() -> void:
 	_ensure_bus(BUS_BGM)
 	_ensure_bus(BUS_SFX)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.5
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(BUS_MASTER),limiter)
 
 
 func _ensure_bus(name: String) -> void:
@@ -621,169 +710,73 @@ func _resume_web_audio_context() -> String:
 
 
 func _html_bgm_preload() -> void:
-	if not OS.has_feature("web"):
-		return
 	JavaScriptBridge.eval("""
 		(function () {
-			window.__saBgm = window.__saBgm || {};
-			window.__saBgmVol = window.__saBgmVol || 0.72;
-			window.__saBgmFadeOut = 2.5;
-			window.__saBgmFadeIn = 1.0;
-			window.__saBindBgm = window.__saBindBgm || function (a, id) {
-				if (a.__saBound) return;
-				a.__saBound = true;
-				a.__saId = id;
-				a.__saLoop = true;
-				a.__saFading = false;
-				a.__saFadeIn = null;
-				a.addEventListener('timeupdate', function () {
-					if (!a.__saLoop || !a.duration || a.paused || a.__saFading) return;
-					var left = a.duration - a.currentTime;
-					if (left <= window.__saBgmFadeOut && left > 0.05) {
-						a.__saFading = true;
-					}
-					if (a.__saFading) {
-						var t = Math.max(0, a.duration - a.currentTime);
-						a.volume = Math.max(0, window.__saBgmVol * (t / window.__saBgmFadeOut));
-					}
+			const tracks = window.__saBgm = {};
+			window.__saBgmVol = 0;
+			for (const id of %s) {
+				const a = new Audio('bgm/'+id+'.ogg'+(window.arenaBuild ? '?v='+window.arenaBuild : ''));
+				a.preload = id === 'bgm_lobby_a' ? 'auto' : 'metadata';
+				a.gain = 0;
+				a.addEventListener('ended', () => {
+					if (id === window.__saCurrent && window.__saOnBgmEnded) window.__saOnBgmEnded(id);
 				});
-				a.addEventListener('ended', function () {
-					if (a.__saAlt) {
-						if (window.__saOnBgmEnded) window.__saOnBgmEnded(a.__saId);
-						return;
-					}
-					if (!a.__saLoop) return;
-					a.__saFading = false;
-					if (a.__saFadeIn) { clearInterval(a.__saFadeIn); a.__saFadeIn = null; }
-					try { a.currentTime = 0; } catch (e) {}
-					a.volume = 0;
-					var p = a.play();
-					var startFade = function () {
-						var t0 = performance.now();
-						a.__saFadeIn = setInterval(function () {
-							var u = Math.min(1, (performance.now() - t0) / (window.__saBgmFadeIn * 1000));
-							a.volume = window.__saBgmVol * u;
-							if (u >= 1) {
-								clearInterval(a.__saFadeIn);
-								a.__saFadeIn = null;
-								a.volume = window.__saBgmVol;
-							}
-						}, 40);
-					};
-					if (p && p.then) p.then(startFade).catch(function (e) {
-						console.warn('[Audio/html] loop restart fail', id, String(e));
-					});
-					else startFade();
-				});
+				tracks[id] = a;
+			}
+			window.__saSetVolume = v => {
+				window.__saBgmVol = v;
+				for (const a of Object.values(tracks)) a.volume = v * a.gain;
 			};
-			%s.forEach(function (id) {
-				if (!window.__saBgm[id]) {
-					var a = new Audio('bgm/' + id + '.ogg' + (window.arenaBuild ? '?v=' + window.arenaBuild : ''));
-					a.preload = id === 'bgm_lobby_a' ? 'auto' : 'metadata';
-					a.loop = false;
-					window.__saBindBgm(a, id);
-					window.__saBgm[id] = a;
+			window.__saSwitch = (id, loop, volume) => {
+				const old = tracks[window.__saCurrent], next = tracks[id];
+				window.__saCurrent = id;
+				clearInterval(window.__saFade);
+				const fade = old && next && old !== next && !old.paused;
+				for (const a of Object.values(tracks)) {
+					if (a === next || (fade && a === old)) continue;
+					a.pause();
+					a.gain = 0;
+					if (a.currentTime) a.currentTime = 0;
 				}
-			});
-			console.log('[Audio/html] preload lobby, arena and bosses');
+				if (!next) return;
+				next.loop = loop;
+				next.gain = fade ? 0 : 1;
+				window.__saSetVolume(volume);
+				next.play().catch(err => console.warn('[Audio] '+id,err));
+				if (!fade) return;
+				const start = performance.now(), initial = old.gain;
+				window.__saFade = setInterval(() => {
+					const t = Math.min(1,(performance.now()-start)/420);
+					old.gain = initial*(1-t);
+					next.gain = t;
+					window.__saSetVolume(window.__saBgmVol);
+					if (t >= 1) {
+						clearInterval(window.__saFade);
+						old.pause();
+						old.currentTime = 0;
+					}
+				},25);
+			};
 		})();
 	""" % JSON.stringify(Array(_bgm_files())))
 
 
 func _html_bgm_play(id: String, loop_track: bool) -> void:
-	if not OS.has_feature("web"):
-		return
-	var vol := clampf(volume_bgm * volume_master, 0.0, 1.0)
-	var js := """
-		(function () {
-			try {
-				window.__saBgm = window.__saBgm || {};
-				window.__saBgmVol = %s;
-				var id = %s;
-				Object.keys(window.__saBgm).forEach(function (k) {
-					var el = window.__saBgm[k];
-					if (!el || k === id) return;
-					el.pause();
-					if (el.__saFadeIn) { clearInterval(el.__saFadeIn); el.__saFadeIn = null; }
-					el.__saFading = false;
-					try { el.currentTime = 0; } catch (e) {}
-				});
-				var a = window.__saBgm[id];
-				if (!a) {
-					a = new Audio('bgm/' + id + '.ogg' + (window.arenaBuild ? '?v=' + window.arenaBuild : ''));
-					a.preload = 'auto';
-					a.loop = false;
-					window.__saBgm[id] = a;
-				}
-				if (window.__saBindBgm) window.__saBindBgm(a, id);
-				a.loop = %s;
-				a.__saAlt = !a.loop;
-				a.__saLoop = false;
-				a.__saFading = false;
-				if (a.__saFadeIn) { clearInterval(a.__saFadeIn); a.__saFadeIn = null; }
-				a.volume = window.__saBgmVol;
-				var p = a.play();
-				if (p && p.then) {
-					p.then(function () {
-						console.log('[Audio/html] playing', id, 'vol=' + a.volume);
-					}).catch(function (e) {
-						console.warn('[Audio/html] play fail', id, String(e));
-					});
-				}
-			} catch (e) {
-				console.warn('[Audio/html] play error', e);
-			}
-		})();
-	""" % [JSON.stringify(vol), JSON.stringify(id), JSON.stringify(loop_track)]
-	JavaScriptBridge.eval(js)
-	_alog("html5 play_bgm(%s) vol=%.2f" % [id, vol])
+	var vol := clampf(_music_gain() * _master_gain(),0,1)
+	JavaScriptBridge.eval("window.__saSwitch(%s,%s,%s)" % [JSON.stringify(id), JSON.stringify(loop_track), JSON.stringify(vol)])
 
 
 func _html_bgm_is_playing(id: String) -> bool:
-	if not OS.has_feature("web"):
-		return false
-	var r: Variant = JavaScriptBridge.eval("""
-		(function () {
-			var a = (window.__saBgm || {})[%s];
-			return !!(a && !a.paused && a.currentTime > 0);
-		})();
-	""" % JSON.stringify(id))
-	return bool(r)
+	return bool(JavaScriptBridge.eval("!window.__saBgm?.[%s]?.paused" % JSON.stringify(id)))
 
 
 func _html_bgm_stop() -> void:
-	if not OS.has_feature("web"):
-		return
-	JavaScriptBridge.eval("""
-		(function () {
-			var m = window.__saBgm || {};
-			Object.keys(m).forEach(function (k) {
-				if (!m[k]) return;
-				m[k].pause();
-				if (m[k].__saFadeIn) { clearInterval(m[k].__saFadeIn); m[k].__saFadeIn = null; }
-				m[k].__saFading = false;
-				try { m[k].currentTime = 0; } catch (e) {}
-			});
-		})();
-	""")
+	JavaScriptBridge.eval("window.__saSwitch?.(null,false,0)")
 
 
 func _html_bgm_set_volume() -> void:
-	if not OS.has_feature("web"):
-		return
-	var vol := clampf(volume_bgm * volume_master, 0.0, 1.0)
-	JavaScriptBridge.eval("""
-		(function () {
-			var vol = %s;
-			window.__saBgmVol = vol;
-			var m = window.__saBgm || {};
-			Object.keys(m).forEach(function (k) {
-				var a = m[k];
-				if (!a || a.__saFading || a.__saFadeIn) return;
-				a.volume = Math.max(0, Math.min(1, vol));
-			});
-		})();
-	""" % JSON.stringify(vol))
+	var vol := clampf(_music_gain() * _master_gain(),0,1)
+	JavaScriptBridge.eval("window.__saSetVolume?.(%s)" % JSON.stringify(vol))
 
 
 func shutdown() -> void:
@@ -793,12 +786,19 @@ func shutdown() -> void:
 		if is_instance_valid(player):
 			player.stop()
 			player.stream = null
+	if is_instance_valid(_preview):
+		_preview.stop()
+		_preview.stream = null
 	if is_instance_valid(_bgm):
 		_bgm.stream = null
+		_outgoing.stream = null
 	if is_instance_valid(_charge):
 		_charge.stream = null
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_FOCUS_OUT] and is_node_ready():
+		_unfocused = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		_sync_levels()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		shutdown()

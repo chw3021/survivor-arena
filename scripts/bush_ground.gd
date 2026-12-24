@@ -8,6 +8,7 @@ const PREFER_BUSH := 0.28
 const PAD_CELLS := 2
 
 var _map := BushTileMap.new()
+var _materials := {}
 var _tex_cache: Dictionary = {}  # tile_id -> Texture2D
 var _sprites: Dictionary = {}  # Vector2i -> Sprite2D
 var _grid: Array = []
@@ -38,8 +39,9 @@ func sync_cover(center: Vector2, half: Vector2, map_seed: int = -1) -> void:
 	if not _ensure_catalog():
 		return
 	z_index = -9
-	if map_seed >= 0:
+	if map_seed >= 0 and map_seed != _map_seed:
 		_map_seed = map_seed
+		clear_all()
 	var amin := center - half
 	var amax := center + half
 	var cmin := Vector2i(
@@ -69,6 +71,8 @@ func clear_all() -> void:
 		if is_instance_valid(spr):
 			spr.queue_free()
 	_sprites.clear()
+	_grid.clear()
+	_last_cmin = Vector2i(2147483647,2147483647)
 
 
 func _ensure_wrapped_grid() -> void:
@@ -94,6 +98,13 @@ func _spawn_sprite(cell: Vector2i) -> void:
 	spr.centered = false
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.texture = tex
+	if BushTileMap.OFFSETS.has(tid):
+		if not _materials.has(tid):
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://scripts/bush_seam.gdshader")
+			mat.set_shader_parameter("shift",BushTileMap.OFFSETS[tid])
+			_materials[tid] = mat
+		spr.material = _materials[tid]
 	spr.position = Vector2(cell.x * TILE_SIZE, cell.y * TILE_SIZE)
 	if tex != null:
 		var sz := tex.get_size()

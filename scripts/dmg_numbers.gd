@@ -89,8 +89,8 @@ func _spawn_apply(idx: int, at: Vector2, amount: float, color: Color, crit: bool
 		return
 	var shown := int(round(amount))
 	l.text = ("✦ " if crit else "") + str(shown)
-	var size_px := 21 if crit else 14
-	var col := Color(1.0, 0.55, 0.25) if crit else color
+	var size_px := roundi((23 if crit else 14) * float(Loadout.options.number_scale))
+	var col := Color("ffbb43") if crit else color
 	UiTheme.apply_font(l, size_px, col, "semibold")
 	l.visible = true
 	l.modulate = Color(1, 1, 1, 1)

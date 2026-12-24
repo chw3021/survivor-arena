@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const SpriteBank = preload("res://scripts/sprite_bank.gd")
+
 const TURRET_SCENE := preload("res://scenes/turret.tscn")
 const DRONE_SCENE := preload("res://scenes/combat_drone.tscn")
 const TESLA_SCRIPT := preload("res://scripts/tesla_coil.gd")
@@ -119,6 +121,7 @@ var _drone_node: Node2D = null
 var ammo_label: Label
 var aim_overlay: Node2D
 var weapon_visual: Sprite2D
+var _grip := Vector2.ZERO
 var _weapon_recoil: float = 0.0
 var _hp_bg: Polygon2D
 var _hp_fg: Polygon2D
@@ -143,6 +146,7 @@ func _ready() -> void:
 	_setup_ammo_label()
 	_setup_aim_overlay()
 	_setup_weapon_visual()
+	SpriteBank.bind(self,"player")
 	_reset_ammo()
 	_save_active_weapon_bag()
 	_update_visual()
@@ -374,6 +378,7 @@ func _refresh_weapon_visual() -> void:
 		_:
 			target = 80.0
 	weapon_visual.scale = _sprite_fit_scale(weapon_visual.texture, target)
+	_grip = SpriteBank.held(weapon_visual, _weapon_display_id())
 
 
 func _update_weapon_visual() -> void:
@@ -391,6 +396,8 @@ func _update_weapon_visual() -> void:
 		weapon_visual.rotation += tilt*lift*signf(dir.x)
 		weapon_visual.position.y += lift*6
 	weapon_visual.flip_v = absf(dir.angle()) > PI * 0.5
+	weapon_visual.position += Vector2(_grip.x*signf(dir.x),_grip.y)
+	SpriteBank.move(self,dir)
 
 
 func _kick_weapon_recoil() -> void:
@@ -1502,9 +1509,15 @@ func get_aim_dir() -> Vector2:
 
 
 func _on_attack_fired(weapon: Dictionary) -> void:
+	SpriteBank.cue(self,"attack")
 	if weapon.kind == "projectile":
 		var aim := get_aim_dir()
-		Vfx.pixel(global_position+aim*14,Vector2(-aim.x*22,-20),Color("efbb62"),0.25,4)
+		var shell := Color("ff6946") if _weapon_display_id()=="shotgun" else Color("ffd36b")
+		Vfx.pixel(global_position+aim*14,Vector2(-aim.x*25,-27),shell,0.32,5,48)
+		var muzzle := global_position+aim*42
+		var fan := 3 if _weapon_display_id()=="shotgun" else 1
+		for n in fan:
+			Vfx.pixel(muzzle,aim.rotated((n-(fan-1)*0.5)*0.46)*18,Color("fff7a8"),0.1,4)
 	var shot_key := WeaponCatalog.shot_sfx(weapon)
 	var pitch := randf_range(0.94, 1.08)
 	var vol_db := -2.0
@@ -1646,11 +1659,14 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.collision_mask = 2 | 16 # enemy + world props
 	bolt.monitoring = true
 	bolt.monitorable = false
-	var shape := CollisionShape2D.new()
-	var circle := CircleShape2D.new()
-	circle.radius = 9.0 if has_aug("sg_heavy") else 7.0
-	shape.shape = circle
-	bolt.add_child(shape)
+	var shape := bolt.get_node_or_null("BulletShape") as CollisionShape2D
+	if shape == null:
+		shape = CollisionShape2D.new()
+		shape.name = "BulletShape"
+		shape.shape = CircleShape2D.new()
+		bolt.add_child(shape)
+	shape.shape.radius = 9.0 if has_aug("sg_heavy") else 7.0
+	shape.disabled = false
 	var vis := Vfx.projectile_visual(dtype, "bullet")
 	if bool(tint["styled"]):
 		vis.modulate = color
@@ -1869,7 +1885,8 @@ func _park_bolt(area: Area2D) -> void:
 		area.body_entered.disconnect(link.callable)
 	area.get_parent().remove_child(area)
 	for child in area.get_children():
-		child.free()
+		if child.name != "BulletShape":
+			child.free()
 	_bolts.append(area)
 
 
@@ -3505,8 +3522,8 @@ func _close_offer() -> void:
 		Game.running = true
 
 
-func _equip_run_weapon(id: String) -> void:
-	if id in Loadout.locked_weapons() or WeaponCatalog.get_by_id(id).is_empty():
+func _equip_run_weapon(id: String, preview := false) -> void:
+	if (not (preview and Loadout.developer) and id in Loadout.locked_weapons()) or WeaponCatalog.get_by_id(id).is_empty():
 		return
 	_save_active_weapon_bag()
 	var target_slot := 0
@@ -3582,6 +3599,7 @@ func _start_reload(duration: float) -> void:
 		pitch = randf_range(0.85, 0.95)
 	elif reload_key == "reload_energy":
 		pitch = randf_range(0.98, 1.08)
+	SpriteBank.cue(self,"reload")
 	Sfx.start_reload(weapon_id, reload_key, pitch, reload_total)
 	_refresh_ammo_label()
 
@@ -3801,12 +3819,14 @@ func take_damage(amount: float, from_self: bool = false, cause: String = "적의
 	Game.book.stats.cause = cause
 	hp = maxf(0.0, hp - amount)
 	if not from_self:
+		SpriteBank.cue(self,"hurt")
 		Game.shake_left = 0.11
 		Sfx.play("hurt", randf_range(0.9, 1.05))
 		_flash(Color(1.0, 0.35, 0.35))
 	stats_changed.emit()
 	if hp <= 0.0:
 		alive = false
+		SpriteBank.cue(self,"death")
 		velocity = Vector2.ZERO
 		died.emit()
 
@@ -3988,15 +4008,14 @@ func _nearest_enemy_excluding(exclude: Node2D, max_dist: float, hit_ids: Diction
 
 func _enemies_sorted_by_distance() -> Array:
 	var arr: Array = []
+	var distances := {}
+	var origin := global_position
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(body):
 			arr.append(body)
-	arr.sort_custom(_enemy_dist_less)
+			distances[body] = body.global_position.distance_squared_to(origin)
+	arr.sort_custom(func(a,b): return distances[a] < distances[b])
 	return arr
-
-
-func _enemy_dist_less(a: Node2D, b: Node2D) -> bool:
-	return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position)
 
 
 func _nearest_enemy(max_dist: float) -> Node2D:

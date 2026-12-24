@@ -73,6 +73,8 @@ var _boss_root: Control
 var _boss_name: Label
 var _boss_bar: ProgressBar
 var _boss_hp: Label
+var _lag_hp := 0.0
+var _lag_target := 0
 var _boss_node: Node
 var _hurt_vig: ColorRect
 var _hurt_mat: ShaderMaterial
@@ -145,6 +147,7 @@ func _ready() -> void:
 
 var _admin_bar: VBoxContainer = null
 var _tune_root: PanelContainer = null
+var tuning_visible := true
 var _admin_btn_cache: Button = null
 var _admin_level_btn: Button = null
 var _admin_god_btn: Button = null
@@ -155,7 +158,7 @@ func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
 	_sync_admin_bar()
-	_sync_boss_bar()
+	_sync_boss_bar(delta)
 	if Engine.get_process_frames() % (6 if Loadout.options.low else 2) == 0:
 		_sync_minimap()
 
@@ -172,11 +175,11 @@ func _sync_admin_bar() -> void:
 	var want_vis := not overlay.visible and not passive_select.visible and not _chest_ui_visible()
 	var boss_busy := Game.boss_phase
 	var god_on := player != null and is_instance_valid(player) and bool(player.get("god_mode"))
+	if _tune_root != null:
+		_tune_root.visible = want_vis and tuning_visible
 	if want_vis != _admin_btn_vis or _admin_btn_cache.disabled != boss_busy:
 		_admin_btn_vis = want_vis
 		_admin_bar.visible = want_vis
-		if _tune_root != null:
-			_tune_root.visible = want_vis
 		_admin_btn_cache.disabled = boss_busy
 		_admin_btn_cache.text = "BOSS 진행중" if boss_busy else "ADMIN 보스"
 	if _admin_god_btn != null and is_instance_valid(_admin_god_btn):
@@ -236,10 +239,10 @@ func _build_tune_panel() -> void:
 	_tune_root = PanelContainer.new()
 	_tune_root.name = "TunePanel"
 	_tune_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_tune_root.offset_left = -280
+	_tune_root.offset_left = -311
 	_tune_root.offset_right = -12
 	_tune_root.offset_top = 158
-	_tune_root.offset_bottom = 530
+	_tune_root.offset_bottom = 440
 	_tune_root.z_index = 16
 	_tune_root.add_theme_stylebox_override("panel", _pixel_panel(Color(0.08, 0.06, 0.08, 0.92), Color(0.55, 0.32, 0.3), 2, 8))
 	root.add_child(_tune_root)
@@ -827,6 +830,7 @@ func _build_boss_bar() -> void:
 	_boss_bar.add_theme_stylebox_override("fill", fill)
 	_boss_bar.add_theme_stylebox_override("background", bg)
 	_boss_root.add_child(_boss_bar)
+	_boss_bar.draw.connect(_draw_boss_damage)
 
 	_boss_hp = Label.new()
 	_boss_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -839,7 +843,17 @@ func _build_boss_bar() -> void:
 	_boss_root.add_child(_boss_hp)
 
 
-func _sync_boss_bar() -> void:
+func _draw_boss_damage() -> void:
+	var w := _boss_bar.size.x
+	var now := _boss_bar.ratio * w
+	var lag := _lag_hp / _boss_bar.max_value * w
+	if lag > now:
+		_boss_bar.draw_rect(Rect2(now, 3, lag-now, _boss_bar.size.y-6), Color("ffcc75"))
+	for i in range(1,10):
+		_boss_bar.draw_rect(Rect2(roundf(w*i/10),2,2,5),Color("391421cc"))
+
+
+func _sync_boss_bar(delta := 0.0) -> void:
 	if _boss_root == null:
 		return
 	var boss := _living_boss()
@@ -852,6 +866,14 @@ func _sync_boss_bar() -> void:
 	var max_hp := maxf(1.0, float(boss.get("max_hp")))
 	_boss_bar.max_value = max_hp
 	_boss_bar.value = hp
+	var before := _lag_hp
+	if _lag_target != boss.get_instance_id() or not Loadout.options.motion:
+		_lag_target = boss.get_instance_id()
+		_lag_hp = hp
+	elif Game.running:
+		_lag_hp = move_toward(maxf(hp,_lag_hp),hp,delta*max_hp*0.32)
+	if before != _lag_hp:
+		_boss_bar.queue_redraw()
 	var title := str(boss.get("cultist_title"))
 	if title == "":
 		title = "보스"
@@ -866,6 +888,8 @@ func _living_boss() -> Node:
 	if _boss_node != null and is_instance_valid(_boss_node) and float(_boss_node.get("hp")) > 0.0:
 		return _boss_node
 	_boss_node = null
+	if not get_tree().has_group("boss"):
+		return null
 	for node in get_tree().get_nodes_in_group("boss"):
 		if is_instance_valid(node) and float(node.get("hp")) > 0.0:
 			_boss_node = node
@@ -1711,6 +1735,7 @@ func _build_pause_tip_layer() -> void:
 	tip.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiTheme.apply_panel(tip)
 	center.add_child(tip)
+	tip.add_to_group("modal_focus")
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	tip.add_child(col)
@@ -2400,6 +2425,7 @@ func _toggle_pause_modal() -> void:
 	_pause_help.remove_meta("confirm")
 	_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
 	_pause_open = not _pause_open
+	Sfx.set_paused(_pause_open)
 	_pause_layer.visible = _pause_open
 	Game.running = not _pause_open
 	if _pause_open:
@@ -2699,6 +2725,8 @@ func _build_result_modal() -> void:
 	_result_retry.pressed.connect(_retry_run)
 	btn_row.add_child(_result_retry)
 	UI.button(btn_row,"빌드 상세",_inspect_record)
+	var picture := UI.button(btn_row,"화면 저장",func(): pass)
+	picture.pressed.connect(UI.save_image.bind(picture))
 	_record_layer = ColorRect.new()
 	_record_layer.color = UiTheme.C_DIM
 	root.add_child(_record_layer)

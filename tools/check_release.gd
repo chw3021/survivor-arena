@@ -112,6 +112,20 @@ func test():
 	assert(game.book.suspend(current_scene))
 	var path = game.book.SLOT
 	var manual = FileAccess.get_file_as_bytes(path)
+	var slot = game.book.read_data(path)
+	assert(not slot.is_empty())
+	slot.stats.erase("timeline")
+	assert(game.book.valid_slot(slot))
+	var check_path := "user://interrupted-test.dat"
+	game.book.discard(check_path)
+	var temp := FileAccess.open(check_path+".tmp",FileAccess.WRITE)
+	temp.store_var(slot)
+	temp.close()
+	assert(game.book.read_data(check_path)==slot and game.book.recovered.get(check_path)==".tmp")
+	game.book.discard(check_path)
+	assert(game.book.read_data(check_path).is_empty())
+	slot.field.cooldowns = ["invalid"]
+	assert(not game.book.valid_slot(slot))
 	current_scene.hud._go_menu()
 	await scene_changed
 	current_scene.desk.launch("seed","TEST-001")

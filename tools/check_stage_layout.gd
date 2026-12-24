@@ -182,15 +182,15 @@ func _check_tiles() -> bool:
 	if not mapper.load_catalog():
 		push_error("bush catalog missing")
 		return false
-	var grid := mapper.generate_wrapped(30, 17, 7, 0.28)
-	var plain := mapper.generate(30, 17, 7, 0.28)
-	var interior := mapper.verify(grid, 0)
-	var plain_bad := mapper.verify(plain, 0)
-	var wrap_bad := mapper._wrap_mismatches(grid)
-	print("bush interior ", interior, " plain ", plain_bad, " wrap ", wrap_bad)
-	if interior > plain_bad:
-		push_error("bush seams got worse")
-		return false
+	for size in [Vector2i(1,1), Vector2i(2,7), Vector2i(30,17)]:
+		for seed_id in [0,1,7,41,307,9001]:
+			var grid := mapper.generate_wrapped(size.x,size.y,seed_id,0.28)
+			if grid.is_empty() or grid != mapper.generate_wrapped(size.x,size.y,seed_id,0.28):
+				return false
+			if mapper.verify(grid) or mapper._wrap_mismatches(grid) or mapper.verify(mapper.generate(size.x,size.y,seed_id,0.28)):
+				push_error("disconnected bush edge %s seed %d" % [size,seed_id])
+				return false
+	print("bush seams OK")
 	return true
 
 

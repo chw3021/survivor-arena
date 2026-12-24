@@ -11,7 +11,7 @@ func page(title: String, width := 840, back := Callable()) -> VBoxContainer:
 
 func has_save() -> bool:
 	for path in [Game.book.AUTO,Game.book.SLOT]:
-		if FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak"):
+		if FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak") or FileAccess.file_exists(path+".tmp"):
 			return true
 	return false
 
@@ -24,6 +24,8 @@ func resume() -> void:
 		if slot.is_empty():
 			UI.label(body,caption+"   ·   "+("읽기 실패" if FileAccess.file_exists(path) else "비어 있음"))
 			continue
+		if Game.book.recovered.has(path):
+			caption += " (복구)"
 		var mode: String = Game.SERIES.get(slot.get("series",""), Loadout.STAGE_NAMES[slot.rules.stage] if slot.rules.trial == "" else Loadout.TRIALS[slot.rules.trial].title)
 		UI.button(body,"%s    /    %s     %02d:%02d    Lv.%d" % [caption,mode,int(slot.time)/60,int(slot.time)%60,slot.player.level], menu._resume.bind(path==Game.book.AUTO))
 
@@ -102,7 +104,7 @@ func scores() -> void:
 		UI.label(list,"전투를 마치면 기록이 남습니다.")
 	for mode in Game.book.records:
 		var r: Dictionary = Game.book.records[mode]
-		UI.label(list,"%s    ·    처치 %d    /    생존 %02d:%02d    /    최단 승리 %s" % [mode,r.kills,r.time/60,r.time%60,"%02d:%02d"%[r.clear_time/60,r.clear_time%60] if r.clear_time else "—"],17)
+		UI.label(list,"%s    ·    처치 %d    /    생존 %02d:%02d    /    최단 승리 %s" % [mode,r.kills,int(r.time)/60,int(r.time)%60,"%02d:%02d"%[int(r.clear_time)/60,int(r.clear_time)%60] if r.clear_time else "—"],17)
 
 
 func favorite(record: Dictionary) -> void:
@@ -119,15 +121,8 @@ func favorite(record: Dictionary) -> void:
 
 
 func share() -> void:
-	var image := get_viewport().get_texture().get_image()
-	var filename := "arena-%d.png" % Time.get_unix_time_from_system()
-	var btn = menu._selection.find_child("SaveImage",true,false)
-	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(image.save_png_to_buffer(),filename,"image/png")
-	elif image.save_png(OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join(filename)) == OK:
-		btn.text = "사진 폴더에 저장됨"
-	else:
-		btn.text = "저장 실패"
+	UI.save_image(menu._selection.find_child("SaveImage",true,false))
+
 
 func settings() -> void:
 	var body := page("설정",810)
@@ -141,7 +136,7 @@ func settings() -> void:
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",7)
 	body.add_child(grid)
-	var captions := {"rounds":"탄약 아이콘","low":"저사양 모드","flash":"피격 점멸","contrast":"색각 보조","large":"큰 글자","motion":"전환 연출","autosave":"자동 저장"}
+	var captions := {"rounds":"탄약 아이콘","low":"저사양 모드","flash":"피격 점멸","contrast":"색각 보조","large":"큰 글자","motion":"전환 연출","autosave":"자동 저장","cursor":"조준점 강조"}
 	for key in captions:
 		var toggle := CheckButton.new()
 		UiTheme.style_toggle(toggle)
@@ -210,7 +205,9 @@ func guide() -> void:
 func credits() -> void:
 	var body := page("업데이트 및 제작진",780,settings)
 	UI.label(body,"SURVIVOR ARENA    /    "+str(ProjectSettings.get_setting("application/config/version")),22,UiTheme.C_ACCENT)
-	for line in ["추가 전투  ·  무한 모드, 보스 러시, 일일 도전, 시드 전투",
+	for line in ["풀숲 경계 수정  ·  보스 경고와 조준점 개선",
+		"효과음 6종 개별 조절  ·  전투 성장 그래프와 CSV 저장",
+		"추가 전투  ·  무한 모드, 보스 러시, 일일 도전, 시드 전투",
 		"전투 분석  ·  마지막 10초, 즐겨찾기, 무기 비교 및 개인 기록",
 		"편의 기능  ·  자동 저장, 화면 설정, 게임패드 및 터치 조정",
 		"개발  ·  Survivor Arena 팀    /    Godot Engine 4.7",
@@ -223,6 +220,10 @@ func transfer() -> void:
 	var body := page("저장 데이터",820,settings)
 	UI.label(body,"해금 진행도와 최고 기록을 복사합니다. 가져오면 더 높은 기록을 유지합니다.",16,UiTheme.C_TEXT,true)
 	UI.label(body,"최근 20판과 즐겨찾기 포함  ·  진행 중인 전투와 기기 설정은 제외",15,UiTheme.C_MUTED,true)
+	var info := "%s   /   %s   /   %s   /   %d × %d" % [ProjectSettings.get_setting("application/config/version"),OS.get_name(),RenderingServer.get_current_rendering_method(),get_viewport().get_visible_rect().size.x,get_viewport().get_visible_rect().size.y]
+	UI.label(body,info,15,UiTheme.C_MUTED,true)
+	if Game.book.recovered.has(Game.book.HISTORY):
+		UI.label(body,"전투 기록을 백업에서 복구했습니다.",16,UiTheme.C_ACCENT)
 	var box := TextEdit.new()
 	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	box.custom_minimum_size.y = 170
@@ -296,6 +297,8 @@ func valid_record(entry) -> bool:
 		if not entry.get(k) is float or not is_finite(entry[k]) or entry[k] < 0:
 			return false
 	if not entry.get("damage") is Dictionary or not entry.get("build") is Array or not entry.get("hits",[]) is Array:
+		return false
+	if not Game.book.valid_timeline(entry.get("timeline",[])):
 		return false
 	for amount in entry.damage.values():
 		if not amount is float or not is_finite(amount) or amount < 0:

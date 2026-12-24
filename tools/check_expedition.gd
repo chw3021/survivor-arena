@@ -68,7 +68,10 @@ func test():
 	menu._close_selection()
 	menu._open_settings()
 	await show_screen("settings")
+	await click(menu.settings_modal.find_child("ControlsTab",true,false))
+	await process_frame
 	var picker = get_nodes_in_group("key_pickers")[0]
+	assert(picker.is_visible_in_tree())
 	await click(picker)
 	var key = InputEventKey.new()
 	key.physical_keycode = KEY_U

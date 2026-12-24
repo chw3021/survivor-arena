@@ -15,6 +15,7 @@ const PLAYER_FIELDS := [
 ]
 const RULES := ["stage", "trial", "perk", "spawn_mul", "enemy_speed_mul", "player_speed_mul", "hp_mul", "xp_mul", "map_scale", "indoor_structures"]
 const SPAWN := ["_wave", "_wave_timer", "_pattern_timer", "_spawn_timer", "_spawn_count"]
+var recovered := {}
 var records := {}
 var favorites := []
 var range_log := []
@@ -40,7 +41,7 @@ func _init() -> void:
 
 func reset() -> void:
 	auto_owned = false
-	stats = {"hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": "", "gold": 0}
+	stats = {"timeline": [], "hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": "", "gold": 0}
 	last = {}
 	active_slot = false
 
@@ -48,6 +49,20 @@ func reset() -> void:
 func hit(source: String, amount: float) -> void:
 	stats.damage[source] = stats.damage.get(source, 0.0) + amount
 	stats.max = maxf(stats.max, amount)
+
+
+func sample(p, final := false) -> void:
+	var points: Array = stats.get_or_add("timeline",[])
+	var t := int(Game.elapsed)
+	if not points.is_empty():
+		var previous := int(points.back()[0])
+		if not final and t < previous+30:
+			return
+		if t == previous:
+			points.pop_back()
+	points.append([t,Game.kills,p.level])
+	if points.size() > 240:
+		points.pop_front()
 
 
 func finish(p, won: bool) -> Dictionary:
@@ -74,7 +89,9 @@ func finish(p, won: bool) -> Dictionary:
 		for k in p.support_stat_bonus.get(id, {}):
 			traits.append("%s +%d%%" % [{"dmg":"화력","cd":"주기","area":"범위"}.get(k, k), roundi(p.support_stat_total_pct(id, k)*100)])
 		build.append(AugmentCatalog.get_by_id(id).name + "   /   " + " · ".join(traits))
+	sample(p,true)
 	last = stats.duplicate(true)
+	last.hits = recent_hits()
 	last.merge({"build": build, "won": won, "mode": Game.mode_title(), "series": Game.series, "code": Game.code, "rounds": Game.round_no, "stamp": Time.get_unix_time_from_system(), "kills": Game.kills, "level": p.level, "time": int(Game.elapsed)})
 	if Loadout.developer or not Loadout.practice.is_empty():
 		return last
@@ -84,7 +101,6 @@ func finish(p, won: bool) -> Dictionary:
 	history.push_front(last)
 	if history.size() > 20:
 		history.pop_back()
-	last.hits = recent_hits()
 	var key: String = last.mode
 	var score: Dictionary = records.get(key, {"kills":0,"time":0,"clear_time":0,"rounds":0})
 	for k in ["kills","time","rounds"]:
@@ -118,22 +134,56 @@ func save_history() -> bool:
 
 
 func discard(path: String) -> void:
-	for suffix in ["",".bak"]:
+	recovered.erase(path)
+	for suffix in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
 
 
 func read_data(path: String) -> Dictionary:
-	for suffix in ["",".bak"]:
+	recovered.erase(path)
+	for suffix in ["",".bak",".tmp"]:
 		var data := read_one(path+suffix)
 		if data.is_empty():
 			continue
-		if path == HISTORY:
-			if data.get("history") is Array and data.get("best") is Dictionary:
-				return data
-		elif valid_slot(data):
+		if valid_history(data) if path == HISTORY else valid_slot(data):
+			if suffix != "":
+				recovered[path] = suffix
 			return data
 	return {}
+
+
+func valid_history(data: Dictionary) -> bool:
+	if not data.get("best") is Dictionary or not data.get("records",{}) is Dictionary:
+		return false
+	for items in [data.get("history"),data.get("favorites",[])]:
+		if not items is Array:
+			return false
+		for entry in items:
+			if not entry is Dictionary or not entry.get("damage") is Dictionary or not entry.get("build") is Array:
+				return false
+			if not valid_timeline(entry.get("timeline",[])):
+				return false
+			for k in ["time","mode","level","kills","won","max","received","healed","gold","cause"]:
+				if not entry.has(k):
+					return false
+	return true
+
+
+func valid_timeline(points) -> bool:
+	if not points is Array or points.size() > 240:
+		return false
+	var t := -1.0
+	for pt in points:
+		if not pt is Array or pt.size() != 3:
+			return false
+		for v in pt:
+			if typeof(v) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(v) or v < 0:
+				return false
+		if pt[0] <= t:
+			return false
+		t = pt[0]
+	return true
 
 
 func valid_slot(data: Dictionary) -> bool:
@@ -145,8 +195,30 @@ func valid_slot(data: Dictionary) -> bool:
 			return false
 	if not data.field.get("sites") is Array or data.field.sites.size() != 5:
 		return false
+	if not data.final is bool or not valid_timeline(data.stats.get("timeline",[])):
+		return false
+	for n in [data.time,data.kills,data.field.get("guards"),data.field.get("progress"),data.field.get("next")]:
+		if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(n) or n<0:
+			return false
+	if data.field.next > 5 or not data.field.get("cooldowns",[]) is Array:
+		return false
+	for seconds in data.field.get("cooldowns",[]):
+		if typeof(seconds) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(seconds) or seconds<0:
+			return false
+	for group in ["enemies","loot"]:
+		if not data.field.get(group,[]) is Array:
+			return false
+		for obj in data.field.get(group,[]):
+			if not obj is Dictionary or not obj.get("global_position") is Vector2:
+				return false
+			for key in (["rank","archetype","hp"] if group=="enemies" else ["kind","amount","xp_tier"]):
+				if not obj.has(key):
+					return false
+	if data.field.has("boss"):
+		if not data.field.boss is Dictionary or not data.field.boss.get("global_position") is Vector2 or data.field.get("index") not in range(6):
+			return false
 	for site in data.field.sites:
-		if not site is Array or site.size() != 3 or not site[2] is Vector2:
+		if not site is Array or site.size() != 3 or not site[0] is bool or not site[1] is bool or not site[2] is Vector2:
 			return false
 	for section in [[data.rules,RULES],[data.player,PLAYER_FIELDS],[data.spawn,SPAWN]]:
 		for key in section[0]:
@@ -161,6 +233,16 @@ func valid_slot(data: Dictionary) -> bool:
 		return false
 	if data.get("series") == "rush" and not data.round_no in range(6):
 		return false
+	if not data.player.global_position is Vector2 or not data.player.weapon_slots is Array or data.player.weapon_slots.size()!=2:
+		return false
+	if not data.player.weapon_bags is Dictionary or not data.player.active_weapon_slot in [0,1]:
+		return false
+	for bag in data.player.weapon_bags.values():
+		if not bag is Dictionary or not bag.get("stat_ids",[]) is Array:
+			return false
+		for key in ["augments","stats_ranks","stat_bonus_pct"]:
+			if not bag.get(key,{}) is Dictionary:
+				return false
 	return data.stats.get("damage") is Dictionary and data.player.weapon_id is String and data.player.weapon_bags is Dictionary and data.center is Vector2
 
 
@@ -183,10 +265,10 @@ func write_data(path: String, data: Dictionary) -> bool:
 	file.flush()
 	var ok := file.get_error() == OK
 	file.close()
-	if not ok or read_one(path+".tmp").is_empty():
+	if not ok or read_one(path+".tmp") != data:
 		return false
 	var previous := read_one(path)
-	var healthy: bool = previous.get("history") is Array and previous.get("best") is Dictionary if path==HISTORY else valid_slot(previous)
+	var healthy: bool = valid_history(previous) if path==HISTORY else valid_slot(previous)
 	if healthy and DirAccess.copy_absolute(path,path+".bak") != OK:
 		return false
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK

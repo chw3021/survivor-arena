@@ -430,6 +430,12 @@ func flame_cone(at: Vector2, dir: Vector2, color: Color, reach: float = 120.0, s
 
 
 func explosion(at: Vector2, color: Color, radius: float = 48.0) -> void:
+	if not Loadout.options.low and Loadout.options.motion:
+		for i in 10:
+			var dir := Vector2.from_angle(2.4*i)
+			pixel(at,dir*minf(radius*0.85,82.0),color.lightened(0.38),0.28,3+i%3,32)
+			if i%3 == 0:
+				pixel(at+dir*14,Vector2(dir.x*14,-30),Color("5037508a"),0.52,10+i)
 	var is_emp := color.b > color.r + 0.15 and color.b > 0.55
 	var key := "emp_burst" if is_emp else "explosion"
 	var boom_tex := _vfx_texture(key)
@@ -887,20 +893,15 @@ func _pulse_then_free(node: Node2D, delay: float) -> void:
 	tw.chain().tween_callback(node.queue_free)
 
 
-func pixel(at: Vector2, offset: Vector2, color: Color, duration: float, width: int) -> void:
+var _pixels: Node2D
+
+
+func pixel(at: Vector2, offset: Vector2, color: Color, duration: float, width: int, gravity := 0.0) -> void:
 	if Loadout.options.low or not Loadout.options.motion or not _scene():
 		return
 	if not get_viewport().get_visible_rect().grow(80).has_point(get_viewport().get_canvas_transform()*at):
 		return
-	var fragment := Polygon2D.new()
-	fragment.polygon = PackedVector2Array([Vector2.ZERO,Vector2(width,0),Vector2(width,width),Vector2(0,width)])
-	fragment.color = color
-	fragment.modulate.a = Loadout.options.opacity
-	fragment.position = at
-	fragment.z_index = 10
-	_scene().add_child(fragment)
-	var tween := fragment.create_tween().set_parallel()
-	tween.tween_property(fragment,"position",at+offset,duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(fragment,"rotation",3.0,duration)
-	tween.tween_property(fragment,"modulate:a",0.0,duration)
-	tween.chain().tween_callback(fragment.queue_free)
+	if not is_instance_valid(_pixels) or _pixels.get_parent() != _scene():
+		_pixels = preload("res://scripts/pixel_fx.gd").new()
+		_scene().add_child(_pixels)
+	_pixels.emit_pixel(at,offset,color,duration,width,gravity)
