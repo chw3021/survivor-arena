@@ -565,7 +565,7 @@ func _sync_laser_charge_sfx() -> void:
 		Sfx.stop_charge()
 		return
 	var u := clampf(laser_charge, 0.0, 1.0)
-	Sfx.play_charge("charge_laser", lerpf(0.8, 1.32, u), lerpf(-8.0, 0.0, u))
+	Sfx.play_charge(lerpf(0.77, 1.36, u), lerpf(-19.0, -10.0, u))
 
 
 func _tick_weapon_idle(delta: float) -> void:
@@ -1543,12 +1543,12 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			vol_db = 0.0
 			gap = 60
 		"taser", "aw_taser":
-			pitch = randf_range(0.9, 0.98)
-			vol_db = 2.0
+			pitch = randf_range(0.97, 1.04)
+			vol_db = -2.0
 			gap = 50
 		"emp_launcher", "aw_emp_launcher":
-			pitch = randf_range(0.88, 0.96)
-			vol_db = -6.0
+			pitch = randf_range(0.95, 1.01)
+			vol_db = -1.0
 			gap = 50
 		"grenade_launcher":
 			pitch = randf_range(0.95, 1.12)
@@ -1891,6 +1891,7 @@ func _park_bolt(area: Area2D) -> void:
 
 
 func _exit_tree() -> void:
+	Sfx.stop_charge()
 	for bolt in _bolts:
 		bolt.free()
 	_bolts.clear()
@@ -2307,7 +2308,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	if has_awakened("awaken_storm_ark"):
 		for i in range(3):
 			_delayed_explode(pos, aoe * 0.8, damage * 0.28, dtype, 0.45 + float(i) * 0.4, "emp_launcher")
-	Sfx.play("emp_blast", 0.92, -8.0, 80)
+	Sfx.play("emp_blast", 0.97, -4.0, 80)
 
 
 func _tick_passives(delta: float) -> void:
@@ -2760,7 +2761,10 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 func _delayed_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, source: String = "") -> void:
 	await get_tree().create_timer(delay).timeout
 	_explode_at(pos, radius, dmg, dtype, 35.0, false, source)
-	Sfx.play("electric" if dtype == DamageTypes.Type.ELECTRIC else "explosion", 1.05, -7.0, 110)
+	if source == "emp_launcher":
+		Sfx.play("emp_blast", 1.05, -7.0, 110)
+	else:
+		Sfx.play("electric" if dtype == DamageTypes.Type.ELECTRIC else "explosion", 1.05, -7.0, 110)
 
 
 func _sniper_mark_count() -> int:

@@ -27,7 +27,7 @@ const BGM_FINAL := "apostle_of_the_sun"
 const BLASTS := ["explosion", "support_bomb", "support_mine", "emp_blast"]
 const SHOT_TRIM_DB := {
 	"gunshot": 7, "shot_pistol": 7, "pistol_fire": 7, "shot_shotgun": 7, "shot_assault": 7,
-	"shot_sniper": 7, "shot_mg": 7, "shot_flame": 8, "shot_taser": 12,
+	"shot_sniper": 7, "shot_mg": 7, "shot_flame": 8, "shot_taser": 8,
 	"shot_emp": 7, "emp_shot": 8, "support_mortar": 7, "support_laser": 7, "electric": 7,
 }
 
@@ -78,7 +78,6 @@ var _rot_current: Dictionary = {BGM_LOBBY: 0, BGM_ARENA: 0}
 var _web_bgm_ended_cb: Variant = null
 var _bgm_advanced_ms: int = -10000
 var _charge: AudioStreamPlayer
-var _charge_key: String = ""
 
 
 func _ready() -> void:
@@ -112,7 +111,7 @@ func _ready() -> void:
 	_reload = _players.back()
 	_charge = AudioStreamPlayer.new()
 	_charge.bus = BUS_SFX
-	_charge.volume_db = 0.0
+	_charge.stream = _streams.get("charge_laser")
 	if OS.has_feature("web"):
 		_charge.playback_type = PLAYBACK_SAMPLE
 	add_child(_charge)
@@ -191,32 +190,23 @@ func ensure_web_unlocked() -> void:
 		return
 
 
-func play_charge(key: String, pitch_scale: float, volume_db: float) -> void:
-	## 같은 키를 루프로 유지하고 피치/음량만 갱신한다. 레이저 소총 충전용.
-	if DisplayServer.get_name()=="headless" or _charge == null or not _streams.has(key):
+func play_charge(pitch_scale: float, volume_db: float) -> void:
+	# 가져올 때 반복 구간을 지정한 음원을 공유하고 충전 진행도만 반영한다.
+	if DisplayServer.get_name() == "headless" or _charge == null or not _charge.stream:
 		return
-	if volume_master <= 0.001 or volume_sfx <= 0.001:
+	if volume_master <= 0.001 or volume_sfx <= 0.001 or mix.shots <= 0.001:
 		stop_charge()
 		return
 	if OS.has_feature("web") and not _web_unlocked:
 		return
-	if _charge_key != key or not _charge.playing:
-		var stream: AudioStream = _streams[key]
-		if stream is AudioStreamWAV:
-			stream = (stream as AudioStreamWAV).duplicate()
-			(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-			if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
-				AudioServer.register_stream_as_sample(stream)
-		_charge.stream = stream
-		_charge_key = key
-		_charge.play()
 	_charge.pitch_scale = clampf(pitch_scale, 0.7, 1.4)
-	_charge.volume_db = volume_db + _trim(key)
+	_charge.volume_db = volume_db + _trim("charge_laser")
+	if not _charge.playing:
+		_charge.play()
 
 
 func stop_charge() -> void:
-	_charge_key = ""
-	if _charge != null and _charge.playing:
+	if is_instance_valid(_charge) and _charge.playing:
 		_charge.stop()
 
 

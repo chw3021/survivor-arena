@@ -145,6 +145,23 @@ func check_range():
 	assert(loadout.practice.is_empty())
 
 
+func check_energy_audio(audio):
+	var loop = audio._streams["charge_laser"]
+	assert(audio._charge.stream == loop and loop.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	assert(loop.loop_begin == 0 and loop.loop_end > 0)
+	# 웹에서 기본 충전 중 샘플을 다시 시작하지 않도록 길이를 확인한다.
+	assert(loop.get_length() >= WeaponCatalog.get_by_id("taser").charge_time)
+	for key in ["shot_taser","emp_shot","emp_blast"]:
+		var clip = audio._streams[key]
+		assert(clip.loop_mode == AudioStreamWAV.LOOP_DISABLED and clip.get_length() > 0.0)
+		assert(audio._channel(key) == ("blasts" if key == "emp_blast" else "shots"))
+	for prefix in ["","aw_"]:
+		for id in ["taser","emp_launcher"]:
+			var weapon = WeaponCatalog.get_by_id(prefix+id)
+			assert(WeaponCatalog.shot_sfx(weapon) == ("shot_taser" if id == "taser" else "emp_shot"))
+	print("PASS energy audio")
+
+
 func test():
 	game = root.get_node("Game")
 	loadout = root.get_node("Loadout")
@@ -155,6 +172,7 @@ func test():
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await scene_changed
 	var audio = root.get_node("Sfx")
+	check_energy_audio(audio)
 	current_scene._open_settings()
 	var modal = current_scene.settings_modal
 	await process_frame
