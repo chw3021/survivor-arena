@@ -14,7 +14,8 @@
 | 골드/프리즘 메타 | 레벨업 카드에서 해당 티어 메타 1택 |
 | 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 가능 |
 | 티어 승급 후 | 실버에서 고른 능력치 슬롯 3개(중복 포함)만 계속 상승 |
-| 능력치 % | 실버 +4% / 골드 +8% / 프리즘 +12% - 동일 키 합산 |
+| 특성 피해 | 실버 +10% / 골드 +20% / 프리즘 +35% - 해당 장비에만 합산 |
+| 능력치 % | 실버 +5% / 골드 +10% / 프리즘 +15% - 동일 키 합산 |
 | 무기 골드 메타 | `mutex: gold_form` 무기당 1개 |
 | 지원 메타 | 지원별 `*_gold` / `*_prism` mutex |
 | 제외 | 낡은 권총(pistol), 각성 `aw_*` |
@@ -50,11 +51,11 @@
 flowchart TD
   acq_w_pierce_pistol["획득: 관통 권총"] --> silver_meta_w_pierce_pistol
   silver_meta_w_pierce_pistol["실버 장비+메타 동시: 도비탄 / 정밀장전 / 집중 사격 / 전술 재장전"] --> silver_stats_w_pierce_pistol
-  silver_stats_w_pierce_pistol["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_pierce_pistol
+  silver_stats_w_pierce_pistol["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_pierce_pistol
   gold_meta_w_pierce_pistol["골드 메타 1택: 쌍권총 / 대구경탄환 권총 / 속사 리볼버 / 황금총"] --> gold_stats_w_pierce_pistol
-  gold_stats_w_pierce_pistol["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_pierce_pistol
+  gold_stats_w_pierce_pistol["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_pierce_pistol
   prism_meta_w_pierce_pistol["프리즘 메타 1택: 회피 사격 / 본질보다는 스타일 / 비장의 한발 / 작열 탄환"] --> prism_stats_w_pierce_pistol
-  prism_stats_w_pierce_pistol["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_pierce_pistol
+  prism_stats_w_pierce_pistol["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_pierce_pistol
   done_w_pierce_pistol["프리즘 밴드 완료"]
 ```
 
@@ -70,11 +71,11 @@ flowchart TD
 flowchart TD
   acq_w_flamethrower["획득: 화염방사기"] --> silver_meta_w_flamethrower
   silver_meta_w_flamethrower["실버 장비+메타 동시: 진공 흡기노즐 / 압축공기분사 / 전술연료탱크 / 고효율 분사노즐"] --> silver_stats_w_flamethrower
-  silver_stats_w_flamethrower["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_flamethrower
+  silver_stats_w_flamethrower["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_flamethrower
   gold_meta_w_flamethrower["골드 메타 1택: 과압 사출 / 지옥의 심장 / 슈퍼차저 / 연쇄 연소"] --> gold_stats_w_flamethrower
-  gold_stats_w_flamethrower["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_flamethrower
+  gold_stats_w_flamethrower["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_flamethrower
   prism_meta_w_flamethrower["프리즘 메타 1택: 고열 용해 장치 / 멸화 프로토콜 / 임계 과부화 / 아마겟돈"] --> prism_stats_w_flamethrower
-  prism_stats_w_flamethrower["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_flamethrower
+  prism_stats_w_flamethrower["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_flamethrower
   done_w_flamethrower["프리즘 밴드 완료"]
 ```
 
@@ -90,11 +91,11 @@ flowchart TD
 flowchart TD
   acq_w_shotgun["획득: 샷건"] --> silver_meta_w_shotgun
   silver_meta_w_shotgun["실버 장비+메타 동시: 폭발 산탄 / 습관성 장전 / 파편탄 / 중탄두"] --> silver_stats_w_shotgun
-  silver_stats_w_shotgun["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_shotgun
+  silver_stats_w_shotgun["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_shotgun
   gold_meta_w_shotgun["골드 메타 1택: 더블배럴 / 슬러그 샷건 / 자동 샷건 / 진압용 샷건"] --> gold_stats_w_shotgun
-  gold_stats_w_shotgun["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_shotgun
+  gold_stats_w_shotgun["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_shotgun
   prism_meta_w_shotgun["프리즘 메타 1택: 과도한 반동 / 분리탄 / 소이탄 샷건 / 피의 갈증"] --> prism_stats_w_shotgun
-  prism_stats_w_shotgun["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_shotgun
+  prism_stats_w_shotgun["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_shotgun
   done_w_shotgun["프리즘 밴드 완료"]
 ```
 
@@ -110,11 +111,11 @@ flowchart TD
 flowchart TD
   acq_w_assault_rifle["획득: 자동화기"] --> silver_meta_w_assault_rifle
   silver_meta_w_assault_rifle["실버 장비+메타 동시: 러시안 룰렛 / 경량화 / 기선제압 / 아드레날린 러쉬"] --> silver_stats_w_assault_rifle
-  silver_stats_w_assault_rifle["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_assault_rifle
+  silver_stats_w_assault_rifle["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_assault_rifle
   gold_meta_w_assault_rifle["골드 메타 1택: AK 모잠비크 드릴 / MP5 정밀 제압형 / P90 과열탄창 / MAC10 납탄 분무기"] --> gold_stats_w_assault_rifle
-  gold_stats_w_assault_rifle["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_assault_rifle
+  gold_stats_w_assault_rifle["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_assault_rifle
   prism_meta_w_assault_rifle["프리즘 메타 1택: 럭키7 / 불릿타임 / 폭주 기관차"] --> prism_stats_w_assault_rifle
-  prism_stats_w_assault_rifle["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_assault_rifle
+  prism_stats_w_assault_rifle["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_assault_rifle
   done_w_assault_rifle["프리즘 밴드 완료"]
 ```
 
@@ -130,11 +131,11 @@ flowchart TD
 flowchart TD
   acq_w_sniper["획득: 저격총"] --> silver_meta_w_sniper
   silver_meta_w_sniper["실버 장비+메타 동시: 안정 개머리판 / 스팟터 / 철갑탄 / 신속 볼트"] --> silver_stats_w_sniper
-  silver_stats_w_sniper["실버 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_sniper
+  silver_stats_w_sniper["실버 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_sniper
   gold_meta_w_sniper["골드 메타 1택: 대물 저격 / 반자동 저격 / 레일 저격 / 유령탄"] --> gold_stats_w_sniper
-  gold_stats_w_sniper["골드 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_sniper
+  gold_stats_w_sniper["골드 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_sniper
   prism_meta_w_sniper["프리즘 메타 1택: 처형 조준 / 충격파 탄두 / 오버워치 / 관통 궤도"] --> prism_stats_w_sniper
-  prism_stats_w_sniper["프리즘 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_sniper
+  prism_stats_w_sniper["프리즘 능력치 3칸 / 데미지/공속/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_sniper
   done_w_sniper["프리즘 밴드 완료"]
 ```
 
@@ -150,11 +151,11 @@ flowchart TD
 flowchart TD
   acq_w_machine_gun["획득: 기관총"] --> silver_meta_w_machine_gun
   silver_meta_w_machine_gun["실버 장비+메타 동시: 연장 탄띠 / 냉각 재킷 / 견착 자세 / 예광탄"] --> silver_stats_w_machine_gun
-  silver_stats_w_machine_gun["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_machine_gun
+  silver_stats_w_machine_gun["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_machine_gun
   gold_meta_w_machine_gun["골드 메타 1택: 개틀링 전환 / 제압 사격 / 철갑 기관총 / 소이 기관총"] --> gold_stats_w_machine_gun
-  gold_stats_w_machine_gun["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_machine_gun
+  gold_stats_w_machine_gun["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_machine_gun
   prism_meta_w_machine_gun["프리즘 메타 1택: 탄막 폭풍 / 과열 방출 / 고정포대 / 납비 세례"] --> prism_stats_w_machine_gun
-  prism_stats_w_machine_gun["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_machine_gun
+  prism_stats_w_machine_gun["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_machine_gun
   done_w_machine_gun["프리즘 밴드 완료"]
 ```
 
@@ -170,11 +171,11 @@ flowchart TD
 flowchart TD
   acq_w_taser["획득: 레이저 소총"] --> silver_meta_w_taser
   silver_meta_w_taser["실버 장비+메타 동시: 급속냉각 파츠 / 중력 광선 / 공명 표식 / 유도 분사"] --> silver_stats_w_taser
-  silver_stats_w_taser["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_taser
+  silver_stats_w_taser["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_taser
   gold_meta_w_taser["골드 메타 1택: 레이저 리피터 / 집광 렌즈 / 고출력 레이저 / 반발 레이저"] --> gold_stats_w_taser
-  gold_stats_w_taser["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_taser
+  gold_stats_w_taser["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_taser
   prism_meta_w_taser["프리즘 메타 1택: 이온 잔류 / 플라즈마 폭발 / 작열 궤적 / 분광 렌즈"] --> prism_stats_w_taser
-  prism_stats_w_taser["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_taser
+  prism_stats_w_taser["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_taser
   done_w_taser["프리즘 밴드 완료"]
 ```
 
@@ -190,11 +191,11 @@ flowchart TD
 flowchart TD
   acq_w_emp_launcher["획득: EMP발사기"] --> silver_meta_w_emp_launcher
   silver_meta_w_emp_launcher["실버 장비+메타 동시: 고속 커패시터 / 광역 코일 / 마비 펄스 / 여분 전지"] --> silver_stats_w_emp_launcher
-  silver_stats_w_emp_launcher["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_emp_launcher
+  silver_stats_w_emp_launcher["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_emp_launcher
   gold_meta_w_emp_launcher["골드 메타 1택: 연쇄 EMP / 지연 구체 / EMP 지뢰 / 집속 EMP"] --> gold_stats_w_emp_launcher
-  gold_stats_w_emp_launcher["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_emp_launcher
+  gold_stats_w_emp_launcher["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_emp_launcher
   prism_meta_w_emp_launcher["프리즘 메타 1택: 블랙아웃 / 피드백 루프 / 이온 폭풍 / 과충전"] --> prism_stats_w_emp_launcher
-  prism_stats_w_emp_launcher["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_emp_launcher
+  prism_stats_w_emp_launcher["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_emp_launcher
   done_w_emp_launcher["프리즘 밴드 완료"]
 ```
 
@@ -210,11 +211,11 @@ flowchart TD
 flowchart TD
   acq_w_grenade_launcher["획득: 유탄발사기"] --> silver_meta_w_grenade_launcher
   silver_meta_w_grenade_launcher["실버 장비+메타 동시: 충격 신관 / 지연 신관 / 예비 탄띠 / 고속급탄 시스템"] --> silver_stats_w_grenade_launcher
-  silver_stats_w_grenade_launcher["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +4% / 서로 다른 3종 고정"] --> gold_meta_w_grenade_launcher
+  silver_stats_w_grenade_launcher["실버 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +5% / 서로 다른 3종 고정"] --> gold_meta_w_grenade_launcher
   gold_meta_w_grenade_launcher["골드 메타 1택: 네이팜 유탄 / 중력장 유탄 / 열압력 유탄 / 고밀도 소형탄"] --> gold_stats_w_grenade_launcher
-  gold_stats_w_grenade_launcher["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +8% / 실버 3종만 상승"] --> prism_meta_w_grenade_launcher
+  gold_stats_w_grenade_launcher["골드 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +10% / 실버 3종만 상승"] --> prism_meta_w_grenade_launcher
   prism_meta_w_grenade_launcher["프리즘 메타 1택: 철갑 직사탄 / 확산 집속탄 / 융단 폭격 프로토콜 / 연쇄 기폭"] --> prism_stats_w_grenade_launcher
-  prism_stats_w_grenade_launcher["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +12% / 실버 3종만 상승"] --> done_w_grenade_launcher
+  prism_stats_w_grenade_launcher["프리즘 능력치 3칸 / 데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능 / +15% / 실버 3종만 상승"] --> done_w_grenade_launcher
   done_w_grenade_launcher["프리즘 밴드 완료"]
 ```
 
@@ -232,11 +233,11 @@ flowchart TD
 flowchart TD
   acq_s_bomb_support["획득: 폭격 지원"] --> silver_meta_s_bomb_support
   silver_meta_s_bomb_support["실버 장비+메타 동시: 쌍투하 / 유도 표식 / 파편 폭격"] --> silver_stats_s_bomb_support
-  silver_stats_s_bomb_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_bomb_support
+  silver_stats_s_bomb_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_bomb_support
   gold_meta_s_bomb_support["골드 메타 1택: 네이팜 / 융단 투하 / 충격 폭격"] --> gold_stats_s_bomb_support
-  gold_stats_s_bomb_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_bomb_support
+  gold_stats_s_bomb_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_bomb_support
   prism_meta_s_bomb_support["프리즘 메타 1택: 종말 투하 / 고리 폭격 / 핀포인트"] --> prism_stats_s_bomb_support
-  prism_stats_s_bomb_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_bomb_support
+  prism_stats_s_bomb_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_bomb_support
   done_s_bomb_support["프리즘 밴드 완료"]
 ```
 
@@ -252,11 +253,11 @@ flowchart TD
 flowchart TD
   acq_s_auto_mine["획득: 자동 지뢰"] --> silver_meta_s_auto_mine
   silver_meta_s_auto_mine["실버 장비+메타 동시: 연쇄 기폭 / 미끼 매설 / 연막 매설"] --> silver_stats_s_auto_mine
-  silver_stats_s_auto_mine["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_auto_mine
+  silver_stats_s_auto_mine["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_auto_mine
   gold_meta_s_auto_mine["골드 메타 1택: 집속 지뢰 / 추적 지뢰 / 도약 지뢰"] --> gold_stats_s_auto_mine
-  gold_stats_s_auto_mine["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_auto_mine
+  gold_stats_s_auto_mine["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_auto_mine
   prism_meta_s_auto_mine["프리즘 메타 1택: 전술핵 지뢰 / 섬광 지뢰 / 함정망"] --> prism_stats_s_auto_mine
-  prism_stats_s_auto_mine["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_auto_mine
+  prism_stats_s_auto_mine["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_auto_mine
   done_s_auto_mine["프리즘 밴드 완료"]
 ```
 
@@ -272,11 +273,11 @@ flowchart TD
 flowchart TD
   acq_s_explosive_rounds["획득: 폭발탄약 보급"] --> silver_meta_s_explosive_rounds
   silver_meta_s_explosive_rounds["실버 장비+메타 동시: 도비 폭약 / 작열 궤적 / 연속 뇌관"] --> silver_stats_s_explosive_rounds
-  silver_stats_s_explosive_rounds["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_explosive_rounds
+  silver_stats_s_explosive_rounds["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_explosive_rounds
   gold_meta_s_explosive_rounds["골드 메타 1택: 연발 뇌관 / 충격 폭약 / 고열 탄두"] --> gold_stats_s_explosive_rounds
-  gold_stats_s_explosive_rounds["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_explosive_rounds
+  gold_stats_s_explosive_rounds["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_explosive_rounds
   prism_meta_s_explosive_rounds["프리즘 메타 1택: 대격변 탄 / 폭염 폭풍 / 공명 코어"] --> prism_stats_s_explosive_rounds
-  prism_stats_s_explosive_rounds["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_explosive_rounds
+  prism_stats_s_explosive_rounds["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_explosive_rounds
   done_s_explosive_rounds["프리즘 밴드 완료"]
 ```
 
@@ -292,11 +293,11 @@ flowchart TD
 flowchart TD
   acq_s_sniper_support["획득: 저격 지원"] --> silver_meta_s_sniper_support
   silver_meta_s_sniper_support["실버 장비+메타 동시: 표적 마킹 / 관통 지원 / 예광 조준"] --> silver_stats_s_sniper_support
-  silver_stats_s_sniper_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_sniper_support
+  silver_stats_s_sniper_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_sniper_support
   gold_meta_s_sniper_support["골드 메타 1택: 지원 연사 / 처형 조준 / 약점 조준"] --> gold_stats_s_sniper_support
-  gold_stats_s_sniper_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_sniper_support
+  gold_stats_s_sniper_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_sniper_support
   prism_meta_s_sniper_support["프리즘 메타 1택: 레일 지원 / 지평선 사격 / 유령 탄도"] --> prism_stats_s_sniper_support
-  prism_stats_s_sniper_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_sniper_support
+  prism_stats_s_sniper_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_sniper_support
   done_s_sniper_support["프리즘 밴드 완료"]
 ```
 
@@ -312,11 +313,11 @@ flowchart TD
 flowchart TD
   acq_s_auto_turret["획득: 자동포탑"] --> silver_meta_s_auto_turret
   silver_meta_s_auto_turret["실버 장비+메타 동시: 이중 총열 / 광역 스캔 / 제압 사격"] --> silver_stats_s_auto_turret
-  silver_stats_s_auto_turret["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_auto_turret
+  silver_stats_s_auto_turret["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_auto_turret
   gold_meta_s_auto_turret["골드 메타 1택: 개틀링 / 장갑 파쇄 / 철갑탄"] --> gold_stats_s_auto_turret
-  gold_stats_s_auto_turret["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_auto_turret
+  gold_stats_s_auto_turret["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_auto_turret
   prism_meta_s_auto_turret["프리즘 메타 1택: 요새 포탑 / 연계 포대 / 공성 포탑"] --> prism_stats_s_auto_turret
-  prism_stats_s_auto_turret["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_auto_turret
+  prism_stats_s_auto_turret["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_auto_turret
   done_s_auto_turret["프리즘 밴드 완료"]
 ```
 
@@ -324,7 +325,7 @@ flowchart TD
 |------|--------|
 | 실버 | **이중 총열** (`at_twin`)<br/>포탑이 한 번에 두 발을 쏜다<br/><br/>**광역 스캔** (`at_scan`)<br/>포탑이 가장 먼 적도 우선 견제<br/><br/>**제압 사격** (`at_cool`)<br/>사격에 맞은 적을 잠시 둔화시킨다 |
 | 골드 | **개틀링** (`at_gatling`) `[mutex:at_gold]`<br/>포탑 연사가 폭주한다<br/><br/>**장갑 파쇄** (`at_shred`) `[mutex:at_gold]`<br/>명중 시 짧은 약화 폭발을 남긴다<br/><br/>**철갑탄** (`at_heavy`) `[mutex:at_gold]`<br/>네 발마다 작은 폭발탄을 쏜다 |
-| 프리즘 | **요새 포탑** (`at_bastion`) `[mutex:at_prism]`<br/>포탑 수명과 화력이 크게 증가<br/><br/>**연계 포대** (`at_battery`) `[mutex:at_prism]`<br/>사격이 근처 다른 적에게 스파크로 튄다<br/><br/>**공성 포탑** (`at_siege`) `[mutex:at_prism]`<br/>주기적으로 조준한 적에게 포탄을 쏜다 |
+| 프리즘 | **요새 포탑** (`at_bastion`) `[mutex:at_prism]`<br/>포탑 수명 +50%, 화력 +30%<br/><br/>**연계 포대** (`at_battery`) `[mutex:at_prism]`<br/>사격이 근처 다른 적에게 스파크로 튄다<br/><br/>**공성 포탑** (`at_siege`) `[mutex:at_prism]`<br/>주기적으로 조준한 적에게 포탄을 쏜다 |
 
 ### 궤도 레이저 (`orbit_laser`)
 
@@ -332,11 +333,11 @@ flowchart TD
 flowchart TD
   acq_s_orbit_laser["획득: 궤도 레이저"] --> silver_meta_s_orbit_laser
   silver_meta_s_orbit_laser["실버 장비+메타 동시: 분광 빔 / 잔광 / 역궤도"] --> silver_stats_s_orbit_laser
-  silver_stats_s_orbit_laser["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_orbit_laser
+  silver_stats_s_orbit_laser["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_orbit_laser
   gold_meta_s_orbit_laser["골드 메타 1택: 소탕 스윕 / 궤도 랜스 / 작열 궤도"] --> gold_stats_s_orbit_laser
-  gold_stats_s_orbit_laser["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_orbit_laser
+  gold_stats_s_orbit_laser["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_orbit_laser
   prism_meta_s_orbit_laser["프리즘 메타 1택: 태양창 / 헤일로 / 펄스 궤도"] --> prism_stats_s_orbit_laser
-  prism_stats_s_orbit_laser["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_orbit_laser
+  prism_stats_s_orbit_laser["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_orbit_laser
   done_s_orbit_laser["프리즘 밴드 완료"]
 ```
 
@@ -352,11 +353,11 @@ flowchart TD
 flowchart TD
   acq_s_combat_drone["획득: 전투드론"] --> silver_meta_s_combat_drone
   silver_meta_s_combat_drone["실버 장비+메타 동시: 이중 사격 / 전격 탄두 / 표식 사격"] --> silver_stats_s_combat_drone
-  silver_stats_s_combat_drone["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_combat_drone
+  silver_stats_s_combat_drone["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_combat_drone
   gold_meta_s_combat_drone["골드 메타 1택: 마이크로 미사일 / 호위 드론 / 관통 드론"] --> gold_stats_s_combat_drone
-  gold_stats_s_combat_drone["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_combat_drone
+  gold_stats_s_combat_drone["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_combat_drone
   prism_meta_s_combat_drone["프리즘 메타 1택: 오버클럭 / 잔향 사격 / 강하 습격"] --> prism_stats_s_combat_drone
-  prism_stats_s_combat_drone["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_combat_drone
+  prism_stats_s_combat_drone["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_combat_drone
   done_s_combat_drone["프리즘 밴드 완료"]
 ```
 
@@ -372,11 +373,11 @@ flowchart TD
 flowchart TD
   acq_s_tesla_coil["획득: 테슬라코일"] --> silver_meta_s_tesla_coil
   silver_meta_s_tesla_coil["실버 장비+메타 동시: 분기 전격 / 잔류 전장 / 감전 둔화"] --> silver_stats_s_tesla_coil
-  silver_stats_s_tesla_coil["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_tesla_coil
+  silver_stats_s_tesla_coil["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_tesla_coil
   gold_meta_s_tesla_coil["골드 메타 1택: 뇌우 펄스 / 섬광 과전압 / 인력 코일"] --> gold_stats_s_tesla_coil
-  gold_stats_s_tesla_coil["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_tesla_coil
+  gold_stats_s_tesla_coil["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_tesla_coil
   prism_meta_s_tesla_coil["프리즘 메타 1택: 뇌신 회로 / 이중 아크 / 반응로"] --> prism_stats_s_tesla_coil
-  prism_stats_s_tesla_coil["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_tesla_coil
+  prism_stats_s_tesla_coil["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_tesla_coil
   done_s_tesla_coil["프리즘 밴드 완료"]
 ```
 
@@ -384,7 +385,7 @@ flowchart TD
 |------|--------|
 | 실버 | **분기 전격** (`tc_fork`)<br/>테슬라가 두 번째 적에게 갈라진다<br/><br/>**잔류 전장** (`tc_linger`)<br/>방전 위치에 짧은 전격 장판<br/><br/>**감전 둔화** (`tc_cool`)<br/>방전에 맞은 적을 잠시 둔화시킨다 |
 | 골드 | **뇌우 펄스** (`tc_storm`) `[mutex:tc_gold]`<br/>코일이 더 자주 방전하고 주변으로 번개를 뿌린다<br/><br/>**섬광 과전압** (`tc_over`) `[mutex:tc_gold]`<br/>방전마다 하얀 섬광이 터지며 적을 둔화시킨다<br/><br/>**인력 코일** (`tc_pull`) `[mutex:tc_gold]`<br/>코일이 주변 적을 중심으로 끌어당긴다 |
-| 프리즘 | **뇌신 회로** (`tc_god`) `[mutex:tc_prism]`<br/>코일에서 초대형 전격이 퍼진다<br/><br/>**이중 아크** (`tc_arc`) `[mutex:tc_prism]`<br/>코일 옆에 작은 방전이 하나 더 생긴다<br/><br/>**반응로** (`tc_reactor`) `[mutex:tc_prism]`<br/>방전할 때마다 코일 수명이 조금 늘어난다 |
+| 프리즘 | **뇌신 회로** (`tc_god`) `[mutex:tc_prism]`<br/>코일에서 초대형 전격이 퍼진다<br/><br/>**이중 아크** (`tc_arc`) `[mutex:tc_prism]`<br/>코일 옆에 작은 방전이 하나 더 생긴다<br/><br/>**반응로** (`tc_reactor`) `[mutex:tc_prism]`<br/>방전마다 수명 +0.4초 (최대 4초) |
 
 ### EMP충격파 (`emp_shockwave`)
 
@@ -392,11 +393,11 @@ flowchart TD
 flowchart TD
   acq_s_emp_shockwave["획득: EMP충격파"] --> silver_meta_s_emp_shockwave
   silver_meta_s_emp_shockwave["실버 장비+메타 동시: 연쇄 EMP / 마비 파동 / 속박 파동"] --> silver_stats_s_emp_shockwave
-  silver_stats_s_emp_shockwave["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_emp_shockwave
+  silver_stats_s_emp_shockwave["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_emp_shockwave
   gold_meta_s_emp_shockwave["골드 메타 1택: 잔류 방전 / EMP 노바 / 과부하 전이"] --> gold_stats_s_emp_shockwave
-  gold_stats_s_emp_shockwave["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_emp_shockwave
+  gold_stats_s_emp_shockwave["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_emp_shockwave
   prism_meta_s_emp_shockwave["프리즘 메타 1택: 블랙아웃 / 이중 파동 / 코어 붕괴"] --> prism_stats_s_emp_shockwave
-  prism_stats_s_emp_shockwave["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_emp_shockwave
+  prism_stats_s_emp_shockwave["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_emp_shockwave
   done_s_emp_shockwave["프리즘 밴드 완료"]
 ```
 
@@ -412,11 +413,11 @@ flowchart TD
 flowchart TD
   acq_s_mortar_support["획득: 박격포 지원"] --> silver_meta_s_mortar_support
   silver_meta_s_mortar_support["실버 장비+메타 동시: 공중폭발 / 확산 포격 / 연막 포탄"] --> silver_stats_s_mortar_support
-  silver_stats_s_mortar_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +4% / 서로 다른 3종 고정"] --> gold_meta_s_mortar_support
+  silver_stats_s_mortar_support["실버 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +5% / 서로 다른 3종 고정"] --> gold_meta_s_mortar_support
   gold_meta_s_mortar_support["골드 메타 1택: 지진 탄착 / 집속 포탄 / 철갑 포탄"] --> gold_stats_s_mortar_support
-  gold_stats_s_mortar_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +8% / 실버 3종만 상승"] --> prism_meta_s_mortar_support
+  gold_stats_s_mortar_support["골드 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +10% / 실버 3종만 상승"] --> prism_meta_s_mortar_support
   prism_meta_s_mortar_support["프리즘 메타 1택: 공성 포격 / 연장 포격 / 정점 포탄"] --> prism_stats_s_mortar_support
-  prism_stats_s_mortar_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +12% / 실버 3종만 상승"] --> done_s_mortar_support
+  prism_stats_s_mortar_support["프리즘 능력치 3칸 / 피해/쿨타임/범위 - 중복 가능 - 실버에서 고정 / +15% / 실버 3종만 상승"] --> done_s_mortar_support
   done_s_mortar_support["프리즘 밴드 완료"]
 ```
 

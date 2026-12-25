@@ -6,6 +6,7 @@ var owner_player: Node
 var rank: int = 1
 var lifetime: float = 8.0
 var pulse_left: float = 0.25
+var feed_left := 4.0
 var body: Sprite2D
 var ring_fx: Polygon2D
 
@@ -65,9 +66,8 @@ func _pulse() -> void:
 	var cd := 1.0
 	if owner_player.has_method("support_area_scale"):
 		area = float(owner_player.call("support_area_scale", "tesla_coil"))
-	if owner_player.has_method("support_power") and owner_player.has_method("_support_band_for"):
-		var tier_mul := AugmentCatalog.support_tier_mul(str(owner_player.call("_support_band_for", "tesla_coil")))
-		power = float(owner_player.call("support_power", "tesla_coil")) / maxf(0.01, tier_mul)
+	if owner_player.has_method("support_power"):
+		power = float(owner_player.call("support_power", "tesla_coil"))
 	if owner_player.has_method("support_cd_scale"):
 		cd = float(owner_player.call("support_cd_scale", "tesla_coil"))
 	var god := _effect("tesla_god")
@@ -78,7 +78,7 @@ func _pulse() -> void:
 		area *= 1.4
 		power *= 1.3
 	var radius := (78.0 + 8.0 * float(rank)) * area
-	var dmg := (8.0 + 3.0 * float(rank)) * power
+	var dmg := (6.0 + 2.0 * float(rank)) * power
 	pulse_left = maxf(0.32, (0.62 if storm else 0.85) * cd)
 	var col := Color(0.82, 0.95, 1.0) if god else DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC]
 	var knock := 0.0 if _effect("tesla_pull") else 10.0
@@ -114,8 +114,10 @@ func _pulse() -> void:
 		var twin_at := global_position + Vector2.RIGHT.rotated(Game.elapsed) * 48.0
 		owner_player.call("_explode_at", twin_at, radius * 0.45, dmg * 0.45, DamageTypes.Type.ELECTRIC, 6.0, false, "tesla_coil")
 		Vfx.lightning(global_position, twin_at, col, 0.12)
-	if _effect("tesla_feed"):
-		lifetime += 0.4
+	if _effect("tesla_feed") and feed_left > 0.0:
+		var extra := minf(0.4, feed_left)
+		lifetime += extra
+		feed_left -= extra
 	if _effect("tesla_field") and owner_player.has_method("_delayed_support_explode"):
 		owner_player.call("_delayed_support_explode", global_position, radius * 0.65, dmg * 0.45, DamageTypes.Type.ELECTRIC, 0.4, "electric", 0, "tesla_coil")
 	if storm and owner_player.has_method("_delayed_explode"):

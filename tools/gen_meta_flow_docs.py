@@ -21,7 +21,7 @@ OUT_PNG_S = ROOT / "docs" / "meta-progress-flow-supports.png"
 
 BANDS = ("silver", "gold", "prism")
 BAND_KO = {"silver": "실버", "gold": "골드", "prism": "프리즘"}
-STAT_PCT = {"silver": "+4%", "gold": "+8%", "prism": "+12%"}
+STAT_PCT = {"silver": "+5%", "gold": "+10%", "prism": "+15%"}
 
 WSTAT = [
     ("stat_damage", "데미지"),
@@ -182,7 +182,8 @@ def build_md(wnames, pnames, wtraits, straits, worder) -> str:
         "| 골드/프리즘 메타 | 레벨업 카드에서 해당 티어 메타 1택 |",
         "| 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 가능 |",
         "| 티어 승급 후 | 실버에서 고른 능력치 슬롯 3개(중복 포함)만 계속 상승 |",
-        "| 능력치 % | 실버 +4% / 골드 +8% / 프리즘 +12% - 동일 키 합산 |",
+        "| 특성 피해 | 실버 +10% / 골드 +20% / 프리즘 +35% - 해당 장비에만 합산 |",
+        "| 능력치 % | 실버 +5% / 골드 +10% / 프리즘 +15% - 동일 키 합산 |",
         "| 무기 골드 메타 | `mutex: gold_form` 무기당 1개 |",
         "| 지원 메타 | 지원별 `*_gold` / `*_prism` mutex |",
         "| 제외 | 낡은 권총(pistol), 각성 `aw_*` |",
@@ -322,7 +323,8 @@ def write_json(wnames, pnames, wdtypes, pdtypes, wtraits, straits, worder) -> No
             "밴드 = 메타 1 + 능력치 3",
             "같은 밴드에서 능력치 중복 선택 가능",
             "실버에서 고른 능력치 슬롯 3개(중복 포함)만 골드/프리즘에서 상승",
-            "능력치 %: 실버 +4 / 골드 +8 / 프리즘 +12",
+            "특성 피해 보너스는 해당 장비에만 실버 +10%, 골드 +20%, 프리즘 +35%로 합산",
+            "능력치 증가량은 실버 +5%, 골드 +10%, 프리즘 +15%",
         ],
         "stat_pct": STAT_PCT,
         "weapons": weapons,

@@ -47,12 +47,16 @@ func _process(delta: float) -> void:
 	if enemy_scene and reserve.size() < 12:
 		reserve.append(enemy_scene.instantiate())
 
-	_wave_timer -= delta
+	var progress_delta := delta * Game.progression_rate()
+	_wave_timer -= progress_delta
 	if _wave_timer <= 0.0:
 		_advance_wave()
 
-	_pattern_timer -= delta
+	_pattern_timer -= progress_delta
 	if _pattern_timer <= 0.0:
+		# 승천은 첫 특수 웨이브(30초)에 일반 적 생성 횟수와 무관하게 엘리트를 섞는다.
+		if Loadout.ascended(1) and Game.progression_time() < 2.0 * PATTERN_INTERVAL and _spawn_room() > 0:
+			_spawn_one("elite")
 		_try_spawn_pattern()
 		_pattern_timer = PATTERN_INTERVAL
 
@@ -91,22 +95,25 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 
 
 func _current_interval() -> float:
-	var by_time := lerpf(1.45, 0.58, clampf(Game.elapsed / 1200.0, 0.0, 1.0))
-	if WorldWrap.pressure_at(Game.elapsed) < 0.7:
+	var t := Game.progression_time()
+	var by_time := lerpf(1.45, 0.58, clampf(t / 1200.0, 0.0, 1.0))
+	if WorldWrap.pressure_at(t) < 0.7:
 		by_time *= 1.7
 	by_time /= maxf(0.35, Loadout.spawn_mul)
 	return maxf(min_spawn_interval, by_time)
 
 
 func _batch_size() -> int:
-	var calm := WorldWrap.pressure_at(Game.elapsed) < 0.7
-	var n := 1 if calm else mini(4, 1 + int(Game.elapsed / 220.0))
+	var t := Game.progression_time()
+	var calm := WorldWrap.pressure_at(t) < 0.7
+	var n := 1 if calm else mini(4, 1 + int(t / 220.0))
 	return maxi(1, int(round(float(n) * Loadout.spawn_mul)))
 
 
 func _difficulty() -> float:
-	var scale := (1.0 + Game.elapsed / 160.0) * Loadout.difficulty_mult()
-	if WorldWrap.pressure_at(Game.elapsed) < 0.7:
+	var t := Game.progression_time()
+	var scale := (1.0 + t / 160.0) * Loadout.difficulty_mult()
+	if WorldWrap.pressure_at(t) < 0.7:
 		scale *= 0.55
 	return scale
 
@@ -115,13 +122,14 @@ func _spawn_batch(count: int) -> void:
 	var room := _spawn_room()
 	if room <= 0:
 		return
+	var t := Game.progression_time()
+	var elite_every := 18 if t < 480.0 else 12
+	if Loadout.ascended(5):
+		elite_every = 7
 	for _i in mini(count, room):
 		_spawn_count += 1
 		var rank := "normal"
-		var elite_every := 18 if Game.elapsed < 480.0 else 12
-		if Loadout.ascended(5):
-			elite_every = 7
-		if Game.elapsed >= 90.0 and _spawn_count % elite_every == 0:
+		if t >= 90.0 and _spawn_count % elite_every == 0:
 			rank = "elite"
 		_spawn_one(rank)
 
@@ -329,7 +337,8 @@ func _pick_archetype(rank: String) -> String:
 		return "bruiser"
 	if Game.storm and randf() < 0.65:
 		return ["runner", "bomber"].pick_random()
-	return WorldWrap.archetype_at(Game.elapsed, WorldWrap.pressure_at(Game.elapsed), randf())
+	var t := Game.progression_time()
+	return WorldWrap.archetype_at(t, WorldWrap.pressure_at(t), randf())
 
 
 func _spawn_pos_outside_view() -> Vector2:

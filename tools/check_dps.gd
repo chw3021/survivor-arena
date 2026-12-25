@@ -49,8 +49,53 @@ func run_benchmark():
 			quit(1)
 			return
 	file.close()
+	await check_supports(loadout, game)
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await scene_changed
 	await process_frame
 	print("DPS CHECK PASSED")
 	quit(0)
+
+
+# 네 표적 중 하나는 조준선에 고정하고 나머지는 근거리와 외곽을 순환시킨다.
+func check_supports(loadout, game):
+	loadout.practice = "pierce_pistol"
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	await process_frame
+	var field = current_scene.field
+	var p = current_scene.player
+	assert(is_equal_approx(p.sheet()["재장전"], 2.1))
+	# 측정용으로만 슬롯 제한을 건너뛰어 모든 장비에 같은 표적을 제공한다.
+	for support in PassiveCatalog.PASSIVES:
+		p.passives[support.id] = 1
+	var aim = p.get_aim_dir()
+	seed(1701)
+	var fire := InputEventMouseButton.new()
+	fire.button_index = MOUSE_BUTTON_LEFT
+	fire.position = root.get_mouse_position()
+	fire.pressed = true
+	Input.parse_input_event(fire)
+	for frame in 3600:
+		for i in 4:
+			var angle := 0.0 if i == 0 else (i - 2) * 2.09 + frame * 0.003
+			var dist := 85.0 if i == 0 else 35.0 + fmod(frame * 0.6 + i * 61, 185)
+			var pos = p.position + aim.rotated(angle) * dist
+			field.targets[i][0].armor = DamageTypes.Armor.NONE
+			field.targets[i][1] = pos
+			field.targets[i][0].position = pos
+		await physics_frame
+	fire.pressed = false
+	Input.parse_input_event(fire)
+	for support in PassiveCatalog.PASSIVES:
+		var dps := float(game.book.stats.damage.get(support.id, 0.0)) / 60.0
+		print(support.id, " DPS ", snappedf(dps, 0.1))
+		assert(dps > 0.0, support.id)
+	var base = p.sheet()["피해"]
+	p.augments = {"pp_precise_load":1, "pp_dual":1, "pp_style":1}
+	assert(is_equal_approx(p.sheet()["피해"], base * 1.65))
+	var mine = p.support_power("auto_mine")
+	var turret = p.support_power("auto_turret")
+	p.passive_augments = {"am_chain":1, "am_cluster":1, "am_nuke":1}
+	assert(is_equal_approx(p.support_power("auto_mine"), mine * 1.65))
+	assert(is_equal_approx(p.support_power("auto_turret"), turret))

@@ -16,7 +16,9 @@ var next_final := BOSS_TIME_SEC
 var storm := false
 var shake_left := 0.0
 
-const BOSS_TIME_SEC := 1800.0 # 30분 후 보스
+const BOSS_TIME_SEC := 1800.0
+const ASCENSION_TIME_SEC := 600.0
+const MID_BOSS_COUNT := 5
 
 var unlock_notice := ""
 var previous_weapon_progress := ""
@@ -89,12 +91,28 @@ func reset() -> void:
 	time_changed.emit(elapsed)
 	wave_changed.emit(wave)
 
+
+# 전투 조작과 기록은 실제 시간, 적 성장과 웨이브만 압축된 시간으로 진행한다.
+func progression_rate() -> float:
+	return BOSS_TIME_SEC / ASCENSION_TIME_SEC if Loadout.trial in Loadout.ASCENSIONS else 1.0
+
+
+func progression_time() -> float:
+	return elapsed * progression_rate()
+
+
+func next_boss_time(index: int) -> float:
+	if index >= MID_BOSS_COUNT or Loadout.trial in Loadout.CHALLENGES or series == "rush":
+		return final_time()
+	return (index + 1) * BOSS_TIME_SEC / (MID_BOSS_COUNT + 1) / progression_rate()
+
+
 func final_time() -> float:
 	if series == "rush":
 		return 2.0
 	if series == "endless":
 		return next_final
-	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
+	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC / progression_rate()
 
 
 func set_series(mode: String, value := "") -> void:

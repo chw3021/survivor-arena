@@ -92,7 +92,7 @@ def main() -> None:
 			topic_xml("골드 gold_form 상호배타"),
 		]),
 		topic_xml("능력치 상승", [
-			topic_xml("실버 +4% / 골드 +8% / 프리즘 +12%"),
+			topic_xml("실버 +5% / 골드 +10% / 프리즘 +15%"),
 		]),
 		topic_xml("레벨업 선택", [
 			topic_xml("혼합 풀: 무기(미선택시) + 현재밴드 특성 + 지원 + 능력치"),

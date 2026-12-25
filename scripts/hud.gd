@@ -2640,6 +2640,8 @@ func _fill_card(index: int, id: String) -> void:
 	if kind == "blessing":
 		meta_l.text = "희귀 축복   /   이번 전투 한정"
 		rank_l.text = "보유 %d개" % player.blessings.get(id,0)
+	elif kind in ["augment", "passive_augment"]:
+		rank_l.text = "%s +%d%%" % [tr("피해"), roundi(AugmentCatalog.trait_damage(def.tier) * 100)]
 	elif is_acquire and acquire_weapon:
 		rank_l.text = "새 무기"
 	elif is_acquire and acquire_support:
@@ -2655,10 +2657,6 @@ func _fill_card(index: int, id: String) -> void:
 			rank_l.text = _interval_pick_text(str(def.get("support", "")), AugmentCatalog.stat_bonus_pct(sband))
 		else:
 			rank_l.text = "+%d%%" % int(round(AugmentCatalog.stat_bonus_pct(sband) * 100.0))
-	elif kind == "augment":
-		rank_l.text = "무기 특성"
-	elif kind == "passive_augment":
-		rank_l.text = "지원 특성"
 	elif kind == "support":
 		rank_l.text = "지원"
 	else:

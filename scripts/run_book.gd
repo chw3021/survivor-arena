@@ -294,6 +294,7 @@ func suspend(scene, automatic := false) -> bool:
 	var ok := write_data(AUTO if automatic else SLOT, {
 		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
 		"rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
+		"progression_rate": Game.progression_rate(),
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
 	if ok and automatic:
@@ -324,6 +325,14 @@ func restore(scene) -> void:
 	Game.next_final = pending.get("next_final",1800.0)
 	stats = pending.stats
 	Game.elapsed = pending.time
+	# 30분 승천 저장본은 같은 진행 지점부터 이어간다.
+	if not pending.has("progression_rate") and Loadout.trial in Loadout.ASCENSIONS:
+		var rate := Game.progression_rate()
+		Game.elapsed /= rate
+		for point in stats.get("timeline", []):
+			point[0] /= rate
+		for hit in stats.get("hits", []):
+			hit[0] /= rate
 	Game.kills = pending.kills
 	Game.kills_changed.emit(Game.kills)
 	Game.time_changed.emit(Game.elapsed)

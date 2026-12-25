@@ -41,8 +41,12 @@ func _init() -> void:
 	if mixed.size() != 3:
 		push_error("mixed offer size=%d" % mixed.size())
 		ok = false
-	if AugmentCatalog.stat_bonus_pct("silver") != 0.04:
-		push_error("silver bonus")
+	for row in [["silver", 0.05, 0.10], ["gold", 0.10, 0.20], ["prism", 0.15, 0.35]]:
+		if AugmentCatalog.stat_bonus_pct(row[0]) != row[1] or AugmentCatalog.trait_damage(row[0]) != row[2]:
+			push_error("unexpected bonuses for " + row[0])
+			ok = false
+	if AugmentCatalog.shot_interval_cut(0.05 + 0.10 + 0.15) != 6:
+		push_error("shot interval upgrades")
 		ok = false
 	if AugmentCatalog.band_star_count(0) != 1 or AugmentCatalog.band_star_count(3) != 4:
 		push_error("star count")

@@ -30,12 +30,12 @@
     "pellets": 1,
     "pierce": 1,
     "ammo": 12,
-    "reload": 2.7,
+    "reload": 1.5,
     "speed": 560.0,
     "crit_chance": 0.1,
     "sfx_shot": "pistol_fire",
     "sfx_reload": "reload_pistol",
-    "note": "관통 권총. 장전 2초 / 장탄 12 / 치명타 10%"
+    "note": "관통 권총. 장전 2.1초 / 장탄 12 / 치명타 10%"
   },
   {
     "id": "flamethrower",

@@ -7,6 +7,7 @@ var awakened: bool = false
 var lifetime: float = 6.0
 var fire_cd: float = 0.0
 var shots: int = 0
+var bastion := false
 var body: Sprite2D
 var pedestal: Polygon2D
 var ring_fx: Polygon2D
@@ -18,6 +19,9 @@ func setup(player: Node, turret_rank: int = 1, dtype: int = DamageTypes.Type.PIE
 	damage_type = dtype
 	awakened = is_awakened
 	lifetime = (8.0 if awakened else 5.0) + float(rank) * 1.5
+	bastion = player.has_method("has_support_effect") and player.call("has_support_effect", "auto_turret", "turret_bastion")
+	if bastion:
+		lifetime *= 1.5
 	fire_cd = 0.2
 
 
@@ -73,9 +77,8 @@ func _physics_process(delta: float) -> void:
 	if owner_player != null and is_instance_valid(owner_player):
 		if owner_player.has_method("support_area_scale"):
 			range_mul = float(owner_player.call("support_area_scale", "auto_turret"))
-		if owner_player.has_method("support_power") and owner_player.has_method("_support_band_for"):
-			var tier_mul := AugmentCatalog.support_tier_mul(str(owner_player.call("_support_band_for", "auto_turret")))
-			dmg_mul = float(owner_player.call("support_power", "auto_turret")) / maxf(0.01, tier_mul)
+		if owner_player.has_method("support_power"):
+			dmg_mul = float(owner_player.call("support_power", "auto_turret"))
 		if owner_player.has_method("support_cd_scale"):
 			cd_mul = float(owner_player.call("support_cd_scale", "auto_turret"))
 	var target := _nearest_enemy((360.0 if awakened else 320.0) * range_mul)
@@ -87,11 +90,10 @@ func _physics_process(delta: float) -> void:
 	if fire_cd > 0.0:
 		return
 	var gatling := owner_player != null and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_gatling"))
-	fire_cd = maxf(0.07 if gatling else 0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0) - (0.12 if gatling else 0.0)) * cd_mul
-	var dmg := (8.0 + 4.0 * float(rank) + (6.0 if awakened else 0.0)) * dmg_mul
-	if owner_player != null and is_instance_valid(owner_player) and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_bastion")):
+	fire_cd = maxf(0.07 if gatling else 0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0) - (0.07 if gatling else 0.0)) * cd_mul
+	var dmg := (7.0 + 3.0 * float(rank) + (6.0 if awakened else 0.0)) * dmg_mul
+	if bastion:
 		dmg *= 1.3
-		lifetime = maxf(lifetime, 1.0)
 	if owner_player != null and is_instance_valid(owner_player):
 		owner_player.call("_deal_to", target, dmg, damage_type, false, 10.0, "auto_turret")
 		shots += 1

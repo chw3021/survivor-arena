@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 	if Game.boss_phase or Game.screen_lock:
 		action.hide()
 		return
-	var sand := fmod(Game.elapsed, 240.0) >= 215.0
+	var sand := fmod(Game.progression_time(), 240.0) >= 215.0
 	if sand != Game.storm:
 		Game.storm = sand
 		storm.visible = sand
@@ -614,9 +614,7 @@ func tick_status(delta: float) -> void:
 		status.position.x = 192 if hud._minimap.scale.x > 1 else 101
 	var lines := []
 	if not Game.boss_phase and battle.index < 0:
-		var target := Game.final_time()
-		if Loadout.trial not in Loadout.CHALLENGES and battle.next_index < 5:
-			target = minf(target,300*(battle.next_index+1))
+		var target := Game.next_boss_time(battle.next_index)
 		var remaining := maxi(0,ceili(target-Game.elapsed))
 		lines.append("%s  %02d:%02d"%[tr("다음 보스"),remaining/60,remaining%60])
 	if Game.series in ["rush","endless"]:
@@ -625,7 +623,8 @@ func tick_status(delta: float) -> void:
 	if goal in Loadout.TRIALS and goal not in Loadout.completed:
 		lines.append("◇  "+Loadout.TRIALS[goal].title+"  ·  "+Loadout.reward_name(goal))
 	var effects := []
-	for effect in [["shield",p.shield_left],["bolt",p.buff_as_left],["speed",p.buff_ms_left],["challenge",p.invincible_left],["storm",240-fmod(Game.elapsed,240) if Game.storm else 0]]:
+	var storm_left := (240.0 - fmod(Game.progression_time(), 240.0)) / Game.progression_rate() if Game.storm else 0.0
+	for effect in [["shield",p.shield_left],["bolt",p.buff_as_left],["speed",p.buff_ms_left],["challenge",p.invincible_left],["storm",storm_left]]:
 		if effect[1] > 0:
 			effects.append([effect[0],ceili(effect[1])])
 	if effects != hud.strip.effects:

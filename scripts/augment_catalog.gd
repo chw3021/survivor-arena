@@ -87,7 +87,7 @@ const CHOICES := [
 	{"id": "at_gatling", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "개틀링", "desc": "포탑 연사가 폭주한다", "effect": "turret_gatling", "bonus_cd": 0.25, "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_shred", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "장갑 파쇄", "desc": "명중 시 짧은 약화 폭발을 남긴다", "effect": "turret_shred", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_heavy", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "철갑탄", "desc": "네 발마다 작은 폭발탄을 쏜다", "effect": "turret_slug", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "at_bastion", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "요새 포탑", "desc": "포탑 수명과 화력이 크게 증가", "effect": "turret_bastion", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_bastion", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "요새 포탑", "desc": "포탑 수명 +50%, 화력 +30%", "effect": "turret_bastion", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_battery", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "연계 포대", "desc": "사격이 근처 다른 적에게 스파크로 튄다", "effect": "turret_link", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_siege", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "공성 포탑", "desc": "주기적으로 조준한 적에게 포탄을 쏜다", "effect": "turret_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
 
@@ -119,7 +119,7 @@ const CHOICES := [
 	{"id": "tc_pull", "kind": "passive_augment", "tier": "gold", "support": "tesla_coil", "mutex": "tc_gold", "name": "인력 코일", "desc": "코일이 주변 적을 중심으로 끌어당긴다", "effect": "tesla_pull", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "tc_god", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "mutex": "tc_prism", "name": "뇌신 회로", "desc": "코일에서 초대형 전격이 퍼진다", "effect": "tesla_god", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "tc_arc", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "mutex": "tc_prism", "name": "이중 아크", "desc": "코일 옆에 작은 방전이 하나 더 생긴다", "effect": "tesla_twin", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "tc_reactor", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "mutex": "tc_prism", "name": "반응로", "desc": "방전할 때마다 코일 수명이 조금 늘어난다", "effect": "tesla_feed", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "tc_reactor", "kind": "passive_augment", "tier": "prism", "support": "tesla_coil", "mutex": "tc_prism", "name": "반응로", "desc": "방전마다 수명 +0.4초 (최대 4초)", "effect": "tesla_feed", "dmg_type": DamageTypes.Type.ELECTRIC},
 
 	{"id": "es_chain", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "연쇄 EMP", "desc": "EMP가 근처 적에게 한 번 더 튀김", "effect": "emp_chain", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_stun", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "마비 파동", "desc": "EMP 적중 적에게 강한 넉백", "effect": "emp_stun", "dmg_type": DamageTypes.Type.ELECTRIC},
@@ -292,6 +292,9 @@ const BLESSINGS := {
 }
 
 
+static var _choice_by_id := {}
+
+
 static func get_by_id(id: String) -> Dictionary:
 	if BLESSINGS.has(id):
 		var d: Dictionary = BLESSINGS[id].duplicate()
@@ -374,9 +377,11 @@ static func get_by_id(id: String) -> Dictionary:
 				"desc": "%s %s" % [sname, key_desc],
 				"dmg_type": int(sdef.get("dmg_type", DamageTypes.Type.NONE)),
 			}
-	for c in CHOICES:
-		if str(c["id"]) == id:
-			return c
+	if _choice_by_id.is_empty():
+		for c in CHOICES:
+			_choice_by_id[c.id] = c
+	if _choice_by_id.has(id):
+		return _choice_by_id[id]
 	# 구 PassiveCatalog 호환
 	for p in PassiveCatalog.PASSIVES:
 		if str(p["id"]) == id:
@@ -426,7 +431,7 @@ static func support_stat_keys(support_id: String, locked: Array = []) -> Array[S
 	return out
 
 
-## 발수형 지원의 cd 보너스. 실버 1픽(4%) = 1발.
+## 발수형 지원의 cd 보너스. 실버 1픽 = 1발.
 static func shot_interval_cut(cd_bonus: float) -> int:
 	var step := stat_bonus_pct("silver")
 	if step <= 0.0:
@@ -730,21 +735,19 @@ static func band_star_count(filled_in_band: int) -> int:
 static func stat_bonus_pct(band: String) -> float:
 	match band:
 		"gold":
-			return 0.08
+			return 0.10
 		"prism":
-			return 0.12
+			return 0.15
 		_:
-			return 0.04
+			return 0.05
 
 
-static func support_tier_mul(band: String) -> float:
-	match band:
-		"gold":
-			return 1.35
-		"prism":
-			return 1.7
-		_:
-			return 1.0
+# 고유 효과에 더해 선택한 장비에만 누적되는 피해 보너스.
+const TRAIT_DAMAGE := {"silver": 0.10, "gold": 0.20, "prism": 0.35}
+
+
+static func trait_damage(tier: String) -> float:
+	return TRAIT_DAMAGE.get(tier, 0.0)
 
 
 static func rank_cap(id: String) -> int:

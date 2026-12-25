@@ -62,12 +62,11 @@ func _physics_process(delta: float) -> void:
 	var cd_mul := 1.0
 	if owner_player.has_method("support_area_scale"):
 		range_mul = float(owner_player.call("support_area_scale", "combat_drone"))
-	if owner_player.has_method("support_power") and owner_player.has_method("_support_band_for"):
-		var tier_mul := AugmentCatalog.support_tier_mul(str(owner_player.call("_support_band_for", "combat_drone")))
-		dmg_mul = float(owner_player.call("support_power", "combat_drone")) / maxf(0.01, tier_mul)
+	if owner_player.has_method("support_power"):
+		dmg_mul = float(owner_player.call("support_power", "combat_drone"))
 	if owner_player.has_method("support_cd_scale"):
 		cd_mul = float(owner_player.call("support_cd_scale", "combat_drone"))
-	var enemy: Node2D = _nearest_enemy((200.0 if awakened else 160.0) * range_mul)
+	var enemy: Node2D = _nearest_enemy((220.0 if awakened else 185.0) * range_mul)
 	if enemy == null or fire_cd > 0.0:
 		return
 	fire_cd = maxf(0.12 if overclock else 0.16, 0.48 - 0.035 * float(rank) - (0.08 if awakened else 0.0) - (0.1 if overclock else 0.0)) * cd_mul

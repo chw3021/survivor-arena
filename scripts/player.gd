@@ -897,6 +897,8 @@ func _support_trait_bonus(support_id: String, key: String) -> float:
 		if str(def.get("support", "")) != support_id:
 			continue
 		total += float(def.get(key, 0.0))
+		if key == "bonus_dmg":
+			total += AugmentCatalog.trait_damage(def.tier)
 	return total
 
 
@@ -948,10 +950,9 @@ func support_rank(id: String) -> int:
 func support_power(id: String) -> float:
 	if not passives.has(id):
 		return 0.0
-	var mul := AugmentCatalog.support_tier_mul(_support_band_for(id))
-	mul *= 1.0 + _support_stat_bonus(id, "dmg")
+	# 기본 피해는 각 장비의 rank 공식에서 한 번만 올린다.
+	var mul := 1.0 + _support_stat_bonus(id, "dmg")
 	mul *= 1.0 + _support_trait_bonus(id, "bonus_dmg")
-	# 지원 무기가 잡몹을 정리할 수 있게 기본 피해를 올린다.
 	return mul * 1.45
 
 
@@ -978,7 +979,9 @@ func support_cd_scale(support_id: String = "") -> float:
 	if support_id != "":
 		scale *= 1.0 - _support_stat_bonus(support_id, "cd")
 		scale *= 1.0 - _support_trait_bonus(support_id, "bonus_cd")
-	return clampf(scale, 0.35, 1.5)
+	scale = clampf(scale, 0.35, 1.5)
+	# 설치 주기와 공격 주기에 각각 절반씩 반영해 쿨 감소가 제곱되는 걸 방지한다.
+	return sqrt(scale) if support_id in ["auto_turret", "tesla_coil"] else scale
 
 
 func support_area_scale(support_id: String = "") -> float:
@@ -1566,7 +1569,7 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 			_er_armed = true
 	if has_support("emp_shockwave"):
 		var es_rank := support_rank("emp_shockwave")
-		var pow_es := support_power("emp_shockwave") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("emp_shockwave")))
+		var pow_es := support_power("emp_shockwave")
 		var area_es := support_area_scale("emp_shockwave")
 		if has_support_effect("emp_shockwave", "emp_blackout") or has_support_effect("emp_shockwave", "emp_nova"):
 			area_es *= 1.35
@@ -2324,14 +2327,14 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("bomb_support") and _bomb_support_cd <= 0.0:
 		var rank: int = support_rank("bomb_support")
-		var pow_m := support_power("bomb_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("bomb_support")))
+		var pow_m := support_power("bomb_support")
 		var area_bs := support_area_scale("bomb_support")
 		if has_support_effect("bomb_support", "bomb_doom"):
 			area_bs *= 1.45
 			pow_m *= 1.35
 		var artillery := has_awakened("awaken_artillery_rite")
 		# 가까운 곳, 넓은 한 방, 느린 쿨. 표식 뜨자마자 거의 바로 터진다.
-		_arm_support_cd("bomb_support", maxf(3.0 if artillery else 3.6, (5.2 if artillery else 6.0) - 0.35 * float(rank)) * support_cd_scale("bomb_support"))
+		_arm_support_cd("bomb_support", ((4.4 if artillery else 5.0) - 0.35 * float(rank)) * support_cd_scale("bomb_support"))
 		var pos := global_position + facing * 100.0
 		if has_support_effect("bomb_support", "bomb_pin"):
 			var pin := _enemy_along_aim(0.35, 320.0)
@@ -2341,7 +2344,7 @@ func _tick_passives(delta: float) -> void:
 			var home := _enemy_along_aim(1.05, 280.0)
 			if home != null:
 				pos = home.global_position
-		var bomb_dmg := (24.0 + 8.0 * float(rank)) * pow_m
+		var bomb_dmg := (29.0 + 9.0 * float(rank)) * pow_m
 		_call_air_strike(pos, 96.0 * area_bs, bomb_dmg, 0.32)
 		if has_support_effect("bomb_support", "bomb_shrapnel"):
 			for i in range(4):
@@ -2367,13 +2370,13 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("auto_mine") and _auto_mine_cd <= 0.0:
 		var rank2: int = support_rank("auto_mine")
-		var pow2 := support_power("auto_mine") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("auto_mine")))
+		var pow2 := support_power("auto_mine")
 		var area_am := support_area_scale("auto_mine")
 		if has_support_effect("auto_mine", "mine_nuke"):
 			area_am *= 1.55
 			pow2 *= 1.3
-		_arm_support_cd("auto_mine", maxf(2.5, 5.0 - 0.45 * float(rank2)) * support_cd_scale("auto_mine"))
-		_plant_mine(global_position, 50.0 * area_am, (18.0 + 7.0 * float(rank2)) * pow2, 1.0, "auto_mine")
+		_arm_support_cd("auto_mine", (3.6 - 0.3 * float(rank2)) * support_cd_scale("auto_mine"))
+		_plant_mine(global_position, 90.0 * area_am, (24.0 + 8.0 * float(rank2)) * pow2, 0.7, "auto_mine")
 		if has_support_effect("auto_mine", "mine_trapnet"):
 			_plant_mine(global_position + facing.orthogonal() * 64.0, 42.0 * area_am, (12.0 + 4.0 * float(rank2)) * pow2, 1.2, "auto_mine")
 		if has_support_effect("auto_mine", "mine_twin"):
@@ -2381,7 +2384,7 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("mortar_support") and _mortar_cd <= 0.0:
 		var rank_m: int = support_rank("mortar_support")
-		var pow_m2 := support_power("mortar_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("mortar_support")))
+		var pow_m2 := support_power("mortar_support")
 		var area_ms := support_area_scale("mortar_support")
 		if has_support_effect("mortar_support", "mortar_siege"):
 			area_ms *= 1.5
@@ -2393,7 +2396,7 @@ func _tick_passives(delta: float) -> void:
 		for i in points.size():
 			var at: Vector2 = points[i]
 			var delay_m := 0.48 + float(i) * 0.07
-			var shell_r := 30.0 * area_ms
+			var shell_r := 44.0 * area_ms
 			if has_support_effect("mortar_support", "mortar_quake"):
 				shell_r *= 1.55
 			_call_mortar(at, shell_r, shell_dmg, delay_m, "mortar_support")
@@ -2410,7 +2413,7 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("sniper_support") and _sniper_support_cd <= 0.0:
 		var rank3: int = support_rank("sniper_support")
-		var pow3 := support_power("sniper_support") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("sniper_support")))
+		var pow3 := support_power("sniper_support")
 		var area_ss := support_area_scale("sniper_support")
 		var aim_mode := "near"
 		if has_support_effect("sniper_support", "ss_focus"):
@@ -2419,11 +2422,11 @@ func _tick_passives(delta: float) -> void:
 			aim_mode = "far"
 		var targets := _pick_snipe_targets(_sniper_mark_count(), aim_mode)
 		if not targets.is_empty():
-			_arm_support_cd("sniper_support", maxf(2.0, 3.8 - 0.35 * float(rank3)) * support_cd_scale("sniper_support"))
+			_arm_support_cd("sniper_support", (3.1 - 0.3 * float(rank3)) * support_cd_scale("sniper_support"))
 			var shot_col := Color(0.82, 0.9, 1.0)
 			var splash_r := 22.0 + 160.0 * maxf(0.0, area_ss - 1.0)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
-			var snipe_dmg := (22.0 + 9.0 * float(rank3)) * pow3
+			var snipe_dmg := (28.0 + 10.0 * float(rank3)) * pow3
 			var shot_i := 0
 			for marked in targets:
 				var e := marked as Node2D
@@ -2447,7 +2450,7 @@ func _tick_passives(delta: float) -> void:
 
 	if has_support("orbit_laser") and _orbit_cd <= 0.0:
 		var rank_o := support_rank("orbit_laser")
-		_arm_support_cd("orbit_laser", maxf(3.0, 6.0 - 0.4 * float(rank_o)) * support_cd_scale("orbit_laser"))
+		_arm_support_cd("orbit_laser", (4.4 - 0.35 * float(rank_o)) * support_cd_scale("orbit_laser"))
 		_fire_orbit_laser(rank_o)
 
 	if has_support("tesla_coil") and _tesla_cd <= 0.0:
@@ -2472,9 +2475,9 @@ func _tick_passives(delta: float) -> void:
 
 
 func _fire_orbit_laser(rank: int) -> void:
-	var origin := global_position + Vector2(0, -40)
+	var origin := global_position
 	var dir := facing
-	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
+	var pow_ol := support_power("orbit_laser")
 	var area_ol := support_area_scale("orbit_laser")
 	var step := 36.0 * area_ol
 	var end_pos := origin + dir * float(7 + rank) * step
@@ -2485,8 +2488,8 @@ func _fire_orbit_laser(rank: int) -> void:
 		col = Color(1.0, 0.38, 0.12)
 	Sfx.play("support_laser", 0.85, -5.0, 70)
 	Vfx.sky_beam(origin, end_pos, col, 0.4)
-	var seg_dmg := (8.0 + 3.0 * float(rank)) * pow_ol
-	var seg_r := 28.0 * area_ol
+	var seg_dmg := (16.0 + 5.0 * float(rank)) * pow_ol
+	var seg_r := 32.0 * area_ol
 	if has_support_effect("orbit_laser", "orbit_back"):
 		Vfx.sky_beam(origin, origin - dir * step * 4.0, col, 0.28)
 		_laser_line(origin, -dir, 4, step, seg_r, seg_dmg, 5.0)
@@ -2504,7 +2507,7 @@ func _fire_orbit_laser(rank: int) -> void:
 		_laser_line(origin, split_dir, 5 + rank, step, seg_r, seg_dmg, 5.0)
 	for i in range(8 + rank):
 		var pos := origin + dir * float(i) * step
-		_laser_aoe_at(pos, 28.0 * area_ol, (8.0 + 3.0 * float(rank)) * pow_ol, 5.0)
+		_laser_aoe_at(pos, seg_r, seg_dmg, 5.0)
 		await get_tree().create_timer(0.05).timeout
 	if has_support_effect("orbit_laser", "orbit_sun"):
 		Vfx.ring(end_pos, col, 56.0 * area_ol, 0.35)
@@ -2523,7 +2526,7 @@ func _fire_orbit_laser(rank: int) -> void:
 
 func _fire_orbit_laser_at(target: Vector2, rank: int) -> void:
 	var origin := target + Vector2(0, -220)
-	var pow_ol := support_power("orbit_laser") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("orbit_laser")))
+	var pow_ol := support_power("orbit_laser")
 	var area_ol := support_area_scale("orbit_laser")
 	var col := DamageTypes.TYPE_COLORS[DamageTypes.Type.PIERCE]
 	Sfx.play("support_laser", 1.1, -3.0, 50)
@@ -2568,13 +2571,13 @@ func _try_consume_er_at(pos: Vector2) -> void:
 	if not has_support("explosive_rounds"):
 		return
 	var er_rank := support_rank("explosive_rounds")
-	var pow_er := support_power("explosive_rounds") / maxf(0.01, AugmentCatalog.support_tier_mul(_support_band_for("explosive_rounds")))
+	var pow_er := support_power("explosive_rounds")
 	var area_er := support_area_scale("explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_big"):
 		area_er *= 1.5
 	var knock := 55.0 if has_support_effect("explosive_rounds", "er_knock") else 30.0
-	var radius := 55.0 * area_er
-	var dmg := (18.0 + 6.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
+	var radius := 62.0 * area_er
+	var dmg := (21.0 + 7.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
 	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_big"):
 		Vfx.fire_patch(pos, radius, Color(1.0, 0.45, 0.12), 0.7)
@@ -2660,11 +2663,20 @@ func _mortar_ring_points(count: int) -> Array:
 	if has_support_effect("mortar_support", "mortar_line"):
 		far_r *= 1.35
 	var spin := randf() * TAU
+	var enemies := get_tree().get_nodes_in_group("enemies")
 	var points: Array = []
 	for i in n:
 		var dist := near_r if i % 2 == 0 else far_r
 		var pos := global_position + Vector2.RIGHT.rotated(spin + TAU * float(i) / float(n)) * dist
-		points.append(_clamp_point_to_room(pos, 52.0))
+		# 원형 산포는 유지하고 탄착점 가까이에 있는 적에게만 조준을 보정한다.
+		var best := 84.0 * 84.0
+		var aim := pos
+		for enemy in enemies:
+			var distance := pos.distance_squared_to(enemy.global_position)
+			if distance < best:
+				best = distance
+				aim = enemy.global_position
+		points.append(_clamp_point_to_room(pos.move_toward(aim, 54.0), 52.0))
 	if has_support_effect("mortar_support", "mortar_apex"):
 		var foe := _nearest_enemy(340.0)
 		if foe != null and (Game.boss_phase or _on_current_screen(foe.global_position)):
@@ -2718,7 +2730,7 @@ func _support_flavor_fx(pos: Vector2, radius: float, dtype: int, sfx_key: String
 func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: int, delay: float, sfx_key: String, depth: int = 0, source: String = "") -> void:
 	await get_tree().create_timer(delay).timeout
 	var knock := 35.0
-	if has_support_effect("auto_mine", "mine_pull"):
+	if sfx_key == "support_mine" and has_support_effect("auto_mine", "mine_pull"):
 		knock = 8.0
 	if sfx_key == "support_bomb" and has_support_effect("bomb_support", "bomb_shock"):
 		knock = 95.0
@@ -3075,7 +3087,7 @@ func add_xp(amount: int = 1) -> void:
 
 
 func add_xp_scaled(amount: int) -> void:
-	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul)
+	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul * Game.progression_rate())
 
 
 func _absorb_xp(gain: float) -> void:
@@ -3675,9 +3687,19 @@ func _current_weapon_id() -> String:
 	return weapon_id
 
 
+func _weapon_damage_scale() -> float:
+	var trait_bonus := 0.0
+	for id in augments:
+		var def := AugmentCatalog.get_by_id(id)
+		if def.get("weapon") == weapon_id:
+			trait_bonus += AugmentCatalog.trait_damage(def.tier)
+	var base := 1.0 + _stat_bonus("stat_damage") + 0.12 * int(blessings.get("sun_flare",0))
+	return base * (1.0 + trait_bonus)
+
+
 func _current_weapon() -> Dictionary:
 	var w := _base_weapon().duplicate(true)
-	var dmg_mul := 1.0 + _stat_bonus("stat_damage") + 0.12 * int(blessings.get("sun_flare",0))
+	var dmg_mul := _weapon_damage_scale()
 	var as_mul := 1.0 + _stat_bonus("stat_aspeed")
 	var range_mul := 1.0 + _stat_bonus("stat_range") + 0.12 * int(blessings.get("sun_scope",0))
 	var ammo_add := int(round(_stat_bonus("stat_ammo") * 100.0))
@@ -3845,7 +3867,7 @@ func get_pause_combat_stats() -> Dictionary:
 		"max_hp": max_hp,
 		"recovery": 5.6 if Loadout.ascended(4) else 8.0,
 		"move_speed": move_speed * move_speed_mul,
-		"damage_pct": (1.0+_stat_bonus("stat_damage")+0.12*int(blessings.get("sun_flare",0))) * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
+		"damage_pct": _weapon_damage_scale() * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
 		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),
 		"cooldown": cd,
 	}

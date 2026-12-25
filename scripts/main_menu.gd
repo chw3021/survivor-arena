@@ -203,7 +203,7 @@ func _open_selection(mode: String) -> void:
 		_build_normal_options(stack)
 		return
 	var rise := mode == "rise"
-	var goal := "30분 후 보스를 처치해 다음 단계를 여세요. 페널티는 누적됩니다." if rise else "5분간 생존한 뒤 보스를 처치하세요."
+	var goal := "10분 후 최종 보스를 처치해 다음 단계를 여세요. 페널티는 누적됩니다." if rise else "5분간 생존한 뒤 보스를 처치하세요."
 	stack.add_child(_muted_label("타원형 성소  ·  " + goal, 17))
 	var ids := Loadout.ASCENSIONS if rise else Loadout.CHALLENGES
 	var content := UI.row(stack)
@@ -284,7 +284,7 @@ func _trial_info(detail, list, id: String) -> void:
 		UI.label(detail,"이전 단계 누적 효과",16,UiTheme.C_ACCENT)
 		UI.label(detail,Loadout.trial_rules(Loadout.ASCENSIONS[n-1]),16,UiTheme.C_MUTED,true)
 	elif n == 0:
-		UI.label(detail,"5분마다 중간 보스가 출현합니다. 처치하면 전투가 끝날 때까지 유지되는 축복을 선택할 수 있습니다.",16,UiTheme.C_MUTED,true)
+		UI.label(detail,"경험치와 적 성장 속도 3배. 1분 40초마다 중간 보스를 처치하고 축복을 선택하세요.",16,UiTheme.C_MUTED,true)
 	var prize := PanelContainer.new()
 	UiTheme.apply_slot(prize)
 	detail.add_child(prize)
@@ -1065,7 +1065,7 @@ func _open_detail(id: String) -> void:
 		"피해: %.1f" % float(w["damage"]),
 		"공격 간격: %.2fs" % float(w["cooldown"]),
 		"사거리: %.0f" % float(w["range"]),
-		"탄창: %d / 장전: %.2fs" % [int(w["ammo"]), float(w["reload"])],
+		"탄창: %d / 장전: %.2fs" % [int(w["ammo"]), float(w["reload"]) * 1.4],
 		"종류: %s" % str(w["kind"]),
 	]
 	if int(w.get("pierce", 0)) > 0:

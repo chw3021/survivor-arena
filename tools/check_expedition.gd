@@ -302,7 +302,69 @@ func test():
 			player.hp = 20
 			player.heal(10)
 			assert(player.hp == 27)
-		game.elapsed = 301 if id in loadout.CHALLENGES else 1801
+		if id in loadout.ASCENSIONS:
+			assert(game.final_time() == 600 and game.progression_rate() == 3)
+			assert(game.next_boss_time(0) == 100 and game.next_boss_time(4) == 500)
+		else:
+			assert(game.final_time() == 300 and game.progression_rate() == 1)
+			assert(game.next_boss_time(0) == 300)
+		if id == "rise_1":
+			player.god_mode = true
+			player.add_xp_scaled(4)
+			assert(player.xp == 9)
+			game.elapsed = 30
+			assert(game.progression_time() == 90)
+			current_scene.spawner._pattern_timer = 0.03
+			current_scene.spawner._process(0.011)
+			assert(get_nodes_in_group("enemies").any(func(e): return e.rank == "elite"))
+			current_scene.spawner.clear_all_enemies()
+			await process_frame
+			assert(game.book.suspend(current_scene))
+			var old_rise = game.book.read_data(game.book.SLOT)
+			old_rise.erase("progression_rate")
+			old_rise.time = 90.0
+			old_rise.stats.timeline = [[0, 0, 1], [90, 1, 1]]
+			old_rise.stats.hits = [[87.0, "test", 4.0]]
+			assert(game.book.write_data(game.book.SLOT, old_rise))
+			hud._go_menu()
+			await scene_changed
+			current_scene._resume()
+			await scene_changed
+			hud = current_scene.hud
+			player = current_scene.player
+			player.god_mode = true
+			assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
+			assert(game.book.stats.timeline.back()[0] == 30)
+			assert(game.book.stats.hits[0][0] == 29)
+			assert(game.book.suspend(current_scene))
+			hud._go_menu()
+			await scene_changed
+			current_scene._resume()
+			await scene_changed
+			hud = current_scene.hud
+			player = current_scene.player
+			player.god_mode = true
+			assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
+			for i in 5:
+				game.elapsed = (i + 1) * 100 - 1
+				await process_frame
+				await process_frame
+				assert(current_scene.field.battle.index == -1)
+				game.elapsed = (i + 1) * 100
+				await process_frame
+				await process_frame
+				assert(current_scene.field.battle.index == i)
+				current_scene.field.battle.boss.take_damage(100000)
+				await process_frame
+				assert(hud.passive_select.visible)
+				hud._select_card(0)
+				await process_frame
+			assert(not player.blessings.is_empty())
+		game.elapsed = game.final_time() - 1.0
+		await process_frame
+		await process_frame
+		assert(not game.boss_phase)
+		game.elapsed = game.final_time()
 		await process_frame
 		await process_frame
 		assert(game.boss_phase)

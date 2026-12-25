@@ -379,9 +379,9 @@
     "Collect XP gems to level up and choose gear or traits.",
     "EXPの宝石で成長し、装備や特性を選びます。"
   ],
-  "일반 전투와 승천은 30분, 챌린지는 5분 뒤 최종 보스가 등장합니다.": [
-    "Final boss at 30 min in Normal and Ascension, 5 min in Challenges.",
-    "通常と昇天は30分、挑戦は5分で最終ボスが出現します。"
+  "일반 전투는 30분, 승천은 10분, 챌린지는 5분 뒤 최종 보스가 등장합니다.": [
+    "Final boss at 30 min in Normal, 10 min in Ascension, 5 min in Challenges.",
+    "通常は30分、昇天は10分、挑戦は5分で最終ボスが出現します。"
   ],
   "게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체": [
     "Controller · Left stick move, right stick shoot, LB dash, RB swap",

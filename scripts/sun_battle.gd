@@ -177,7 +177,7 @@ func _process(delta: float) -> void:
 				Sfx.play_bgm(Sfx.BGM_ARENA)
 				Game.notice.emit("무한 모드  ·  다음 태양의 사도까지 5분")
 		return
-	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < 5 and Game.elapsed >= (next_index+1)*300:
+	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < Game.MID_BOSS_COUNT and Game.elapsed >= Game.next_boss_time(next_index):
 		begin(next_index, spawner._clamp_pattern_pos(p.global_position + Vector2(300, -170)))
 		next_index += 1
 	if index >= 0 and is_instance_valid(boss):

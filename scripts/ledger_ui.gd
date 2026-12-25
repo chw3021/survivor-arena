@@ -88,7 +88,7 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 		var col := column(cols)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var color := AugmentCatalog.band_star_color(tier)
-		label(col, AugmentCatalog.band_label(tier) + "   ·   능력치 +%d%%" % roundi(AugmentCatalog.stat_bonus_pct(tier)*100), 18, color)
+		label(col, AugmentCatalog.band_label(tier) + " · 특성 피해 +%d%% · 능력치 +%d%%" % [roundi(AugmentCatalog.trait_damage(tier)*100), roundi(AugmentCatalog.stat_bonus_pct(tier)*100)], 18, color)
 		for d in AugmentCatalog.CHOICES:
 			if d.get("weapon") != wid or d.get("tier") != tier:
 				continue
