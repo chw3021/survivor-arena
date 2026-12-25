@@ -248,7 +248,7 @@ const CHOICES := [
 	{"id": "mg_ap", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "철갑 기관총", "desc": "관통 +2, 연사 소폭 감소", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "mg_incendiary", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "소이 기관총", "desc": "명중 시 화상 도트", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "mg_storm", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "탄막 폭풍", "desc": "주 탄환 양옆으로 각각 35% 피해의 탄환을 추가 발사", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "mg_overheat", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "과열 방출", "desc": "탄창 소진 시 전방 화염 폭발", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "mg_overheat", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "과열 방출", "desc": "12발마다 전방에 450% 화염 피해. 마지막 탄은 대신 사방에 900% 폭발 피해", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "mg_anchor", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "고정포대", "desc": "구르기 후 3초간 연사 속도 +65%, 이동 속도 +25%", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "mg_lead", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "납비 세례", "desc": "처치 시 탄약 +3", "dmg_type": DamageTypes.Type.PIERCE},
 

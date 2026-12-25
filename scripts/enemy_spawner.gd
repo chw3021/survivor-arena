@@ -18,6 +18,8 @@ var _wave: int = 1
 var _spawn_count: int = 0
 var _elite_every: int = 10
 const PATTERN_INTERVAL := 90.0
+const CROWD_START := 300.0
+const FINAL_RUSH := 120.0
 var _pattern_timer: float = PATTERN_INTERVAL
 
 
@@ -94,20 +96,35 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 	return enemy
 
 
+# 일반 전투만 첫 중간 보스 이후부터 가속한다. 이어하기도 경과 시간 기준으로 복구된다.
+func _crowd_ramp(t: float) -> float:
+	if not Game.series.is_empty() or not Loadout.trial.is_empty() or not Loadout.practice.is_empty():
+		return 0.0
+	var progress := clampf((t - CROWD_START) / (Game.BOSS_TIME_SEC - CROWD_START), 0.0, 1.0)
+	return progress * progress
+
+
+func _calm_weight(t: float) -> float:
+	if WorldWrap.pressure_at(t) >= 0.7:
+		return 0.0
+	if _crowd_ramp(t) == 0.0:
+		return 1.0
+	return 1.0 - smoothstep(600.0, Game.BOSS_TIME_SEC - FINAL_RUSH, t)
+
+
 func _current_interval() -> float:
 	var t := Game.progression_time()
 	var by_time := lerpf(1.45, 0.58, clampf(t / 1200.0, 0.0, 1.0))
-	if WorldWrap.pressure_at(t) < 0.7:
-		by_time *= 1.7
+	by_time *= lerpf(1.0, 1.7, _calm_weight(t))
+	by_time *= lerpf(1.0, 0.55, _crowd_ramp(t))
 	by_time /= maxf(0.35, Loadout.spawn_mul)
 	return maxf(min_spawn_interval, by_time)
 
 
 func _batch_size() -> int:
 	var t := Game.progression_time()
-	var calm := WorldWrap.pressure_at(t) < 0.7
-	var n := 1 if calm else mini(4, 1 + int(t / 220.0))
-	return maxi(1, int(round(float(n) * Loadout.spawn_mul)))
+	var n := mini(4, 1 + int(t / 220.0)) + 6.0 * _crowd_ramp(t)
+	return maxi(1, roundi(lerpf(n, 1.0, _calm_weight(t)) * Loadout.spawn_mul))
 
 
 func _difficulty() -> float:
@@ -126,7 +143,13 @@ func _spawn_batch(count: int) -> void:
 	var elite_every := 18 if t < 480.0 else 12
 	if Loadout.ascended(5):
 		elite_every = 7
-	for _i in mini(count, room):
+	# 늘어난 물량은 추격병으로 채워서 폭격과 견인까지 같은 비율로 늘어나지 않게 한다.
+	var mixed := 1 if WorldWrap.pressure_at(t) < 0.7 else mini(4, 1 + int(t / 220.0))
+	var mixed_count := maxi(1, roundi(mixed * Loadout.spawn_mul))
+	for i in mini(count, room):
+		if i >= mixed_count:
+			_spawn_formed(_spawn_pos_outside_view(), "walker")
+			continue
 		_spawn_count += 1
 		var rank := "normal"
 		if t >= 90.0 and _spawn_count % elite_every == 0:
@@ -163,7 +186,8 @@ func _spawn_room() -> int:
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and not node.is_in_group("pattern_units"):
 			live += 1
-	var cap := maxi(8, int(round(float(max_enemies) * Loadout.spawn_mul)))
+	var growth := 1.0 + 2.2 * _crowd_ramp(Game.progression_time())
+	var cap := maxi(8, roundi(max_enemies * Loadout.spawn_mul * growth))
 	return cap - live
 
 

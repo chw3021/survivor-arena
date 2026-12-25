@@ -43,6 +43,8 @@ var reload_total: float = 0.0
 var sniper_charge: float = 0.0
 var laser_charge: float = 0.0
 var repeater_shots := 0
+const HEAT_BURST_SHOTS := 12
+var heat_shots := 0
 const SNIPER_CHARGE_TIME := 0.85
 var attack_count: int = 0
 var magazine_count: int = 0
@@ -255,6 +257,8 @@ func _refresh_ammo_label() -> void:
 		var w := _current_weapon()
 		ammo_label.text = "%d/%d" % [ammo_left, int(w["ammo"])]
 		ammo_label.modulate = Color(1, 1, 1) if ammo_left > 2 else Color(1.0, 0.45, 0.4)
+		if has_aug("mg_overheat") and heat_shots >= HEAT_BURST_SHOTS - 3:
+			ammo_label.modulate = Color("ff9c46")
 
 
 func _physics_process(delta: float) -> void:
@@ -764,6 +768,7 @@ func _save_active_weapon_bag() -> void:
 	b["sniper_charge"] = sniper_charge
 	b["laser_charge"] = laser_charge
 	b["repeater_shots"] = repeater_shots
+	b["heat_shots"] = heat_shots
 	b["auto_reload_idle"] = auto_reload_idle
 	b["meta_completed"] = meta_completed_bands
 	b["trait_taken"] = meta_band_trait_taken
@@ -793,6 +798,7 @@ func _load_weapon_bag(wid: String) -> void:
 	sniper_charge = float(b.get("sniper_charge", 0.0))
 	laser_charge = float(b.get("laser_charge", 0.0))
 	repeater_shots = int(b.get("repeater_shots", 0))
+	heat_shots = int(b.get("heat_shots", 0))
 	auto_reload_idle = float(b.get("auto_reload_idle", 0.0))
 	var saved_ammo := int(b.get("ammo_left", -1))
 	_refresh_weapon_visual()
@@ -1490,12 +1496,34 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 					if b + 1 < bursts:
 						await get_tree().create_timer(0.05).timeout
 
+	if weapon_id == "machine_gun" and has_aug("mg_overheat"):
+		heat_shots += 1
+		if ammo_left <= 0 or heat_shots >= HEAT_BURST_SHOTS:
+			heat_shots = 0
+			_release_heat(dir, damage, reach, ammo_left <= 0)
 	if ammo_left <= 0 or (weapon_id == "sniper" and not has_aug("sn_semi")):
 		if has_aug("ft_overload") and weapon_id == "flamethrower":
 			_explode_at(global_position + dir * 40.0, 90.0, damage * 3.0, DamageTypes.Type.EXPLOSION, 50.0, false)
-		if has_aug("mg_overheat") and weapon_id == "machine_gun":
-			_explode_at(global_position + dir * 50.0, 70.0, damage * 4.0, DamageTypes.Type.EXPLOSION, 40.0, false)
 		_start_reload(float(weapon["reload"]))
+
+
+func _release_heat(dir: Vector2, damage: float, reach: float, final_round: bool) -> void:
+	var fire := Color("ff762d")
+	var dtype := DamageTypes.Type.EXPLOSION
+	if final_round:
+		Vfx.ring(global_position, fire, reach, 0.36)
+		_explode_at(global_position, reach, damage * 9.0, dtype, 55.0, false, "machine_gun")
+		Sfx.play("explosion", 0.88, -4.0, 95)
+		return
+	var spread := 0.48
+	Vfx.flame_cone(global_position, dir, fire, reach, spread)
+	Sfx.play("shot_flame", 0.9, -5.0, 90)
+	var hit := {"id":"machine_gun", "no_proc":true}
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		var offset: Vector2 = enemy.global_position - global_position
+		if offset.length_squared() <= reach * reach and absf(dir.angle_to(offset)) <= spread:
+			_deal_weapon_hit(enemy, damage * 4.5, dtype, false, 18.0, hit)
+	_damage_props_in_wedge(dir, reach, spread, damage * 4.5, dtype)
 
 
 func _touch_controls() -> Node:

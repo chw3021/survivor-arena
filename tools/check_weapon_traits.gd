@@ -179,10 +179,34 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		check_chain(p, targets)
 	if p.has_aug("lz_mark"):
 		check_beam_stacking(p, targets)
+	if p.has_aug("mg_overheat"):
+		check_heat(p, targets)
 	scene.queue_free()
 	await process_frame
 	await process_frame
 	return result
+
+
+func check_heat(p, targets):
+	p._reset_ammo()
+	p.heat_shots = 0
+	var front = targets[0]
+	var rear = targets[1]
+	front.position = p.position + Vector2(200, 70)
+	rear.position = p.position - Vector2(200, 70)
+	for e in [front, rear]:
+		e.hp = e.max_hp
+		e.hits = 0
+	for i in 11:
+		p._attack(Vector2.RIGHT)
+	assert(front.hits == 0 and rear.hits == 0)
+	p._attack(Vector2.RIGHT)
+	assert(front.hits == 1 and rear.hits == 0 and p.heat_shots == 0)
+	# Last shot takes precedence even when it is also the twelfth shot.
+	p.heat_shots = 11
+	p.ammo_left = 1
+	p._attack(Vector2.RIGHT)
+	assert(front.hits == 2 and rear.hits == 1 and p.heat_shots == 0)
 
 
 func check_precision(p, victim):

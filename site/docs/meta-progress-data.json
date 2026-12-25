@@ -806,7 +806,7 @@
           {
             "id": "mg_overheat",
             "name": "과열 방출",
-            "desc": "탄창 소진 시 전방 화염 폭발",
+            "desc": "12발마다 전방에 450% 화염 피해. 마지막 탄은 대신 사방에 900% 폭발 피해",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/mg_overheat.png"

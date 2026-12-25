@@ -1554,7 +1554,7 @@ func _build_pause_modal() -> void:
 	_pause_panel = UiTheme.modal(_pause_layer, 672)
 
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
+	body.add_theme_constant_override("separation", 8)
 	_pause_panel.add_child(body)
 	var heading := Label.new()
 	heading.text = "일시정지"
@@ -1575,15 +1575,15 @@ func _build_pause_modal() -> void:
 	UiTheme.apply_slot(combat_panel)
 	main_row.add_child(combat_panel)
 	var combat_col := VBoxContainer.new()
-	combat_col.add_theme_constant_override("separation", 20)
+	combat_col.add_theme_constant_override("separation", 12)
 	combat_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	combat_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	combat_panel.add_child(combat_col)
 	_pause_stats = VBoxContainer.new()
-	_pause_stats.add_theme_constant_override("separation", 10)
+	_pause_stats.add_theme_constant_override("separation", 7)
 	combat_col.add_child(_pause_stats)
 	_pause_combat_stats = VBoxContainer.new()
-	_pause_combat_stats.add_theme_constant_override("separation", 10)
+	_pause_combat_stats.add_theme_constant_override("separation", 7)
 	_pause_combat_stats.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pause_combat_stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	combat_col.add_child(_pause_combat_stats)
@@ -1636,10 +1636,11 @@ func _build_pause_modal() -> void:
 		UI.button(btn_row,"저장 후 나가기",_suspend)
 
 	var menu_btn := Button.new()
+	menu_btn.name = "PauseMainMenu"
 	menu_btn.text = "메인 메뉴"
 	menu_btn.custom_minimum_size = Vector2(130, 42)
 	UiTheme.style_button(menu_btn, false)
-	menu_btn.pressed.connect(_go_menu)
+	menu_btn.pressed.connect(_go_menu, CONNECT_DEFERRED)
 	btn_row.add_child(menu_btn)
 
 	_pause_help = Label.new()
@@ -2438,6 +2439,11 @@ func _toggle_pause_modal() -> void:
 	_pause_layer.visible = _pause_open
 	Game.running = not _pause_open
 	if _pause_open:
+		# Godot checks GUI input in tree order, independently of the drawing z-index.
+		# Keep the pause buttons above field controls added after HUD setup.
+		_pause_layer.move_to_front()
+		_settings_layer.move_to_front()
+		_record_layer.move_to_front()
 		_refresh_pause_modal()
 	else:
 		_hide_pause_tip()
@@ -2873,10 +2879,18 @@ func _finish_stage_clear() -> void:
 
 
 func _go_menu() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	var err := tree.change_scene_to_file("res://scenes/main_menu.tscn")
+	if err != OK:
+		_pause_help.text = "메인 메뉴를 열지 못했습니다. 다시 시도하세요."
+		push_error(error_string(err))
+		return
 	_clear_pending = false
-	get_tree().paused = false
+	tree.paused = false
+	Sfx.set_paused(false)
 	Game.reset()
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _unhandled_input(event: InputEvent) -> void:

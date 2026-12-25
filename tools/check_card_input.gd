@@ -59,8 +59,38 @@ func run():
 	Input.flush_buffered_events()
 	await process_frame
 	assert(not hud.passive_select.visible and not p.choosing_passive)
-	change_scene_to_file("res://scenes/main_menu.tscn")
-	await scene_changed
-	await process_frame
-	print("Card input passed")
+	await check_pause_menu()
+	print("Card and pause input passed")
 	quit(0)
+
+
+func check_pause_menu():
+	root.get_node("Loadout").practice = ""
+	root.size = Vector2i(1280, 720)
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	for i in 5:
+		await process_frame
+	var hud = current_scene.hud
+	hud._select_card(0)
+	current_scene.player.blessings = {"sun_flare":1}
+	# A later field control can intercept GUI input despite a lower drawing order.
+	var field_control := Control.new()
+	hud.root.add_child(field_control)
+	field_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var esc := InputEventKey.new()
+	esc.pressed = true
+	esc.keycode = KEY_ESCAPE
+	Input.parse_input_event(esc)
+	Input.flush_buffered_events()
+	for i in 6:
+		await process_frame
+	assert(hud._pause_open)
+	assert(root.get_visible_rect().encloses(hud._pause_panel.get_global_rect()))
+	var button = hud._pause_layer.find_child("PauseMainMenu", true, false)
+	var pos: Vector2 = root.get_final_transform() * button.get_global_rect().get_center()
+	mouse(pos, true)
+	mouse(pos, false)
+	for i in 6:
+		await process_frame
+	assert(current_scene.scene_file_path == "res://scenes/main_menu.tscn")
