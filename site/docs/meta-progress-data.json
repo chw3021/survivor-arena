@@ -1280,7 +1280,7 @@
           {
             "id": "bs_mark",
             "name": "유도 표식",
-            "desc": "가까운 적 위로 폭격이 유도된다",
+            "desc": "가장 가까운 적을 추적. 핀포인트가 빗나가면 대신 유도",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1288,7 +1288,7 @@
           {
             "id": "bs_fast",
             "name": "파편 폭격",
-            "desc": "착탄 후 파편이 십자로 튄다",
+            "desc": "폭격 직전 착탄점 주변에 십자형 파편 폭발",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1340,7 +1340,7 @@
           {
             "id": "bs_precision",
             "name": "핀포인트",
-            "desc": "조준선 위의 적에게 정확히 떨어진다",
+            "desc": "조준선의 적에게 정밀 폭격 후 소형 폭탄을 추가 투하",
             "mutex": "bs_prism",
             "dtype": "폭발",
             "icon": "icons/augments/bomb_support.png"
@@ -1408,7 +1408,7 @@
           {
             "id": "am_seek",
             "name": "추적 지뢰",
-            "desc": "매설 후 가까운 적 쪽으로 끌어당긴다",
+            "desc": "폭발 직전에 주변 적을 지뢰 중심으로 끌어당긴다",
             "mutex": "am_gold",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1416,7 +1416,7 @@
           {
             "id": "am_wide",
             "name": "도약 지뢰",
-            "desc": "터지기 직전 가까운 적에게 달라붙는다",
+            "desc": "설치할 때 가까운 적 쪽으로 지뢰가 도약한다",
             "mutex": "am_gold",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1434,7 +1434,7 @@
           {
             "id": "am_barrage",
             "name": "섬광 지뢰",
-            "desc": "폭발에 휘말린 적을 잠시 둔화시킨다",
+            "desc": "적을 둔화시키고 더 넓은 범위에 2차 폭발",
             "mutex": "am_prism",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1442,7 +1442,7 @@
           {
             "id": "am_trapnet",
             "name": "함정망",
-            "desc": "지뢰를 하나 더 엇갈려 심는다",
+            "desc": "전방 양쪽에 소형 지뢰를 하나씩 추가 설치",
             "mutex": "am_prism",
             "dtype": "폭발",
             "icon": "icons/augments/auto_mine.png"
@@ -1594,7 +1594,7 @@
           {
             "id": "ss_cool",
             "name": "예광 조준",
-            "desc": "발사 전에 조준점이 먼저 잡힌다",
+            "desc": "발사 전에 조준 광선으로 표적 주변 적을 1초간 50% 둔화",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1638,7 +1638,7 @@
           {
             "id": "ss_horizon",
             "name": "지평선 사격",
-            "desc": "먼 적부터 저격한다",
+            "desc": "먼 적부터 저격. 약점 조준과 함께 쓰면 거리와 남은 체력을 함께 고려",
             "mutex": "ss_prism",
             "dtype": "관통",
             "icon": "icons/augments/sniper_support.png"
@@ -1680,7 +1680,7 @@
           {
             "id": "at_twin",
             "name": "이중 총열",
-            "desc": "포탑이 한 번에 두 발을 쏜다",
+            "desc": "다른 적에게 75% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격",
             "mutex": "",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1714,7 +1714,7 @@
           {
             "id": "at_shred",
             "name": "장갑 파쇄",
-            "desc": "명중 시 짧은 약화 폭발을 남긴다",
+            "desc": "명중 지점에 35% 피해를 주는 소형 폭발",
             "mutex": "at_gold",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1732,7 +1732,7 @@
           {
             "id": "at_bastion",
             "name": "요새 포탑",
-            "desc": "포탑 수명 +50%, 화력 +30%",
+            "desc": "포탑 수명 +25%, 화력 +15%",
             "mutex": "at_prism",
             "dtype": "관통",
             "icon": "icons/augments/auto_turret.png"
@@ -1748,7 +1748,7 @@
           {
             "id": "at_siege",
             "name": "공성 포탑",
-            "desc": "주기적으로 조준한 적에게 포탄을 쏜다",
+            "desc": "6발마다 표적 위로 광역 포탄 낙하",
             "mutex": "at_prism",
             "dtype": "폭발",
             "icon": "icons/augments/auto_turret.png"
@@ -1816,7 +1816,7 @@
           {
             "id": "ol_lance",
             "name": "궤도 랜스",
-            "desc": "빔이 더 길고 날카로워진다",
+            "desc": "빔 길이 3칸 증가, 직격 피해 +20%",
             "mutex": "ol_gold",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1824,7 +1824,7 @@
           {
             "id": "ol_burn",
             "name": "작열 궤도",
-            "desc": "빔이 붉은색으로 바뀌고 끝에 불길이 남는다",
+            "desc": "빔 경로를 따라 불길이 차례로 폭발",
             "mutex": "ol_gold",
             "dtype": "폭발",
             "icon": "icons/augments/orbit_laser.png"
@@ -1834,7 +1834,7 @@
           {
             "id": "ol_sun",
             "name": "태양창",
-            "desc": "거대한 섬광과 함께 궤도를 불태운다",
+            "desc": "빔 경로에 연쇄 화염 폭발을 일으키고 끝에서 폭발",
             "mutex": "ol_prism",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1842,7 +1842,7 @@
           {
             "id": "ol_halo",
             "name": "헤일로",
-            "desc": "빔과 수직으로 짧은 섬광이 갈라진다",
+            "desc": "발사 지점과 전방에서 수직으로 두 줄의 빔이 갈라진다",
             "mutex": "ol_prism",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1850,7 +1850,7 @@
           {
             "id": "ol_pulse",
             "name": "펄스 궤도",
-            "desc": "빔이 끝난 자리에 파동이 퍼진다",
+            "desc": "빔을 따라 충격파가 퍼지고 끝에서 한 번 더 폭발",
             "mutex": "ol_prism",
             "dtype": "관통",
             "icon": "icons/augments/orbit_laser.png"
@@ -1900,7 +1900,7 @@
           {
             "id": "cd_cool",
             "name": "표식 사격",
-            "desc": "사격한 적에게 표식을 남긴다",
+            "desc": "3발마다 표적에 섬광이 내려꽂혀 주변에 130% 피해",
             "mutex": "",
             "dtype": "일반",
             "icon": "icons/augments/combat_drone.png"
@@ -1910,7 +1910,7 @@
           {
             "id": "cd_missile",
             "name": "마이크로 미사일",
-            "desc": "주기적으로 소형 미사일 폭격",
+            "desc": "4발마다 표적에 소형 미사일을 발사해 150% 광역 피해",
             "mutex": "cd_gold",
             "dtype": "폭발",
             "icon": "icons/augments/combat_drone.png"
@@ -1926,7 +1926,7 @@
           {
             "id": "cd_amp",
             "name": "관통 드론",
-            "desc": "사격이 뒤의 적까지 이어진다",
+            "desc": "뒤쪽 적을 관통한 탄환이 한 번 더 폭발",
             "mutex": "cd_gold",
             "dtype": "관통",
             "icon": "icons/augments/combat_drone.png"
@@ -1944,7 +1944,7 @@
           {
             "id": "cd_swarm",
             "name": "잔향 사격",
-            "desc": "같은 목표에 짧은 추가 탄이 나간다",
+            "desc": "같은 적을 추가로 쏘고 근처 적에게도 잔상이 튄다",
             "mutex": "cd_prism",
             "dtype": "일반",
             "icon": "icons/augments/combat_drone.png"
@@ -1952,7 +1952,7 @@
           {
             "id": "cd_raider",
             "name": "강하 습격",
-            "desc": "가끔 적에게 돌진해 작게 폭발한다",
+            "desc": "5발마다 강하 폭격으로 200% 광역 피해",
             "mutex": "cd_prism",
             "dtype": "폭발",
             "icon": "icons/augments/combat_drone.png"
@@ -2122,7 +2122,7 @@
           {
             "id": "es_nova",
             "name": "EMP 노바",
-            "desc": "파동이 두 겹으로 퍼진다",
+            "desc": "EMP 반경 +35%. 잠시 후 더 넓은 2차 파동",
             "mutex": "es_gold",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
@@ -2140,7 +2140,7 @@
           {
             "id": "es_blackout",
             "name": "블랙아웃",
-            "desc": "전장을 덮는 초대형 EMP",
+            "desc": "EMP 반경 +35%. EMP 노바와 함께 쓰면 총 +70%",
             "mutex": "es_prism",
             "dtype": "전격",
             "icon": "icons/augments/emp_shockwave.png"
@@ -2198,7 +2198,7 @@
           {
             "id": "ms_salvo",
             "name": "확산 포격",
-            "desc": "사방 착탄이 더 넓게 퍼진다",
+            "desc": "더 넓은 원으로 포탄을 2발 더 발사",
             "mutex": "",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2242,7 +2242,7 @@
           {
             "id": "ms_siege",
             "name": "공성 포격",
-            "desc": "초대형 낙하와 화염 폭풍",
+            "desc": "포탄 반경 +25%, 피해 +15%",
             "mutex": "ms_prism",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2250,7 +2250,7 @@
           {
             "id": "ms_barrage",
             "name": "연장 포격",
-            "desc": "사방 포탄 중 절반이 더 멀리 떨어진다",
+            "desc": "외곽 포격 후 가까운 적을 향해 2발 추가 포격",
             "mutex": "ms_prism",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"
@@ -2258,7 +2258,7 @@
           {
             "id": "ms_apex",
             "name": "정점 포탄",
-            "desc": "포탄 하나가 가까운 적 위로 꺾인다",
+            "desc": "가장 가까운 적 위로 정밀 포탄 1발 추가",
             "mutex": "ms_prism",
             "dtype": "폭발",
             "icon": "icons/augments/mortar_support.png"

@@ -31,13 +31,13 @@ const CHOICES := [
 	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
 	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "가까운 시선에 넓고 느린 한 방", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "N회 공격마다 폭발탄", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "가까운 적 하나를 저격. 특성을 찍을수록 대상이 늘어난다", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "일정 발수마다 명중 지점 폭발 (최소 간격 0.65초)", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "특성마다 저격 대상 +1. 첫 대상 이후 피해 55%", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "auto_turret", "kind": "support", "tier": "support", "name": "자동포탑", "desc": "주변 포탑 자동공격", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "orbit_laser", "kind": "support", "tier": "support", "name": "궤도 레이저", "desc": "하늘에서 직선 레이저", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격", "dmg_type": DamageTypes.Type.NONE},
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "N회 공격마다 EMP", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "플레이어 사방에 포탄이 떨어진다. 특성을 찍을수록 3발에서 8발", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 지원 메타 (고유 효과). 티어당 선택지 3개 ==========
@@ -45,21 +45,21 @@ const CHOICES := [
 	{"id": "am_decoy", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "미끼 매설", "desc": "지뢰를 하나 더 심는다", "effect": "mine_twin", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "am_quick", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "연막 매설", "desc": "매설 순간 주변 적을 둔화시킨다", "effect": "mine_smoke", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "am_cluster", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "집속 지뢰", "desc": "폭발이 짧게 3연타로 갈라진다", "effect": "mine_cluster", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "am_seek", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "추적 지뢰", "desc": "매설 후 가까운 적 쪽으로 끌어당긴다", "effect": "mine_pull", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "am_wide", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "도약 지뢰", "desc": "터지기 직전 가까운 적에게 달라붙는다", "effect": "mine_hop", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_seek", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "추적 지뢰", "desc": "폭발 직전에 주변 적을 지뢰 중심으로 끌어당긴다", "effect": "mine_pull", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_wide", "kind": "passive_augment", "tier": "gold", "support": "auto_mine", "mutex": "am_gold", "name": "도약 지뢰", "desc": "설치할 때 가까운 적 쪽으로 지뢰가 도약한다", "effect": "mine_hop", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "am_nuke", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "mutex": "am_prism", "name": "전술핵 지뢰", "desc": "폭발 반경이 크게 커지고 화염 잔광", "effect": "mine_nuke", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "am_barrage", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "mutex": "am_prism", "name": "섬광 지뢰", "desc": "폭발에 휘말린 적을 잠시 둔화시킨다", "effect": "mine_flash", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "am_trapnet", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "mutex": "am_prism", "name": "함정망", "desc": "지뢰를 하나 더 엇갈려 심는다", "effect": "mine_trapnet", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_barrage", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "mutex": "am_prism", "name": "섬광 지뢰", "desc": "적을 둔화시키고 더 넓은 범위에 2차 폭발", "effect": "mine_flash", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "am_trapnet", "kind": "passive_augment", "tier": "prism", "support": "auto_mine", "mutex": "am_prism", "name": "함정망", "desc": "전방 양쪽에 소형 지뢰를 하나씩 추가 설치", "effect": "mine_trapnet", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	{"id": "bs_dual", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "쌍투하", "desc": "폭격을 한 번 더 떨어뜨린다", "effect": "bomb_dual", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "bs_mark", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "유도 표식", "desc": "가까운 적 위로 폭격이 유도된다", "effect": "bomb_home", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "bs_fast", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "파편 폭격", "desc": "착탄 후 파편이 십자로 튄다", "effect": "bomb_shrapnel", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_mark", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "유도 표식", "desc": "가장 가까운 적을 추적. 핀포인트가 빗나가면 대신 유도", "effect": "bomb_home", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_fast", "kind": "passive_augment", "tier": "silver", "support": "bomb_support", "name": "파편 폭격", "desc": "폭격 직전 착탄점 주변에 십자형 파편 폭발", "effect": "bomb_shrapnel", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "bs_napalm", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "네이팜", "desc": "탄착 후 잔화 폭발이 한 번 더", "effect": "bomb_napalm", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "bs_carpet", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "융단 투하", "desc": "탄착점 주변에 소형 폭격 3발", "effect": "bomb_carpet", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "bs_shock", "kind": "passive_augment", "tier": "gold", "support": "bomb_support", "mutex": "bs_gold", "name": "충격 폭격", "desc": "탄착 시 적을 강하게 밀어낸다", "effect": "bomb_shock", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "bs_doomsday", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "mutex": "bs_prism", "name": "종말 투하", "desc": "초대형 폭심과 충격파", "effect": "bomb_doom", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "bs_orbit", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "mutex": "bs_prism", "name": "고리 폭격", "desc": "착탄 뒤 고리 모양으로 잔해가 터진다", "effect": "bomb_ring", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "bs_precision", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "mutex": "bs_prism", "name": "핀포인트", "desc": "조준선 위의 적에게 정확히 떨어진다", "effect": "bomb_pin", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "bs_precision", "kind": "passive_augment", "tier": "prism", "support": "bomb_support", "mutex": "bs_prism", "name": "핀포인트", "desc": "조준선의 적에게 정밀 폭격 후 소형 폭탄을 추가 투하", "effect": "bomb_pin", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	{"id": "er_ricochet", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "도비 폭약", "desc": "폭발탄이 근처 적에게 한 번 더 튀김", "effect": "er_bounce", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "er_trail", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "작열 궤적", "desc": "폭발 위치에 잔화 장판", "effect": "er_trail", "dmg_type": DamageTypes.Type.EXPLOSION},
@@ -73,43 +73,43 @@ const CHOICES := [
 
 	{"id": "ss_mark", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "표적 마킹", "desc": "저격 지원 명중 적에게 추가 표식 피해", "effect": "ss_mark", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_pierce", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "관통 지원", "desc": "지원탄이 적을 관통해 뒤쪽도 타격", "effect": "ss_pierce", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ss_cool", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "예광 조준", "desc": "발사 전에 조준점이 먼저 잡힌다", "effect": "ss_trace", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_cool", "kind": "passive_augment", "tier": "silver", "support": "sniper_support", "name": "예광 조준", "desc": "발사 전에 조준 광선으로 표적 주변 적을 1초간 50% 둔화", "effect": "ss_trace", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_volley", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "지원 연사", "desc": "저격 지원이 2연발", "effect": "ss_double", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_exec", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "처형 조준", "desc": "체력 낮은 적에게 추가 피해", "effect": "ss_execute", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_focus", "kind": "passive_augment", "tier": "gold", "support": "sniper_support", "mutex": "ss_gold", "name": "약점 조준", "desc": "체력이 낮은 적부터 저격한다", "effect": "ss_focus", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_rail", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "레일 지원", "desc": "레이저 궤적과 함께 고위력 일격", "effect": "ss_rail", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ss_horizon", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "지평선 사격", "desc": "먼 적부터 저격한다", "effect": "ss_far", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ss_horizon", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "지평선 사격", "desc": "먼 적부터 저격. 약점 조준과 함께 쓰면 거리와 남은 체력을 함께 고려", "effect": "ss_far", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ss_ghost", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "유령 탄도", "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다", "effect": "ss_ghost", "dmg_type": DamageTypes.Type.PIERCE},
 
-	{"id": "at_twin", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "이중 총열", "desc": "포탑이 한 번에 두 발을 쏜다", "effect": "turret_twin", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_twin", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "이중 총열", "desc": "다른 적에게 75% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격", "effect": "turret_twin", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_scan", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "광역 스캔", "desc": "포탑이 가장 먼 적도 우선 견제", "effect": "turret_far", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_cool", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "제압 사격", "desc": "사격에 맞은 적을 잠시 둔화시킨다", "effect": "turret_suppress", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "at_gatling", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "개틀링", "desc": "포탑 연사가 폭주한다", "effect": "turret_gatling", "bonus_cd": 0.25, "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "at_shred", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "장갑 파쇄", "desc": "명중 시 짧은 약화 폭발을 남긴다", "effect": "turret_shred", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_gatling", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "개틀링", "desc": "포탑 연사가 폭주한다", "effect": "turret_gatling", "bonus_cd": 0.15, "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_shred", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "장갑 파쇄", "desc": "명중 지점에 35% 피해를 주는 소형 폭발", "effect": "turret_shred", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_heavy", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "철갑탄", "desc": "네 발마다 작은 폭발탄을 쏜다", "effect": "turret_slug", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "at_bastion", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "요새 포탑", "desc": "포탑 수명 +50%, 화력 +30%", "effect": "turret_bastion", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "at_bastion", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "요새 포탑", "desc": "포탑 수명 +25%, 화력 +15%", "effect": "turret_bastion", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "at_battery", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "연계 포대", "desc": "사격이 근처 다른 적에게 스파크로 튄다", "effect": "turret_link", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "at_siege", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "공성 포탑", "desc": "주기적으로 조준한 적에게 포탄을 쏜다", "effect": "turret_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "at_siege", "kind": "passive_augment", "tier": "prism", "support": "auto_turret", "mutex": "at_prism", "name": "공성 포탑", "desc": "6발마다 표적 위로 광역 포탄 낙하", "effect": "turret_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	{"id": "ol_split", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "분광 빔", "desc": "궤도 레이저가 갈라져 추가 타격", "effect": "orbit_split", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ol_linger", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "잔광", "desc": "빔 경로에 짧은 잔열 피해", "effect": "orbit_linger", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ol_cool", "kind": "passive_augment", "tier": "silver", "support": "orbit_laser", "name": "역궤도", "desc": "반대 방향으로도 짧은 빔이 나간다", "effect": "orbit_back", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "ol_sweep", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "소탕 스윕", "desc": "빔이 호를 그리며 쓸어버린다", "effect": "orbit_sweep", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ol_lance", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "궤도 랜스", "desc": "빔이 더 길고 날카로워진다", "effect": "orbit_lance", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ol_burn", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "작열 궤도", "desc": "빔이 붉은색으로 바뀌고 끝에 불길이 남는다", "effect": "orbit_burn", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ol_sun", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "태양창", "desc": "거대한 섬광과 함께 궤도를 불태운다", "effect": "orbit_sun", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ol_halo", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "헤일로", "desc": "빔과 수직으로 짧은 섬광이 갈라진다", "effect": "orbit_halo", "dmg_type": DamageTypes.Type.PIERCE},
-	{"id": "ol_pulse", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "펄스 궤도", "desc": "빔이 끝난 자리에 파동이 퍼진다", "effect": "orbit_pulse", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_lance", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "궤도 랜스", "desc": "빔 길이 3칸 증가, 직격 피해 +20%", "effect": "orbit_lance", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_burn", "kind": "passive_augment", "tier": "gold", "support": "orbit_laser", "mutex": "ol_gold", "name": "작열 궤도", "desc": "빔 경로를 따라 불길이 차례로 폭발", "effect": "orbit_burn", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ol_sun", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "태양창", "desc": "빔 경로에 연쇄 화염 폭발을 일으키고 끝에서 폭발", "effect": "orbit_sun", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_halo", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "헤일로", "desc": "발사 지점과 전방에서 수직으로 두 줄의 빔이 갈라진다", "effect": "orbit_halo", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "ol_pulse", "kind": "passive_augment", "tier": "prism", "support": "orbit_laser", "mutex": "ol_prism", "name": "펄스 궤도", "desc": "빔을 따라 충격파가 퍼지고 끝에서 한 번 더 폭발", "effect": "orbit_pulse", "dmg_type": DamageTypes.Type.PIERCE},
 
 	{"id": "cd_twin", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "이중 사격", "desc": "드론이 두 번째 적에게도 사격", "effect": "drone_twin", "dmg_type": DamageTypes.Type.NONE},
 	{"id": "cd_zap", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "전격 탄두", "desc": "명중 시 전격 스플래시", "effect": "drone_zap", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "cd_cool", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "표식 사격", "desc": "사격한 적에게 표식을 남긴다", "effect": "drone_mark", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "cd_missile", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "마이크로 미사일", "desc": "주기적으로 소형 미사일 폭격", "effect": "drone_missile", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "cd_cool", "kind": "passive_augment", "tier": "silver", "support": "combat_drone", "name": "표식 사격", "desc": "3발마다 표적에 섬광이 내려꽂혀 주변에 130% 피해", "effect": "drone_mark", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_missile", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "마이크로 미사일", "desc": "4발마다 표적에 소형 미사일을 발사해 150% 광역 피해", "effect": "drone_missile", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "cd_guard", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "호위 드론", "desc": "드론이 더 가까이 돌며 연사", "effect": "drone_guard", "bonus_cd": 0.2, "dmg_type": DamageTypes.Type.NONE},
-	{"id": "cd_amp", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "관통 드론", "desc": "사격이 뒤의 적까지 이어진다", "effect": "drone_pierce", "dmg_type": DamageTypes.Type.PIERCE},
+	{"id": "cd_amp", "kind": "passive_augment", "tier": "gold", "support": "combat_drone", "mutex": "cd_gold", "name": "관통 드론", "desc": "뒤쪽 적을 관통한 탄환이 한 번 더 폭발", "effect": "drone_pierce", "dmg_type": DamageTypes.Type.PIERCE},
 	{"id": "cd_overclock", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "mutex": "cd_prism", "name": "오버클럭", "desc": "드론 사격이 폭주하며 궤적 이펙트 강화", "effect": "drone_overclock", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "cd_swarm", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "mutex": "cd_prism", "name": "잔향 사격", "desc": "같은 목표에 짧은 추가 탄이 나간다", "effect": "drone_echo", "dmg_type": DamageTypes.Type.NONE},
-	{"id": "cd_raider", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "mutex": "cd_prism", "name": "강하 습격", "desc": "가끔 적에게 돌진해 작게 폭발한다", "effect": "drone_dive", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "cd_swarm", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "mutex": "cd_prism", "name": "잔향 사격", "desc": "같은 적을 추가로 쏘고 근처 적에게도 잔상이 튄다", "effect": "drone_echo", "dmg_type": DamageTypes.Type.NONE},
+	{"id": "cd_raider", "kind": "passive_augment", "tier": "prism", "support": "combat_drone", "mutex": "cd_prism", "name": "강하 습격", "desc": "5발마다 강하 폭격으로 200% 광역 피해", "effect": "drone_dive", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	{"id": "tc_fork", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "분기 전격", "desc": "테슬라가 두 번째 적에게 갈라진다", "effect": "tesla_fork", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "tc_linger", "kind": "passive_augment", "tier": "silver", "support": "tesla_coil", "name": "잔류 전장", "desc": "방전 위치에 짧은 전격 장판", "effect": "tesla_field", "dmg_type": DamageTypes.Type.ELECTRIC},
@@ -125,21 +125,21 @@ const CHOICES := [
 	{"id": "es_stun", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "마비 파동", "desc": "EMP 적중 적에게 강한 넉백", "effect": "emp_stun", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_cool", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "속박 파동", "desc": "파동에 맞은 적을 잠시 둔화시킨다", "effect": "emp_bind", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_after", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "잔류 방전", "desc": "EMP 후 짧은 2차 파동", "effect": "emp_after", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "es_nova", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "EMP 노바", "desc": "파동이 두 겹으로 퍼진다", "effect": "emp_nova", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_nova", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "EMP 노바", "desc": "EMP 반경 +35%. 잠시 후 더 넓은 2차 파동", "effect": "emp_nova", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_amp", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "과부하 전이", "desc": "전이가 한 대상 더 이어진다", "effect": "emp_amp", "dmg_type": DamageTypes.Type.ELECTRIC},
-	{"id": "es_blackout", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "블랙아웃", "desc": "전장을 덮는 초대형 EMP", "effect": "emp_blackout", "dmg_type": DamageTypes.Type.ELECTRIC},
+	{"id": "es_blackout", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "블랙아웃", "desc": "EMP 반경 +35%. EMP 노바와 함께 쓰면 총 +70%", "effect": "emp_blackout", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_pulse", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "이중 파동", "desc": "잠시 뒤 작은 파동이 한 번 더 인다", "effect": "emp_pulse", "dmg_type": DamageTypes.Type.ELECTRIC},
 	{"id": "es_core", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "코어 붕괴", "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다", "effect": "emp_core", "dmg_type": DamageTypes.Type.ELECTRIC},
 
 	{"id": "ms_airburst", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "공중폭발", "desc": "탄착 전 공중에서 한 번 더 터진다", "effect": "mortar_air", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_salvo", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "확산 포격", "desc": "사방 착탄이 더 넓게 퍼진다", "effect": "mortar_salvo", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_salvo", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "확산 포격", "desc": "더 넓은 원으로 포탄을 2발 더 발사", "effect": "mortar_salvo", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_cool", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "연막 포탄", "desc": "탄착지가 적을 잠시 둔화시킨다", "effect": "mortar_smoke", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_quake", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "지진 탄착", "desc": "탄착 시 넓은 충격파", "effect": "mortar_quake", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_cluster", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "집속 포탄", "desc": "탄착 후 소형 자탄 폭발", "effect": "mortar_cluster", "dmg_type": DamageTypes.Type.EXPLOSION},
 	{"id": "ms_heavy", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "철갑 포탄", "desc": "탄착이 적을 강하게 밀어낸다", "effect": "mortar_heavy", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_siege", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "공성 포격", "desc": "초대형 낙하와 화염 폭풍", "effect": "mortar_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_barrage", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "연장 포격", "desc": "사방 포탄 중 절반이 더 멀리 떨어진다", "effect": "mortar_line", "dmg_type": DamageTypes.Type.EXPLOSION},
-	{"id": "ms_apex", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "정점 포탄", "desc": "포탄 하나가 가까운 적 위로 꺾인다", "effect": "mortar_apex", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_siege", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "공성 포격", "desc": "포탄 반경 +25%, 피해 +15%", "effect": "mortar_siege", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_barrage", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "연장 포격", "desc": "외곽 포격 후 가까운 적을 향해 2발 추가 포격", "effect": "mortar_line", "dmg_type": DamageTypes.Type.EXPLOSION},
+	{"id": "ms_apex", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "정점 포탄", "desc": "가장 가까운 적 위로 정밀 포탄 1발 추가", "effect": "mortar_apex", "dmg_type": DamageTypes.Type.EXPLOSION},
 
 	# ========== 관통 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)", "dmg_type": DamageTypes.Type.PIERCE},
@@ -277,8 +277,9 @@ const BANDS := ["silver", "gold", "prism"]
 
 const WEAPON_STAT_IDS := ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]
 const SUPPORT_STAT_KEYS := ["dmg", "cd", "area"]
-# 초 단위 쿨이 아니라 N회 공격마다 발동. cd 능력치는 그 발수를 줄인다.
+# 발동에 필요한 공격 횟수만 강화로 줄이고 최소 간격은 유지한다.
 const SHOT_INTERVAL_SUPPORTS := ["explosive_rounds", "emp_shockwave"]
+const SHOT_MIN_SECONDS := {"explosive_rounds": 0.65, "emp_shockwave": 0.60}
 # 상시 따라다니는 장비. 설치 쿨이 없어서 쿨타임 능력치를 새로 주지 않는다.
 const NO_COOLDOWN_SUPPORTS := ["combat_drone"]
 
@@ -354,7 +355,7 @@ static func get_by_id(id: String) -> Dictionary:
 				"cd":
 					if support_uses_shot_interval(sid):
 						key_name = "발동 간격"
-						key_desc = "발동에 필요한 공격 횟수 감소. 1발 이후 초과분은 피해로 전환"
+						key_desc = "최소 %.2f초 간격. 1발 미만 단축분은 피해로 전환" % SHOT_MIN_SECONDS[sid]
 					elif not support_has_cooldown(sid):
 						key_name = "연사"
 						key_desc = "사격 간격 감소"

@@ -5,6 +5,7 @@ var rank: int = 1
 var awakened: bool = false
 var fire_cd: float = 0.0
 var _angle: float = 0.0
+var shots := 0
 var body: Sprite2D
 var glow: Polygon2D
 
@@ -72,6 +73,7 @@ func _physics_process(delta: float) -> void:
 	fire_cd = maxf(0.12 if overclock else 0.16, 0.48 - 0.035 * float(rank) - (0.08 if awakened else 0.0) - (0.1 if overclock else 0.0)) * cd_mul
 	var dir: Vector2 = (enemy.global_position - global_position).normalized()
 	body.rotation = dir.angle()
+	shots += 1
 	var dmg: float = (5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)) * dmg_mul * (1.25 if overclock else 1.0)
 	var dtype: int = DamageTypes.Type.PIERCE if awakened else [DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC][randi() % 3]
 	var zap := owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_zap"))
@@ -85,14 +87,17 @@ func _physics_process(delta: float) -> void:
 		Vfx.lightning(global_position, enemy.global_position, DamageTypes.TYPE_COLORS[dtype], 0.1)
 		Sfx.play("electric", 1.2, -10.0, 40)
 	if zap and owner_player.has_method("_explode_at"):
-		owner_player.call("_explode_at", enemy.global_position, 36.0, dmg * 0.55, DamageTypes.Type.ELECTRIC, 8.0, false, "combat_drone")
+		owner_player.call("_explode_at", enemy.global_position, 48.0 * range_mul, dmg * 0.55, DamageTypes.Type.ELECTRIC, 8.0, false, "combat_drone")
 	else:
 		Sfx.play("shot_pistol", 1.25, -10.0, 35)
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_mark")) and enemy.has_method("show_mark"):
 		enemy.show_mark("pierce", 2.4)
+		if shots % 3 == 0:
+			Vfx.sky_beam(enemy.global_position + Vector2(0, -160), enemy.global_position, Color.GOLD, 0.15)
+			owner_player.call("_explode_at", enemy.global_position, 65.0 * range_mul, dmg * 1.3, DamageTypes.Type.PIERCE, 10.0, false, "combat_drone")
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_pierce")) and owner_player.has_method("_deal_to"):
 		var pierced: Node2D = null
-		var pierce_d := 150.0 * 150.0
+		var pierce_d := 210.0 * 210.0
 		for body_node in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(body_node) or body_node == enemy:
 				continue
@@ -100,28 +105,36 @@ func _physics_process(delta: float) -> void:
 			var rel := pe.global_position - enemy.global_position
 			if rel.dot(dir) < 18.0 or rel.length_squared() > pierce_d:
 				continue
-			if absf(rel.angle_to(dir)) > 0.45:
+			if absf(rel.angle_to(dir)) > 0.7:
 				continue
 			pierced = pe
 			pierce_d = rel.length_squared()
 		if pierced != null:
-			owner_player.call("_deal_to", pierced, dmg * 0.55, dtype, false, 6.0, "combat_drone")
+			Vfx.sky_beam(enemy.global_position, pierced.global_position, DamageTypes.TYPE_COLORS[dtype], 0.12)
+			owner_player.call("_deal_to", pierced, dmg * 0.85, dtype, false, 6.0, "combat_drone")
+			owner_player.call("_explode_at", pierced.global_position, 52.0 * range_mul, dmg * 0.6, dtype, 6.0, false, "combat_drone")
 			Vfx.trail_streak(pierced.global_position, dir, DamageTypes.TYPE_COLORS[dtype], 16.0)
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_echo")) and owner_player.has_method("_deal_to"):
-		owner_player.call("_deal_to", enemy, dmg * 0.4, dtype, false, 4.0, "combat_drone")
+		owner_player.call("_deal_to", enemy, dmg * 0.55, dtype, false, 4.0, "combat_drone")
 		Vfx.trail_streak(enemy.global_position, dir, DamageTypes.TYPE_COLORS[dtype], 12.0)
-	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_dive")) and randf() < 0.16 and owner_player.has_method("_delayed_support_explode"):
-		owner_player.call("_delayed_support_explode", enemy.global_position, 30.0, dmg * 1.2, DamageTypes.Type.EXPLOSION, 0.2, "support_bomb", 0, "combat_drone")
+		var echo := _nearest_enemy_except(enemy, 170.0 * range_mul)
+		if echo != null:
+			Vfx.lightning(enemy.global_position, echo.global_position, DamageTypes.TYPE_COLORS[dtype], 0.1)
+			owner_player.call("_deal_to", echo, dmg * 0.6, dtype, false, 4.0, "combat_drone")
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_dive")) and shots % 5 == 0 and owner_player.has_method("_delayed_support_explode"):
+		Vfx.sky_beam(global_position, enemy.global_position, Color("ffb25d"), 0.2)
+		Vfx.telegraph_strike(enemy.global_position, Color("ffb25d"), 0.2, 65.0 * range_mul)
+		owner_player.call("_delayed_support_explode", enemy.global_position, 65.0 * range_mul, dmg * 2.0, DamageTypes.Type.EXPLOSION, 0.2, "support_bomb", 0, "combat_drone")
 	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_twin")):
 		var other: Node2D = _nearest_enemy_except(enemy, 180.0 * range_mul)
 		if other != null and owner_player.has_method("_deal_to"):
-			owner_player.call("_deal_to", other, dmg * 0.7, dtype, false, 8.0, "combat_drone")
+			owner_player.call("_deal_to", other, dmg * 0.95, dtype, false, 8.0, "combat_drone")
 			Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[dtype], 18.0)
-	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_missile")) and randf() < 0.22:
+	if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_missile")) and shots % 4 == 0:
 		if owner_player.has_method("_delayed_support_explode"):
 			Vfx.launch_mortar_shell(global_position, enemy.global_position, 0.35)
-			owner_player.call("_delayed_support_explode", enemy.global_position, 34.0, dmg * 1.4, DamageTypes.Type.EXPLOSION, 0.35, "support_bomb", 0, "combat_drone")
-			Vfx.telegraph_strike(enemy.global_position, Color(1.0, 0.45, 0.2), 0.35, 16.0)
+			owner_player.call("_delayed_support_explode", enemy.global_position, 52.0 * range_mul, dmg * 1.5, DamageTypes.Type.EXPLOSION, 0.35, "support_bomb", 0, "combat_drone")
+			Vfx.telegraph_strike(enemy.global_position, Color(1.0, 0.45, 0.2), 0.35, 36.0 * range_mul)
 
 
 func _nearest_enemy(max_dist: float) -> Node2D:

@@ -12,7 +12,7 @@ subprocess.run([sys.executable, "tools/balance.py", "check"], check=True)
 engine = shutil.which("godot")
 if not engine:
     raise SystemExit("Godot executable not found")
-for case in ("ui_themes", "first_pick_gems", "stage_layout", "augment_catalog", "expedition", "release", "style", "polish", "dps"):
+for case in ("ui_themes", "first_pick_gems", "stage_layout", "augment_catalog", "expedition", "release", "style", "polish", "support_traits", "dps"):
     home = ROOT / ".godot" / "ui-preview" / f"test-{case}"
     home.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, APPDATA=str(home), XDG_DATA_HOME=str(home))

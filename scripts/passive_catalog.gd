@@ -6,13 +6,13 @@ extends Object
 const PASSIVES := [
 	{"id": "bomb_support", "name": "폭격 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "가까운 시선에 넓고 느린 한 방"},
 	{"id": "auto_mine", "name": "자동 지뢰", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "발밑 자동 지뢰"},
-	{"id": "explosive_rounds", "name": "폭발탄약 보급", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "N회 공격마다 폭발탄"},
-	{"id": "sniper_support", "name": "저격 지원", "dmg_type": DamageTypes.Type.PIERCE, "desc": "가까운 적 하나를 저격. 특성을 찍을수록 대상이 늘어난다"},
+	{"id": "explosive_rounds", "name": "폭발탄약 보급", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "일정 발수마다 명중 지점 폭발 (최소 간격 0.65초)"},
+	{"id": "sniper_support", "name": "저격 지원", "dmg_type": DamageTypes.Type.PIERCE, "desc": "특성마다 저격 대상 +1. 첫 대상 이후 피해 55%"},
 	{"id": "auto_turret", "name": "자동포탑", "dmg_type": DamageTypes.Type.PIERCE, "desc": "주변 포탑 자동공격"},
 	{"id": "orbit_laser", "name": "궤도 레이저", "dmg_type": DamageTypes.Type.PIERCE, "desc": "하늘에서 직선 레이저"},
 	{"id": "combat_drone", "name": "전투드론", "dmg_type": DamageTypes.Type.NONE, "desc": "따라다니며 자동공격"},
 	{"id": "tesla_coil", "name": "테슬라코일", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
-	{"id": "emp_shockwave", "name": "EMP충격파", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "N회 공격마다 EMP", "is_emp": true},
+	{"id": "emp_shockwave", "name": "EMP충격파", "dmg_type": DamageTypes.Type.ELECTRIC, "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전", "is_emp": true},
 	{"id": "mortar_support", "name": "박격포 지원", "dmg_type": DamageTypes.Type.EXPLOSION, "desc": "플레이어 사방에 포탄이 떨어진다. 특성을 찍을수록 3발에서 8발"},
 ]
 
