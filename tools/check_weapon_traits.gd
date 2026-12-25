@@ -1,0 +1,277 @@
+extends SceneTree
+## Run like check_dps.gd with isolated storage and --fixed-fps 60.
+## Measure each trait against its weapon without the common damage bonus.
+
+class Target extends CharacterBody2D:
+	var ward := false
+	var hp := 30000.0
+	var max_hp := 100000.0
+	var vuln_left := 0.0
+	var hits := 0
+	var damage := 0.0
+	var force := 0.0
+	var stun := 0.0
+	var slow := 0.0
+	var marks := 0
+	var first := -1
+	var start: Vector2
+
+	func take_damage(amount, _from, _dtype, _emp, impulse, _source):
+		hits += 1
+		damage += amount
+		hp -= amount
+		force += impulse
+		if first < 0:
+			first = Engine.get_physics_frames()
+		get_tree().root.get_node("DmgNumbers").pending_crit = false
+
+	func show_mark(_kind, _time):
+		marks += 1
+
+	func apply_slow(seconds, mul):
+		slow += seconds * (1.0 - mul)
+
+	func apply_stun(seconds):
+		stun += seconds
+
+
+func _initialize():
+	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
+		quit(2)
+		return
+	call_deferred("run")
+
+
+func measure(wid: String, ids: Array) -> Dictionary:
+	var scene := Node2D.new()
+	root.add_child(scene)
+	current_scene = scene
+	var p = load("res://scenes/player.tscn").instantiate()
+	scene.add_child(p)
+	p.set_physics_process(false)
+	p.get_node("Camera2D").enabled = false
+	p._equip_run_weapon(wid)
+	p.position = Vector2(-85, 0)
+	p.facing = Vector2.RIGHT
+	var bonus := 0.0
+	for id in ids:
+		p._grant_offer_card(id)
+		assert(p.has_aug(id))
+		bonus += AugmentCatalog.trait_damage(AugmentCatalog.get_by_id(id).tier)
+	p.stat_bonus_pct.stat_damage = 1.0 / (1.0 + bonus) - 1.0
+	assert(is_equal_approx(p._weapon_damage_scale(), 1.0))
+	p.hp = p.max_hp * 0.4
+	p.velocity = Vector2.RIGHT * 100
+	var targets := []
+	for offset in [Vector2(50,0),Vector2(82,0),Vector2(114,0),Vector2(146,0),Vector2(178,0),
+			Vector2(215,0),Vector2(259,0),Vector2(305,0),Vector2(405,0),Vector2(495,0),
+			Vector2(85,32),Vector2(105,-30),Vector2(180,25),Vector2(242,-60)]:
+		var e := Target.new()
+		var collider := CollisionShape2D.new()
+		collider.shape = CircleShape2D.new()
+		collider.shape.radius = 10
+		e.collision_layer = 2
+		e.collision_mask = 0
+		e.add_child(collider)
+		scene.add_child(e)
+		e.add_to_group("enemies")
+		e.position = p.position + offset
+		e.start = e.position
+		targets.append(e)
+	await physics_frame
+	seed(1711)
+	p._reset_ammo()
+	var result := {"sheet":p.sheet(), "charge":p._charge_time() if p._is_charge_weapon() else 0.0,
+		"initial":p.ammo_left, "opening":p.attack_speed_mul}
+	p.ammo_left = 1
+	Input.action_press("move_right")
+	p._handle_movement(0.016)
+	Input.action_release("move_right")
+	result.speed = p.velocity.length()
+	for frame in 500:
+		p._tick_weapon_idle(1.0/60.0)
+	result.idle = p.ammo_left
+	result.momentum = p.momentum_stacks
+	p.velocity = Vector2.ZERO
+	result.stationary = snappedf(p._current_weapon().damage, 0.001)
+	seed(1801)
+	p._reset_ammo()
+	p.magazine_count = 7
+	var start := Engine.get_physics_frames()
+	# Charge through the normal input path for spotter and repeater.
+	var fire := InputEventMouseButton.new()
+	fire.button_index = MOUSE_BUTTON_LEFT
+	fire.pressed = true
+	Input.parse_input_event(fire)
+	Input.flush_buffered_events()
+	for frame in 180:
+		if frame == 100:
+			p.ammo_left = 1
+			p.reload_left = 0
+			p.attack_cooldown_left = 0
+		p._tick_timers(1.0/60.0)
+		p._handle_actions(1.0/60.0)
+		if p.has_aug("lz_repeater"):
+			var interval := 3 if p.has_aug("lz_cool") or p.has_aug("lz_sun") else 4
+			assert(p.repeater_shots == p.attack_count % interval)
+		p._tick_passives(1.0/60.0)
+		await physics_frame
+	fire.pressed = false
+	Input.parse_input_event(fire)
+	Input.flush_buffered_events()
+	result.shots = p.attack_count
+	result.heal = p.hp
+	result.heat = p.overheat_stacks
+	result.focus = p.focus_stacks
+	p.ammo_left = 1
+	p.reload_left = 0
+	p.facing = Vector2.RIGHT
+	seed(72)
+	p._try_dash()
+	result.dash = [p.dash_cd_left,p.ammo_left,p.buff_as_left,p.attack_speed_mul,p.move_speed_mul,p.next_shot_guaranteed_crit]
+	for attempt in 16:
+		if not p.has_aug("ar_bullettime") or p.bullet_time_left > 0.0:
+			break
+		p.dash_left = 0
+		p.dash_cd_left = 0
+		p._try_dash()
+	result.bullet_time = p.bullet_time_left
+	for frame in 100:
+		await physics_frame
+	result.hits = []
+	result.first = []
+	result.damage = 0.0
+	result.control = 0.0
+	for e in targets:
+		result.hits.append(e.hits)
+		result.first.append(e.first - start if e.hits else -1)
+		result.damage += e.damage
+		result.control += e.slow + e.stun + e.marks + e.force + e.vuln_left + e.position.distance_to(e.start)
+	result.damage = snappedf(result.damage, 0.001)
+	result.control = snappedf(result.control, 0.001)
+	# Lethal shot with a nearby witness. Launcher kills go through their actual AoE.
+	p.position = Vector2(-85, 0)
+	p.ammo_left = 1
+	p.reload_left = 1.0
+	var victim = targets[0]
+	var witness = targets[1]
+	victim.position = victim.start
+	witness.position = witness.start
+	victim.hp = 1.0
+	var before = witness.hits
+	if wid in ["grenade_launcher","emp_launcher"]:
+		var orb := Area2D.new()
+		scene.add_child(orb)
+		orb.position = victim.position
+		if wid == "grenade_launcher":
+			p._detonate_grenade(orb, 10.0, 70.0, p._current_weapon().dmg_type, [], false)
+		else:
+			p._detonate_emp_orb(orb, 10.0, 70.0, p._current_weapon().dmg_type)
+	else:
+		p._deal_weapon_hit(victim, 10.0, p._current_weapon().dmg_type, false, 0.0, p._current_weapon())
+	assert(victim.hp <= 0)
+	result.kill = [witness.hits - before, p.ammo_left, p.reload_left, p.precision_stacks]
+	for frame in 55:
+		await physics_frame
+	if p.has_aug("ar_mp5"):
+		await check_precision(p, victim)
+	if p.has_aug("gl_chain"):
+		check_chain(p, targets)
+	if p.has_aug("lz_mark"):
+		check_beam_stacking(p, targets)
+	scene.queue_free()
+	await process_frame
+	await process_frame
+	return result
+
+
+func check_precision(p, victim):
+	assert(p.precision_stacks == 1)
+	victim.hp = victim.max_hp
+	var hits = victim.hits
+	p._spawn_bullet(Vector2.RIGHT, p._current_weapon())
+	for i in 40:
+		await physics_frame
+	assert(victim.hits > hits and p.precision_stacks == 1)
+	# A miss must reset the stack when the projectile expires, even after pool reuse.
+	p._spawn_bullet(Vector2.LEFT, p._current_weapon())
+	for i in 40:
+		await physics_frame
+	assert(p.precision_stacks == 0)
+
+
+func check_chain(p, targets):
+	# The first kill hits the second enemy. A recursive blast would reach the third.
+	for i in targets.size():
+		var e = targets[i]
+		e.position = Vector2(i * 50, 0)
+		e.hp = 1.0
+	var orb := Area2D.new()
+	current_scene.add_child(orb)
+	p._detonate_grenade(orb, 10.0, 30.0, DamageTypes.Type.EXPLOSION, [], false)
+	assert(targets[0].hp <= 0.0 and targets[1].hp <= 0.0 and targets[2].hp == 1.0)
+
+
+func check_beam_stacking(p, targets):
+	p._grant_offer_card("lz_split")
+	p.resonance_marks.clear()
+	for i in targets.size():
+		var e = targets[i]
+		e.position = p.position + Vector2(80 + i * 10 if i < 4 else 500, 0)
+		e.hp = e.max_hp
+		e.hits = 0
+	# Four overlapping enemies. Shot one applies the mark and shot two detonates it.
+	for expected in [2, 5]:
+		p._beam_attack(Vector2.RIGHT, 10, 260, DamageTypes.Type.ELECTRIC, 0.35, true, 0.45)
+		for i in 4:
+			assert(targets[i].hits == expected)
+
+
+func run():
+	var loadout = root.get_node("Loadout")
+	loadout.completed.assign(loadout.TRIALS.keys())
+	loadout.options.low = true
+	loadout.options.motion = false
+	root.get_node("Sfx").volume_master = 0.0
+	root.get_node("Game").reset()
+	var results := {}
+	var missing := []
+	var file := FileAccess.open("res://.godot/weapon-audit.jsonl", FileAccess.WRITE)
+	for wid in WeaponCatalog.pickable_ids():
+		loadout.practice = wid
+		var cases := [[]]
+		for def in AugmentCatalog.CHOICES:
+			if def.kind == "augment" and def.weapon == wid:
+				cases.append([def.id])
+		for pair in [["pp_dual","pp_incendiary"],["ft_super","ft_efficient"],["lz_repeater","lz_plasma"],["lz_repeater","lz_trail"],
+				["lz_repeater","lz_gravity"],["lz_repeater","lz_cool"],["lz_repeater","lz_sun"],
+				["em_blackout","em_stun"]]:
+			if AugmentCatalog.get_by_id(pair[0]).weapon == wid:
+				cases.append(pair)
+		for ids in cases:
+			var key := wid if ids.is_empty() else "+".join(ids)
+			var row := await measure(wid, ids)
+			assert(not ids.is_empty() or row.damage > 0.0, wid)
+			results[key] = row
+			var base = results[ids[0] if ids.size() == 2 else wid]
+			var changed := []
+			for field in row:
+				if row[field] != base[field]:
+					changed.append(field)
+			file.store_line(JSON.stringify({"id":key, "observed":row, "changed":changed}))
+			file.flush()
+			if changed.is_empty() and not ids.is_empty():
+				missing.append(key)
+	file.close()
+	assert(results.gl_chain.kill[0] == results.grenade_launcher.kill[0] + 1)
+	assert(results["pp_dual+pp_incendiary"].damage > results.pp_dual.damage)
+	assert(results["ft_super+ft_efficient"].shots > results.ft_super.shots)
+	assert(results["em_blackout+em_stun"].control > results.em_blackout.control)
+	assert(results["lz_repeater+lz_gravity"].control > results.lz_repeater.control)
+	for id in ["lz_plasma", "lz_trail", "lz_cool", "lz_sun"]:
+		assert(results["lz_repeater+" + id].damage > results.lz_repeater.damage, id)
+	assert(results.mg_anchor.dash[2] == 3.0 and results.mg_anchor.dash[3] > 1.0)
+	assert(results.em_orb_slow.hits[0] > 0 and results.em_orb_slow.first[0] > 25)
+	assert(results.sg_double.hits[0] == results.sg_double.shots * 2)
+	print("Weapon audit finished: ", results.size(), " cases. No difference: ", missing)
+	quit(0 if missing.is_empty() and results.size() == 133 else 1)

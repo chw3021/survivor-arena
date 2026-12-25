@@ -17,6 +17,9 @@ extends CanvasLayer
 var player: Node
 var _offer_ids: Array[String] = []
 var _card_roots: Array[Control] = []
+var _card_buttons: Array[Button] = []
+var _card_mouse_unlock_at := -1
+const CARD_MOUSE_GUARD_MS := 200
 var _pause_layer: ColorRect
 var _pause_panel: PanelContainer
 var _pause_stats: VBoxContainer
@@ -157,6 +160,11 @@ var _admin_btn_vis: bool = true
 func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
+	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			for button in _card_buttons:
+				button.button_mask = MOUSE_BUTTON_MASK_LEFT
+			_card_mouse_unlock_at = -1
 	_sync_admin_bar()
 	_sync_boss_bar(delta)
 	if Engine.get_process_frames() % (6 if Loadout.options.low else 2) == 0:
@@ -1069,6 +1077,7 @@ func _make_augment_card(index: int) -> Control:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	btn.pressed.connect(_on_card_pressed.bind(index))
+	_card_buttons.append(btn)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var v := VBoxContainer.new()
@@ -2443,6 +2452,11 @@ func _present_chest_cards(ids: Array[String]) -> void:
 
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 	_ensure_card_buttons()
+	# Ignore the whole firing click, including a release over a newly dealt card.
+	# Leave keyboard and controller activation available during the deal.
+	_card_mouse_unlock_at = Time.get_ticks_msec() + CARD_MOUSE_GUARD_MS
+	for button in _card_buttons:
+		button.button_mask = 0
 	var chest := _chest_pick_mode or title == "보물 상자"
 	_offer_ids.clear()
 	for opt in options:

@@ -113,7 +113,7 @@
   {
     "id": "machine_gun",
     "name": "기관총",
-    "damage": 5.16,
+    "damage": 5.934,
     "cooldown": 0.07,
     "range": 320.0,
     "kind": "projectile",
@@ -131,7 +131,7 @@
   {
     "id": "taser",
     "name": "레이저 소총",
-    "damage": 20.0,
+    "damage": 24.0,
     "cooldown": 0.35,
     "range": 260.0,
     "kind": "beam",
@@ -151,7 +151,7 @@
   {
     "id": "emp_launcher",
     "name": "EMP발사기",
-    "damage": 20.0,
+    "damage": 26.0,
     "cooldown": 0.7,
     "range": 260.0,
     "kind": "emp_orb",

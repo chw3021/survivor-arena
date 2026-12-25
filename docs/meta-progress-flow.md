@@ -62,8 +62,8 @@ flowchart TD
 | 티어 | 선택지 |
 |------|--------|
 | 실버 | **도비탄** (`pp_ricochet`)<br/>명중 시 다른 적으로 튕김 (피해 감소)<br/><br/>**정밀장전** (`pp_precise_load`)<br/>장전 후 첫 공격 치명타<br/><br/>**집중 사격** (`pp_focus_fire`)<br/>동일 적 연속 명중 시 피해 증가<br/><br/>**전술 재장전** (`pp_tactical_reload`)<br/>구르기 쿨 감소, 구르기 시 장전 |
-| 골드 | **쌍권총** (`pp_dual`) `[mutex:gold_form]`<br/>탄환이 소범위 폭발로 변경<br/><br/>**대구경탄환 권총** (`pp_magnum`) `[mutex:gold_form]`<br/>장탄 -6, 한 발 피해 대폭 상승<br/><br/>**속사 리볼버** (`pp_revolver`) `[mutex:gold_form]`<br/>탄창 빌 때까지 연사, 공격속도 상승<br/><br/>**황금총** (`pp_golden`) `[mutex:gold_form]`<br/>약한 적/보스를 추적하는 마법탄 |
-| 프리즘 | **회피 사격** (`pp_dodge_shot`)<br/>구르기 시 전방 사격<br/><br/>**본질보다는 스타일** (`pp_style`)<br/>구르기 후 다음 공격 확정 치명타<br/><br/>**비장의 한발** (`pp_last_round`)<br/>마지막 탄이 치명타 폭발<br/><br/>**작열 탄환** (`pp_incendiary`)<br/>명중 시 주변 화염 피해 |
+| 골드 | **쌍권총** (`pp_dual`) `[mutex:gold_form]`<br/>명중 지점에 35% 추가 폭발. 작열 탄환과 별도로 발동<br/><br/>**대구경탄환 권총** (`pp_magnum`) `[mutex:gold_form]`<br/>장탄 -6, 한 발 피해 대폭 상승<br/><br/>**속사 리볼버** (`pp_revolver`) `[mutex:gold_form]`<br/>탄창 빌 때까지 연사, 공격속도 상승<br/><br/>**황금총** (`pp_golden`) `[mutex:gold_form]`<br/>약한 적/보스를 추적하는 마법탄 |
+| 프리즘 | **회피 사격** (`pp_dodge_shot`)<br/>구르기 시 전방 사격<br/><br/>**본질보다는 스타일** (`pp_style`)<br/>구르기 후 다음 공격 확정 치명타<br/><br/>**비장의 한발** (`pp_last_round`)<br/>마지막 탄이 치명타 폭발<br/><br/>**작열 탄환** (`pp_incendiary`)<br/>명중 지점 주변에 35% 화염 피해 |
 
 ### 화염방사기 (`flamethrower`)
 
@@ -81,8 +81,8 @@ flowchart TD
 
 | 티어 | 선택지 |
 |------|--------|
-| 실버 | **진공 흡기노즐** (`ft_vacuum`)<br/>화염에 적을 끌어당김<br/><br/>**압축공기분사** (`ft_blast`)<br/>화염에 적 넉백<br/><br/>**전술연료탱크** (`ft_reserve`)<br/>미사용 시 연료 서서히 충전<br/><br/>**고효율 분사노즐** (`ft_efficient`)<br/>연료 소모 감소(확률 무료) |
-| 골드 | **과압 사출** (`ft_jet`) `[mutex:gold_form]`<br/>좁고 긴 화염줄기, 피해 상승<br/><br/>**지옥의 심장** (`ft_heart`) `[mutex:gold_form]`<br/>발밑 원형 화염 추가<br/><br/>**슈퍼차저** (`ft_super`) `[mutex:gold_form]`<br/>연료 소모 증가, 피해 대폭 상승<br/><br/>**연쇄 연소** (`ft_chain`) `[mutex:gold_form]`<br/>화염 처치 시 폭발 |
+| 실버 | **진공 흡기노즐** (`ft_vacuum`)<br/>화염에 적을 끌어당김<br/><br/>**압축공기분사** (`ft_blast`)<br/>화염에 적 넉백<br/><br/>**전술연료탱크** (`ft_reserve`)<br/>미사용 시 연료 서서히 충전<br/><br/>**고효율 분사노즐** (`ft_efficient`)<br/>35% 확률로 연료를 쓰지 않는다. 슈퍼차저에도 적용 |
+| 골드 | **과압 사출** (`ft_jet`) `[mutex:gold_form]`<br/>좁고 긴 화염줄기, 피해 상승<br/><br/>**지옥의 심장** (`ft_heart`) `[mutex:gold_form]`<br/>발밑 원형 화염 추가<br/><br/>**슈퍼차저** (`ft_super`) `[mutex:gold_form]`<br/>연료 2 소모, 피해 +70%<br/><br/>**연쇄 연소** (`ft_chain`) `[mutex:gold_form]`<br/>화염 처치 시 폭발 |
 | 프리즘 | **고열 용해 장치** (`ft_melt`)<br/>연속 피격 적 피해 대폭 증가<br/><br/>**멸화 프로토콜** (`ft_protocol`)<br/>장착 8초 후 피해 2배<br/><br/>**임계 과부화** (`ft_overload`)<br/>연료 소진 시 대폭발<br/><br/>**아마겟돈** (`ft_armageddon`)<br/>화염 범위에 불장판 생성 |
 
 ### 샷건 (`shotgun`)
@@ -102,7 +102,7 @@ flowchart TD
 | 티어 | 선택지 |
 |------|--------|
 | 실버 | **폭발 산탄** (`sg_explosive`)<br/>명중 시 소폭발<br/><br/>**습관성 장전** (`sg_auto_reload`)<br/>미공격 중 자동 장전<br/><br/>**파편탄** (`sg_frag`)<br/>피격 적에게 취약 표식<br/><br/>**중탄두** (`sg_heavy`)<br/>탄 크기/피해 상승, 탄수/속도 감소 |
-| 골드 | **더블배럴** (`sg_double`) `[mutex:gold_form]`<br/>2발 고정, 피해 대폭 상승<br/><br/>**슬러그 샷건** (`sg_slug`) `[mutex:gold_form]`<br/>단발 고화력, 사거리 증가<br/><br/>**자동 샷건** (`sg_auto`) `[mutex:gold_form]`<br/>연사 + 장탄 +10<br/><br/>**진압용 샷건** (`sg_riot`) `[mutex:gold_form]`<br/>확산 극대, 근거리 피해 증가, 사거리 감소 |
+| 골드 | **더블배럴** (`sg_double`) `[mutex:gold_form]`<br/>탄창 2발, 좁게 모인 산탄 2개를 각각 3.6배 피해로 발사<br/><br/>**슬러그 샷건** (`sg_slug`) `[mutex:gold_form]`<br/>단일 관통탄, 피해 3배, 사거리 +35%<br/><br/>**자동 샷건** (`sg_auto`) `[mutex:gold_form]`<br/>연사 + 장탄 +10<br/><br/>**진압용 샷건** (`sg_riot`) `[mutex:gold_form]`<br/>산탄 +4, 확산 증가, 피해 +5%, 근접 직격 피해 추가 +25%, 사거리 -30% |
 | 프리즘 | **과도한 반동** (`sg_recoil`)<br/>피해 대폭 상승, 발사 시 뒤로 밀림<br/><br/>**분리탄** (`sg_split`)<br/>명중 시 2개로 갈라짐<br/><br/>**소이탄 샷건** (`sg_dragon`)<br/>마지막 탄이 강력한 화염탄<br/><br/>**피의 갈증** (`sg_lifesteal`)<br/>입힌 피해의 1% 회복 |
 
 ### 자동화기 (`assault_rifle`)
@@ -122,7 +122,7 @@ flowchart TD
 | 티어 | 선택지 |
 |------|--------|
 | 실버 | **러시안 룰렛** (`ar_roulette`)<br/>장전마다 탄창 수 무작위<br/><br/>**경량화** (`ar_light`)<br/>잔탄이 적을수록 이동속도 증가<br/><br/>**기선제압** (`ar_opening`)<br/>꺼낸 직후 2초 공/이속 증가<br/><br/>**아드레날린 러쉬** (`ar_adrenaline`)<br/>구르기 후 공/이속 상승 |
-| 골드 | **AK 모잠비크 드릴** (`ar_ak`) `[mutex:gold_form]`<br/>3점사, 동일 적 3히트 시 폭발<br/><br/>**MP5 정밀 제압형** (`ar_mp5`) `[mutex:gold_form]`<br/>처치 시 정밀 스택(빗나가면 초기화)<br/><br/>**P90 과열탄창** (`ar_p90`) `[mutex:gold_form]`<br/>연사 지속 시 과열, 최대시 화상<br/><br/>**MAC10 납탄 분무기** (`ar_mac10`) `[mutex:gold_form]`<br/>초고속 연사, 구르기 시 재장전 |
+| 골드 | **AK 모잠비크 드릴** (`ar_ak`) `[mutex:gold_form]`<br/>3점사, 동일 적 3히트 시 폭발<br/><br/>**MP5 정밀 제압형** (`ar_mp5`) `[mutex:gold_form]`<br/>피해 +15%. 처치당 피해 +2% (최대 50중첩), 빗나가면 초기화<br/><br/>**P90 과열탄창** (`ar_p90`) `[mutex:gold_form]`<br/>연사 지속 시 과열, 최대시 화상<br/><br/>**MAC10 납탄 분무기** (`ar_mac10`) `[mutex:gold_form]`<br/>연사 강화, 재장전 시간 -15%, 구르기 시 재장전 |
 | 프리즘 | **럭키7** (`ar_lucky7`)<br/>7번째 탄창마다 공격력 7배 탄<br/><br/>**불릿타임** (`ar_bullettime`)<br/>구르기 시 확률로 적 정지 + 무탄 치명타<br/><br/>**폭주 기관차** (`ar_momentum`)<br/>이동 지속 시 관성 스택(공/장전) |
 
 ### 저격총 (`sniper`)
@@ -143,7 +143,7 @@ flowchart TD
 |------|--------|
 | 실버 | **안정 개머리판** (`sn_steady`)<br/>충전 시간 감소<br/><br/>**스팟터** (`sn_spotter`)<br/>조준 중 가까운 적 표식/감속<br/><br/>**철갑탄** (`sn_ap`)<br/>관통 +2<br/><br/>**신속 볼트** (`sn_quick`)<br/>재장전 속도 상승 |
 | 골드 | **대물 저격** (`sn_antimater`) `[mutex:gold_form]`<br/>단발 피해가 크게 오르고, 조준과 장전이 조금 길어진다<br/><br/>**반자동 저격** (`sn_semi`) `[mutex:gold_form]`<br/>장탄 4, 조준이 짧다<br/><br/>**레일 저격** (`sn_rail`) `[mutex:gold_form]`<br/>피해가 오르고, 명중 궤도의 적을 같이 벤다<br/><br/>**유령탄** (`sn_ghost`) `[mutex:gold_form]`<br/>약한 적을 강하게 추적하고, 명중 후 잔상이 한 번 더 때린다 |
-| 프리즘 | **처형 조준** (`sn_execute`)<br/>체력 40% 이하 적에게 피해 4배<br/><br/>**충격파 탄두** (`sn_shockwave`)<br/>명중 시 넓은 충격파<br/><br/>**오버워치** (`sn_overwatch`)<br/>장전 중이거나 사격을 멈추면 자동 저격<br/><br/>**관통 궤도** (`sn_pierce_all`)<br/>관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가 |
+| 프리즘 | **처형 조준** (`sn_execute`)<br/>체력 40% 이하 적에게 피해 4배<br/><br/>**충격파 탄두** (`sn_shockwave`)<br/>명중할 때마다 주변에 40% 피해를 주는 충격파<br/><br/>**오버워치** (`sn_overwatch`)<br/>장전 중이거나 사격을 멈추면 자동 저격<br/><br/>**관통 궤도** (`sn_pierce_all`)<br/>관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가 |
 
 ### 기관총 (`machine_gun`)
 
@@ -163,7 +163,7 @@ flowchart TD
 |------|--------|
 | 실버 | **연장 탄띠** (`mg_belt`)<br/>장탄 +20<br/><br/>**냉각 재킷** (`mg_cool`)<br/>재장전 속도 상승<br/><br/>**견착 자세** (`mg_brace`)<br/>정지 시 명중/피해 상승<br/><br/>**예광탄** (`mg_tracer`)<br/>연속 명중 시 치명타 확률 증가 |
 | 골드 | **개틀링 전환** (`mg_gatling`) `[mutex:gold_form]`<br/>연사 가속, 이동속도 감소<br/><br/>**제압 사격** (`mg_suppress`) `[mutex:gold_form]`<br/>피격 적 감속<br/><br/>**철갑 기관총** (`mg_ap`) `[mutex:gold_form]`<br/>관통 +2, 연사 소폭 감소<br/><br/>**소이 기관총** (`mg_incendiary`) `[mutex:gold_form]`<br/>명중 시 화상 도트 |
-| 프리즘 | **탄막 폭풍** (`mg_storm`)<br/>탄이 2갈래로 추가 발사<br/><br/>**과열 방출** (`mg_overheat`)<br/>탄창 소진 시 전방 화염 폭발<br/><br/>**고정포대** (`mg_anchor`)<br/>구르기 후 3초 무적급 연사 버프<br/><br/>**납비 세례** (`mg_lead`)<br/>처치 시 탄약 +3 |
+| 프리즘 | **탄막 폭풍** (`mg_storm`)<br/>주 탄환 양옆으로 각각 35% 피해의 탄환을 추가 발사<br/><br/>**과열 방출** (`mg_overheat`)<br/>탄창 소진 시 전방 화염 폭발<br/><br/>**고정포대** (`mg_anchor`)<br/>구르기 후 3초간 연사 속도 +65%, 이동 속도 +25%<br/><br/>**납비 세례** (`mg_lead`)<br/>처치 시 탄약 +3 |
 
 ### 레이저 소총 (`taser`)
 
@@ -181,9 +181,9 @@ flowchart TD
 
 | 티어 | 선택지 |
 |------|--------|
-| 실버 | **급속냉각 파츠** (`lz_cool`)<br/>충전 시간 감소<br/><br/>**중력 광선** (`lz_gravity`)<br/>충전 공격 시 적을 사선으로 끌기<br/><br/>**공명 표식** (`lz_mark`)<br/>재명중 시 입힌 피해만큼 전격 폭발<br/><br/>**유도 분사** (`lz_homing`)<br/>공격 시 유도 레이저 추가 |
-| 골드 | **레이저 리피터** (`lz_repeater`) `[mutex:gold_form]`<br/>충전 없이 연사, 충전시간 대폭 감소<br/><br/>**집광 렌즈** (`lz_focus`) `[mutex:gold_form]`<br/>빔 폭 감소, 피해 증가<br/><br/>**고출력 레이저** (`lz_high`) `[mutex:gold_form]`<br/>충전 증가, 충전 피해 대폭 상승<br/><br/>**반발 레이저** (`lz_push`) `[mutex:gold_form]`<br/>충전 공격이 적을 강하게 밀어냄 |
-| 프리즘 | **이온 잔류** (`lz_afterimage`)<br/>발사 경로에 잔상 추가 피해<br/><br/>**플라즈마 폭발** (`lz_plasma`)<br/>충전 공격 끝에서 대폭발<br/><br/>**작열 궤적** (`lz_trail`)<br/>충전 레이저 경로에 장판<br/><br/>**분광 렌즈** (`lz_split`)<br/>명중 시 주변으로 작은 레이저 |
+| 실버 | **급속냉각 파츠** (`lz_cool`)<br/>충전 시간 -30%. 리피터는 3발마다 충전탄<br/><br/>**중력 광선** (`lz_gravity`)<br/>충전 공격 시 적을 사선으로 끌기<br/><br/>**공명 표식** (`lz_mark`)<br/>재명중 시 전격 폭발. 한 발에 적마다 한 번씩 피해<br/><br/>**유도 분사** (`lz_homing`)<br/>공격 시 유도 레이저 추가 |
+| 골드 | **레이저 리피터** (`lz_repeater`) `[mutex:gold_form]`<br/>즉시 연사, 4발마다 충전탄. 급속냉각 파츠나 섬광 장착 시 3발마다 발동<br/><br/>**집광 렌즈** (`lz_focus`) `[mutex:gold_form]`<br/>빔 폭 감소, 피해 증가<br/><br/>**고출력 레이저** (`lz_high`) `[mutex:gold_form]`<br/>충전 증가, 충전 피해 대폭 상승<br/><br/>**반발 레이저** (`lz_push`) `[mutex:gold_form]`<br/>충전 공격이 적을 강하게 밀어냄 |
+| 프리즘 | **이온 잔류** (`lz_afterimage`)<br/>발사 경로에 잔상 추가 피해<br/><br/>**플라즈마 폭발** (`lz_plasma`)<br/>충전 공격 끝에서 대폭발<br/><br/>**작열 궤적** (`lz_trail`)<br/>충전 레이저 경로에 장판<br/><br/>**분광 렌즈** (`lz_split`)<br/>명중 시 주변에 35% 피해의 레이저. 한 발에 적마다 한 번씩 피해|
 
 ### EMP발사기 (`emp_launcher`)
 
@@ -201,9 +201,9 @@ flowchart TD
 
 | 티어 | 선택지 |
 |------|--------|
-| 실버 | **고속 커패시터** (`em_fast`)<br/>발사속도 상승<br/><br/>**광역 코일** (`em_wide`)<br/>폭발 범위 증가<br/><br/>**마비 펄스** (`em_stun`)<br/>명중 적 경직 강화<br/><br/>**여분 전지** (`em_cell`)<br/>장탄 +3 |
-| 골드 | **연쇄 EMP** (`em_chain`) `[mutex:gold_form]`<br/>폭발이 근처 적으로 한번 더 전이<br/><br/>**지연 구체** (`em_orb_slow`) `[mutex:gold_form]`<br/>늦게 터지며 피해와 범위 증가<br/><br/>**EMP 지뢰** (`em_mine`) `[mutex:gold_form]`<br/>궤도에 잔류 지뢰 생성<br/><br/>**집속 EMP** (`em_focus`) `[mutex:gold_form]`<br/>범위 감소, 피해 증가 |
-| 프리즘 | **블랙아웃** (`em_blackout`)<br/>폭발 시 광역 경직<br/><br/>**피드백 루프** (`em_feedback`)<br/>처치 시 EMP 재장전 단축<br/><br/>**이온 폭풍** (`em_storm`)<br/>폭발 후 추가 전격 장판<br/><br/>**과충전** (`em_overcharge`)<br/>마지막 탄 EMP 피해 3배 |
+| 실버 | **고속 커패시터** (`em_fast`)<br/>발사속도 상승<br/><br/>**광역 코일** (`em_wide`)<br/>폭발 범위 증가<br/><br/>**마비 펄스** (`em_stun`)<br/>폭발 범위 내 적을 0.7초 경직. 블랙아웃과 함께 쓰면 1.85초<br/><br/>**여분 전지** (`em_cell`)<br/>장탄 +3 |
+| 골드 | **연쇄 EMP** (`em_chain`) `[mutex:gold_form]`<br/>폭발이 근처 적으로 한번 더 전이<br/><br/>**지연 구체** (`em_orb_slow`) `[mutex:gold_form]`<br/>첫 충돌 지점에서 0.45초 후 폭발. 피해 +35%, 반경 +45%<br/><br/>**EMP 지뢰** (`em_mine`) `[mutex:gold_form]`<br/>궤도에 잔류 지뢰 생성<br/><br/>**집속 EMP** (`em_focus`) `[mutex:gold_form]`<br/>범위 감소, 피해 증가 |
+| 프리즘 | **블랙아웃** (`em_blackout`)<br/>폭발 반경의 135% 범위에 1.15초 경직. 마비 펄스와 함께 쓰면 1.85초<br/><br/>**피드백 루프** (`em_feedback`)<br/>처치 시 EMP 재장전 단축<br/><br/>**이온 폭풍** (`em_storm`)<br/>폭발 후 추가 전격 장판<br/><br/>**과충전** (`em_overcharge`)<br/>마지막 탄 EMP 피해 3배 |
 
 ### 유탄발사기 (`grenade_launcher`)
 
@@ -223,7 +223,7 @@ flowchart TD
 |------|--------|
 | 실버 | **충격 신관** (`gl_impact`)<br/>즉시 폭발, 투사체 속도 대폭 상승<br/><br/>**지연 신관** (`gl_delay`)<br/>커서 지점에 늦게 착탄하고 피해가 오른다<br/><br/>**예비 탄띠** (`gl_belt`)<br/>자동 탄약 충전<br/><br/>**고속급탄 시스템** (`gl_fast`)<br/>발사/재장전 속도 상승 |
 | 골드 | **네이팜 유탄** (`gl_napalm`) `[mutex:gold_form]`<br/>폭발 범위에 화염 지속 피해<br/><br/>**중력장 유탄** (`gl_gravity`) `[mutex:gold_form]`<br/>폭발 전 적을 중심으로 끌기<br/><br/>**열압력 유탄** (`gl_thermobaric`) `[mutex:gold_form]`<br/>폭발 넉백 강화, 피해 상승<br/><br/>**고밀도 소형탄** (`gl_cluster_small`) `[mutex:gold_form]`<br/>장탄 +20, 폭발범위 축소 |
-| 프리즘 | **철갑 직사탄** (`gl_ap`)<br/>직선 즉시폭발, 범위 감소, 피해 증가<br/><br/>**확산 집속탄** (`gl_spread`)<br/>발사 시 추가 자탄<br/><br/>**융단 폭격 프로토콜** (`gl_barrage`)<br/>탄약 소진까지 무차별 연사<br/><br/>**연쇄 기폭** (`gl_chain`)<br/>유탄 처치 시 추가 폭발 |
+| 프리즘 | **철갑 직사탄** (`gl_ap`)<br/>직선 즉시폭발, 범위 감소, 피해 증가<br/><br/>**확산 집속탄** (`gl_spread`)<br/>발사 시 추가 자탄<br/><br/>**융단 폭격 프로토콜** (`gl_barrage`)<br/>탄약 소진까지 무차별 연사<br/><br/>**연쇄 기폭** (`gl_chain`)<br/>유탄으로 적을 처치하면 그 자리에서 80% 피해로 한 번 더 폭발 |
 
 ## 지원별 흐름
 
