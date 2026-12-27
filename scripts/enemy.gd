@@ -680,16 +680,6 @@ func _drop_loot() -> void:
 		xp_mul = 2
 	var base_xp := 1 if rank == "normal" else (3 if rank == "elite" else 8)
 	_spawn_pickup(parent, "xp", maxi(1, base_xp * xp_mul), xp_tier)
-	# 골드
-	var gold_amt := 0
-	if rank == "boss":
-		gold_amt = randi_range(8, 14)
-	elif rank == "elite":
-		gold_amt = randi_range(3, 5)
-	elif randf() < 0.15:
-		gold_amt = randi_range(1, 2)
-	if gold_amt > 0:
-		_spawn_pickup(parent, "gold", gold_amt)
 	if rank == "elite":
 		_spawn_pickup(parent, "xp", randi_range(8, 16), 2)
 	# 희귀 자석/하트 (보스 보정)

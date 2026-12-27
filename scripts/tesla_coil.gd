@@ -78,7 +78,7 @@ func _pulse() -> void:
 		area *= 1.4
 		power *= 1.2
 	var radius := (78.0 + 8.0 * float(rank)) * area
-	var dmg := (6.0 + 2.0 * float(rank)) * power
+	var dmg := (5.4 + 1.8 * float(rank)) * power
 	pulse_left = maxf(0.32, (0.62 if storm else 0.85) * cd)
 	var col := Color(0.82, 0.95, 1.0) if god else DamageTypes.TYPE_COLORS[DamageTypes.Type.ELECTRIC]
 	var knock := 0.0 if _effect("tesla_pull") else 10.0

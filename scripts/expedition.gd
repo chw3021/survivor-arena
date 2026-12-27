@@ -2,15 +2,14 @@ extends Node2D
 
 const UI = preload("res://scripts/ledger_ui.gd")
 const PICKUP := preload("res://scenes/xp_gem.tscn")
-const PLACES := ["저주받은 제단","봉인된 보물상자","떠돌이 상인","오아시스","태양의 신전"]
-enum Site { ALTAR, CHEST, MERCHANT, OASIS, TEMPLE }
-# PLACES 순서. 상인은 구매 후에도 계속 이용할 수 있다.
-const RESPAWN_SECONDS := [150.0, 180.0, 0.0, 90.0, 180.0]
+const PLACES := ["저주받은 제단","봉인된 보물상자","태양의 신전"]
+enum Site { ALTAR, CHEST, TEMPLE }
+const RESPAWN_SECONDS := [150.0, 180.0, 180.0]
 const CHEST_SECONDS := 12.0
 const CHEST_RADIUS := 115
 const CHEST_WAVES := [6, 7, 8, 9]
-const HUES := ["ff8870","ffdd75","ffc07f","79f5db","ffd06a"]
-const TIPS := ["최대 체력의 20%를 바치고 특성 선택","봉인 해제 중 적이 몰려옵니다","장비 구매 또는 특성 교체","체력 40% 회복 · 20초간 공격 속도 증가","수호자를 처치하고 축복 획득"]
+const HUES := ["ff8870","ffdd75","ffd06a"]
+const TIPS := ["최대 체력의 20%를 바치고 축복 선택","봉인 해제 중 적이 몰려옵니다","수호자를 처치하고 축복 획득"]
 var p
 var spawner
 var hud
@@ -81,9 +80,6 @@ func _ready() -> void:
 		var spot := Vector2.from_angle(TAU*i/PLACES.size()-0.7)*radii
 		if WorldWrap.layout != "oval":
 			spot += WorldWrap.room_center(WorldWrap.room_of(p.position))
-		for obj in get_tree().get_nodes_in_group("world_props"):
-			if obj.position.distance_to(spot) < 85:
-				obj.queue_free()
 		var marker := UI.label(root, PLACES[i], 15, Color(HUES[i]))
 		marker.add_theme_constant_override("outline_size", 5)
 		marker.hide()
@@ -147,9 +143,8 @@ func _slain(enemy) -> void:
 		guards -= 1
 		if guards == 0:
 			_consume(Site.TEMPLE)
-			p.add_gold(20)
 			p.rare_reward()
-			announce("신전 수복  ·  골드 +20")
+			announce("신전 수복  ·  태양의 축복 획득")
 
 
 func _process(delta: float) -> void:
@@ -227,8 +222,8 @@ func _process(delta: float) -> void:
 			action.text = "%s  ·  %.1f / %d초" % [tr(TIPS[nearby]), progress, CHEST_SECONDS]
 		else:
 			var tip: String = TIPS[nearby]
-			if nearby == Site.OASIS and Loadout.ascended(4):
-				tip = "회복 또는 공격 속도 증가 중 하나 선택"
+			if nearby == Site.ALTAR and Loadout.ascended(5):
+				tip = "최대 체력의 30%를 바치고 축복 선택"
 			action.text = "%s    %s  ·  %s" % [Loadout.key_name("active_item"), tr(PLACES[nearby]), tr(tip)]
 		action.disabled = nearby == Site.CHEST
 		action.reset_size()
@@ -241,8 +236,8 @@ func _process(delta: float) -> void:
 func _show_marker(marker: Label, point: Vector2, site: int) -> void:
 	marker.reset_size()
 	var at := point - Vector2(marker.size.x*0.5, 82)
-	# 좁은 방에서는 아래쪽 두 시설의 이름을 바깥으로 빼서 위쪽 아이콘을 가리지 않는다.
-	if site_scale < 1.0 and site in [Site.CHEST, Site.MERCHANT]:
+	# 좁은 방에서는 아래쪽 상자의 이름을 바깥으로 빼서 위쪽 아이콘을 가리지 않는다.
+	if site_scale < 1.0 and site == Site.CHEST:
 		at.y = point.y + (CHEST_RADIUS if site == Site.CHEST else 66) * site_scale + 6.0
 	var hero: Vector2 = get_canvas_transform()*p.position
 	# 플레이어가 표식 아래를 지날 때 머리 위 탄약 수치를 가리지 않는다.
@@ -309,12 +304,6 @@ func _draw() -> void:
 				draw_rect(Rect2(at-Vector2(16, 11), Vector2(32, 22)), c, false, 3)
 				draw_line(at+Vector2(-15, -2), at+Vector2(15, -2), c, 3)
 				draw_circle(at, 5, c)
-			Site.MERCHANT:
-				draw_circle(at, 13, c)
-				draw_rect(Rect2(at-Vector2(5, 5), Vector2(10, 10)), Color("301b1c"))
-			Site.OASIS:
-				draw_line(at-Vector2(13, 0), at+Vector2(13, 0), c, 7)
-				draw_line(at-Vector2(0, 13), at+Vector2(0, 13), c, 7)
 			Site.TEMPLE:
 				draw_circle(at, 9, c)
 				for k in 8:
@@ -327,45 +316,16 @@ func interact() -> void:
 		return
 	match nearby:
 		Site.ALTAR:
-			if p.hp <= p.max_hp*0.2:
+			var cost: float = p.max_hp * (0.30 if Loadout.ascended(5) else 0.20)
+			if p.hp <= cost:
 				announce("체력이 부족합니다")
 				return
-			p.take_damage(p.max_hp*0.2, true,"제단")
+			p.take_damage(cost, true,"제단")
 			p.rare_reward()
-		Site.MERCHANT:
-			shop()
-			return
-		Site.OASIS:
-			if Loadout.ascended(4):
-				var body := open("오아시스", 560)
-				UI.label(body, "한 가지 효과만 받을 수 있습니다.", 18, UiTheme.C_ACCENT)
-				UI.button(body, "최대 체력의 40% 회복", _choose_oasis.bind(true)).name = "OasisHeal"
-				UI.button(body, "20초간 공격 속도 +45%", _choose_oasis.bind(false)).name = "OasisHaste"
-				return
-			_oasis_effect(true, true)
 		Site.TEMPLE:
 			summon_guards(3)
 	_consume(nearby)
 	Sfx.play("pickup")
-
-
-func _choose_oasis(heal: bool) -> void:
-	if not panel.visible or nearby != Site.OASIS or sites[Site.OASIS].used:
-		return
-	_oasis_effect(heal, not heal)
-	_consume(Site.OASIS)
-	Sfx.play("pickup")
-	close()
-
-
-func _oasis_effect(heal: bool, haste: bool) -> void:
-	if heal:
-		p.heal(p.max_hp*0.4)
-		p.stats_changed.emit()
-	if haste:
-		p.buff_as_left = 20
-		p.attack_speed_mul = 1.45
-		announce("오아시스  ·  20초간 공격 속도 +45%")
 
 
 func summon_guards(n: int) -> void:
@@ -390,50 +350,6 @@ func open(title: String, width := 700) -> VBoxContainer:
 func close() -> void:
 	panel.hide()
 	Game.running = true
-
-
-func shop() -> void:
-	var price := 30 if Loadout.ascended(5) else 25
-	var swap_price := 20 if Loadout.ascended(5) else 15
-	var body := open("떠돌이 상인    /    골드 %d" % p.gold)
-	UI.label(body,"장비 구입   ·   실버 특성과 함께 획득", 18, UiTheme.C_ACCENT)
-	var choices := []
-	if p.weapons_picked_count < 2 and Loadout.trial != "solo":
-		choices.append_array(AugmentCatalog._silver_acquire_weapon_cards(p.equipped_weapon_ids(), Loadout.locked_weapons(), Loadout.completed))
-	if not p._passive_slot_full() and Loadout.trial != "silent":
-		choices.append_array(AugmentCatalog._silver_acquire_support_cards(p.passives, p.passive_augments))
-	if choices.is_empty():
-		UI.label(body,"장착 가능한 빈칸이 없습니다.")
-	for id in choices.slice(0, 4):
-		var d := AugmentCatalog.get_by_id(id)
-		var item = WeaponCatalog.get_by_id(d.weapon) if d.has("weapon") else AugmentCatalog.get_by_id(d.support)
-		UI.button(body,"%s  ·  %s     %d G" % [item.name, d.name, price], buy.bind(id,"", price)).disabled = p.gold < price
-	UI.label(body,"현재 무기 특성 교체   ·   같은 등급 내에서 교체", 18, UiTheme.C_ACCENT)
-	var list := UI.scroll(body, 152)
-	for old in p.augments:
-		var prev := AugmentCatalog.get_by_id(old)
-		for d in AugmentCatalog.CHOICES:
-			if d.has("unlock") and d.unlock not in Loadout.completed:
-				continue
-			if d.get("weapon") == p.weapon_id and d.tier == prev.tier and d.id != old:
-				var btn := UI.button(list,"%s  >  %s     %d G" % [prev.name, d.name, swap_price], buy.bind(d.id, old, swap_price))
-				btn.tooltip_text = d.desc
-				btn.disabled = p.gold < swap_price
-	if list.get_child_count() == 0:
-		UI.label(list,"현재 무기에 교체할 특성이 없습니다.")
-
-
-func buy(id: String, old: String, cost: int) -> void:
-	if p.gold < cost:
-		return
-	if old.is_empty():
-		if not p._can_gain_new_slot_item(id):
-			return
-		p._grant_offer_card(id)
-	else:
-		replace_trait(id, old)
-	p.add_gold(-cost)
-	shop()
 
 
 func replace_trait(id: String, old: String) -> void:
@@ -546,6 +462,8 @@ func pick_trait(id: String) -> void:
 
 func snapshot() -> Dictionary:
 	var data := {"next":battle.next_index, "sites":[], "cooldowns":[], "guards":guards,"progress":progress}
+	if get_parent()._prop_field:
+		data.bushes = get_parent()._prop_field.snapshot()
 	for s in sites:
 		data.sites.append([s.used, s.known, s.pos])
 		data.cooldowns.append(s.remaining)
@@ -584,6 +502,8 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> void:
 	battle.next_index = data.next
+	if get_parent()._prop_field and data.get("bushes") is Dictionary:
+		get_parent()._prop_field.restore(data.bushes)
 	# 기존 저장의 세 칸짜리 위치 레코드는 유지하고 사용한 장소에만 대기 시간을 적용한다.
 	var cooldowns: Array = data.get("cooldowns", [])
 	for i in sites.size():
@@ -608,7 +528,7 @@ func restore(data: Dictionary) -> void:
 		var item = PICKUP.instantiate()
 		get_parent().entities.add_child(item)
 		item.global_position = record.global_position
-		item.setup_loot(p, record.kind, record.amount, record.xp_tier)
+		item.setup_loot(p, "berry" if record.kind == "apple" else record.kind, record.amount, record.xp_tier)
 		item.stack = record.get("stack",1)
 	if data.guards > 0 and not Game.boss_phase:
 		summon_guards(data.guards)

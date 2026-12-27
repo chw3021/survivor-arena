@@ -5,6 +5,7 @@ extends SceneTree
 const SECONDS := 30
 const FPS := 60
 const RNG_SEED := 1701
+const Pace := preload("res://scripts/battle_pace.gd")
 const OUTPUT := "res://.godot/balance-waves.json"
 
 
@@ -33,6 +34,11 @@ func run() -> void:
 		"duration": game.final_time(), "midBossCount": game.MID_BOSS_COUNT,
 		"spawnMul": loadout.spawn_mul, "baseXpMul": loadout.xp_mul, "xpMul": pickup_scale(),
 		"costs": [], "drops": [], "modes": [],
+		"pace": {
+			"SECONDS": Pace.SECONDS, "BASE_SPAWN": Pace.BASE_SPAWN,
+			"ARRIVALS": Pace.ARRIVALS, "HEALTH": Pace.HEALTH, "MID_HP": Pace.MID_HP,
+			"GUARDIAN_HP": Pace.GUARDIAN_HP, "FINAL_HP": Pace.FINAL_HP,
+		},
 	}
 	probe.read_rules(current_scene, data.costs, data.drops)
 	assert(data.costs[0] == current_scene.player.xp_to_next)
@@ -41,7 +47,7 @@ func run() -> void:
 		assert(game.final_time() == data.duration and pickup_scale() == data.xpMul)
 		var mode := {
 			"id": "normal" if trial == "" else "ascended",
-			"name": "일반" if trial == "" else "승천 1~10",
+			"name": "일반" if trial == "" else "심연 1~10",
 			"rows": [], "finals": [],
 		}
 		record_waves(mode, game, probe)

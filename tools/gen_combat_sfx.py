@@ -453,7 +453,6 @@ def reward_sounds():
 	return {
 		"pickup": chime([74, 81], .047, .069, .34),
 		"xp": chime([79], 0, .032, .29, .14),
-		"gold": chime([88, 95], .039, .046, .30, .47),
 		"heal": chime([66, 69, 74], .075, .11, .37, .14),
 		"chest": _finish(lid, .60, .18),
 		"magnet": magnet,

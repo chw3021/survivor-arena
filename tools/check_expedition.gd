@@ -154,7 +154,7 @@ func check_minute_schedule():
 func check_old_ascension():
 	assert(game.book.suspend(current_scene))
 	var slot = game.book.read_data(game.book.SLOT)
-	# 구버전은 전장 설정을 저장했어도 실제 승천에서는 항상 기본 타원을 사용했다.
+	# 구버전은 전장 설정을 저장했어도 실제 심연에서는 항상 기본 타원을 사용했다.
 	slot.rules_version = 1
 	slot.rules.stage = "room"
 	slot.rules.map_scale = 1.5
@@ -278,37 +278,14 @@ func test():
 	field = current_scene.field
 	player = current_scene.player
 	await show_screen("offer")
+	assert(hud._reroll_btn.is_visible_in_tree() and not hud._reroll_btn.disabled)
+	hud._reroll_btn.pressed.emit()
+	assert(player.offer_rerolled and hud._reroll_btn.disabled and not player.reroll_offer())
+	assert(not game.book.suspend(current_scene))
 	hud._select_card(0)
 	if player.weapon_id != "pierce_pistol":
 		player._grant_offer_card("pp_precise_load")
-	player.add_gold(50)
-	field.shop()
-	var old = player.augments.keys()[0]
-	var alternate = ""
-	for d in AugmentCatalog.CHOICES:
-		if not d.has("unlock") and d.get("weapon") == player.weapon_id and d.tier == "silver" and d.id != old:
-			alternate = d.id
-	assert(alternate!="")
-	field.buy(alternate, old, 15)
-	assert(player.gold == 35 and player.augments.has(alternate))
-	player.add_gold(15)
-	await show_screen("merchant")
-	field.close()
-	player.position = field.sites[3].pos
-	await show_screen("event")
-	field.interact()
-	assert(field.sites[3].used)
-	var oasis = field.sites[3]
-	game.running = false
-	field._process(100.0)
-	assert(oasis.used and oasis.remaining == 90.0)
-	game.running = true
-	field._process(89.0)
-	assert(oasis.used and oasis.remaining == 1.0 and not field.action.visible)
-	field._process(1.0)
-	assert(not oasis.used and field.nearby == 3)
-	field.interact()
-	assert(oasis.used and oasis.remaining == 90.0)
+	assert(field.sites.size() == 3)
 	player.position = field.sites[0].pos
 	await process_frame
 	await process_frame
@@ -317,18 +294,18 @@ func test():
 	await process_frame
 	assert(hud.passive_select.visible)
 	hud._select_card(0)
-	player.position = field.sites[4].pos
+	player.position = field.sites[2].pos
 	await process_frame
 	await process_frame
 	field.interact()
 	assert(field.guards == 3)
 	field._process(1.0)
-	assert(field.sites[4].used and field.sites[4].remaining == 180.0)
+	assert(field.sites[2].used and field.sites[2].remaining == 180.0)
 	for foe in get_nodes_in_group("solar_guard"):
 		foe.take_damage(100000)
 	await process_frame
 	await process_frame
-	assert(field.guards == 0 and player.gold >= 70)
+	assert(field.guards == 0 and player._active_offer_kind == "rare" and not hud._reroll_btn.visible)
 	hud._select_card(0)
 	player.position = field.sites[1].pos
 	var initial = get_nodes_in_group("enemies")
@@ -369,8 +346,14 @@ func test():
 	legacy.progress = 12.01
 	field.restore(legacy)
 	assert(field.progress == 0 and field.sites[1].remaining == 180)
-	assert(field.sites[3].remaining == 90)
+	assert(field.sites[2].remaining == 180)
+	assert(not player.can_reroll_offer())
 	hud._hide_chest()
+	hud._present_chest_cards(player.reveal_chest())
+	assert(hud._reroll_btn.visible and not hud._reroll_btn.disabled)
+	hud._reroll_btn.pressed.emit()
+	assert(hud._chest_skip_btn.visible and hud._reroll_btn.disabled)
+	assert(player.reveal_chest() == hud._offer_ids and not player.reroll_offer())
 	hud._on_chest_discard_pressed()
 	field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = 216
@@ -385,8 +368,22 @@ func test():
 	await show_screen("pause")
 	var e = current_scene.spawner._spawn_formed(player.position+Vector2(184, 53),"walker")
 	e.hp = 14.5
-	var left = field.sites[3].remaining
+	var left = field.sites[2].remaining
 	assert(game.book.suspend(current_scene))
+	var old_slot = game.book.read_data(game.book.SLOT)
+	assert(not old_slot.player.has("gold") and not old_slot.stats.has("gold"))
+	# 5개 시설과 화폐가 있던 구 저장을 그대로 불러온다.
+	old_slot.player.gold = 25
+	old_slot.stats.gold = 45
+	old_slot.field.loot.append({"global_position":Vector2.ZERO,"kind":"gold","amount":3,"xp_tier":0})
+	for i in 2:
+		old_slot.field.sites.insert(2, [false, false, Vector2.ZERO])
+		old_slot.field.cooldowns.insert(2, 0.0)
+	assert(game.book.write_data(game.book.SLOT, old_slot))
+	var updated = game.book.read_data(game.book.SLOT)
+	assert(updated.field.sites.size() == 3 and updated.field.cooldowns[2] == left)
+	assert(not updated.player.has("gold") and not updated.stats.has("gold"))
+	assert(not updated.field.loot.any(func(item): return item.kind == "gold"))
 	hud._go_menu()
 	await scene_changed
 	current_scene._resume()
@@ -394,9 +391,9 @@ func test():
 	field = current_scene.field
 	player = current_scene.player
 	hud = current_scene.hud
-	assert(game.elapsed >= 61 and player.gold >= 70 and field.battle.index == 0 and field.sites[3].used)
+	assert(game.elapsed >= 61 and field.battle.index == 0 and field.sites[2].used)
 	assert(get_nodes_in_group("enemies").any(func(enemy): return is_equal_approx(enemy.hp, 14.5)))
-	assert(is_equal_approx(field.sites[3].remaining, left))
+	assert(is_equal_approx(field.sites[2].remaining, left))
 	assert(field.sites[1].used and field.progress == 0.0)
 	player.position = Vector2.ZERO
 	field._process(181.0)
@@ -446,6 +443,7 @@ func test():
 	await show_screen("history")
 	menu._record(game.book.history[0])
 	await show_screen("record")
+	check_legacy_history(menu)
 	assert(loadout.completed.is_empty() and loadout.can_enter("rise_1"))
 	await check_minute_schedule()
 	for id in loadout.ASCENSIONS+loadout.CHALLENGES:
@@ -618,3 +616,28 @@ func test():
 	await create_timer(1.2).timeout
 	print("ALL TESTS PASSED")
 	quit()
+
+
+func check_legacy_history(menu):
+	var mode: String = game.mode_title("oval", "rise_1", "")
+	var old = game.book.history[0].duplicate(true)
+	assert(not old.has("gold"))
+	old.gold = 32
+	old.mode = mode.replace("심연 ", "승" + "천 ")
+	old.stamp = 112233.0
+	var legacy = {"history":[old], "favorites":[old], "records":{}, "best":{}, "format":"arena-1", "completed":[]}
+	legacy.records[old.mode] = {"kills":44,"time":600,"clear_time":634,"rounds":0}
+	legacy.records[mode] = {"kills":12,"time":650,"clear_time":650,"rounds":0}
+	assert(game.book.write_data(game.book.HISTORY, legacy))
+	var restored = game.book.read_data(game.book.HISTORY)
+	assert(restored.history[0].mode == mode and not restored.favorites[0].has("gold"))
+	assert(not restored.records.has(old.mode) and restored.records[mode].kills == 44)
+	assert(restored.records[mode].time == 650 and restored.records[mode].clear_time == 634)
+	# 이전 테스트가 남긴 최고 기록과 무관하게 두 방향의 병합을 검증한다.
+	game.book.records[mode] = {"kills":12, "time":700, "clear_time":660, "rounds":0}
+	game.book.favorites.clear()
+	assert(menu.desk.import_progress(JSON.stringify(legacy)) == "가져오기 완료")
+	assert(game.book.records[mode].kills == 44 and game.book.records[mode].clear_time == 634)
+	assert(game.book.records[mode].time == 700)
+	assert(game.book.favorites[0].mode == mode and not game.book.favorites[0].has("gold"))
+	print("OK legacy scores and transfer")

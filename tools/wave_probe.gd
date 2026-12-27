@@ -58,7 +58,7 @@ func read_rules(world, costs: Array, drops: Array) -> void:
 	holder.add_child(enemy)
 	for level in range(1, 129):
 		world.player.level = level
-		costs.append(WorldWrap.xp_required(level))
+		costs.append(WorldWrap.xp_required(level, Loadout.is_normal_run()))
 		drops.append({
 			"normal": enemy.expected_reward("normal"),
 			"elite": enemy.expected_reward("elite"),

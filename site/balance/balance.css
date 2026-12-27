@@ -63,6 +63,10 @@ h1 { font: normal clamp(36px,3.5vw,50px)/1.1 Neo,monospace; color:#fff2d7; text-
 #tabs { gap:34px; }
 #tabs a { position:relative; padding:17px 4px; color:#aaa9bd; font-size:16px; font-weight:700; white-space:pre; }
 #tabs a .icon { margin-right:9px; width:20px; height:20px; }
+@media(max-width:560px) {
+  #tabs a .icon { display:none; }
+  .navline #tabs { gap:clamp(8px,3.4vw,17px); }
+}
 #tabs a:hover { color:#fff; }
 #tabs a[aria-current] { color:var(--gold); }
 #tabs a[aria-current]::after { position:absolute; content:""; height:3px; border-radius:2px 2px 0 0; bottom:-1px; inset-inline:0; background:currentColor; }

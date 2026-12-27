@@ -41,25 +41,25 @@ var xp_mul: float = 0.75:
 var map_scale: float = WorldWrap.DEFAULT_MAP_SCALE
 var indoor_structures: bool = true
 
-# 개발자 도구에서 조정한 테스트 값은 승천 단계와 챌린지에 영향을 주지 않는다.
+# 개발자 도구에서 조정한 테스트 값은 심연 단계와 챌린지에 영향을 주지 않는다.
 const ASCENSIONS := ["rise_1", "rise_2", "rise_3", "rise_4", "rise_5", "rise_6", "rise_7", "rise_8", "rise_9", "rise_10"]
 const CHALLENGES := ["grounded", "fragile", "last", "solo", "silent", "blood", "march", "fortune"]
 const TRIALS := {
-	"rise_1": {"title": "승천 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "weapon": "machine_gun"},
-	"rise_2": {"title": "승천 2", "rule": "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.", "weapon": "sniper"},
-	"rise_3": {"title": "승천 3", "rule": "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.", "weapon": "taser"},
+	"rise_1": {"title": "심연 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "weapon": "machine_gun"},
+	"rise_2": {"title": "심연 2", "rule": "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.", "weapon": "sniper"},
+	"rise_3": {"title": "심연 3", "rule": "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.", "weapon": "taser"},
 	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
 	"fragile": {"title": "유리 심장", "rule": "최대 체력 -50%  ·  적 이동 속도 +20%", "weapon": "emp_launcher"},
-	"rise_4": {"title": "승천 4", "rule": "오아시스에서 체력 회복과 공격 속도 증가 중 하나만 고릅니다.", "reward": "시작 특성 · 생명력", "effect": "최대 체력 +15%"},
-	"rise_5": {"title": "승천 5", "rule": "상인이 장비에 30 G, 특성 교체에 20 G를 받습니다.", "reward": "칭호 · 추적자", "effect": ""},
-	"rise_6": {"title": "승천 6", "rule": "레벨업 선택지가 1개 줄어듭니다.", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
-	"rise_7": {"title": "승천 7", "rule": "보스의 공격 간격이 짧아지고 발밑에 태양 낙인이 생깁니다.", "reward": "외형 · 서리불", "effect": ""},
-	"rise_8": {"title": "승천 8", "rule": "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
-	"rise_9": {"title": "승천 9", "rule": "적 처치 시 12% 확률로 잔불이 남아 뒤늦게 폭발합니다.", "reward": "외형 · 잿빛 태양", "effect": ""},
-	"rise_10": {"title": "승천 10", "rule": "최종전은 타락한 수호자와 태양의 사도(최종 각성) 연전입니다.", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
+	"rise_4": {"title": "심연 4", "rule": "레벨업 시 체력을 8 대신 6 회복합니다.", "reward": "시작 특성 · 생명력", "effect": "최대 체력 +15%"},
+	"rise_5": {"title": "심연 5", "rule": "저주받은 제단에 최대 체력의 30%를 바칩니다.", "reward": "칭호 · 추적자", "effect": ""},
+	"rise_6": {"title": "심연 6", "rule": "레벨업 선택지가 1개 줄어듭니다.", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
+	"rise_7": {"title": "심연 7", "rule": "보스의 공격 간격이 짧아지고 발밑에 태양 낙인이 생깁니다.", "reward": "외형 · 서리불", "effect": ""},
+	"rise_8": {"title": "심연 8", "rule": "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
+	"rise_9": {"title": "심연 9", "rule": "적 처치 시 12% 확률로 잔불이 남아 뒤늦게 폭발합니다.", "reward": "외형 · 잿빛 태양", "effect": ""},
+	"rise_10": {"title": "심연 10", "rule": "최종전은 타락한 수호자와 태양의 사도(최종 각성) 연전입니다.", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
 	"last": {"title": "마지막 한 발", "rule": "탄창 1발 고정, 무기 피해 5배", "reward": "무기 특성 · 정밀 사격", "effect": "무기 피해 +10%"},
 	"solo": {"title": "외로운 총잡이", "rule": "주무기 한 자루만 사용 가능", "reward": "칭호 · 독행자", "effect": ""},
-	"silent": {"title": "침묵의 성소", "rule": "지원 장비와 액티브 스킬 금지", "reward": "시작 특성 · 후원", "effect": "시작 골드 +25"},
+	"silent": {"title": "침묵의 성소", "rule": "지원 장비와 액티브 스킬 금지", "reward": "시작 특성 · 후원", "effect": "시작 경험치 +7"},
 	"blood": {"title": "피의 계약", "rule": "발사 시 체력 0.8 소모, 처치 시 2 회복", "reward": "외형 · 진홍", "effect": ""},
 	"march": {"title": "끝없는 행진", "rule": "멈춘 지 1초 후부터 초당 체력 6 감소", "reward": "시작 특성 · 선봉", "effect": "시작 보호막 20초"},
 	"fortune": {"title": "도박사의 운명", "rule": "레벨업 보상 자동 무작위 획득", "reward": "칭호 · 행운의 주인", "effect": ""},

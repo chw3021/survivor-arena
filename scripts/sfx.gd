@@ -35,7 +35,7 @@ const SFX_IDS := [
 	"reload_sniper", "reload_grenade", "reload_catch", "reload_pump",
 	"gunshot", "reload", "dash", "hurt", "hit",
 	"weapon_switch", "explosion", "electric", "pickup",
-	"xp", "gold", "heal", "magnet", "chest", "level_up", "victory", "reload_ready",
+	"xp", "heal", "magnet", "chest", "level_up", "victory", "reload_ready",
 	"shot_pistol", "pistol_fire", "shot_shotgun", "shot_assault", "shot_sniper",
 	"shot_mg", "shot_flame", "shot_taser", "shot_emp", "emp_shot", "emp_blast",
 	"reload_pistol", "reload_shotgun", "reload_rifle", "reload_heavy", "reload_energy", "reload_flame",
@@ -46,7 +46,7 @@ const SFX_IDS := [
 const CHANNELS := {
 	"shots":["발사","pistol_fire",-9], "reloads":["재장전","reload_rifle",-2],
 	"blasts":["폭발","support_bomb",-14], "impact":["피격 및 처치","hit",-5],
-	"items":["획득 및 보상","gold",-4], "ui":["메뉴","ui_click",-14],
+	"items":["획득 및 보상","xp",-4], "ui":["메뉴","ui_click",-14],
 }
 var mix := {"shots":1.0,"reloads":1.0,"blasts":1.0,"impact":1.0,"items":1.0,"ui":1.0}
 var _outgoing: AudioStreamPlayer
@@ -377,7 +377,7 @@ func _channel(id: String) -> String:
 		return "ui"
 	if id in ["hurt","hit","heartbeat","dash"]:
 		return "impact"
-	if id in ["gold","xp","magnet","level_up","chest","heal","victory","pickup"]:
+	if id in ["xp","magnet","level_up","chest","heal","victory","pickup"]:
 		return "items"
 	return "shots"
 

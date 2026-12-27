@@ -40,7 +40,7 @@ static func is_boxed() -> bool:
 	return box_span() != Vector2i.ZERO
 
 
-## 나무 울타리 안쪽. 플레이어와 적이 울타리 충돌면에 멈추는 여백.
+## 부쉬 울타리 안쪽. 플레이어와 적이 울타리 충돌면에 멈추는 여백.
 static func box_pad() -> float:
 	return 56.0
 
@@ -67,13 +67,17 @@ static func clamp_box(pos: Vector2, margin: float) -> Vector2:
 	return pos.clamp(rect.position, rect.end)
 
 
-static func xp_required(current_level: int) -> int:
+static func xp_required(current_level: int, ten_minute: bool = false) -> int:
 	var lv := maxi(1, current_level)
 	if lv <= 1:
 		return 14
 	var n := float(lv - 1)
 	# 선형에 거듭제곱을 얹어서 고레벨일수록 다음 레벨이 멀어진다.
-	return int(round(12.0 + n * 3.8 + pow(n, 1.62) * 1.05))
+	var base := roundi(12.0 + n * 3.8 + pow(n, 1.62) * 1.05)
+	# 첫 장비는 바로 얻고, 14레벨부터는 짧은 전투의 레벨업 간격을 넓힌다.
+	if ten_minute:
+		return roundi(base * (1.0 + 1.6 * minf(1.0, (n + 4.0) / 17.0)))
+	return base
 
 
 static func pressure_at(elapsed: float) -> float:

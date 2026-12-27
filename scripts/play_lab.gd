@@ -75,7 +75,7 @@ func show_tools(field) -> void:
 	UI.button(row,"적용",func():
 		p.level = int(level.value)
 		p.xp = 0
-		p.xp_to_next = WorldWrap.xp_required(p.level)
+		p.xp_to_next = WorldWrap.xp_required(p.level, Loadout.is_normal_run())
 		p.stats_changed.emit()
 		if not Game.boss_phase:
 			Game.elapsed = seconds.value

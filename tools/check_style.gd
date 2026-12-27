@@ -38,7 +38,14 @@ func choose():
 
 
 func check_card(card, acquisition: bool):
-	assert(card.find_child("NewHighlight",true,false).is_visible_in_tree() == acquisition)
+	var badge = card.find_child("NewHighlight", true, false)
+	assert(badge.is_visible_in_tree() == acquisition)
+	assert(badge.get_child(0).text == "NEW")
+	var name_label = card.find_child("MetaLabel", true, false)
+	assert(name_label.get_theme_constant("outline_size") == 0)
+	assert(card.find_child("TitleLabel", true, false).get_theme_constant("outline_size") == 0)
+	if acquisition:
+		assert(badge.get_global_rect().end.y <= name_label.get_global_rect().position.y)
 	assert(not card.find_child("RankLabel",true,false))
 	assert(not card.find_child("TypeBadge",true,false))
 	for label in card.find_children("*","Label",true,false):
@@ -177,7 +184,7 @@ func test():
 	assert(not current_scene.hud.help_label.visible)
 	var hud = current_scene.hud
 	assert(not hud.root.has_node("TopRight"))
-	for label in [hud._top_timer,hud._top_kills,hud._top_gold]:
+	for label in [hud._top_timer,hud._top_kills]:
 		assert(label.get_theme_stylebox("normal") is StyleBoxEmpty)
 	await check_weapon_swap(hud, p)
 	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_damage","am_decoy","sun_flare"])

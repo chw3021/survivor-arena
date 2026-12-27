@@ -108,9 +108,69 @@ func measure(sid: String, traits: Array) -> Dictionary:
 	return result
 
 
-func check_triggers():
+func check_shot_intervals():
 	var p = load("res://scenes/player.tscn").instantiate()
 	root.add_child(p)
+	p.set_physics_process(false)
+	var hud = load("res://scenes/hud.tscn").instantiate()
+	root.add_child(hud)
+	hud.player = p
+	var expected := {
+		"sniper": [2, 3],
+		"shotgun": [4, 5], "grenade_launcher": [4, 5], "emp_launcher": [4, 5],
+		"pierce_pistol": [7, 9], "assault_rifle": [7, 9], "machine_gun": [7, 9],
+		"flamethrower": [7, 9], "taser": [7, 9], "pistol": [7, 9],
+	}
+	for wid in expected:
+		p.weapon_id = wid
+		for sid in ["explosive_rounds", "emp_shockwave"]:
+			p.passives[sid] = 1
+			p.passive_meta.erase(sid)
+			p.support_stat_bonus.erase(sid)
+			var meta = p._ensure_support_meta(sid)
+			var every: int = expected[wid][0 if sid == "explosive_rounds" else 1]
+			assert(p.shot_interval_state(sid).every == every)
+			for shot in range(1, every + 1):
+				assert(p._shot_support_ready(sid) == (shot == every))
+			assert(is_equal_approx(meta.trigger_cd, AugmentCatalog.SHOT_MIN_SECONDS[sid]))
+			# Compare previews with actual grants, including tier promotions and overflow.
+			var card := AugmentCatalog.pstat_id(sid, "cd")
+			for band in AugmentCatalog.BANDS:
+				meta.trait_taken = true
+				for slot in AugmentCatalog.META_STAT_SLOTS:
+					var bonus := AugmentCatalog.stat_bonus_pct(band)
+					var before = p.shot_interval_state(sid)
+					var after = p.shot_interval_state(sid, bonus)
+					if wid == "sniper" and sid == "explosive_rounds":
+						hud._fill_card(0, card)
+						var panel = hud._card_roots[0]
+						var title = panel.find_child("TitleLabel", true, false).text
+						var desc = panel.find_child("DescLabel", true, false).text.replace("\n", " ")
+						if band == "silver" and slot == 0:
+							assert(title == "발동 간격 단축" and desc.contains("2발 유지"))
+						if band == "silver" and slot == 2:
+							assert(desc.contains("2발 → 1발"))
+						if band == "gold" and slot == 0:
+							assert(title == "발동 간격 단축" and desc.contains("1발 유지"))
+						if band == "gold" and slot == 1:
+							assert(title == "화력 증가" and desc.contains("0% → 10%"))
+					assert(p.shot_interval_state(sid) == before)
+					p._grant_offer_card(card)
+					assert(p.shot_interval_state(sid) == after)
+					assert(hud._interval_owned_text(sid, p.support_stat_bonus[sid].cd).begins_with("%d발" % after.every))
+			# 18 raw shots cut across three tiers. Weapon charge never creates bonus damage.
+			assert(p.shot_interval_state(sid).overflow == (14 if sid == "explosive_rounds" else 12))
+	hud.free()
+	p.free()
+	print("Shot intervals and card previews OK")
+
+
+func check_triggers():
+	var scene := Node2D.new()
+	root.add_child(scene)
+	current_scene = scene
+	var p = load("res://scenes/player.tscn").instantiate()
+	scene.add_child(p)
 	p.set_physics_process(false)
 	for sid in AugmentCatalog.SHOT_INTERVAL_SUPPORTS:
 		p.passives[sid] = 1
@@ -124,13 +184,21 @@ func check_triggers():
 	assert(not p._shot_support_ready("explosive_rounds"))
 	p._tick_passives(0.05)
 	assert(p._shot_support_ready("explosive_rounds"))
+	p.weapon_id = "emp_launcher"
+	p._er_armed = true
+	var orb := Area2D.new()
+	scene.add_child(orb)
+	orb.global_position = p.global_position
+	p._detonate_emp_orb(orb, 32.0, 80.0, DamageTypes.Type.ELECTRIC)
+	assert(not p._er_armed)
+	assert(is_equal_approx(p._emp_radius(1.0), 116.0))
 	for id in ["es_nova", "es_blackout"]:
 		p.passive_augments[id] = 1
-		assert(is_equal_approx(p._emp_radius(1.0), 121.5))
+		assert(is_equal_approx(p._emp_radius(1.0), 156.6))
 		p.passive_augments.erase(id)
 	p.passive_augments = {"es_nova":1, "es_blackout":1}
-	assert(is_equal_approx(p._emp_radius(1.0), 153.0))
-	p.free()
+	assert(is_equal_approx(p._emp_radius(1.0), 197.2))
+	scene.free()
 
 
 func run():
@@ -140,6 +208,7 @@ func run():
 	loadout.practice = "pierce_pistol"
 	root.get_node("Sfx").volume_master = 0.0
 	root.get_node("Game").reset()
+	check_shot_intervals()
 	check_triggers()
 	var failed := []
 	var count := 0

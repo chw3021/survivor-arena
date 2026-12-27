@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f19">
+<title>몬스터 도감 · Survivor Arena</title>
+<link rel="icon" href="../balance/gem_gold.png">
+<style>
+@font-face{font-family:Neo;src:url(../NeoDunggeunmo.ttf) format("truetype");font-display:swap}
+:root{color-scheme:dark;--panel:#1c1c2b;--muted:#bebdd2;--line:#3a394e;--gold:#ffbd63;--mint:#66dbca;--ink:#f4f3fb;--red:#ff998c}
+*{box-sizing:border-box}
+html{scroll-padding-top:76px}
+body{margin:0;background:#100f19;color:var(--ink);font:15px/1.65 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+a,button{color:inherit;text-decoration:none}
+button,input{cursor:pointer;font:inherit;accent-color:var(--gold)}
+button{background:#242437;border:1px solid var(--line);padding:7px 12px;border-radius:7px}
+a:hover,button:hover,summary:hover{color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0}
+h1,h2,h3{line-height:1.35;letter-spacing:-.04em}
+h1{font-size:clamp(30px,4vw,40px)}
+h2{font-size:23px}
+h3{font-size:18px}
+.wrap{width:min(1176px,92%);margin:auto}
+.line,.top,.brand,.links,.bar,.controls,.route,.numbers,.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top,.head,.controls{justify-content:space-between}
+.top{min-height:64px}
+.brand{font:24px/1 Neo,monospace;letter-spacing:.01em;color:#ffebcd;gap:9px}
+.brand b{font-weight:400;color:var(--gold)}
+.links{font-weight:600;gap:23px}
+.play{color:#241826;background:var(--gold);padding:6px 14px;border-radius:6px;box-shadow:0 2px #ac682a}
+.play:hover{color:#241826;background:#ffd282}
+.hero{background:radial-gradient(ellipse at right bottom,#823b35 0%,transparent 55%),linear-gradient(90deg,#21182b,#362038)}
+.hero .wrap{position:relative;padding-block:30px 34px;isolation:isolate}
+.hero svg{position:absolute;right:4%;bottom:0;width:min(36%,340px);z-index:-1;max-height:100%}
+.hero p{margin-top:8px;color:#f3dfea;width:65%}
+nav{position:sticky;top:0;background:#151421f7;border-block:1px solid var(--line);z-index:2}
+.bar{gap:30px;flex-wrap:nowrap;overflow-x:auto}
+.bar a{display:block;padding:13px 1px 10px;border-bottom:3px solid transparent;font-weight:700;white-space:nowrap}
+.bar a[aria-current=true]{color:var(--gold);border-color:var(--gold)}
+main{padding-block:28px 48px}
+section+section{margin-top:40px}
+.head{margin-bottom:10px}
+.hint,small,footer{color:var(--muted);font-size:14px}
+.hint{margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+article,.panel,details,.controls{background:var(--panel);padding:18px 20px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.grid article p,.panel p{margin-top:10px}
+article h3,.gold,summary{color:var(--gold)}
+.hint strong,.accent,.numbers b{color:var(--mint)}
+.badge{font-size:13px;font-weight:700;color:var(--mint);background:#213039;padding:3px 8px;border-radius:5px}
+.badge.warn{background:#402833;color:var(--red)}
+.controls{margin:16px 0;padding:14px 18px;gap:18px}
+.controls output{font-size:22px;color:var(--gold);font-weight:800}
+input[type=range]{flex:1;min-width:150px;width:100%;height:25px}
+.numbers{gap:10px 20px;border-bottom:1px solid var(--line);padding-block:12px;font-size:14px;color:var(--muted)}
+.numbers b{font-size:16px;margin-left:4px}
+.crest{flex:none;background:#372736;color:#ffd18f;display:grid;place-items:center;width:44px;height:44px;border-radius:9px}
+.crest svg{width:30px;height:30px}
+.line strong{font-size:15px}
+.tip{color:#dcdaf0;border-left:2px solid var(--mint);padding-left:11px}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:15px}
+.route button{display:flex;flex-direction:column;text-align:left;gap:1px;padding:10px 12px}
+.route b{color:var(--gold)}
+.route button[aria-pressed=true]{background:#442d35;border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.route small{font-size:13px}
+.sequence{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:15px 0 6px}
+.sequence a{background:#392c3b;color:#ffcf8c;border-radius:6px;padding:4px 8px;font-weight:600}
+.sequence a:hover{text-decoration:underline}
+.sequence span{color:var(--muted)}
+.phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-top:18px}
+.phases div{border-top:1px solid var(--line);padding-top:11px}
+.phases p{margin-top:4px}
+.moves{margin-top:15px}
+.moves svg{width:112px;max-width:33%;background:#131322;border-radius:7px}
+.move{display:flex;gap:16px;align-items:center}
+.move b{display:block;color:var(--red);margin-top:5px}
+details{margin-top:10px;padding:13px 18px}
+summary{font-weight:700;cursor:pointer}
+details p{margin-top:9px}
+.scroll{overflow:auto}
+table{width:100%;text-align:right;border-spacing:0;font-size:14px}
+td,th{white-space:nowrap;padding:9px;border-bottom:1px solid var(--line)}
+th{color:var(--mint)}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);text-align:left}
+footer{padding:23px 0 35px;border-top:1px solid var(--line)}
+footer a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+footer p+p{margin-top:10px}
+[hidden]{display:none}
+@media(max-width:850px){
+ .grid,.phases{grid-template-columns:1fr}
+ .route{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .controls{gap:9px 15px}
+ .controls input{flex-basis:100%;order:1}
+}
+@media(max-width:610px){
+ .top{padding-block:12px}
+ .brand{font-size:19px}
+ .links{font-size:14px;gap:12px}
+ .hero .wrap{padding-block:24px}
+ .hero svg{opacity:.22;width:60%;right:0}
+ .hero p{width:100%}
+ .bar{gap:19px}
+ .bar a{font-size:14px}
+ .route{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .route button{font-size:14px}
+ article,.panel,.controls,details{padding:14px}
+ .controls output{font-size:19px}
+ .numbers{gap:6px 12px}
+ .head{gap:4px}
+ .line{gap:7px}
+ .move{gap:12px}
+ .grid{gap:11px}
+}
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="../"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+  <path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
+  <path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/><path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/></svg>
+  <span>SURVIVOR <b>ARENA</b></span></a>
+  <div class="links"><a href="../balance/">밸런스 분석</a><a href="./meta-progress-flow.html">증강 트리</a><a class="play" href="../play.html">게임 시작</a></div>
+</header>
+<div class="hero"><div class="wrap">
+  <svg viewBox="0 0 160 66" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#ffad59" d="M65 6h30v4h8v5h6v7h4v22H47V22h4v-7h6v-5h8z"/>
+    <path fill="#ffda79" d="M68 9h22v3H68zm-9 5h8v3h-8zm-5 5h5v4h-5z"/>
+    <path fill="#cc6245" d="M4 39h20v-3h17v-3h25v4h45v-4h14v-3h22v22H4z"/>
+    <path fill="#562239" d="M10 57h24v-6h-6V32h5v-5h4v-4h6v4h5v5h5v19h-6v6h18V29h-4V15h5v5h5v5h5v-6h8v6h5v-5h6v-5h4v14h-4v28h18v-6h-6V32h5v-5h5v-4h6v4h5v5h5v19h-6v6h25v9H10z"/>
+    <path fill="#221427" d="M32 37h17v12H32zm36-7h24v15H68zm43 7h17v12h-17zM2 66v-3h15v-4h32v3h16v-8h30v8h16v-3h32v4h15v3z"/>
+    <path fill="#ffc373" d="M35 39h4v3h-4zm7 0h4v3h-4zm29-5h6v4h-6zm12 0h6v4h-6zm31 5h4v3h-4zm7 0h4v3h-4zM76 47h8v5h-8z"/>
+  </svg>
+  <h1>몬스터 도감</h1>
+  <p>신도들의 움직임부터 태양의 사도 최종 각성까지, 적이 나타나는 시각과 공격을 피하는 방법을 확인해 봐.</p>
+</div></div>
+<nav><div class="bar wrap" aria-label="도감 목차">
+  <a href="#units">신도와 소환물</a><a href="#bosses">보스 패턴</a><a href="#formations">진형과 사건</a><a href="#abyss">심연 1~10</a><a href="#rules">전투 규칙</a>
+</div></nav>
+<main class="wrap">
+  <p id="loading" role="status">전투 정보를 불러오는 중이야.</p>
+  <div id="contents" hidden>
+    <section id="units">
+      <div class="head"><h2>신도와 소환물</h2><span class="badge">일반 전투 · 기본 설정</span></div>
+      <p class="hint">등장한 시각에 따라 적의 체력과 속도가 정해져. 아직 등장하지 않는 종류도 비교할 수 있도록 같은 시각의 계산값을 보여 줘.</p>
+      <div class="controls">
+        <label for="time">등장 시각</label><output for="time" id="clock"></output>
+        <input type="range" min="0" value="0" id="time" step="1">
+        <span id="block"></span>
+      </div>
+      <div class="grid" id="roster"></div>
+      <details><summary>구간별 기본 출현 목표와 종류별 체력</summary>
+        <p class="hint">기본 출현 목표는 일반 편성의 수야. 동시 출현 상한과 특수 진형에 따라 실제 수는 달라져. <a class="gold" href="../balance/#sim">시간대별 전투 분석 →</a></p>
+        <div class="scroll"><table id="pace"></table></div>
+      </details>
+    </section>
+    <section id="bosses"><h2>보스 패턴</h2>
+      <p class="hint">시간표를 눌러 공격 순서와 회피법을 확인해. 이전 보스를 쓰러뜨리지 못해도 다음 보스가 나와. 10분부터는 일반 적이 사라지고 최종전이 시작돼.</p>
+      <div class="route" id="route" role="group" aria-label="보스 출현 시간표"></div>
+      <div id="encounter" aria-live="polite"></div>
+      <p class="hint" style="margin-top:12px">그림은 방향과 배치 예시야. 장판과 탄막의 판정 반경은 설명에 적힌 기본 반경보다 7만큼 넓어.</p>
+    </section>
+    <section id="formations"><h2>진형과 사건</h2><div id="events"></div><div id="forms" class="grid" style="margin-top:16px"></div></section>
+    <section id="abyss"><h2>심연 1~10</h2>
+      <p class="hint">선택한 단계까지의 모든 규칙이 쌓여. 심연 10에서는 최종전에 보스가 한 명 더 등장해.</p><div id="levels" class="grid"></div>
+    </section>
+    <section id="rules"><h2>전투 규칙과 계산식</h2>
+      <p class="hint">체력·속도는 소수 둘째 자리와 첫째 자리로 각각 반올림해. 거리와 반경은 게임 내 픽셀 단위야.</p><div id="formulas"></div>
+    </section>
+  </div>
+</main>
+<footer class="wrap"><p>수치와 패턴은 게임에 쓰인 데이터와 계산식을 기준으로 정리했어.</p><p id="sources"></p></footer>
+<script>
+const $=id=>document.getElementById(id)
+const get=async file=>{
+  const response=await fetch(`./${file}.json`,{cache:"no-cache"})
+  if(!response.ok) throw Error(file)
+  return response.json()
+}
+const time=sec=>`${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`
+const fmt=n=>n.toLocaleString('ko-KR')
+const article=(head,text)=>`<article><h3>${head}</h3><p>${text}</p></article>`
+const disclosure=([title,body])=>`<details><summary>${title}</summary><p>${body}</p></details>`
+const masks={
+  pilgrim:[240,504,1020,1020,2046,1542,1686,1542,1854,1020,2046,3591],
+  guard:[96,504,2046,4095,4095,3687,1638,1638,1638,1638,1122,96],
+  zealot:[2049,3171,2046,1020,2046,3591,1686,1542,1020,408,504,144],
+  priest:[96,240,504,1020,1902,3591,3483,3075,3687,2046,876,1638],
+  bomber:[1120,610,100,504,1020,1950,1854,2046,2046,1020,504,0],
+  shield:[96,504,2046,2046,2046,2046,1020,1020,504,240,96,0],
+  lock:[504,1020,924,924,2046,2046,1950,1950,1950,2046,2046,0]
+}
+function crest(icon){
+  let path=''
+  masks[icon].forEach((bits,y)=>{
+    for(let x=0;x<12;x++)if(bits&(1<<(11-x)))path+=`M${x} ${y}h1v1h-1z`
+  })
+  return `<span class="crest"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="${path}" fill="currentColor"/></svg></span>`
+}
+function diagram(id){
+  const circle=(x,y,r,col='#ff987b')=>`<circle cx="${x}" cy="${y}" r="${r}" stroke="${col}" stroke-width="1.6" fill="${col}" fill-opacity=".18"/>`
+  const line=(x,y,a,b)=>`<path d="M${x} ${y}L${a} ${b}" stroke="#ffbc79" stroke-width="1.4"/>`
+  const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+  let body=''
+  switch(id){
+    case 'rush':body=circle(13,42,6)+line(22,42,102,42)+line(102,42,90,34)+line(102,42,90,50);break
+    case 'fan':body=circle(12,42,5)+repeat(9,i=>{const a=(i-4)*.18;return circle(12+56*Math.cos(a),42+56*Math.sin(a),3)});break
+    case 'summon':case 'nova':{
+      const n=id==='nova'?18:5
+      body=circle(56,42,6)+repeat(n,i=>circle(56+32*Math.cos(i*2*Math.PI/n),42+32*Math.sin(i*2*Math.PI/n),n===18?3:6))
+      break
+    }
+    case 'wall':body=repeat(9,i=>i===5?'':circle(8+i*12,42,6.4));break
+    case 'altar':body=circle(32,42,20,'#66dbca')+circle(32,42,9)+line(52,42,82,42)+circle(90,42,8,'#66dbca');break
+    case 'wind':body=repeat(3,i=>circle(63,17+i*25,10)+line(14,42,50,17+i*25));break
+    case 'slam':body=circle(56,42,36)+circle(56,42,25);break
+    case 'mark':body=circle(56,42,25)+line(56,8,56,76)+line(22,42,90,42)
+  }
+  return `<svg viewBox="0 0 112 84" aria-hidden="true">${body}</svg>`
+}
+function render([guide,profiles,pace]){
+  const {units,bosses,moves,rules}=guide
+  const hp=(unit,i)=>{
+    const health=30*profiles[unit.profile||unit.id].hp*pace.HEALTH[i]*(unit.hpMul||1)
+    return (Math.round(health*100+1e-8)/100).toFixed(2)
+  }
+  const clock=$('time')
+  clock.max=pace.HEALTH.length-1
+  $('roster').innerHTML=units.map(unit=>`<article><div class="line">${crest(unit.icon)}
+    <div><h3>${unit.name}</h3><small>${unit.role}</small></div></div>
+    <div class="numbers" id="stats-${unit.id}"></div><p>${unit.attack}</p><p class="tip">${unit.tip}</p></article>`).join('')
+  function update(){
+    const i=Number(clock.value),seconds=i*pace.SECONDS,t=seconds*3
+    const d=(1+t/160)*(t<30||(t-30)%70>=42 ? 0.55 : 1)
+    $('clock').textContent=time(seconds)
+    clock.setAttribute('aria-valuetext',time(seconds))
+    $('block').textContent=`구간 체력 ${pace.HEALTH[i]}배 · 기본 목표 ${fmt(pace.ARRIVALS[i])}명`
+    units.forEach(unit=>{
+      const profile=profiles[unit.profile||unit.id]
+      const speed=profile.speed+profile.speed_growth*d
+      const extra=unit.id==='bomber'?`<span>폭격 피해 <b>${(14+3.5*d).toFixed(2)}</b> · 반경 <b>${(50+2*d).toFixed(1)}</b> · 간격 <b>${Math.max(2.4,3.8-.08*d).toFixed(2)}초</b></span>`:''
+      const movement=unit.id==='altar'?'<span>고정 표적 · 접촉 피해 없음</span>':`<span>속도 <b>${speed.toFixed(1)}</b></span><span>접촉 <b>초당 96</b></span>`
+      $(`stats-${unit.id}`).innerHTML=`<span>체력 <b>${hp(unit,i)}</b></span>${movement}${extra}`
+    })
+  }
+  clock.oninput=update
+  update()
+  const tableUnits=units.filter(u=>u.id!=='bruiser'&&u.id!=='altar')
+  $('pace').innerHTML=`<thead><tr><th>시작</th><th>목표 수</th>${tableUnits.map(u=>`<th>${u.name}</th>`).join('')}</tr></thead><tbody>
+    ${pace.ARRIVALS.map((count,i)=>`<tr><td>${time(i*pace.SECONDS)}</td><td>${count}</td>${tableUnits.map(u=>`<td>${hp(u,i)}</td>`).join('')}</tr>`).join('')}</tbody>`
+
+  const mid=pace.MID_HP.map((health,i)=>({name:bosses[i%5].name,index:i%5,when:`${i+1}분`,health}))
+  const route=[...mid,{name:bosses[5].name,index:5,when:'10분 · 최종전',health:pace.FINAL_HP},
+    {name:bosses[4].name,index:4,when:'심연 10 · 연전 1',health:pace.GUARDIAN_HP},
+    {name:bosses[5].name,index:5,when:'심연 10 · 연전 2',health:pace.FINAL_HP}]
+  $('route').innerHTML=route.map((slot,i)=>`<button data-slot="${i}"><b>${slot.when}</b>${slot.name}<small>체력 ${fmt(slot.health)}</small></button>`).join('')
+  function showBoss(i){
+    const slot=route[i], boss=bosses[slot.index]
+    for(const b of $('route').children)b.setAttribute('aria-pressed',Number(b.dataset.slot)===i)
+    const phase=slot.index===5?`<div class="phases">${guide.phases.map(([title,text])=>`<div><b class="gold">${title}</b><p>${text}</p></div>`).join('')}</div>`:''
+    $('encounter').innerHTML=`<div class="panel">
+      <div class="head"><h2>${slot.name}</h2><span class="badge">${slot.when} · 체력 ${fmt(slot.health)}</span></div>
+      <p>${boss.tip}</p>
+      <div class="sequence">${boss.moves.map(m=>`<a href="#attack-${m}">${moves[m].name}</a>`).join('<span>→</span>')}</div>
+      ${phase}<p class="hint">${rules[7][1]}</p>
+      </div><div class="grid moves">${[...new Set([...boss.moves,'mark'])].map(id=>{
+        const move=moves[id]
+        return `<article id="attack-${id}"><div class="move">${diagram(id)}<div><h3>${move.name}</h3><b>${move.power}</b></div></div><p>${move.text}</p></article>`
+      }).join('')}</div>`
+  }
+  $('route').onclick=e=>{
+    const b=e.target.closest('button')
+    if(b){
+      showBoss(Number(b.dataset.slot))
+      if(innerWidth<850)$('encounter').scrollIntoView({block:'start'})
+    }
+  }
+  showBoss(0)
+  $('forms').innerHTML=guide.formations.map(([name,count,tip])=>article(`${name} · ${count}`,tip)).join('')
+  $('events').innerHTML=guide.events.map(disclosure).join('')
+  $('levels').innerHTML=guide.abyss.map(([name,tip],i)=>article(`심연 ${i+1} · ${name}`,tip)).join('')
+  $('formulas').innerHTML=rules.map(disclosure).join('')
+  const links={'적 기본값':'data/enemies.json','체력과 출현 목표':'scripts/battle_pace.gd','적 행동과 보상':'scripts/enemy.gd','적 편성':'scripts/enemy_spawner.gd','보스 패턴':'scripts/sun_battle.gd','접촉 피해':'scripts/player.gd','심연 규칙':'scripts/loadout.gd','맵과 등장 조건':'scripts/world_wrap.gd','전투 시간':'scripts/game.gd','신전과 상자':'scripts/expedition.gd'}
+  $('sources').innerHTML=Object.entries(links).map(([name,path])=>`<a href="https://github.com/chw3021/survivor-arena/blob/main/${path}">${name}</a>`).join(' · ')
+  $('loading').hidden=true
+  $('contents').hidden=false
+  const anchors=[...document.querySelectorAll('.bar a')]
+  function highlight(){
+    const active=anchors.filter(a=>$(a.hash.slice(1)).getBoundingClientRect().top<125).pop()||anchors[0]
+    anchors.forEach(a=>a.setAttribute('aria-current',a===active))
+  }
+  addEventListener('scroll',highlight,{passive:true})
+  highlight()
+  if(location.hash)$(location.hash.slice(1))?.scrollIntoView()
+}
+Promise.all(['monster_guide','enemies','pace'].map(get)).then(render).catch(e=>{
+  $('loading').textContent='도감 데이터를 불러오지 못했어. 잠시 후 새로고침해 줘.'
+  console.error(e)
+})
+</script>
+</body>
+</html>

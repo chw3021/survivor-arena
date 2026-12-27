@@ -1,6 +1,6 @@
 extends Area2D
 
-## 필드 드랍: xp / gold / magnet / heart / apple / chest
+## 필드 드랍: xp / magnet / heart / berry / chest
 
 const LOOT_DIR := "res://assets/icons/loot/"
 ## 예전 64px PNG * 0.24 * 1.1 * 1.5 를 다시 0.8배. SVG는 더 크게 구워지므로 픽셀 수로 나눈다.
@@ -11,7 +11,7 @@ const FIELD_PX := 64.0 * 0.24 * 1.1 * 1.5 * 0.8
 @export var collect_radius: float = 26.0
 @export var attract_speed: float = 320.0
 
-var kind: String = "xp" # xp | gold | magnet | heart | apple | chest
+var kind: String = "xp" # xp | magnet | heart | berry | chest
 var xp_tier: int = 0 # 0 common .. 3 epic
 var _player: Node2D
 var _pulse: float = 0.0
@@ -34,6 +34,8 @@ func _sprite_base_scale() -> float:
 		return base * (0.85 + 0.12 * float(xp_tier))
 	if kind == "chest":
 		return 48.0 * 1.5 * 0.8 / maxf(1.0, tex_px)
+	if kind == "berry":
+		return 22.0 / maxf(1.0, tex_px)
 	return base * 0.95
 
 
@@ -92,8 +94,10 @@ func _ensure_sprite() -> void:
 func _loot_tex_path() -> String:
 	var stem := "xp_common"
 	match kind:
-		"gold":
-			stem = "coin"
+		"chest":
+			return "res://assets/ui/chest_closed.png"
+		"berry":
+			return LOOT_DIR + "berry.png"
 		"heart":
 			stem = "heart"
 		"magnet":
@@ -120,9 +124,6 @@ func _loot_tex_path() -> String:
 
 
 func _apply_visual() -> void:
-	if kind == "apple" or kind == "chest":
-		_draw_builtin_loot()
-		return
 	_ensure_sprite()
 	var path := _loot_tex_path()
 	if ResourceLoader.exists(path):
@@ -145,9 +146,21 @@ func _apply_visual() -> void:
 	if glow:
 		glow.visible = true
 	match kind:
-		"gold":
-			visual.color = Color(1.0, 0.82, 0.25, 0.95)
-			visual.polygon = _circle_poly(8.0, 12)
+		"chest":
+			visual.color = Color(0.95, 0.74, 0.22, 0.95)
+			visual.polygon = PackedVector2Array([
+				Vector2(-8, -5), Vector2(8, -5), Vector2(8, 7), Vector2(-8, 7),
+			])
+			if glow:
+				glow.color = Color(0.45, 0.26, 0.08, 0.95)
+				glow.polygon = PackedVector2Array([
+					Vector2(-8, -7), Vector2(8, -7), Vector2(8, -2), Vector2(-8, -2),
+				])
+		"berry":
+			visual.color = Color("df477c")
+			visual.polygon = PackedVector2Array([
+				Vector2(-7,-5), Vector2(6,-5), Vector2(8,1), Vector2(3,7), Vector2(-4,6), Vector2(-8,1),
+			])
 		"magnet":
 			visual.color = Color(0.45, 0.75, 1.0, 0.95)
 			visual.polygon = PackedVector2Array([
@@ -171,59 +184,6 @@ func _apply_visual() -> void:
 				_:
 					visual.color = Color(0.35, 0.95, 0.7, 0.95)
 			visual.polygon = PackedVector2Array([Vector2(0, -9), Vector2(7, 0), Vector2(0, 9), Vector2(-7, 0)])
-
-
-func _draw_builtin_loot() -> void:
-	_ensure_sprite()
-	var path := ""
-	if kind == "chest":
-		path = "res://assets/ui/chest_closed.png"
-	elif kind == "apple":
-		path = LOOT_DIR + "apple.png"
-	if path != "" and _sprite and ResourceLoader.exists(path):
-		_sprite.texture = load(path)
-		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_sprite.visible = true
-		if visual:
-			visual.visible = false
-		if glow:
-			glow.visible = false
-		var s := _sprite_base_scale()
-		_sprite.scale = Vector2(s, s)
-		return
-	if _sprite:
-		_sprite.visible = false
-	if visual == null:
-		return
-	visual.visible = true
-	if kind == "apple":
-		visual.color = Color(0.86, 0.16, 0.18, 0.95)
-		visual.polygon = _circle_poly(8.0, 10)
-		if glow:
-			glow.visible = true
-			glow.color = Color(0.35, 0.75, 0.28, 0.95)
-			glow.polygon = PackedVector2Array([
-				Vector2(-2, -9), Vector2(2, -9), Vector2(3, -3), Vector2(-1, -3),
-			])
-		return
-	visual.color = Color(0.95, 0.74, 0.22, 0.95)
-	visual.polygon = PackedVector2Array([
-		Vector2(-8, -5), Vector2(8, -5), Vector2(8, 7), Vector2(-8, 7),
-	])
-	if glow:
-		glow.visible = true
-		glow.color = Color(0.45, 0.26, 0.08, 0.95)
-		glow.polygon = PackedVector2Array([
-			Vector2(-8, -7), Vector2(8, -7), Vector2(8, -2), Vector2(-8, -2),
-		])
-
-
-func _circle_poly(radius: float, segments: int) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(segments):
-		var a := TAU * float(i) / float(segments)
-		pts.append(Vector2(cos(a), sin(a)) * radius)
-	return pts
 
 
 func _process(delta: float) -> void:
@@ -266,7 +226,7 @@ func _process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if body.has_method("add_xp") or body.has_method("add_gold"):
+	if body.has_method("add_xp"):
 		_player = body as Node2D
 		_collect()
 
@@ -281,11 +241,6 @@ func _collect() -> void:
 		Game.call_deferred("release_gem", self)
 		return
 	match kind:
-		"gold":
-			if _player.has_method("add_gold"):
-				_player.add_gold(amount)
-			Sfx.play("gold", randf_range(0.98, 1.02), -6.0, 90)
-			Vfx.burst(global_position, Color(1.0, 0.82, 0.25), 6, 70.0, 0.2)
 		"magnet":
 			if _player.has_method("apply_magnet"):
 				_player.apply_magnet()
@@ -298,9 +253,9 @@ func _collect() -> void:
 				_player.hp = minf(float(_player.max_hp), float(_player.hp) + float(_player.max_hp) * 0.2)
 				Sfx.play("heal", 1.0, -4.0, 160)
 			Vfx.burst(global_position, Color(1.0, 0.35, 0.45), 8, 80.0, 0.25)
-		"apple":
-			if _player.has_method("apply_apple_heal"):
-				_player.apply_apple_heal()
+		"berry":
+			if _player.has_method("apply_berry_heal"):
+				_player.apply_berry_heal()
 		"chest":
 			if _player.has_method("open_treasure"):
 				_player.open_treasure()

@@ -11,6 +11,29 @@ const build = [weapons.find(w => w.kind === 'main'), ...weapons.filter(w => w.ki
 const settings = {pickup:100, health:100, amount:100, efficiency:75, target:'multi', priority:'even', difficulty:'normal'};
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, a+' != '+b);
 
+test('battle comparison uses matched runs from every main and covers all supports', () => {
+  const records = JSON.parse(readFileSync(new URL('../site/balance/battles.json', import.meta.url)));
+  const runs = id => records.find(group => group.id === id).runs;
+  const lineup = list => list.map(r => [r.seed, r.weapon, r.strategy, r.style, r.fresh]);
+  const pre = runs('baseline'), post = runs('tuned');
+  assert.deepEqual(lineup(pre),lineup(post));
+  assert.equal(new Set(post.map(r=>r.seed)).size,post.length);
+  for (const list of [pre,post]) {
+    for (const w of weapons) {
+      const count = list.filter(r=>w.kind==='main'?r.weapon===w.id:r.supports.includes(w.id)).length;
+      assert.ok(count>=8, w.id);
+      if (w.kind==='main') assert.equal(count*weapons.filter(item=>item.kind==='main').length,list.length);
+    }
+    for (const r of list) {
+      assert.ok(r.won || !r.alive || r.end>=770);
+      assert.equal(new Set(r.supports).size,r.supports.length);
+      assert.ok(Object.values(r.damage).every(d=>d>=0 && Number.isFinite(d)));
+      assert.ok(r.damage[r.weapon]>0 && r.choices.length>0);
+      assert.ok(r.samples.every((s,i)=>s[0]===(i+1)*30 && s[9]>=0 && s[10]>=0));
+    }
+  }
+});
+
 test('ten-minute schedule keeps the reference build close to its limit at the end', () => {
   assert.equal(waves.duration,600);
   assert.equal(waves.seconds,30);
@@ -20,15 +43,18 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   const onPace = timeline(waves, reference, ref);
   const behind = timeline(waves, {...reference, efficiency:30}, ref);
   const final = onPace.at(-1);
-  assert.ok(final.level >= 60);
+  // Fewer interruptions than the previous 60+ levels, with prism choices still reachable.
+  assert.ok(final.level >= 41 && final.level <= 45);
+  assert.ok(onPace.find(r=>r.end===300).level <= 24);
   // Avoid a single spike when the eighth boss arrives or in the final half-minute.
   const at = sec => onPace.find(r => r.start === sec).required;
   assert.ok(at(480) < at(450) * 1.4);
   for (const row of onPace.slice(-2)) {
     assert.ok(row.dps / row.required > 0.9 && row.dps / row.required < 1.15);
   }
-  assert.ok(Math.abs(at(570) / at(540) - 1) < 0.05);
-  assert.ok(behind.at(-1).level < 60 && behind.at(-1).dps < final.required);
+  // At Lv. 41 the first evenly upgraded item gets its prism trait.
+  assert.ok(at(570) >= at(540) && at(570) / at(540) < 1.15);
+  assert.ok(behind.at(-1).level < 41 && behind.at(-1).dps < final.required);
   for (const [i,row] of onPace.entries()) {
     assert.equal(row.boss, Number(i > 0 && i % 2 === 0));
     near(row.hp,behind[i].hp);

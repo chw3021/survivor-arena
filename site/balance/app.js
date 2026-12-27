@@ -158,7 +158,7 @@ function renderTime() {
       ${slider('health','적 체력',25,200)}${slider('amount','일반·엘리트 수',25,200)}</div>
   </div>`;
   $('panel').innerHTML = `<div class="controls time">
-    ${select('difficulty',[['normal','일반'],['rise','승천 1~9'],['rise10','승천 10']],'난이도')}
+    ${select('difficulty',[['normal','일반'],['rise','심연 1~9'],['rise10','심연 10']],'난이도')}
     ${segments('seconds',[[30,'30초'],[60,'1분'],[300,'5분']],'집계 구간')}
     ${sim ? '' : slider('pickup','XP 회수율',0,100)}
     ${reset}<div class="grow"></div>
@@ -248,7 +248,7 @@ function finalBattle(last) {
       const hp = b.hp * state.health / 100;
       return `<span>${escape(b.name)} · ${num(hp)} HP <b>약 ${dps(hp / single)}초</b></span>`;
     }).join('')}
-    <p class="muted">최종전 시작 시점의 단일 표적 화력 기준이야. 이동과 무적 시간은 제외해.${bosses.length > 1 ? ' 승천 10에서는 수호자를 쓰러뜨리면 사도가 이어서 등장해.' : ''}</p></section>`;
+    <p class="muted">최종전 시작 시점의 단일 표적 화력 기준이야. 이동과 무적 시간은 제외해.${bosses.length > 1 ? ' 심연 10에서는 수호자를 쓰러뜨리면 사도가 이어서 등장해.' : ''}</p></section>`;
 }
 const xpColumns = ['구간','등장 수','엘리트','보스','구간 XP','분당 XP','누적 XP','종료 Lv.'];
 const simColumns = ['구간','등장 수','평균 HP','총 HP','구간 XP','종료 Lv.','캐릭터 DPS','필요 DPS','평균 충족률','예상 처치율','일반·엘리트 평균 HP','보스 합계 HP'];
@@ -289,10 +289,10 @@ function help() {
     <p>장비에 투자한 카드 수를 레벨로 표시해. 등급마다 특성 1장과 능력치 3장을 더해 실버 1~4, 골드 5~8, 프리즘 9~12단계가 돼. 게임에선 등급마다 장비별 전체 후보에서 능력치를 다시 뽑고 이전 보너스는 유지해.</p>
     <p>화력을 비교할 수 있게 사격장에선 각 등급마다 별도 해금이 필요 없는 첫 특성과 정해진 순서의 능력치 카드를 사용했어. 장비 이름을 누르면 측정에 쓴 카드 순서가 보여.</p>
     <p>Godot 사격장에서 초당 ${arsenal.fps}프레임으로 ${arsenal.seconds}초간 계속 사격한 피해를 시간으로 나눈 값이야. 재장전과 발동 대기 시간을 포함해. 85px 앞의 고정 표적 1개 또는 밀집한 4개가 받은 피해를 합산해. 체력 조건은 표적 HP를 100%에서 0%까지 순환시켜 반영했어.</p>
-    <p>지원무기는 무강화 관통 권총으로 사격하면서 해당 장비에 기록된 피해만 집계해. 기준 빌드 하나를 같은 난수 시드로 비교한 값이라 다른 특성이나 무기 조합, 적의 이동에 따라 달라져.</p>
+    <p>지원무기는 무강화 관통 권총으로 사격하면서 해당 장비에 기록된 피해만 집계해. 실전에서 폭발탄약 보급과 EMP충격파는 저격총 1발을 4발, 샷건·유탄발사기·EMP발사기 1발을 2발로 계산해. 최소 발동 간격은 각각 0.65초와 0.60초야. 실제 조합별 차이는 <a href="battles.html?v=__BUILD__#gear">딜 지분</a>에서 확인할 수 있어.</p>
     <h3>경험치와 등장 수</h3>
-    <p>일반·승천 전투는 ${waves.seconds}초마다 기본 물량과 체력이 바뀌어. 1분부터 1분 간격으로 중간 보스가 ${waves.midBossCount}번 나오고, ${duration()/60}분에 최종전이 시작돼. 중간 보스를 못 잡으면 다음 보스와 동시에 상대하게 돼. 캐릭터 레벨이 낮아도 적이 약해지지 않아.</p>
-    <p>일반 전투 ${duration()/60}분의 출현 시각을 따라 적 종류와 특수 진형을 ${waves.samples}회씩 추출한 평균이야. 일반 전장 공통 규칙에 기본 출현 배율 ×${waves.spawnMul}과 경험치 배율 ×${waves.xpMul}을 적용해. 승천은 특수 웨이브마다 엘리트가 한 마리 추가되고 승천 10은 최종전이 연전이야.</p>
+    <p>일반·심연 전투는 ${waves.seconds}초마다 기본 물량과 체력이 바뀌어. 1분부터 1분 간격으로 중간 보스가 ${waves.midBossCount}번 나오고, ${duration()/60}분에 최종전이 시작돼. 중간 보스를 못 잡으면 다음 보스와 동시에 상대하게 돼. 캐릭터 레벨이 낮아도 적이 약해지지 않아.</p>
+    <p>일반 전투 ${duration()/60}분의 출현 시각을 따라 적 종류와 특수 진형을 ${waves.samples}회씩 추출한 평균이야. 일반 전장 공통 규칙에 기본 출현 배율 ×${waves.spawnMul}과 경험치 배율 ×${waves.xpMul}을 적용해. 심연은 특수 웨이브마다 엘리트가 한 마리 추가되고 심연 10은 최종전이 연전이야.</p>
     <p>경험치 탭은 등장한 적을 전부 처치한다고 가정해. ${waves.seconds}초 동안 균등하게 처치하고 즉시 회수하며 레벨이 오르는 순간부터 새 드롭량을 적용해. 엘리트 추가 XP는 평균값을 사용해. 회수율은 드롭한 XP 중 획득한 비율이야.</p>
     <p>상자·신전·구조물과 보스 소환수, 생존 수 제한으로 생기는 출현 지연, 중간 보스 처치 지연은 제외해. 실제 이용자의 플레이 통계와는 차이가 있어.</p>
     <h3>전투 시뮬레이션</h3>
@@ -319,7 +319,7 @@ function exportCsv() {
     const w = arsenal.starter;
     if (state.kind !== 'support') lines.push(['시작 전용',w.name,'','',w.single[0],w.multi[0],arsenal.seconds]);
   } else {
-    const difficulty = {normal:'일반',rise:'승천 1~9',rise10:'승천 10'}[state.difficulty];
+    const difficulty = {normal:'일반',rise:'심연 1~9',rise10:'심연 10'}[state.difficulty];
     lines.push([...(sim ? simColumns : xpColumns),'난이도','회수율(%)', ...(sim ?
       ['보스','누적 XP','목표 평균 HP','목표 일반·엘리트 수','화력 효율(%)','체력(%)','물량(%)','표적','장비별 강화','강화 순서'] : [])]);
     for (const r of rows) {

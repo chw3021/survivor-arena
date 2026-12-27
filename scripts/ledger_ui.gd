@@ -112,7 +112,7 @@ static func summary(record: Dictionary) -> String:
 
 
 static func details(body, record: Dictionary, full := true) -> void:
-	label(body,"최대 피해 %d     받은 피해 %d     회복 %d     획득 골드 %d" % [record.max, record.received, record.healed, record.gold], 16, UiTheme.C_ACCENT)
+	label(body,"최대 피해 %d     받은 피해 %d     회복 %d" % [record.max, record.received, record.healed], 16, UiTheme.C_ACCENT)
 	if not record.won:
 		label(body,"사망 원인  ·  " + record.cause, 16, Color("ffad8e"))
 	var ids: Array = record.damage.keys()

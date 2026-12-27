@@ -74,7 +74,7 @@ func _timed_arrivals(delta: float) -> void:
 	var now := Game.elapsed
 	var previous := maxf(0.0, now - delta)
 	if floori((now + 0.000001) / PATTERN_INTERVAL) > floori((previous + 0.000001) / PATTERN_INTERVAL):
-		# 승천 엘리트는 매 특수 웨이브에 한 마리씩, 일반 적 상한과 무관하게 등장한다.
+		# 심연 엘리트는 매 특수 웨이브에 한 마리씩, 일반 적 상한과 무관하게 등장한다.
 		if Loadout.ascended(1):
 			_spawn_one("elite")
 		_try_spawn_pattern()

@@ -271,7 +271,6 @@ const SLOT_LIMIT := 6
 const PASSIVE_SLOT_LIMIT := 4
 const META_SLOTS_PER_BAND := 4
 const META_STAT_SLOTS := 3
-const REROLL_COST := 10
 const BANDS := ["silver", "gold", "prism"]
 
 

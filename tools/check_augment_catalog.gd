@@ -107,11 +107,15 @@ func check_stat_pools() -> void:
 func check_saved_promotion() -> void:
 	# 슬롯을 모두 채워 레벨업과 상자에서 능력치만 나오는 상태를 만든다.
 	var game = root.get_node("Game")
-	root.get_node("Loadout").options.autosave = false
+	var loadout = root.get_node("Loadout")
+	loadout.options.autosave = false
+	loadout.completed.assign(["silent"])
+	loadout.perk = "silent"
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	await process_frame
 	var p = current_scene.player
+	assert(p.xp == 7 and p.can_reroll_offer())
 	p.apply_passive("pp_precise_load")
 	for id in ["sg_explosive", "am_chain", "cd_twin", "bs_dual", "ss_mark"]:
 		p._grant_offer_card(id)
@@ -130,6 +134,7 @@ func check_saved_promotion() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	p = current_scene.player
+	assert(p.xp == 7 and not p.can_reroll_offer())
 	assert(not p.weapon_bags.pierce_pistol.has("locked_stat_ids"))
 	assert(not p.passive_meta.auto_mine.has("locked_stats"))
 	assert(p.weapon_band_fills_for("pierce_pistol") == [4, 2, 0])
@@ -140,22 +145,25 @@ func check_saved_promotion() -> void:
 	seed(813)
 	for kind in ["level", "chest"]:
 		var seen := {}
-		p._offer_kinds.append(kind)
-		p._pending_passive_picks = 1
-		p.gold = AugmentCatalog.REROLL_COST
-		p._offer_passive_choice_if_needed()
-		assert(p.can_reroll_offer())
 		for i in 96:
-			p.gold = AugmentCatalog.REROLL_COST
-			p.offer_rerolled = false
-			assert(p.reroll_offer() and not p.can_reroll_offer())
+			p._offer_kinds.append(kind)
+			p._pending_passive_picks = 1
+			assert(not game.book.suspend(current_scene))
+			p._offer_passive_choice_if_needed()
+			var chest_count := 0
 			if kind == "chest":
-				assert(p.reveal_chest() == p.peek_offer_options())
+				assert(not p.can_reroll_offer())
+				chest_count = p.reveal_chest().size()
+			assert(p.can_reroll_offer() and p.reroll_offer())
+			p._offer_passive_choice_if_needed()
+			assert(not p.can_reroll_offer() and not p.reroll_offer())
+			if kind == "chest":
+				assert(p.reveal_chest().size() == chest_count and p.reveal_chest() == p.peek_offer_options())
 			for card in p.peek_offer_options():
 				seen[card] = true
+			p._close_offer()
 		assert("wstat:pierce_pistol:stat_reload" in seen and "pstat:auto_mine:cd" in seen)
 		assert("pstat:combat_drone:cd" not in seen)
-		p._close_offer()
 	for i in 2:
 		p._grant_offer_card("wstat:pierce_pistol:stat_reload")
 		p._grant_offer_card("pstat:auto_mine:cd")

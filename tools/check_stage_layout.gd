@@ -194,16 +194,26 @@ func _check_tiles() -> bool:
 
 func _check_xp() -> bool:
 	var curve := WorldWrap
-	if int(curve.xp_required(1)) != 14:
-		push_error("xp start %s" % str(curve.xp_required(1)))
+	if curve.xp_required(1) != 14 or curve.xp_required(1, true) != 14:
+		push_error("both schedules must start at 14 XP")
 		return false
 	var prev := 0
-	for lv in range(1, 31):
+	var prev_short := 0
+	for lv in range(1, 61):
 		var need := int(curve.xp_required(lv))
-		if need <= prev:
-			push_error("xp not rising %d -> %d" % [prev, need])
+		var short := int(curve.xp_required(lv, true))
+		if need <= prev or short <= prev_short or (lv > 1 and short <= need):
+			push_error("XP progression at level %d: long %d, ten-minute %d" % [lv, need, short])
+			return false
+		# The ten-minute multiplier ramps up to 2.6 at level 14, then stays capped.
+		if lv >= 14 and short != roundi(need * 2.6):
+			push_error("ten-minute XP cap at level %d" % lv)
 			return false
 		prev = need
+		prev_short = short
+	if curve.xp_required(2, true) != 25 or curve.xp_required(8, true) != 128 or curve.xp_required(13, true) != 291:
+		push_error("ten-minute XP ramp changed")
+		return false
 	var old_20 := 8 + 20 * 4
 	if int(curve.xp_required(20)) <= old_20 * 2:
 		push_error("xp curve still flat at 20")

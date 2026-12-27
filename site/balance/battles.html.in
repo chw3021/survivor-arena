@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#100f19">
 <title>자동전투 분석 · Survivor Arena</title>
+<link rel="icon" href="data:,">
 <style>
 :root{color-scheme:dark;--ink:#f4f3fb;--muted:#b8b9d0;--panel:#1c1c2b;--line:#38384b;--gold:#ffbd63;--mint:#66dbca;--pink:#ff9287}
 *{box-sizing:border-box}
@@ -122,6 +123,34 @@ th,td{padding:9px 8px}
 .dialogtop{padding:10px}
 button,select{padding:9px;font-size:14px}
 }
+#gear{--accent:var(--gold);scroll-margin-top:16px}
+#gear .filters{margin-block:12px}
+#gear .gear{min-width:130px;gap:6px}
+#gear .gear img{width:26px;height:26px}
+.compare{max-height:560px}
+.compare th,.compare td{white-space:nowrap;text-align:right;padding:10px}
+.compare :is(th,td):first-child{position:sticky;left:0;background:#1c1c2b;text-align:left;z-index:1}
+.compare th:first-child{z-index:2;background:#252537}
+.compare td button{background:none;border:none;padding:2px 0;color:#fff;text-align:left}
+.compare td button:hover{color:var(--gold);text-decoration:underline}
+.compare .meter{display:inline-block;vertical-align:middle;min-width:72px;width:6vw;height:7px;border-radius:6px;background:linear-gradient(90deg,var(--bar) var(--fill),#39374d var(--fill));margin-right:7px}
+.compare .before{color:var(--muted);font-size:13px}
+.compare strong{display:inline-block;min-width:54px}
+.compare .faint{color:var(--muted)}
+.compare .kit{white-space:normal;font-size:13px;max-width:225px}
+#gear .help{font-size:13px;color:var(--muted);line-height:1.7}
+@media(max-width:680px){
+  .compare :is(td,th){padding:9px 4px;font-size:13px}
+  .compare .meter{display:none}
+  .compare .before{font-size:11px}
+  .compare :is(td,th):first-child{min-width:106px;max-width:106px;white-space:normal;word-break:keep-all}
+  #gear .gear{min-width:98px;font-size:13px;gap:4px;white-space:normal;word-break:keep-all}
+  #gear .gear img{width:21px;height:21px}
+  #gear .compare button{padding-inline:0}
+  .compare .kit{max-width:98px;font-size:12px}
+  #gear .line{gap:6px}
+  #gear button,#gear select{font-size:13px;padding:6px}
+}
 </style>
 </head>
 <body>
@@ -130,13 +159,36 @@ button,select{padding:9px;font-size:14px}
 <path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
 <path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/><path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/>
 </svg><span>SURVIVOR <b>ARENA</b></span></div>
-<nav><a href="./#sim" id="back" class="gold" hidden>← 밸런스 분석</a><a href="#survival">생존 추이</a><a href="#results">전투 기록</a></nav>
+<nav><a href="./#sim" id="back" class="gold" hidden>← 밸런스 분석</a><a href="#gear">딜 지분</a><a href="#survival">생존 추이</a><a href="#results">전투 기록</a></nav>
 </div></header>
-<div class="hero"><div class="wrap"><div class="snapshot">10분 웨이브 조정 당시 측정값</div><h1>자동전투 분석</h1>
+<div class="hero"><div class="wrap"><div class="snapshot">10분 전투 · 레벨업 간격 및 장비 밸런스 패치</div><h1>자동전투 분석</h1>
 <p>일반 전투에서 자동 조작으로 얻은 결과야. 실제 플레이어의 승률과는 차이가 있어.</p></div></div>
 <main class="wrap">
 <section><div class="row"><h2>조건별 클리어율</h2><span class="muted" id="total"></span></div>
 <div class="cards" id="cards"></div><div id="paired"></div></section>
+<section class="panel" id="gear">
+<div class="row"><h2>장비별 클리어율과 딜 지분</h2>
+<div class="line" id="scope" role="group" aria-label="장비 분류">
+  <button data-kind="main" aria-pressed="true">주무기</button>
+  <button data-kind="support" aria-pressed="false">지원무기</button>
+  <button data-kind="pair" aria-pressed="false">주무기 + 지원</button>
+  <button data-kind="duo" aria-pressed="false">지원 + 지원</button>
+  <button data-kind="build" aria-pressed="false">5종 조합</button>
+</div></div>
+<div class="line filters">
+  <select id="sample" aria-label="분석 조건"></select>
+  <select id="weight" aria-label="딜 지분 집계 기준"><option value="run">판별 지분 평균</option><option value="sum">누적 피해 기준</option></select>
+  <select id="sortGear" aria-label="장비 정렬">
+    <option value="rate">클리어율순</option><option value="share">딜 지분순</option>
+    <option value="count">판 수순</option><option value="dps">실측 DPS순</option>
+    <option value="name">이름순</option>
+  </select>
+  <select id="minGames" aria-label="최소 판 수"><option value="1">전체 표본</option><option value="3">3판 이상</option><option value="5">5판 이상</option><option value="10">10판 이상</option></select>
+</div>
+<p class="help" id="gearHelp"></p>
+<div class="scroll compare"><table><thead id="gearHead"></thead><tbody id="gearRows"></tbody></table></div>
+<p class="desc">장비 이름을 누르면 해당 판의 증강과 피해 내역을 볼 수 있어. 지원무기 획득 시점과 다른 장비, 전투 시간도 결과에 영향을 줘. 표본이 적은 조합은 판 수를 먼저 확인해.</p>
+</section>
 <section class="panel" id="survival">
 <div class="row"><h2>시간대별 전투 기록</h2>
 <div class="line" id="metric" role="group" aria-label="그래프 지표">
@@ -159,6 +211,8 @@ button,select{padding:9px;font-size:14px}
 <div class="row" style="margin-top:16px">
 <div class="line filters">
 <select id="weapon" aria-label="주무기"></select>
+<select id="support" aria-label="지원무기"></select>
+<button id="kitFilter" hidden></button>
 <select id="result" aria-label="전투 결과"><option value="">모든 결과</option><option value="win">클리어</option><option value="loss">사망</option><option value="limit">시간 초과</option></select>
 <select id="order" aria-label="정렬"><option value="weapon">주무기순</option><option value="seed">시드순</option><option value="end">오래 버틴 순</option><option value="level">높은 레벨순</option></select>
 </div><button id="reset">필터 초기화</button></div>
@@ -198,10 +252,16 @@ groups.forEach((g,i)=>{
 })
 $('cards').innerHTML=groups.map(g=>{
   const n=g.runs.length, w=wins(g.runs), rate=pct(w,n)
+  const clears=g.runs.filter(r=>r.won)
+  const coverage=key=>new Set(clears.flatMap(r=>r[key])).size+' / '+new Set(g.runs.flatMap(r=>r[key])).size+'종'
+  const atTen=g.reached[20]
   return `<article class="card" style="--accent:${g.color}"><h3>${esc(g.title)}</h3>
     <div class="row"><strong class="big">${rate}</strong><small>${n}판 중 ${w}승</small></div>
     <div class="track"><i style="width:${rate}"></i></div>
-    <div class="row"><small>10분 도달</small><b>${g.reached[20].length}판</b></div>
+    <div class="row"><small>승리한 주무기</small><b>${coverage('weapon')}</b></div>
+    <div class="row"><small>승리한 지원무기</small><b>${coverage('supports')}</b></div>
+    <div class="row"><small>10분 도달</small><b>${atTen.length}판</b></div>
+    <div class="row"><small>10분 평균 레벨</small><b>${atTen.length?avg(atTen,1):'—'}</b></div>
     <div class="row"><small>종료 시간 중앙값</small><b>${stamp(median(g.runs))}</b></div>
   </article>`
 }).join('')
@@ -214,7 +274,7 @@ if(before&&after){
     $('paired').innerHTML=`<div class="pair">같은 시드 ${pairs.length}쌍의 클리어율 <b>${pct(a,pairs.length)} → ${pct(b,pairs.length)}</b> <strong>${shift>0?'+':''}${shift.toFixed(1)}%p</strong> · 실패에서 성공 ${pairs.filter(([a,b])=>!a.won&&b.won).length}판 · 성공에서 실패 ${pairs.filter(([a,b])=>a.won&&!b.won).length}판</div>`
   }
 }
-if(before && after) $('paired').insertAdjacentHTML('beforeend','<p class="desc">패치 전후 모두 같은 시작 무기와 선택 우선순위로 적을 피하고, 근접하면 대시했어. 적 수와 전투 진행에 따라 이후 제시되는 카드와 실제 조합은 달라져.</p>')
+if(before && after) $('paired').insertAdjacentHTML('beforeend','<p class="desc">패치 전후 모두 같은 시작 무기와 증강 우선순위로 보스 공격을 피하고 근접 시 대시했어. 레벨업 간격과 리롤 규칙이 바뀌면서 실제로 얻은 장비와 특성은 달라질 수 있어.</p>')
 if(groups.some(g=>g.id==='precise')) $('paired').insertAdjacentHTML('beforeend','<p class="desc">패턴 회피는 보스가 표시하는 공격 범위와 회오리 방향까지 보고 이동과 대시를 결정해. 대시 없이 진행한 조건은 기본 이동으로만 회피해.</p>')
 if(groups.some(g=>g.id==='random')) $('paired').insertAdjacentHTML('beforeend','<p class="desc">무작위 선택은 근접 대시를 유지하고 첫 무기 이후 제시된 카드를 무작위로 골랐어. 재추첨은 쓰지 않았어.</p>')
 
@@ -293,12 +353,22 @@ setMetric(0)
 const gear=(id,sub='')=>`<div class="gear">${icons[id]?`<img src="${icons[id]}" alt="">`:''}<span>${gearName(id)}${sub?`<small>${sub}</small>`:''}</span></div>`
 let selected=Math.max(0,groups.indexOf(after))
 const weapon=$('weapon'), filter=$('result'), order=$('order')
+const support=$('support'), kitFilter=$('kitFilter')
+let kit=''
+const kitKey=r=>[r.weapon,...[...r.supports].sort()].join('/')
+const byName=(a,b)=>gearName(a).localeCompare(gearName(b),'ko')
+support.innerHTML='<option value="">모든 지원무기</option>'+[...new Set(all.flatMap(r=>r.supports))].sort(byName).map(id=>`<option value="${esc(id)}">${gearName(id)}</option>`).join('')
 weapon.innerHTML='<option value="">모든 주무기</option>'+[...new Set(all.map(r=>r.weapon))].sort((a,b)=>gearName(a).localeCompare(gearName(b),'ko')).map(id=>`<option value="${esc(id)}">${gearName(id)}</option>`).join('')
 $('tabs').innerHTML=groups.map((g,i)=>`<button style="--accent:${g.color}" data-index="${i}">${esc(g.title)}</button>`).join('')
 function results(){
   const g=groups[selected]
   for(const b of $('tabs').children)b.setAttribute('aria-pressed',Number(b.dataset.index)===selected)
-  const runs=g.runs.filter(r=>(!weapon.value||r.weapon===weapon.value)&&(!filter.value||result(r)===filter.value))
+  kitFilter.hidden=!kit
+  const duo=kit.split('/').length===2 ? kit.split('/') : null
+  kitFilter.textContent=duo?duo.map(id=>weapons[id]||id).join(' + ')+' ✕':'5종 조합 해제 ✕'
+  const runs=g.runs.filter(r=>(!weapon.value||r.weapon===weapon.value)&&(!filter.value||result(r)===filter.value)
+    &&(!support.value||r.supports.includes(support.value))
+    &&(!kit||(duo?duo.every(id=>r.supports.includes(id)):kitKey(r)===kit)))
   runs.sort((a,b)=>{
     if(order.value==='weapon')return gearName(a.weapon).localeCompare(gearName(b.weapon),'ko')||a.seed-b.seed
     return (order.value==='seed'?a.seed-b.seed:b[order.value]-a[order.value])||a.seed-b.seed
@@ -314,9 +384,99 @@ function results(){
     </tr>`).join('')
 }
 $('tabs').onclick=e=>{if(e.target.dataset.index!==undefined){selected=Number(e.target.dataset.index);results()}}
-weapon.onchange=filter.onchange=order.onchange=results
-$('reset').onclick=()=>{weapon.value='';filter.value='';order.value='weapon';results()}
+weapon.onchange=support.onchange=kitFilter.onclick=()=>{kit='';results()}
+filter.onchange=order.onchange=results
+$('reset').onclick=()=>{kit='';weapon.value='';support.value='';filter.value='';order.value='weapon';results()}
 results()
+
+// All damage recorded in a run is the denominator, including a second main if used.
+const totalDamage=r=>Object.values(r.damage).reduce((sum,x)=>sum+x,0)
+function supportPairs(ids){
+  const sorted=[...ids].sort()
+  return sorted.flatMap((a,i)=>sorted.slice(i+1).map(b=>a+'/'+b))
+}
+function aggregate(runs,kind){
+  const index=new Map()
+  for(const r of runs){
+    const total=totalDamage(r)
+    const ids=kind==='main'?[r.weapon]:kind==='support'?r.supports:
+      kind==='pair'?r.supports.map(s=>r.weapon+'/'+s):kind==='duo'?supportPairs(r.supports):
+      r.supports.length===4?[kitKey(r)]:[]
+    for(const id of ids){
+      if(!index.has(id))index.set(id,{id,count:0,wins:0,share:0,dps:0,boss:0,life:0,damage:0,total:0})
+      const m=index.get(id)
+      const damage=id.split('/').reduce((s,k)=>s+(r.damage[k]||0),0)
+      m.count++
+      m.wins+=Number(r.won)
+      m.boss+=Number(r.end>=600)
+      m.share+=total?100*damage/total:0
+      m.damage+=damage
+      m.total+=total
+      m.dps+=damage/Math.max(r.end,0.01)
+      m.life+=r.end
+    }
+  }
+  for(const m of index.values()){
+    m.rate=100*m.wins/m.count
+    for(const key of ['dps','share','life'])m[key]/=m.count
+    if($('weight').value==='sum')m.share=100*m.damage/Math.max(1,m.total)
+  }
+  return index
+}
+const sample=$('sample'), sortGear=$('sortGear'), minGames=$('minGames')
+let scope='main'
+sample.innerHTML=groups.map((g,i)=>`<option value="${i}">${esc(g.title)} · ${g.runs.length}판</option>`).join('')
+sample.value=String(selected)
+function drawGear(){
+  const group=groups[+sample.value], prior=group===after&&before?aggregate(before.runs,scope):null
+  const data=[...aggregate(group.runs,scope).values()].filter(m=>m.count>=+minGames.value)
+  const key=sortGear.value
+  data.sort((a,b)=>(key==='name'?0:b[key]-a[key]||b.count-a.count)||byName(a.id.split('/')[0],b.id.split('/')[0]))
+  const names={main:'주무기',support:'지원무기',pair:'주무기와 지원무기',duo:'지원무기 2종',build:'주무기와 지원무기 4종'}
+  const how=scope==='build'?'획득 순서와 관계없이 같은 장비 5종을 묶었어.':
+    scope==='duo'||scope==='pair'?names[scope]+'의 합산 피해를 비교해. 한 판에 여러 쌍이 포함돼.':'해당 장비를 쓴 판만 집계했어.'
+  const pooled=$('weight').value==='sum'
+  const method=pooled?'장착한 모든 판의 장비 피해 합계를 그 판들의 전체 피해 합계로 나눴어.':'딜 지분은 판마다 전체 피해 중 해당 장비가 준 비율을 계산한 뒤 평균한 값이야.'
+  $('gearHelp').textContent=how+' '+(scope==='build'?'':method)+' DPS는 획득 전 시간까지 포함한 전체 전투 시간 기준이야.'+(prior?' 아래 작은 숫자는 패치 전 수치야.':'')
+  const hasShare=scope!=='build'
+  $('weight').hidden=!hasShare
+  $('gearHead').innerHTML='<tr><th>'+names[scope]+'</th><th>클리어율</th>'+(hasShare?'<th>'+(pooled?'누적':'평균')+' 딜 지분</th>':'')+'<th>승 / 판 수</th><th>실측 DPS</th><th>10분 도달</th><th>평균 종료</th></tr>'
+  const bar=(v,color)=>`<span class="meter" style="--bar:${color};--fill:${v}%"></span><strong>${v.toFixed(1)}%</strong>`
+  $('gearRows').innerHTML=data.map(m=>{
+    const old=prior?.get(m.id)
+    const prev=(attr,unit='')=>prior?`<div class="before">${old?'이전 '+old[attr].toFixed(1)+unit:'이전 기록 없음'}</div>`:''
+    const [first,...rest]=m.id.split('/')
+    const label=gear(first)+(rest.length?`<div class="kit muted">+ ${rest.map(gearName).join(' · ')}</div>`:'')
+    return `<tr><td><button data-gear="${esc(m.id)}">${label}</button></td>
+      <td>${bar(m.rate,'var(--mint)')}${prev('rate','%')}</td>
+      ${hasShare?`<td>${bar(m.share,'var(--gold)')}${prev('share','%')}</td>`:''}
+      <td>${m.wins} / ${m.count}${old?`<div class="before">이전 ${old.wins} / ${old.count}</div>`:''}</td>
+      <td>${m.dps.toFixed(1)}${prev('dps')}</td><td>${m.boss}판</td><td>${stamp(m.life)}</td></tr>`
+  }).join('')||'<tr><td colspan="7">조건에 맞는 기록이 없어. 최소 판 수를 줄여 봐.</td></tr>'
+  $('gearRows').closest('.scroll').scrollTo(0,0)
+}
+$('scope').onclick=e=>{
+  if(!e.target.dataset.kind)return
+  scope=e.target.dataset.kind
+  for(const button of $('scope').children)button.setAttribute('aria-pressed',button.dataset.kind===scope)
+  sortGear.querySelector('[value="share"]').disabled=scope==='build'
+  if(scope==='build'&&sortGear.value==='share')sortGear.value='rate'
+  drawGear()
+}
+$('weight').onchange=sample.onchange=sortGear.onchange=minGames.onchange=drawGear
+$('gearRows').onclick=e=>{
+  const id=e.target.closest('[data-gear]')?.dataset.gear
+  if(!id)return
+  const [first,second]=id.split('/')
+  selected=+sample.value
+  kit=scope==='build'||scope==='duo'?id:''
+  weapon.value=scope==='support'||scope==='duo'?'':first
+  support.value=scope==='support'?first:scope==='pair'?second:''
+  filter.value=''
+  results()
+  $('results').scrollIntoView()
+}
+drawGear()
 
 const tierNames={silver:'실버',gold:'골드',prism:'프리즘',blessing:'축복',heal:'회복',basic:'능력치'}
 function lookup(id){
@@ -345,7 +505,7 @@ function detail(r){
       return `<span class="tag ${esc(tier)}">${tierNames[tier]?tierNames[tier]+' · ':''}${esc(name)}${count>1?` ×${count}`:''}</span>`
     }).join('')
     const damage=r.damage[target]
-    return `<div class="build"><div class="row">${target?gear(target):'<b>공통 보상</b>'}<small>${damage!==undefined?'누적 피해 '+num(damage):''}</small></div><div class="line">${tags}</div></div>`
+    return `<div class="build"><div class="row">${target?gear(target):'<b>공통 보상</b>'}<small>${target?'누적 피해 '+num(damage||0)+' · 딜 지분 '+pct(damage||0,totalDamage(r)||1):''}</small></div><div class="line">${tags}</div></div>`
   }).join('')
   const samples=r.samples.map(s=>`<tr>${[stamp(s[0]),s[1],s[3],num(s[9]),s[10].toLocaleString('ko-KR'),num(s[2]),num(s[4]),s[5],s[6],s[7],num(s[8])].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')
   const play=r.style==='random'?'대시 사용 · 무작위 선택':({basic:'대시 없이',precise:'패턴 회피',careful:'근접 대시'}[r.style]||esc(r.style))+' · '+({area:'광역',trigger:'발동형',mixed:'혼합',focus:'집중 공격'}[r.strategy]||esc(r.strategy))+' 우선'

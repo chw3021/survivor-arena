@@ -38,11 +38,10 @@ func run():
 		assert(current_scene.hud._offer_ids.size() == (2 if level >= 6 else 3))
 		current_scene.hud._select_card(0)
 		assert(game.running and p.weapon_picked)
-		p._tick_timers(2.1) # Let any opening attack speed bonus expire before the oasis.
 		check_chest(level >= 2)
 		check_storm(level >= 3)
-		check_oasis(level >= 4)
-		check_merchant(level >= 5)
+		check_recovery(level >= 4)
+		check_altar(level >= 5)
 		check_dash(level >= 8)
 		check_embers(level >= 9)
 		check_boss(level >= 7)
@@ -86,56 +85,29 @@ func check_storm(active: bool):
 	assert(battle.hazards.is_empty())
 
 
-func check_oasis(active: bool):
-	var site = field.sites[3]
-	p.position = site.pos
-	p.hp = p.max_hp * 0.2
-	field.nearby = 3
+func check_recovery(active: bool):
+	p.hp = 10.0
+	p.add_xp(p.xp_to_next)
+	assert(p.hp == (16.0 if active else 18.0))
+	assert(p.get_pause_combat_stats().recovery == p.hp - 10.0)
+	p._offer_passive_choice_if_needed()
+	current_scene.hud._select_card(0)
+	assert(game.running)
+
+
+func check_altar(active: bool):
+	var cost: float = p.max_hp * (0.30 if active else 0.20)
+	field.nearby = field.Site.ALTAR
+	p.hp = cost
 	field.interact()
-	if active:
-		assert(field.panel.visible and not game.running)
-		field.close()
-		assert(game.running and not site.used and site.remaining == 0)
-		assert(is_equal_approx(p.hp, p.max_hp * 0.2) and p.buff_as_left == 0)
-		field.nearby = 3
-		field.interact()
-		field.panel.find_child("OasisHeal", true, false).pressed.emit()
-		assert(game.running and site.used and site.remaining == 90)
-		assert(is_equal_approx(p.hp, p.max_hp * 0.6))
-		assert(p.buff_as_left == 0 and p.attack_speed_mul == 1.0)
-		# Use the renewed oasis to choose haste with health still missing.
-		field._process(90.0)
-		assert(not site.used and field.nearby == 3)
-		field.interact()
-		field.panel.find_child("OasisHaste", true, false).pressed.emit()
-	assert(game.running and not field.panel.visible and site.used and site.remaining == 90)
-	assert(is_equal_approx(p.hp, p.max_hp * 0.6))
-	assert(p.buff_as_left == 20 and is_equal_approx(p.attack_speed_mul, 1.45))
-
-
-func offer_at(price: int) -> Button:
-	for btn in field.panel.find_children("*", "Button", true, false):
-		if btn.text.ends_with("%d G" % price):
-			return btn
-	return null
-
-
-func check_merchant(active: bool):
-	var equipment := 30 if active else 25
-	var swap := 20 if active else 15
-	p.add_gold(equipment + swap - p.gold)
-	field.shop()
-	var old = p.augments.keys()[0]
-	var replace = offer_at(swap)
-	assert(replace != null and not replace.disabled)
-	replace.pressed.emit()
-	assert(p.gold == equipment and not p.augments.has(old) and p.augments.size() == 1)
-	var buy = offer_at(equipment)
-	assert(buy != null and not buy.disabled)
-	buy.pressed.emit()
-	assert(p.gold == 0 and p.weapons_picked_count == 2)
-	assert(offer_at(swap).disabled)
-	field.close()
+	assert(not field.sites[0].used and p.hp == cost)
+	p.hp = p.max_hp
+	field.interact()
+	assert(field.sites[0].used and is_equal_approx(p.hp, p.max_hp - cost))
+	p._offer_passive_choice_if_needed()
+	assert(not p.can_reroll_offer() and not current_scene.hud._reroll_btn.visible)
+	current_scene.hud._select_card(0)
+	assert(game.running)
 
 
 func check_dash(active: bool):

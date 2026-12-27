@@ -52,6 +52,22 @@ func test():
 			assert(font.has_char(words[1].unicode_at(i)),words[1])
 	assert(desk.tr("설정")=="설정")
 	await screen("title")
+	current_scene._open_codex()
+	var guide = current_scene._codex_overlay.find_child("MonsterGuide", true, false)
+	var battle = load("res://scripts/sun_battle.gd")
+	assert(guide.data.units.size() == 8 and guide.data.bosses.size() == battle.NAMES.size())
+	assert(guide.data.abyss.size() == 10)
+	for tab in guide.TABS.size():
+		guide._open_tab(tab)
+		if tab in [0, 1]:
+			for index in guide.index_list.get_child_count():
+				guide._show_entry(tab, index)
+				if tab == 1:
+					for move in battle.MOVES[index]:
+						assert(not guide.data.moves[move].text.is_empty())
+				assert(guide.details.get_child_count() > 0)
+		assert(guide.details.get_child_count() > 0)
+	current_scene._codex_overlay.hide()
 	for id in ["modes","settings","credits","guide","compare","transfer","scores"]:
 		desk.call(id)
 		await screen(id)

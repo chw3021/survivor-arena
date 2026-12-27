@@ -106,11 +106,22 @@ def render(groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("groups", nargs="+")
+    parser.add_argument("--compare", action="store_true", help="Compare two matching sweeps before/after")
     parser.add_argument("--snapshot", action="store_true",
                         help="Update the checked-in copy for the balance page")
     args = parser.parse_args()
     try:
         groups = groups_from_logs(args.groups)
+        if args.compare:
+            if len(groups) != 2:
+                parser.error("패치 전과 후의 두 전투 폴더가 필요해")
+            def lineup(group):
+                return [(r["seed"], r["weapon"], r["strategy"], r["style"], r["fresh"])
+                        for r in group["runs"]]
+            if lineup(groups[0]) != lineup(groups[1]):
+                parser.error("두 그룹의 시드, 시작 무기, 조작 방식 또는 선택 기준이 달라")
+            for group, key in zip(groups, ("baseline", "tuned")):
+                group.update(id=key, title=TITLES[key])
         page = render(groups)
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))
@@ -118,9 +129,14 @@ def main():
     (OUTPUT.parent / ".gdignore").touch()
     OUTPUT.write_text(page, encoding="utf-8")
     if args.snapshot:
-        if any(len(group["runs"]) != len(list((ROOT / ".godot/battles" / group["id"]).glob("*.log")))
-               for group in groups) or len(groups) != len(args.groups):
+        if len(groups) != len(args.groups):
             parser.error("모든 전투가 완료된 후에만 배포용 데이터를 만들 수 있어")
+        for name, group in zip(args.groups, groups):
+            folder = ROOT / ".godot/battles" / name
+            manifest = folder / "seeds.txt"
+            planned = set(manifest.read_text().split()) if manifest.exists() else {p.stem for p in folder.glob("*.log")}
+            if {str(r["seed"]) for r in group["runs"]} != planned:
+                parser.error(f"{name} 그룹의 실행이 끝나지 않았어")
         # One trial per line so a new measurement can be reviewed independently.
         encoder = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         lines = []

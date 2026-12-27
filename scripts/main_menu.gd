@@ -149,7 +149,7 @@ func _build_hero() -> void:
 	_menu_row = UI.row(center)
 	_menu_row.add_theme_constant_override("separation",12)
 	_menu_row.add_child(_menu_button(tr("무기고")+" " + Loadout.weapon_progress(), _open_selection.bind("armory")))
-	_menu_row.add_child(_menu_button("이단 도감", _open_codex))
+	_menu_row.add_child(_menu_button("몬스터 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
 	_menu_row.add_child(_menu_button("설정", desk.settings))
 	_selection = ColorRect.new()
@@ -610,7 +610,7 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 	var head := UI.row(options)
 	UI.label(head,"난이도",19,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var count := Loadout.ASCENSIONS.filter(func(key): return key in Loadout.completed).size()
-	UI.label(head,"%s  %d / %d" % [tr("승천"), count, Loadout.ASCENSIONS.size()],16,Art.GOOD)
+	UI.label(head,"%s  %d / %d" % [tr("심연"), count, Loadout.ASCENSIONS.size()],16,Art.GOOD)
 	var list := UI.row(options)
 	list.add_theme_constant_override("separation",5)
 	var detail := UI.column(options,9)
@@ -658,7 +658,7 @@ func _select_difficulty(list: Container, id: String) -> void:
 
 func _base_difficulty_info(detail: VBoxContainer, list: Container) -> void:
 	UI.label(detail,"기본 난이도",23,UiTheme.C_ACCENT)
-	UI.label(detail,"추가 규칙 없이 플레이합니다. 위의 숫자를 누르면 승천 단계별 규칙과 보상을 볼 수 있습니다.",17,UiTheme.C_TEXT,true)
+	UI.label(detail,"추가 규칙 없이 플레이합니다. 위의 숫자를 누르면 심연 단계별 규칙과 보상을 볼 수 있습니다.",17,UiTheme.C_TEXT,true)
 	for id in Loadout.ASCENSIONS:
 		if id not in Loadout.completed and Loadout.can_enter(id):
 			var preview := UI.button(detail,tr("%s 규칙 보기") % tr(Loadout.TRIALS[id].title),_trial_info.bind(detail,list,id))
@@ -745,7 +745,7 @@ func _build_codex_overlay() -> void:
 	_codex_overlay.color = UiTheme.C_DIM
 	$Root.add_child(_codex_overlay)
 	_codex_overlay.visibility_changed.connect(_sync_landing)
-	var panel := UiTheme.modal(_codex_overlay, 816)
+	var panel := UiTheme.modal(_codex_overlay, 1030)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 12)
 	panel.add_child(outer)
@@ -753,7 +753,7 @@ func _build_codex_overlay() -> void:
 	var head := HBoxContainer.new()
 	outer.add_child(head)
 	var title := Label.new()
-	title.text = "이단 도감"
+	title.text = "게임 정보  ·  몬스터 도감"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.apply_font(title, 24, UiTheme.C_TEXT, "semibold")
 	head.add_child(title)
@@ -761,7 +761,7 @@ func _build_codex_overlay() -> void:
 	close.pressed.connect(func() -> void: _codex_overlay.visible = false)
 	head.add_child(close)
 
-	_fill_codex_body(UI.scroll(outer, 448))
+	outer.add_child(preload("res://scripts/monster_guide.gd").new())
 
 
 ## PanelContainer 위에 코너 장식을 올리려면 Control 셸이 필요하다.
@@ -904,31 +904,6 @@ func _build_equip_page() -> void:
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(grid)
-
-
-func _fill_codex_body(v: VBoxContainer) -> void:
-	var entries := [
-		["순례 신도", "무리 지어 쫓아옵니다. 포위되기 전에 한쪽을 뚫으세요."],
-		["중장 신도", "느리지만 체력이 높습니다. 뒤로 물러나며 공격하세요."],
-		["돌진 광신도", "가까워지면 돌진합니다. 옆으로 대시해 피하세요."],
-		["견인 사제", "사제 주위에 원이 뜨면 벗어나세요. 안에 있으면 끌려갑니다."],
-		["폭격 사제", "멀리서 폭격합니다. 발밑에 표시가 뜨면 계속 움직이세요."],
-	]
-	for entry in entries:
-		var panel := PanelContainer.new()
-		UiTheme.apply_slot(panel)
-		v.add_child(panel)
-		var row := UI.row(panel)
-		var icon := TextureRect.new()
-		icon.texture = Art.cause_icon(entry[0])
-		icon.custom_minimum_size = Vector2(48, 48)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(icon)
-		var info := UI.column(row, 4)
-		info.alignment = BoxContainer.ALIGNMENT_CENTER
-		UI.label(info, entry[0], 19, UiTheme.C_ACCENT)
-		UI.label(info, entry[1], 16, UiTheme.C_TEXT, true)
 
 
 func _refresh_equip_page() -> void:

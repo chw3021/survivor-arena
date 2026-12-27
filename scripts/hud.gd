@@ -34,7 +34,6 @@ var _top_xp: ProgressBar
 var _top_lv: Label
 var _top_timer: Label
 var _top_kills: Label
-var _top_gold: Label
 var _reroll_btn: Button
 var weapon_swap = preload("res://scripts/weapon_swap.gd").new()
 var _chest_layer: ColorRect
@@ -425,13 +424,10 @@ func _build_top_hud() -> void:
 	_top_kills = Label.new()
 	UiTheme.apply_font(_top_kills, 16, Color(0.95, 0.85, 0.85), "semibold")
 	stats.add_child(_top_kills)
-	_top_gold = Label.new()
-	UiTheme.apply_font(_top_gold, 16, Color(1.0, 0.86, 0.35), "semibold")
-	stats.add_child(_top_gold)
 	for item in [_top_xp, _top_lv, _top_timer, stats]:
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item.modulate.a = clampf(Loadout.options.hud_alpha, 0.45, 1)
-	for label in [_top_timer, _top_kills, _top_gold]:
+	for label in [_top_timer, _top_kills]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -763,14 +759,10 @@ func _on_reroll_pressed() -> void:
 func _refresh_reroll_btn() -> void:
 	if _reroll_btn == null or player == null:
 		return
-	var cost: int = AugmentCatalog.REROLL_COST
-	var can: bool = false
-	if player.has_method("can_reroll_offer"):
-		can = bool(player.call("can_reroll_offer"))
+	var can: bool = player.can_reroll_offer()
+	_reroll_btn.visible = player.choosing_passive and (can or player.offer_rerolled)
 	_reroll_btn.disabled = not can
-	_reroll_btn.text = "다시 뽑기   %dG" % cost
-	if not can:
-		_reroll_btn.text = "다시 뽑기 사용 완료" if player.offer_rerolled else "골드 부족   %d / %dG" % [player.gold, cost]
+	_reroll_btn.text = "무료 다시 뽑기  ·  1회" if can else "다시 뽑기 사용 완료"
 
 
 func _gem_tex(name: String) -> Texture2D:
@@ -881,21 +873,31 @@ func _make_augment_card(index: int) -> Control:
 	v.add_theme_constant_override("separation", 8)
 	wrap.add_child(v)
 
-	var header := PanelContainer.new()
+	var header := VBoxContainer.new()
 	header.name = "CardHeader"
-	header.custom_minimum_size.y = 34
-	header.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	header.add_theme_constant_override("separation", 4)
 	v.add_child(header)
 	var bar := Control.new()
 	bar.name = "NewHighlight"
+	bar.custom_minimum_size = Vector2(94, 26)
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.draw.connect(_draw_new_highlight.bind(bar))
 	header.add_child(bar)
+	var badge := Label.new()
+	badge.text = "NEW"
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiTheme.apply_font(badge, 16, Art.INK, "semibold")
+	badge.add_theme_constant_override("outline_size", 0)
+	bar.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var meta := Label.new()
 	meta.name = "MetaLabel"
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.apply_font(meta, 17, UiTheme.C_TEXT, "semibold")
+	UiTheme.apply_font(meta, 18, UiTheme.C_TEXT, "semibold")
+	meta.add_theme_constant_override("outline_size", 0)
 	header.add_child(meta)
 
 	var icon_col := VBoxContainer.new()
@@ -933,6 +935,7 @@ func _make_augment_card(index: int) -> Control:
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.apply_font(title_l, 20, UiTheme.C_TEXT, "semibold")
+	title_l.add_theme_constant_override("outline_size", 0)
 	details.add_child(title_l)
 
 	var desc := Label.new()
@@ -1075,8 +1078,6 @@ func _refresh_text(_arg: Variant = null) -> void:
 			_top_timer.text = "%02d : %02d" % [t / 60, t % 60]
 	if _top_kills:
 		_top_kills.text = tr("처치")+" %d" % Game.kills
-	if _top_gold:
-		_top_gold.text = "G %d" % int(player.get("gold"))
 
 
 func _build_hurt_vignette() -> void:
@@ -1436,7 +1437,6 @@ func _refresh_pause_modal() -> void:
 	var info_rows: Array = [
 		["레벨", "%d" % int(player.level)],
 		["처치", "%d" % Game.kills],
-		["골드", "%d" % int(player.get("gold"))],
 		["웨이브", "%d" % Game.wave],
 		["시간", "%02d:%02d" % [t / 60, t % 60]],
 		["메타", AugmentCatalog.band_short(band)],
@@ -1618,27 +1618,29 @@ func _stat_label_for(stat_id: String, support_id: String = "") -> String:
 			return stat_id
 
 
-func _interval_pick_text(support_id: String, pick_pct: float) -> String:
-	var every := int(player.shot_interval_state(support_id).every)
-	var cut := AugmentCatalog.shot_interval_cut(pick_pct)
-	if every <= 1:
-		return ""
-	var text := "%d발 → %d발" % [every, maxi(1, every - cut)]
-	return text + " · " + tr("화력 증가") if cut >= every else text
+func _interval_card(support_id: String, pick_pct: float) -> Dictionary:
+	var before: Dictionary = player.shot_interval_state(support_id)
+	var after: Dictionary = player.shot_interval_state(support_id, pick_pct)
+	var title := "발동 간격 단축"
+	var desc := "%d발 → %d발" % [before.every, after.every]
+	if before.every == after.every:
+		# 저연사 무기는 단축분을 모아야 실제 발사 횟수가 줄어드는 경우가 있다.
+		if before.overflow == after.overflow:
+			return {"title": title, "desc": "단축분 누적 · 현재 무기 %d발 유지" % after.every}
+		title = "화력 증가"
+		desc = "%d발 유지" % after.every
+	if after.overflow > before.overflow:
+		var step := AugmentCatalog.stat_bonus_pct("silver") * 100.0
+		desc += " · 추가 화력 %d%% → %d%%" % [roundi(before.overflow * step), roundi(after.overflow * step)]
+	return {"title": title, "desc": desc}
 
 
 func _interval_owned_text(support_id: String, cd_bonus: float) -> String:
-	var cut := AugmentCatalog.shot_interval_cut(cd_bonus)
-	var every := 1
-	var over := 0
-	if player != null and player.has_method("shot_interval_state"):
-		var st: Dictionary = player.call("shot_interval_state", support_id)
-		every = int(st.get("every", 1))
-		over = int(st.get("overflow", 0))
-	if over <= 0:
-		return "발동 간격 -%d발" % cut
-	var dmg := int(round(float(over) * AugmentCatalog.stat_bonus_pct("silver") * 100.0))
-	return "발동 간격 %d발 / 초과 피해 +%d%%" % [every, dmg]
+	var state: Dictionary = player.shot_interval_state(support_id)
+	if state.overflow <= 0:
+		return "%d발 · 기본 -%d발" % [state.every, AugmentCatalog.shot_interval_cut(cd_bonus)]
+	var dmg := roundi(state.overflow * AugmentCatalog.stat_bonus_pct("silver") * 100.0)
+	return "%d발 · 초과 피해 +%d%%" % [state.every, dmg]
 
 
 func _gem_rows_for(owner: Dictionary) -> Array:
@@ -1670,7 +1672,7 @@ func _gem_rows_for(owner: Dictionary) -> Array:
 			"stat_reload", "cd":
 				value = "-%d%%" % roundi(bonus * 100)
 				if key == "cd" and AugmentCatalog.support_uses_shot_interval(id):
-					value = _interval_owned_text(id, bonus).trim_prefix("발동 간격 ")
+					value = _interval_owned_text(id, bonus)
 		rows.append({"label": _stat_label_for(key, id), "value": value})
 	return rows
 
@@ -1924,7 +1926,7 @@ func _show_support_detail(sid: String) -> void:
 				icon_key = "stat_range"
 		var value_text := "+%d%%" % int(round(v * 100.0))
 		if key == "cd" and AugmentCatalog.support_uses_shot_interval(sid):
-			value_text = _interval_owned_text(sid, v).trim_prefix("발동 간격 ")
+			value_text = _interval_owned_text(sid, v)
 		entries.append({
 			"title": "능력치 - %s %s" % [label, value_text],
 			"desc": "",
@@ -2070,16 +2072,9 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 			_deal(card,i)
 		else:
 			card.visible = false
-	if chest:
-		_reroll_btn.visible = false
-		if _chest_skip_btn:
-			_chest_skip_btn.visible = true
-	else:
-		_refresh_reroll_btn()
-		_reroll_btn.visible = player._active_offer_kind != "rare"
-		if _chest_skip_btn:
-			_chest_skip_btn.visible = false
-		_chest_pick_mode = false
+	_refresh_reroll_btn()
+	_chest_pick_mode = chest
+	_chest_skip_btn.visible = chest
 	passive_select.visible = true
 
 
@@ -2130,8 +2125,7 @@ func _fill_card(index: int, id: String) -> void:
 	meta.text = header
 	meta.get_parent().visible = not header.is_empty()
 	card.find_child("NewHighlight", true, false).visible = is_acquire
-	meta.add_theme_color_override("font_color", Art.INK if is_acquire else hue)
-	meta.add_theme_constant_override("outline_size", 0 if is_acquire else 2)
+	meta.add_theme_color_override("font_color", hue)
 
 	var title: Label = card.find_child("TitleLabel", true, false)
 	title.text = str(def.get("name", id))
@@ -2145,8 +2139,9 @@ func _fill_card(index: int, id: String) -> void:
 		if stat in ["dmg", "stat_damage", "stat_crit_dmg"]:
 			title.text = "치명타 위력 증가" if stat == "stat_crit_dmg" else "화력 증가"
 		elif stat == "cd" and AugmentCatalog.support_uses_shot_interval(support_id):
-			desc.text = _interval_pick_text(support_id, bonus)
-			title.text = "화력 증가" if desc.text.is_empty() else "발동 간격 단축"
+			var interval := _interval_card(support_id, bonus)
+			desc.text = interval.desc
+			title.text = interval.title
 		else:
 			var prev: float
 			if kind == "stat":

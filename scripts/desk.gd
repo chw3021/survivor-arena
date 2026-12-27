@@ -44,7 +44,7 @@ func modes() -> void:
 		UiTheme.apply_font(btn,21,UiTheme.C_TEXT,"semibold")
 	var date := Time.get_date_string_from_system(true)
 	var trial: Dictionary = Loadout.TRIALS[Loadout.CHALLENGES[date.hash()%Loadout.CHALLENGES.size()]]
-	UI.label(body,"추가 전투  ·  승천과 챌린지 보상은 해금되지 않습니다.",16,UiTheme.C_ACCENT)
+	UI.label(body,"추가 전투  ·  심연과 챌린지 보상은 해금되지 않습니다.",16,UiTheme.C_ACCENT)
 	for pair in [["endless","30분 후 태양의 사도를 격파하고 5분마다 다시 상대하세요."],
 		["rush","2초 후 시작  ·  여섯 보스를 차례로 처치하세요."],
 		["daily",date+" UTC  ·  "+tr(trial.title)+"  /  "+tr(trial.rule)]]:
@@ -197,7 +197,7 @@ func guide() -> void:
 		"E  ·  상호작용     /     Esc  ·  일시정지",
 		"경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.",
 		"일반 전투에선 매분 보스가 등장합니다. 최종전은 일반 10분, 챌린지 5분에 시작됩니다.",
-		"일반 전투에서 승천 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.",
+		"일반 전투에서 심연 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.",
 		"게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체",
 		"X 재장전   /   Y 상호작용   /   Start 일시정지   /   A 선택   /   B 뒤로"]:
 		UI.label(body,line,17,UiTheme.C_TEXT,true)
@@ -253,6 +253,7 @@ func import_progress(text: String) -> String:
 		for entry in items:
 			if not valid_record(entry):
 				return "잘못된 저장 코드"
+	Game.book.migrate_history(data)
 	for id in Loadout.TRIALS:
 		if id in data.completed and id not in Loadout.completed:
 			Loadout.completed.append(id)
@@ -263,6 +264,9 @@ func import_progress(text: String) -> String:
 	var names := Game.SERIES.values()+Loadout.STAGE_NAMES.values()
 	for d in Loadout.TRIALS.values():
 		names.append(d.title)
+	for stage in Loadout.STAGE_NAMES:
+		for id in Loadout.ASCENSIONS:
+			names.append(Game.mode_title(stage, id, ""))
 	for mode in names:
 		if not data.records.get(mode) is Dictionary:
 			continue
@@ -295,7 +299,7 @@ func valid_record(entry) -> bool:
 			return false
 	if not entry.get("code","") is String or not entry.get("stamp",0.0) is float:
 		return false
-	for k in ["time","kills","level","max","healed","received","gold"]:
+	for k in ["time","kills","level","max","healed","received"]:
 		if not entry.get(k) is float or not is_finite(entry[k]) or entry[k] < 0:
 			return false
 	if not entry.get("damage") is Dictionary or not entry.get("build") is Array or not entry.get("hits",[]) is Array:

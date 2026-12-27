@@ -5,7 +5,7 @@ const AUTO := "user://autosave.dat"
 const SLOT := "user://expedition.dat"
 const PLAYER_FIELDS := [
 	"global_position", "blessings", "move_speed", "max_hp", "hp",
-	"gold", "level", "xp", "xp_to_next", "_xp_fraction",
+	"level", "xp", "xp_to_next", "_xp_fraction",
 	"weapon_id", "active_weapon_slot", "weapons_picked_count", "weapon_slots", "weapon_bags",
 	"weapon_picked", "passives", "passive_tiers", "passive_augments", "passive_meta",
 	"support_stat_bonus", "shield_left", "buff_as_left", "buff_ms_left", "attack_speed_mul",
@@ -41,7 +41,7 @@ func _init() -> void:
 
 func reset() -> void:
 	auto_owned = false
-	stats = {"timeline": [], "hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": "", "gold": 0}
+	stats = {"timeline": [], "hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": ""}
 	last = {}
 	active_slot = false
 
@@ -149,10 +149,53 @@ func read_data(path: String) -> Dictionary:
 		if valid_history(data) if path == HISTORY else valid_slot(data):
 			if suffix != "":
 				recovered[path] = suffix
-			if path != HISTORY:
+			if path == HISTORY:
+				migrate_history(data)
+			else:
+				_migrate_field(data)
 				_migrate_schedule(data)
 			return data
 	return {}
+
+
+## 기기 내 전투 기록과 다른 기기에서 가져온 저장 코드에 같은 변환을 적용한다.
+func migrate_history(data: Dictionary) -> void:
+	const OLD_NAME := "승" + "천 "
+	for record in data.get("history", []) + data.get("favorites", []):
+		record.erase("gold")
+		record.mode = str(record.mode).replace(OLD_NAME, "심연 ")
+	var scores: Dictionary = data.get("records", {})
+	for old_key in scores.keys():
+		var key := str(old_key).replace(OLD_NAME, "심연 ")
+		if key == old_key or not scores[old_key] is Dictionary:
+			continue
+		var old: Dictionary = scores[old_key]
+		scores.erase(old_key)
+		if not scores.get(key) is Dictionary:
+			scores[key] = old
+			continue
+		# 구 명칭과 새 명칭 기록이 공존하면 가장 빠른 승리와 나머지 최고치를 합친다.
+		for stat in ["kills", "time", "rounds", "clear_time"]:
+			var value = old.get(stat)
+			var current = scores[key].get(stat, 0)
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or typeof(current) not in [TYPE_INT, TYPE_FLOAT]:
+				continue
+			if value > 0 and (current <= 0 or (value < current if stat == "clear_time" else value > current)):
+				scores[key][stat] = value
+
+
+func _migrate_field(data: Dictionary) -> void:
+	# 이전 다섯 시설 중 제단·상자·신전의 위치와 남은 대기 시간을 그대로 옮긴다.
+	var field: Dictionary = data.field
+	if field.sites.size() == 5:
+		field.sites = [field.sites[0], field.sites[1], field.sites[4]]
+		var timers: Array = field.get("cooldowns", [])
+		field.cooldowns = timers.slice(0, 2)
+		if timers.size() >= 5:
+			field.cooldowns.append(timers[4])
+	data.player.erase("gold")
+	data.stats.erase("gold")
+	field.loot = field.get("loot", []).filter(func(item): return item.kind != "gold")
 
 
 func _migrate_schedule(data: Dictionary) -> void:
@@ -165,7 +208,7 @@ func _migrate_schedule(data: Dictionary) -> void:
 		data.rules.map_scale = 1.0
 		data.rules.indoor_structures = true
 		data.rules.perk = ""
-	# 구 승천 압축판은 이미 10분이었다. 30분 저장만 같은 진행률로 옮긴다.
+	# 구 심연 압축판은 이미 10분이었다. 30분 저장만 같은 진행률로 옮긴다.
 	if not standalone or data.get("progression_rate") != 3.0:
 		var ratio := Game.BOSS_TIME_SEC / Game.LONG_RUN_SEC
 		data.time *= ratio
@@ -186,7 +229,7 @@ func valid_history(data: Dictionary) -> bool:
 				return false
 			if not valid_timeline(entry.get("timeline",[])):
 				return false
-			for k in ["time","mode","level","kills","won","max","received","healed","gold","cause"]:
+			for k in ["time","mode","level","kills","won","max","received","healed","cause"]:
 				if not entry.has(k):
 					return false
 	return true
@@ -215,7 +258,7 @@ func valid_slot(data: Dictionary) -> bool:
 	for key in ["time","kills","final","center"]:
 		if not data.has(key):
 			return false
-	if not data.field.get("sites") is Array or data.field.sites.size() != 5:
+	if not data.field.get("sites") is Array or data.field.sites.size() not in [3, 5]:
 		return false
 	if not data.final is bool or not valid_timeline(data.stats.get("timeline",[])):
 		return false
@@ -262,7 +305,7 @@ func valid_slot(data: Dictionary) -> bool:
 			return false
 	for section in [[data.rules,RULES],[data.player,PLAYER_FIELDS],[data.spawn,SPAWN]]:
 		for key in section[0]:
-			if not key in section[1]:
+			if not key in section[1] and not (key == "gold" and section[1] == PLAYER_FIELDS):
 				return false
 		for key in section[1]:
 			if not key in section[0]:
@@ -328,7 +371,7 @@ func apply_fields(obj, bag: Dictionary) -> void:
 
 func suspend(scene, automatic := false) -> bool:
 	var p = scene.player
-	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or Loadout.developer or not Loadout.practice.is_empty():
+	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or p._pending_passive_picks > 0 or Loadout.developer or not Loadout.practice.is_empty():
 		return false
 	p._save_active_weapon_bag()
 	var rules := fields(Loadout, RULES)
@@ -389,7 +432,7 @@ func restore(scene) -> void:
 		state.erase("locked_stats")
 	p._load_weapon_bag(p.weapon_id)
 	if pending.get("rules_version", 1) == 1 or (Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul):
-		# 이전 기본 이동 속도와 승천 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.
+		# 이전 기본 이동 속도와 심연 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.
 		p.apply_run_tuning()
 	else:
 		p._sync_hp_bar()

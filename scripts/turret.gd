@@ -91,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var gatling := owner_player != null and owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_gatling"))
 	fire_cd = maxf(0.07 if gatling else 0.1, 0.4 - float(rank) * 0.035 - (0.06 if awakened else 0.0) - (0.04 if gatling else 0.0)) * cd_mul
-	var dmg := (8.5 + 1.5 * float(rank) + (6.0 if awakened else 0.0)) * dmg_mul
+	var dmg := (6.75 + 1.25 * float(rank) + (6.0 if awakened else 0.0)) * dmg_mul
 	if bastion:
 		dmg *= 1.15
 	if owner_player != null and is_instance_valid(owner_player):

@@ -1,4 +1,5 @@
 """Build the same versioned web site locally and on GitHub Pages."""
+import json
 import os
 from pathlib import Path
 import secrets
@@ -84,6 +85,10 @@ def assemble(out, build):
 
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
+    for name in ("monster_guide.json", "enemies.json"):
+        shutil.copy2(ROOT / "data" / name, docs / name)
+    pace = battle_report.read_json(ROOT / ".godot/balance-waves.json")["pace"]
+    (docs / "pace.json").write_text(json.dumps(pace), encoding="utf-8")
     for file in (ROOT / "docs").glob("meta-progress-flow*"):
         if file.suffix in (".md", ".png"):
             shutil.copy2(file, docs)

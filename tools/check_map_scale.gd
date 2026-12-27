@@ -72,7 +72,7 @@ func check_map(stage: String, scale: float):
 		expected *= sqrt(2.0)
 	assert(WorldWrap.layout == stage and is_equal_approx(loadout.map_scale, scale))
 	assert(WorldWrap.ROOM.is_equal_approx(expected))
-	assert(field.sites.size() == 5)
+	assert(field.sites.size() == 3)
 	for i in field.sites.size():
 		var pos: Vector2 = field.sites[i].pos
 		player.global_position = pos

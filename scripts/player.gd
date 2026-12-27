@@ -36,7 +36,6 @@ var invincible_left: float = 0.0
 var god_mode: bool = false
 var facing: Vector2 = Vector2.RIGHT
 var alive: bool = true
-var gold: int = 0
 var offer_rerolled: bool = false
 
 var ammo_left: int = 12
@@ -662,12 +661,6 @@ func _try_dash() -> void:
 		bullet_time_left = 1.4
 
 
-func add_gold(amount: int) -> void:
-	Game.book.stats.gold += maxi(0, amount)
-	gold = maxi(0, gold + amount)
-	stats_changed.emit()
-
-
 func apply_magnet() -> void:
 	for node in get_tree().get_nodes_in_group("xp_gems"):
 		if not is_instance_valid(node):
@@ -695,7 +688,7 @@ func apply_heart_heal() -> void:
 	stats_changed.emit()
 
 
-func apply_apple_heal() -> void:
+func apply_berry_heal() -> void:
 	var amount := maxf(14.0, max_hp * 0.12)
 	heal(amount)
 	Vfx.burst(global_position, Color(0.9, 0.22, 0.2), 8, 70.0, 0.25)
@@ -944,17 +937,30 @@ func support_power(id: String) -> float:
 	return mul * 1.45
 
 
-func shot_interval_state(support_id: String) -> Dictionary:
+func shot_interval_state(support_id: String, extra_cd: float = 0.0) -> Dictionary:
 	var base := 10
 	if support_id == "explosive_rounds":
 		base = 8
 	elif support_id != "emp_shockwave":
 		return {"every": 1, "overflow": 0}
-	base -= support_rank(support_id)
+	var rank := support_rank(support_id)
+	# 카드 미리보기에서는 마지막 능력치 선택으로 인한 등급 상승도 포함한다.
+	if extra_cd > 0.0:
+		var meta: Dictionary = passive_meta.get(support_id, {})
+		if meta.get("trait_taken", false) and meta.stat_picks.size() + 1 == AugmentCatalog.META_STAT_SLOTS:
+			rank = mini(rank + 1, AugmentCatalog.BANDS.size())
+	base -= rank
 	var trait_scale := clampf(1.0 - _support_trait_bonus(support_id, "bonus_cd"), 0.35, 1.0)
-	var raw := int(ceil(float(base) * trait_scale)) - AugmentCatalog.shot_interval_cut(_support_stat_bonus(support_id, "cd"))
+	var cd := _support_stat_bonus(support_id, "cd") + extra_cd
+	var raw := ceili(float(base) * trait_scale) - AugmentCatalog.shot_interval_cut(cd)
+	# 단발·저연사 무기 보정. HUD와 실제 발동에 같은 사격 수를 쓰며 최소 시간은 유지한다.
+	var charge := 1
+	if weapon_id == "sniper":
+		charge = 4
+	elif weapon_id in ["shotgun", "emp_launcher", "grenade_launcher"]:
+		charge = 2
 	# 1발 미만은 발동을 더 당기지 않고, 남은 발수만큼 피해로 넘긴다.
-	return {"every": maxi(1, raw), "overflow": maxi(0, 1 - raw)}
+	return {"every": maxi(1, ceili(float(raw) / charge)), "overflow": maxi(0, 1 - raw)}
 
 
 # 사격 수와 최소 발동 간격을 별도로 관리한다. 쿨 중 쌓은 사격은 1회까지 보관한다.
@@ -1597,7 +1603,7 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 		var pow_es := support_power("emp_shockwave")
 		var area_es := support_area_scale("emp_shockwave")
 		var emp_r := _emp_radius(area_es)
-		var emp_dmg := (39.0 + 2.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
+		var emp_dmg := (44.0 + 2.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
 		var emp_knock := 55.0 if has_support_effect("emp_shockwave", "emp_stun") else 35.0
 		# 프리즘은 파동 안에 적이 하나뿐이면 남은 전하를 그 대상에게 집중한다.
 		var isolated := _isolated_emp_target(emp_r) if es_rank == 3 else null
@@ -2323,6 +2329,7 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	var pos := orb.global_position
 	_retire_area(orb)
 	_explode_at(pos, aoe, damage, dtype, 40.0, true, "emp_launcher")
+	_try_consume_er_at(pos)
 	if has_aug("em_stun") or has_aug("em_blackout"):
 		var stun_r := aoe * (1.35 if has_aug("em_blackout") else 1.0)
 		var stun_t := 1.15 if has_aug("em_blackout") else 0.7
@@ -2395,7 +2402,7 @@ func _tick_passives(delta: float) -> void:
 			if pinpoint:
 				Vfx.sniper_scope(pos, Color.GOLD, 0.32, 36.0 * area_bs)
 				_call_air_strike(pos, 36.0 * area_bs, (11.0 + 3.0 * rank) * pow_m, 0.5)
-		var bomb_dmg := (29.0 + 9.0 * float(rank)) * pow_m
+		var bomb_dmg := (35.0 + 10.0 * float(rank)) * pow_m
 		_call_air_strike(pos, 96.0 * area_bs, bomb_dmg, 0.32)
 		if has_support_effect("bomb_support", "bomb_shrapnel"):
 			for i in range(4):
@@ -2445,7 +2452,7 @@ func _tick_passives(delta: float) -> void:
 		_arm_support_cd("mortar_support", maxf(1.25, 2.35 - 0.16 * float(rank_m)) * support_cd_scale("mortar_support"))
 		var shell_n := _mortar_shell_count()
 		var points := _mortar_ring_points(shell_n)
-		var shell_dmg := (15.0 + 5.0 * float(rank_m)) * pow_m2
+		var shell_dmg := (13.5 + 4.5 * float(rank_m)) * pow_m2
 		for i in points.size():
 			var at: Vector2 = points[i]
 			var delay_m := 0.48 + float(i) * 0.07
@@ -2484,7 +2491,7 @@ func _tick_passives(delta: float) -> void:
 			var shot_col := Color(0.82, 0.9, 1.0)
 			var splash_r := 22.0 + 160.0 * maxf(0.0, area_ss - 1.0)
 			Sfx.play("support_laser", 1.05, -6.0, 70)
-			var snipe_dmg := (28.0 + 10.0 * float(rank3)) * pow3
+			var snipe_dmg := (32.0 + 10.0 * float(rank3)) * pow3
 			var shot_i := 0
 			for marked in targets:
 				var e := marked as Node2D
@@ -2550,7 +2557,7 @@ func _fire_orbit_laser(rank: int) -> void:
 		col = Color(1.0, 0.38, 0.12)
 	Sfx.play("support_laser", 0.85, -5.0, 70)
 	Vfx.sky_beam(origin, end_pos, col, 0.4)
-	var seg_dmg := (32.0 + 10.0 * float(rank)) * pow_ol * (1.2 if lance else 1.0)
+	var seg_dmg := (37.0 + 11.0 * float(rank)) * pow_ol * (1.2 if lance else 1.0)
 	var seg_r := 32.0 * area_ol
 	if has_support_effect("orbit_laser", "orbit_back"):
 		Vfx.sky_beam(origin, origin - dir * step * 4.0, col, 0.28)
@@ -2656,7 +2663,7 @@ func _emp_radius(area: float) -> float:
 		bonus += 0.35
 	if has_support_effect("emp_shockwave", "emp_nova"):
 		bonus += 0.35
-	return 90.0 * area * (1.0 + bonus)
+	return 116.0 * area * (1.0 + bonus)
 
 
 func _try_consume_er_at(pos: Vector2) -> void:
@@ -2672,7 +2679,7 @@ func _try_consume_er_at(pos: Vector2) -> void:
 		area_er *= 1.5
 	var knock := 55.0 if has_support_effect("explosive_rounds", "er_knock") else 30.0
 	var radius := 62.0 * area_er
-	var dmg := (21.0 + 7.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
+	var dmg := (24.0 + 7.0 * float(er_rank)) * pow_er * _shot_interval_overflow_mul("explosive_rounds")
 	_explode_at(pos, radius, dmg, DamageTypes.Type.EXPLOSION, knock, false, "explosive_rounds")
 	if has_support_effect("explosive_rounds", "er_big"):
 		Vfx.fire_patch(pos, radius, Color(1.0, 0.45, 0.12), 0.7)
@@ -3189,6 +3196,10 @@ func add_xp_scaled(amount: int) -> void:
 	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul * Game.progression_rate())
 
 
+func _level_heal() -> float:
+	return 6.0 if Loadout.ascended(4) else 8.0
+
+
 func _absorb_xp(gain: float) -> void:
 	gain += _xp_fraction
 	var whole := int(floor(gain))
@@ -3201,12 +3212,12 @@ func _absorb_xp(gain: float) -> void:
 	while xp >= xp_to_next:
 		xp -= xp_to_next
 		level += 1
-		xp_to_next = WorldWrap.xp_required(level)
+		xp_to_next = WorldWrap.xp_required(level, Loadout.is_normal_run())
 		leveled_up.emit(level)
 		_pending_levels.append(level)
 		_offer_kinds.append("level")
 		_pending_passive_picks += 1
-		heal(8.0)
+		heal(_level_heal())
 		stats_changed.emit()
 	call_deferred("_offer_passive_choice_if_needed")
 
@@ -3301,13 +3312,13 @@ func _hard_fallback_options() -> Array[String]:
 	return _pad_with_heal(out, 3)
 
 
-func _chest_offer_options() -> Array[String]:
+func _chest_offer_options(count := 0) -> Array[String]:
 	var ctx := _mixed_offer_ctx()
 	var pool: Array = _filter_gainable_options(AugmentCatalog.chest_meta_pool(ctx))
 	if pool.is_empty():
 		pool = _filter_gainable_options(AugmentCatalog.chest_stat_pool(ctx))
 	pool.shuffle()
-	var want := randi_range(1, 3)
+	var want := count if count > 0 else randi_range(1, 3)
 	var out: Array[String] = []
 	for id in pool:
 		if out.size() >= want:
@@ -3448,17 +3459,26 @@ func _filter_gainable_options(raw: Array) -> Array[String]:
 
 
 func can_reroll_offer() -> bool:
-	return _active_offer_kind != "rare" and choosing_passive and not offer_rerolled and gold >= AugmentCatalog.REROLL_COST
+	if not alive or Game.cleared or not choosing_passive or offer_rerolled or _pending_passive_picks <= 0:
+		return false
+	if _active_offer_kind != "level" and not (_active_offer_kind == "chest" and _chest_revealed):
+		return false
+	# 축복, 개봉 전 상자, 회복만 남은 선택에는 다시 뽑기를 제공하지 않는다.
+	var options := _chest_ids if _active_offer_kind == "chest" else _offer_options
+	for id in options:
+		if id != AugmentCatalog.heal_choice_id():
+			return true
+	return false
 
 
 func reroll_offer() -> bool:
 	if not can_reroll_offer():
 		return false
-	gold -= AugmentCatalog.REROLL_COST
 	offer_rerolled = true
 	var options: Array[String] = []
 	if _active_offer_kind == "chest":
-		options = _chest_offer_options()
+		# 상자를 열 때 정해진 카드 수는 다시 뽑아도 유지한다.
+		options = _chest_offer_options(_chest_ids.size())
 		_chest_ids = options.duplicate()
 		_chest_revealed = true
 		_offer_title = "보물 상자"
@@ -3934,7 +3954,7 @@ func get_pause_combat_stats() -> Dictionary:
 	var cd := float(w.get("cooldown", 0.35)) / maxf(0.2, attack_speed_mul)
 	return {
 		"max_hp": max_hp,
-		"recovery": 8.0,
+		"recovery": _level_heal(),
 		"move_speed": move_speed * move_speed_mul,
 		"damage_pct": _weapon_damage_scale() * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
 		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),

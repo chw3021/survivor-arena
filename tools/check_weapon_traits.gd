@@ -76,6 +76,9 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		scene.add_child(e)
 		e.add_to_group("enemies")
 		e.position = p.position + offset
+		# At point-blank range both grenade speeds hit on the same physics tick.
+		if wid == "grenade_launcher":
+			e.position.x += 50.0
 		e.start = e.position
 		targets.append(e)
 	await physics_frame
@@ -305,6 +308,7 @@ func run():
 				missing.append(key)
 	file.close()
 	assert(results.gl_chain.kill[0] == results.grenade_launcher.kill[0] + 1)
+	assert(results.gl_impact.first[0] > 0 and results.gl_impact.first[0] < results.grenade_launcher.first[0])
 	assert(results["pp_dual+pp_incendiary"].damage > results.pp_dual.damage)
 	assert(results["ft_super+ft_efficient"].shots > results.ft_super.shots)
 	assert(results["em_blackout+em_stun"].control > results.em_blackout.control)

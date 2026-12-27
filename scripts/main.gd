@@ -46,15 +46,11 @@ func _ready() -> void:
 	camera.make_current()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
-	_room = WorldWrap.room_of(player.global_position) if player != null else Vector2i.ZERO
 	_setup_bush_ground()
 	if WorldWrap.layout == "oval":
 		_set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
-	if Loadout.practice.is_empty() and Game.series != "rush":
+	if Loadout.practice.is_empty() and Game.series != "rush" and (not Loadout.is_normal_run() or Loadout.indoor_structures):
 		_spawn_world_props()
-		_fill_nearby_rooms(_room)
-	_sync_lane_walls()
-	_keep_floor_under_camera()
 	if not Game.boss_phase_started.is_connected(_on_boss_phase_started):
 		Game.boss_phase_started.connect(_on_boss_phase_started)
 	field = preload("res://scripts/expedition.gd").new()
@@ -65,10 +61,15 @@ func _ready() -> void:
 		field.setup_range()
 	else:
 		if Loadout.bonus("silent"):
-			player.add_gold(25)
+			player.add_xp(7)
 		if Loadout.bonus("march"):
 			player.shield_left = 20.0
 		player.call_deferred("_offer_passive_choice_if_needed")
+	# 저장된 플레이어와 시설 위치가 정해진 뒤 주변 방을 채운다.
+	_room = WorldWrap.room_of(player.global_position)
+	_fill_nearby_rooms(_room)
+	_sync_lane_walls()
+	_keep_floor_under_camera()
 
 
 func _setup_touch_controls() -> void:
@@ -104,7 +105,7 @@ func _process(_delta: float) -> void:
 func _autosave() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or not Game.running:
 		return
-	if field.battle.transition > 0 or player.choosing_passive or not player.alive:
+	if field.battle.transition > 0 or player.choosing_passive or player._pending_passive_picks > 0 or not player.alive:
 		return
 	auto_clock = 0
 	if not Game.book.suspend(self, true):
@@ -190,10 +191,10 @@ func _build_arena_walls() -> void:
 	var amin := _arena_min()
 	var amax := _arena_max()
 	var t := WALL_THICK
-	_add_tree_barrier(Rect2(amin.x - t, amin.y - t, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
-	_add_tree_barrier(Rect2(amin.x - t, amax.y, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
-	_add_tree_barrier(Rect2(amin.x - t, amin.y, t, amax.y - amin.y), "boss_barriers")
-	_add_tree_barrier(Rect2(amax.x, amin.y, t, amax.y - amin.y), "boss_barriers")
+	_add_bush_barrier(Rect2(amin.x - t, amin.y - t, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
+	_add_bush_barrier(Rect2(amin.x - t, amax.y, (amax.x - amin.x) + t * 2.0, t), "boss_barriers")
+	_add_bush_barrier(Rect2(amin.x - t, amin.y, t, amax.y - amin.y), "boss_barriers")
+	_add_bush_barrier(Rect2(amax.x, amin.y, t, amax.y - amin.y), "boss_barriers")
 
 
 func _set_oval_edge(center: Vector2, radii: Vector2) -> void:
@@ -230,7 +231,6 @@ func _spawn_world_props() -> void:
 	_prop_field.set_script(load("res://scripts/prop_field.gd"))
 	_prop_field.name = "PropField"
 	add_child(_prop_field)
-	_on_room_settled()
 
 
 func _sync_bush_ground(center: Vector2, half: Vector2) -> void:
@@ -301,19 +301,15 @@ func _fill_nearby_rooms(cell: Vector2i) -> void:
 		for x in range(-1, 2):
 			var near := cell + Vector2i(x, y)
 			if WorldWrap.is_boxed():
-				var span := WorldWrap.box_span()
-				if near.x < 0 or near.y < 0 or near.x >= span.x or near.y >= span.y:
-					if span.x <= 1 and span.y <= 1:
-						continue
-					near = WorldWrap.wrap_cell(near)
-			_prop_field.call("ensure_room", entities, near)
+				near = WorldWrap.wrap_cell(near)
+			elif (not WorldWrap.open_x() and near.x != 0) or (not WorldWrap.open_y() and near.y != 0):
+				continue
+			_prop_field.ensure_room(near)
 
 
 func _on_room_settled() -> void:
-	if _prop_field != null and _prop_field.has_method("ensure_room"):
-		_prop_field.call("ensure_room", entities, _room)
-	if _prop_field != null and _prop_field.has_method("cull_far"):
-		_prop_field.call("cull_far", _room)
+	if _prop_field != null:
+		_prop_field.cull_far(_room)
 	_cull_far_actors(_room)
 	_sync_lane_walls()
 
@@ -342,10 +338,10 @@ func _sync_lane_walls() -> void:
 	if WorldWrap.is_boxed():
 		var bounds := WorldWrap.grid_bounds()
 		var edge := 28.0
-		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.position.y - edge, bounds.size.x + edge * 2.0, edge), "lane_barriers")
-		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.end.y, bounds.size.x + edge * 2.0, edge), "lane_barriers")
-		_add_tree_barrier(Rect2(bounds.position.x - edge, bounds.position.y, edge, bounds.size.y), "lane_barriers")
-		_add_tree_barrier(Rect2(bounds.end.x, bounds.position.y, edge, bounds.size.y), "lane_barriers")
+		_add_bush_barrier(Rect2(bounds.position.x - edge, bounds.position.y - edge, bounds.size.x + edge * 2.0, edge), "lane_barriers")
+		_add_bush_barrier(Rect2(bounds.position.x - edge, bounds.end.y, bounds.size.x + edge * 2.0, edge), "lane_barriers")
+		_add_bush_barrier(Rect2(bounds.position.x - edge, bounds.position.y, edge, bounds.size.y), "lane_barriers")
+		_add_bush_barrier(Rect2(bounds.end.x, bounds.position.y, edge, bounds.size.y), "lane_barriers")
 		return
 	if WorldWrap.open_x() and WorldWrap.open_y():
 		return
@@ -358,11 +354,11 @@ func _sync_lane_walls() -> void:
 		rect.size.y += WorldWrap.ROOM.y * 2.0
 	var t := 28.0
 	if not WorldWrap.open_y():
-		_add_tree_barrier(Rect2(rect.position.x, rect.position.y, rect.size.x, t), "lane_barriers")
-		_add_tree_barrier(Rect2(rect.position.x, rect.end.y - t, rect.size.x, t), "lane_barriers")
+		_add_bush_barrier(Rect2(rect.position.x, rect.position.y, rect.size.x, t), "lane_barriers")
+		_add_bush_barrier(Rect2(rect.position.x, rect.end.y - t, rect.size.x, t), "lane_barriers")
 	if not WorldWrap.open_x():
-		_add_tree_barrier(Rect2(rect.position.x, rect.position.y, t, rect.size.y), "lane_barriers")
-		_add_tree_barrier(Rect2(rect.end.x - t, rect.position.y, t, rect.size.y), "lane_barriers")
+		_add_bush_barrier(Rect2(rect.position.x, rect.position.y, t, rect.size.y), "lane_barriers")
+		_add_bush_barrier(Rect2(rect.end.x - t, rect.position.y, t, rect.size.y), "lane_barriers")
 
 
 func _clear_group(group_name: String) -> void:
@@ -377,7 +373,7 @@ const BARRIER_INSET := 30.0
 const PROP_SCRIPT := preload("res://scripts/world_prop.gd")
 
 
-func _add_tree_barrier(rect: Rect2, group_name: String) -> void:
+func _add_bush_barrier(rect: Rect2, group_name: String) -> void:
 	var horizontal := rect.size.x >= rect.size.y
 	var along := rect.size.x if horizontal else rect.size.y
 	var tangent := Vector2.RIGHT if horizontal else Vector2.DOWN
@@ -390,20 +386,16 @@ func _add_tree_barrier(rect: Rect2, group_name: String) -> void:
 	var count := maxi(1, int(floor(along / BARRIER_STEP)))
 	var start := mid - tangent * ((float(count) - 1.0) * BARRIER_STEP * 0.5) + inward * BARRIER_INSET
 	for i in count:
-		_spawn_barrier_tree(start + tangent * BARRIER_STEP * float(i), group_name)
+		_spawn_barrier_bush(start + tangent * BARRIER_STEP * float(i), group_name)
 
 
-func _spawn_barrier_tree(at: Vector2, group_name: String) -> void:
+func _spawn_barrier_bush(at: Vector2, group_name: String) -> void:
 	if entities == null:
 		return
-	var prop := StaticBody2D.new()
-	prop.set_script(PROP_SCRIPT)
-	prop.set("prop_kind", "tree")
-	prop.set("indestructible", true)
+	var prop := PROP_SCRIPT.new()
+	prop.indestructible = true
+	prop.position = at
 	entities.add_child(prop)
-	prop.setup("tree", at)
-	if prop.has_method("seal_as_barrier"):
-		prop.seal_as_barrier()
 	prop.add_to_group(group_name)
 
 
