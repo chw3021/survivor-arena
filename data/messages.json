@@ -367,9 +367,9 @@
     "Space · Dash    R · Reload    Q · Swap weapon",
     "Space · ダッシュ    R · リロード    Q · 武器切替"
   ],
-  "E  ·  상호작용     /     M  ·  지도 확대     /     Esc  ·  일시정지": [
-    "E · Interact    M · Zoom map    Esc · Pause",
-    "E · 調べる    M · 地図拡大    Esc · 一時停止"
+  "E  ·  상호작용     /     Esc  ·  일시정지": [
+    "E · Interact    Esc · Pause",
+    "E · 調べる    Esc · 一時停止"
   ],
   "경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.": [
     "Collect XP gems to level up and choose gear or traits.",
@@ -515,21 +515,45 @@
     "Weapon stats",
     "武器データ"
   ],
-  "일반 신도": [
-    "Cultist",
-    "信徒"
+  "순례 신도": [
+    "Pilgrim",
+    "巡礼の信徒"
   ],
-  "경무장 신도": [
-    "Light cultist",
-    "けいそうの信徒"
+  "무리 지어 쫓아옵니다. 포위되기 전에 한쪽을 뚫으세요.": [
+    "They chase you in groups. Break through one side before they surround you.",
+    "群れで追ってくる。かこまれる前に一方向を突破しよう。"
   ],
-  "중장 집행자": [
-    "Heavy enforcer",
-    "重装の執行者"
+  "중장 신도": [
+    "Heavy cultist",
+    "重装の信徒"
   ],
-  "이능 사제": [
-    "Mystic priest",
-    "異能の司祭"
+  "느리지만 체력이 높습니다. 뒤로 물러나며 공격하세요.": [
+    "Slow but tough. Keep firing as you back away.",
+    "動きはおそいが体力が高い。後ろに下がりながらうとう。"
+  ],
+  "돌진 광신도": [
+    "Charging zealot",
+    "突進する狂信者"
+  ],
+  "가까워지면 돌진합니다. 옆으로 대시해 피하세요.": [
+    "Charges at close range. Dash sideways to dodge.",
+    "近づくと突進する。左右にダッシュしてよけよう。"
+  ],
+  "견인 사제": [
+    "Pull priest",
+    "引き寄せの司祭"
+  ],
+  "사제 주위에 원이 뜨면 벗어나세요. 안에 있으면 끌려갑니다.": [
+    "Leave the circle around the priest or you'll be pulled in.",
+    "司祭の周りに円が出たら外に出よう。中にいると引き寄せられる。"
+  ],
+  "폭격 사제": [
+    "Bomber priest",
+    "爆弾の司祭"
+  ],
+  "멀리서 폭격합니다. 발밑에 표시가 뜨면 계속 움직이세요.": [
+    "Bombards you from afar. Keep moving when a mark appears underfoot.",
+    "遠くから爆弾を落とす。足元にマークが出たら動き続けよう。"
   ],
   "보스": [
     "Boss",
@@ -743,10 +767,6 @@
     "HUD opacity",
     "HUD 不透明度"
   ],
-  "탄약 아이콘": [
-    "Ammo icons",
-    "弾アイコン"
-  ],
   "전투 선택": [
     "Select a mode",
     "バトルモード"
@@ -767,13 +787,49 @@
     "Personal best",
     "ベスト更新"
   ],
-  "신규": [
-    "New",
-    "新規"
+  "주무기 선택": [
+    "Choose a weapon",
+    "メイン武器を選ぶ"
   ],
-  "보유": [
-    "Owned",
-    "所持"
+  "보조무기 선택": [
+    "Choose a second weapon",
+    "サブ武器を選ぶ"
+  ],
+  "무기 강화": [
+    "Upgrade a weapon",
+    "武器強化"
+  ],
+  "지원 장비 강화": [
+    "Upgrade support gear",
+    "支援装備強化"
+  ],
+  "주무기": [
+    "Main weapon",
+    "メイン武器"
+  ],
+  "지원 장비": [
+    "Support gear",
+    "支援装備"
+  ],
+  "화력 증가": [
+    "More firepower",
+    "火力アップ"
+  ],
+  "치명타 위력 증가": [
+    "Stronger critical hits",
+    "クリティカル強化"
+  ],
+  "발동 간격 단축": [
+    "Faster activation",
+    "発動間隔短縮"
+  ],
+  "범위 증가": [
+    "Wider area",
+    "エリア拡大"
+  ],
+  "쿨타임 단축": [
+    "Shorter cooldown",
+    "クールタイム短縮"
   ],
   "처치": [
     "Kills",

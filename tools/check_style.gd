@@ -37,6 +37,68 @@ func choose():
 	assert(game.running)
 
 
+func check_card(card, acquisition: bool):
+	assert(card.find_child("NewHighlight",true,false).is_visible_in_tree() == acquisition)
+	assert(not card.find_child("RankLabel",true,false))
+	assert(not card.find_child("TypeBadge",true,false))
+	for label in card.find_children("*","Label",true,false):
+		for word in ["신규","보유","실버","골드","프리즘","피해 +","피해 -"]:
+			assert(not label.text.contains(word),label.text)
+		if card.find_child("Changes",true,false).is_ancestor_of(label):
+			assert(not label.text.contains("피해"),label.text)
+
+
+func press_swap():
+	Input.action_press("weapon_next")
+	await physics_frame
+	await physics_frame
+	Input.action_release("weapon_next")
+	await process_frame
+
+
+func check_weapon_swap(hud, p):
+	var swap = hud.weapon_swap
+	var sound = root.get_node("Sfx")
+	assert(sound._streams.weapon_switch.get_length() > 0.44)
+	assert(sound._next_voice("weapon_switch") != sound._reload)
+	var first = p.weapon_id
+	assert(not swap.visible and p.equipped_weapon_ids().size() == 1)
+	await press_swap()
+	assert(not swap.visible and p.weapon_id == first)
+	var second = "shotgun" if first != "shotgun" else "pierce_pistol"
+	p._equip_run_weapon(second)
+	assert(not swap.visible and p.weapon_id == second)
+	await press_swap()
+	assert(swap.visible and p.weapon_id == first)
+	assert(swap.incoming == AugmentCatalog.icon_texture("weapon:"+first))
+	assert(swap.outgoing == AugmentCatalog.icon_texture("weapon:"+second))
+	assert(swap.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	assert(swap._orbit(0).x < 0 and swap._orbit(1).x > 0)
+	assert(absf(swap._orbit(0.5).y) > 32)
+	for i in 11:
+		await process_frame
+	assert(swap.modulate.a > 0.4 and swap.turn > 0.0 and swap.turn < 1.0)
+	await press_swap()
+	assert(swap.visible and p.weapon_id == second)
+	assert(swap.incoming == AugmentCatalog.icon_texture("weapon:"+second))
+	for i in 30:
+		await process_frame
+	assert(swap.turn == 1.0 and swap.visible)
+	for i in 26:
+		await process_frame
+	assert(not swap.visible and not swap.is_processing())
+	loadout.options.motion = false
+	await press_swap()
+	assert(swap.visible and swap.turn == 1.0 and p.weapon_id == first)
+	hud._toggle_pause_modal()
+	await process_frame
+	await process_frame
+	assert(not swap.visible)
+	hud._toggle_pause_modal()
+	loadout.options.motion = true
+	print("PASS weapon swap")
+
+
 func check_bounds(id):
 	for i in 8:
 		await process_frame
@@ -100,6 +162,9 @@ func test():
 	current_scene._start_run()
 	await scene_changed
 	await screen("offer")
+	for card in current_scene.hud._card_roots:
+		if card.visible:
+			check_card(card,true)
 	await choose()
 	var p = current_scene.player
 	p.buff_ms_left = 9
@@ -108,13 +173,36 @@ func test():
 	for i in 8:
 		await process_frame
 	await screen("hud")
-	assert(current_scene.hud.strip.capacity==p._current_weapon().ammo)
 	assert(current_scene.hud.strip.effects.size()>=2)
-	assert(not current_scene.hud.top_right.visible)
 	assert(not current_scene.hud.help_label.visible)
 	var hud = current_scene.hud
+	assert(not hud.root.has_node("TopRight"))
+	for label in [hud._top_timer,hud._top_kills,hud._top_gold]:
+		assert(label.get_theme_stylebox("normal") is StyleBoxEmpty)
+	await check_weapon_swap(hud, p)
+	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_damage","am_decoy","sun_flare"])
+	await screen("mixed")
+	var cards = hud._card_roots
+	check_card(cards[0],false)
+	check_card(cards[1],true)
+	check_card(cards[2],false)
+	assert(not cards[0].find_child("Changes",true,false).visible)
+	assert(cards[0].find_child("TitleLabel",true,false).text == "화력 증가")
+	assert(cards[2].find_child("DescLabel",true,false).text.find("12%") == -1)
+	p.passives["auto_mine"] = 1
+	hud._on_passive_choice_offered(["am_decoy","pstat:auto_mine:dmg","pstat:auto_mine:cd"])
+	await screen("owned")
+	for card in cards:
+		check_card(card,false)
+	assert(not cards[1].find_child("Changes",true,false).visible)
+	assert(cards[2].find_child("Changes",true,false).get_child_count()==1)
+	p.passives.erase("auto_mine")
 	hud._on_passive_choice_offered(["sg_slug","sg_recoil","sun_flare"])
 	await screen("tiers")
+	check_card(cards[0],not p._owns_weapon("shotgun"))
+	check_card(cards[1],not p._owns_weapon("shotgun"))
+	assert(cards[0].find_child("Aura",true,false).kind == "gold")
+	assert(cards[1].find_child("Aura",true,false).kind == "prism")
 	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_ammo","sg_sun","sg_heavy"])
 	await screen("stats")
 	assert(hud._card_roots[0].find_child("Changes",true,false).get_child_count()==1)

@@ -4,8 +4,12 @@ extends Object
 ## 구조물/격자 칸 크기. 카메라는 칸에 고정하지 않고 플레이어를 따라간다.
 ## layout: oval 타원 / grid 3x3 / room 1x1 / ew 좌우만 / ns 상하만 / open 사방. 막힌 축은 0번 방에 고정.
 const ROOM_BASE := Vector2(1280, 720)
-static var ROOM := ROOM_BASE
-static var _map_scale := 1.0
+const DEFAULT_MAP_SCALE := 0.5
+const MAX_MAP_SCALE := 1.6
+# 0%에서도 1×1 방의 양쪽 경계(각 56px) 사이에 전투 공간을 남긴다.
+const MIN_ROOM_SCALE := 0.35
+static var ROOM := ROOM_BASE * DEFAULT_MAP_SCALE
+static var map_scale := DEFAULT_MAP_SCALE
 const TILE := 128
 const CELLS := Vector2i(30, 17)
 const EDGE_MARGIN := 36.0
@@ -14,9 +18,12 @@ static var layout: String = "open"
 
 
 static func apply_map_scale(scale: float) -> void:
-	_map_scale = clampf(scale, 0.7, 1.6)
+	map_scale = clampf(scale, 0.0, MAX_MAP_SCALE)
+	var size_scale := map_scale
+	if map_scale < DEFAULT_MAP_SCALE:
+		size_scale = lerpf(MIN_ROOM_SCALE, DEFAULT_MAP_SCALE, map_scale / DEFAULT_MAP_SCALE)
 	# 타원의 두 반지름에 같은 배율을 적용해 16:9 비율과 두 배 면적을 유지한다.
-	ROOM = ROOM_BASE * _map_scale * (sqrt(2.0) if layout == "oval" else 1.0)
+	ROOM = ROOM_BASE * size_scale * (sqrt(2.0) if layout == "oval" else 1.0)
 
 
 static func box_span() -> Vector2i:
@@ -119,7 +126,7 @@ static func configure(id: String) -> void:
 		layout = id
 	else:
 		layout = "open"
-	apply_map_scale(_map_scale)
+	apply_map_scale(map_scale)
 
 
 static func is_grid() -> bool:

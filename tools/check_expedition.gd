@@ -271,6 +271,9 @@ func test():
 	base.pressed.emit()
 	await scene_changed
 	assert(loadout.trial == "" and game.final_time() == 600)
+	assert(is_equal_approx(loadout.enemy_speed_mul, 1.0))
+	assert(is_equal_approx(loadout.player_speed_mul, 1.0))
+	assert(is_equal_approx(current_scene.player.move_speed, current_scene.player._base_move_speed))
 	var hud = current_scene.hud
 	field = current_scene.field
 	player = current_scene.player
@@ -464,10 +467,12 @@ func test():
 		player = current_scene.player
 		hud = current_scene.hud
 		assert(loadout.trial == id)
+		assert(is_equal_approx(loadout.enemy_speed_mul, 1.2 if id == "fragile" else 1.0))
+		assert(is_equal_approx(loadout.player_speed_mul, 1.0))
+		assert(is_equal_approx(player.move_speed, player._base_move_speed))
 		if id in loadout.ASCENSIONS:
 			assert(game.final_time() == 600)
 			assert(game.next_boss_time(0) == 60 and game.next_boss_time(8) == 540)
-			assert(is_equal_approx(loadout.enemy_speed_mul, 0.7))
 			if loadout.ascended(2):
 				assert(WorldWrap.layout == "grid" and WorldWrap.ROOM == WorldWrap.ROOM_BASE * 1.25)
 				assert(get_node_count_in_group("world_props") == 0)

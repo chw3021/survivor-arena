@@ -184,7 +184,9 @@ func test():
 	p.god_mode = true
 	p._equip_run_weapon("shotgun")
 	var before = p.sheet()
-	assert(not p.preview_trait("shotgun","sg_double").is_empty())
+	var preview = p.preview_trait("shotgun","sg_double")
+	assert(not preview.is_empty() and not preview.contains("피해"))
+	assert(p.preview_trait("shotgun","sg_recoil").is_empty())
 	assert(before == p.sheet())
 	var pack = load("res://scenes/xp_gem.tscn")
 	for i in 2:

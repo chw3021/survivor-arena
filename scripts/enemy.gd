@@ -10,7 +10,6 @@ const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 
 var hp: float = 30.0
 var target: Node2D
-var armor: int = DamageTypes.Armor.NONE
 var rank: String = "normal" # normal | elite | boss
 ## walker=걸어오는 잡몹 / runner=돌진 / bomber=원거리 / puller=끌어당김 / bruiser=고체력
 var archetype: String = "walker"
@@ -56,35 +55,27 @@ var _spiral_spin: float = 0.0
 func _ready() -> void:
 	hp = max_hp
 	add_to_group("enemies")
-	_apply_armor_visual()
+	_apply_rank_visual()
 
 
 func setup(
 	player: Node2D,
 	difficulty: float = 1.0,
-	forced_armor: int = -1,
 	enemy_rank: String = "normal",
 	enemy_archetype: String = ""
 ) -> void:
 	target = player
 	rank = enemy_rank
 	archetype = enemy_archetype if enemy_archetype != "" else "walker"
-	if rank == "normal":
-		armor = DamageTypes.Armor.NONE
-	elif forced_armor >= 0:
-		armor = forced_armor
-	else:
-		armor = DamageTypes.random_armor()
-
 	max_hp = 30.0 * difficulty
 	match rank:
 		"elite":
 			_apply_profile("elite", difficulty)
-			cultist_title = "엘리트 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
+			cultist_title = "엘리트 신도"
 			archetype = "bruiser"
 		"boss":
 			_apply_profile("boss", difficulty)
-			cultist_title = "보스 " + str(DamageTypes.ARMOR_NAMES.get(armor, "신도"))
+			cultist_title = "보스"
 			archetype = "bruiser"
 			add_to_group("boss")
 		_:
@@ -93,7 +84,7 @@ func setup(
 	_bomb_cd = randf_range(0.4, 1.2)
 	if rank != "boss" and not has_meta("art"):
 		SpriteBank.bind(self, "elite" if rank == "elite" else archetype)
-	_apply_armor_visual()
+	_apply_rank_visual()
 
 
 ## 일반 몹만. 엘리트/보스 체력은 setup의 배율을 그대로 쓴다.
@@ -125,19 +116,8 @@ func _apply_normal_archetype(difficulty: float) -> void:
 			cultist_title = "돌진 광신도"
 
 
-func _apply_armor_visual() -> void:
+func _apply_rank_visual() -> void:
 	_clear_rank_art()
-	if Loadout.options.contrast and rank != "normal":
-		var badge = get_node_or_null("Weakness")
-		if not badge:
-			badge = Label.new()
-			badge.name = "Weakness"
-			badge.position = Vector2(-22,25)
-			UiTheme.apply_font(badge,15,Color.WHITE)
-			badge.add_theme_constant_override("outline_size",5)
-			add_child(badge)
-		badge.text = ["일반","폭발","관통","전격"][armor]
-	base_color = DamageTypes.ARMOR_COLORS[armor]
 	if rank == "elite":
 		_build_elite_look()
 		return
@@ -189,7 +169,7 @@ func _apply_armor_visual() -> void:
 
 
 func _build_elite_look() -> void:
-	var plate: Color = (DamageTypes.ARMOR_COLORS[armor] as Color).darkened(0.2)
+	var plate := Color("845021")
 	base_color = plate
 	_add_rank_poly(PackedVector2Array([
 		Vector2(-30, -4), Vector2(-22, -18), Vector2(22, -18), Vector2(30, -4),
@@ -242,7 +222,7 @@ func _build_boss_look() -> void:
 		Vector2(-20, -22), Vector2(-28, -52), Vector2(-8, -28),
 		Vector2(0, -58), Vector2(8, -28), Vector2(28, -52), Vector2(20, -22),
 	]), Color(0.95, 0.78, 0.28), 1)
-	var gem: Color = (DamageTypes.ARMOR_COLORS[armor] as Color).lightened(0.25)
+	var gem := Color("ffcb65")
 	_add_rank_poly(PackedVector2Array([
 		Vector2(0, -6), Vector2(8, 4), Vector2(0, 14), Vector2(-8, 4),
 	]), gem, 2)
@@ -625,17 +605,14 @@ func take_damage(
 	amount: float,
 	from_pos: Vector2 = Vector2.ZERO,
 	dmg_type: int = DamageTypes.Type.NONE,
-	is_emp: bool = false,
+	_is_emp: bool = false,
 	knock_force: float = 40.0,
 	source: String = ""
 ) -> void:
 	if hp <= 0.0 or ward or not Game.running:
 		DmgNumbers.pending_crit = false
 		return
-	var mul := DamageTypes.multiplier(dmg_type, armor, is_emp)
-	if vuln_left > 0.0:
-		mul *= 1.25
-	var dealt := amount * mul
+	var dealt := amount * (1.25 if vuln_left > 0.0 else 1.0)
 	if dummy:
 		knock_force = 0.0
 	else:

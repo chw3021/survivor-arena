@@ -331,9 +331,12 @@ func suspend(scene, automatic := false) -> bool:
 	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or Loadout.developer or not Loadout.practice.is_empty():
 		return false
 	p._save_active_weapon_bag()
+	var rules := fields(Loadout, RULES)
+	# 고정 전장도 메뉴의 슬라이더 값 대신 전투에 사용한 배율을 저장한다.
+	rules.map_scale = WorldWrap.map_scale
 	var ok := write_data(AUTO if automatic else SLOT, {
 		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
-		"rules_version": 3, "rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
+		"rules_version": 3, "rules": rules, "player": fields(p, PLAYER_FIELDS),
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
 	if ok and automatic:
@@ -354,6 +357,14 @@ func prepare(automatic := false) -> bool:
 	old_rules = fields(Loadout, RULES)
 	Game.series = pending.get("series","")
 	Game.code = pending.get("code","")
+	if pending.get("rules_version", 1) == 1:
+		# 구버전 챌린지와 추가 전투의 맵은 항상 100%였다.
+		if not Game.series.is_empty() or pending.rules.trial in Loadout.CHALLENGES:
+			pending.rules.map_scale = 1.0
+		if is_equal_approx(pending.rules.enemy_speed_mul, 0.7):
+			pending.rules.enemy_speed_mul = 1.0
+		if is_equal_approx(pending.rules.player_speed_mul, 0.75):
+			pending.rules.player_speed_mul = 1.0
 	apply_fields(Loadout, pending.rules)
 	return true
 
@@ -372,8 +383,8 @@ func restore(scene) -> void:
 	p._pending_passive_picks = 0
 	apply_fields(p, pending.player)
 	p._load_weapon_bag(p.weapon_id)
-	if Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul:
-		# 구버전의 체력 감소를 제거하고 저장 시점의 남은 체력 비율을 유지한다.
+	if pending.get("rules_version", 1) == 1 or (Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul):
+		# 이전 기본 이동 속도와 승천 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.
 		p.apply_run_tuning()
 	else:
 		p._sync_hp_bar()

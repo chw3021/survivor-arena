@@ -61,6 +61,7 @@ var volume_sfx: float = 0.9
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _reload: AudioStreamPlayer
+var _weapon_swap: AudioStreamPlayer
 var _last_blast := -99999
 var _last_shot := -99999
 var _xp_step := 0
@@ -98,7 +99,7 @@ func _ready() -> void:
 		AudioServer.register_stream_as_sample(heartbeat)
 	_streams["heartbeat"] = heartbeat
 
-	for i in POOL + CUE_VOICES + 1:
+	for i in POOL + CUE_VOICES + 2:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
 		p.volume_db = 0.0
@@ -109,6 +110,8 @@ func _ready() -> void:
 
 	# 장전은 전용 채널에서만 재생해 무기 전환과 장전 완료 시 이전 소리를 끊는다.
 	_reload = _players.back()
+	# 교체음은 연사 중에도 끝까지 들리고, 다시 바꾸면 이전 안착음과 겹치지 않는다.
+	_weapon_swap = _players[POOL + CUE_VOICES]
 	_charge = AudioStreamPlayer.new()
 	_charge.bus = BUS_SFX
 	_charge.stream = _streams.get("charge_laser")
@@ -404,6 +407,8 @@ func _play_now(id: String, pitch: float, volume_db: float, demo := false) -> voi
 
 
 func _next_voice(id: String) -> AudioStreamPlayer:
+	if id == "weapon_switch":
+		return _weapon_swap
 	var cue := id in CUES
 	var start := POOL if cue else 0
 	var count := CUE_VOICES if cue else POOL
@@ -450,8 +455,6 @@ func _finish_web_unlock() -> void:
 	if master_idx >= 0:
 		AudioServer.set_bus_mute(master_idx, false)
 	apply_volumes()
-	if _streams.has("weapon_switch"):
-		_play_now("weapon_switch", 1.0, -6.0)
 	_web_unlocked = true
 	play_bgm(_pending_bgm if _pending_bgm != "" else BGM_ID, true)
 	set_process_input(false)

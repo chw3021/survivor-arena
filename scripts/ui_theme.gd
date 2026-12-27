@@ -617,7 +617,7 @@ func is_light_surface() -> bool:
 	return C_SLOT.get_luminance() > 0.55 or C_PANEL.get_luminance() > 0.55
 
 
-## 밝은 패널(꼬질/심플) 위에서 노랑/연한 속성색이 안 죽는 버전.
+## 밝은 패널에서도 연한 글자가 보이도록 대비를 조정한다.
 func readable_color(c: Color, against: Color = Color(-1, -1, -1, -1)) -> Color:
 	var bg := against if against.a >= 0.0 else C_SLOT
 	var bg_lum := bg.get_luminance()
@@ -633,11 +633,6 @@ func readable_color(c: Color, against: Color = Color(-1, -1, -1, -1)) -> Color:
 	if bg_lum < 0.35 and c_lum < 0.28:
 		return c.lightened(0.35)
 	return c
-
-
-func type_color(dmg_type: int) -> Color:
-	var base: Color = DamageTypes.TYPE_COLORS.get(dmg_type, Color(0.85, 0.9, 0.95))
-	return readable_color(base)
 
 
 func button_label_color(kind: String = "normal") -> Color:

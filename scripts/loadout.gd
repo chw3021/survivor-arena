@@ -18,16 +18,16 @@ var spawn_mul: float = 0.85:
 		if trial.is_empty() and Game.series.is_empty():
 			return spawn_mul
 		return 0.85
-var enemy_speed_mul: float = 0.7:
+var enemy_speed_mul: float = 1.0:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
 			return enemy_speed_mul
-		return 0.7 * (1.2 if trial == "fragile" else 1.0)
-var player_speed_mul: float = 0.75:
+		return 1.2 if trial == "fragile" else 1.0
+var player_speed_mul: float = 1.0:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
 			return player_speed_mul
-		return 0.75
+		return 1.0
 var hp_mul: float = 1.0:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
@@ -38,7 +38,7 @@ var xp_mul: float = 0.75:
 		if trial.is_empty() and Game.series.is_empty():
 			return xp_mul
 		return 0.75
-var map_scale: float = 1.0
+var map_scale: float = WorldWrap.DEFAULT_MAP_SCALE
 var indoor_structures: bool = true
 
 # 개발자 도구에서 조정한 테스트 값은 승천 단계와 챌린지에 영향을 주지 않는다.
@@ -74,7 +74,7 @@ var perk := ""
 var costume := ""
 var epithet := ""
 var options := {"number_scale":1.0, "shake_power":1.0, "mute_unfocused":false, "duck":true, "cursor":true, "low":false, "flash":true, "contrast":false, "large":false, "opacity":1.0,
-	"hud_scale":1.0, "hud_alpha":1.0, "rounds":true, "touch":1.0, "inset":0, "language":"ko", "goal":"", "guide":true, "autosave":true, "motion":true}
+	"hud_scale":1.0, "hud_alpha":1.0, "touch":1.0, "inset":0, "language":"ko", "goal":"", "guide":true, "autosave":true, "motion":true}
 var numbers := 2
 var shake := true
 var bindings := {}
@@ -242,7 +242,7 @@ func set_xp_mul(value: float) -> void:
 
 
 func set_map_scale(value: float) -> void:
-	map_scale = clampf(value, 0.7, 1.6)
+	map_scale = clampf(value, 0.0, WorldWrap.MAX_MAP_SCALE)
 
 
 func set_indoor_structures(on: bool) -> void:

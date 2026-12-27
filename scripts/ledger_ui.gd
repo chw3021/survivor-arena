@@ -62,7 +62,7 @@ static func modal(root, title: String, width: int, close: Callable) -> VBoxConta
 
 static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) -> void:
 	var w := WeaponCatalog.get_by_id(wid)
-	label(body,"%s   ·   기본 피해 %s   /   장탄 %d   /   재장전 %.2f초" % [WeaponCatalog.type_label(w.dmg_type), w.damage, w.ammo, w.reload*1.4], 16)
+	label(body,"기본 피해 %s   /   장탄 %d   /   재장전 %.2f초" % [w.damage, w.ammo, w.reload*1.4], 16)
 	label(body,"각 등급에서 특성 1개와 능력치 3개를 고르면 다음 등급이 열립니다." if not choose.is_valid() else "사격장에서는 등급마다 특성 하나를 자유롭게 선택하고 교체할 수 있습니다.", 15, UiTheme.C_ACCENT)
 	var stats := []
 	for id in AugmentCatalog.weapon_stat_pool(wid):

@@ -137,7 +137,7 @@ func settings() -> void:
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",7)
 	body.add_child(grid)
-	var captions := {"rounds":"탄약 아이콘","low":"저사양 모드","flash":"피격 점멸","contrast":"색각 보조","large":"큰 글자","motion":"전환 연출","autosave":"자동 저장","cursor":"조준점 강조"}
+	var captions := {"low":"저사양 모드","flash":"피격 점멸","contrast":"색각 보조","large":"큰 글자","motion":"전환 연출","autosave":"자동 저장","cursor":"조준점 강조"}
 	for key in captions:
 		var toggle := CheckButton.new()
 		UiTheme.style_toggle(toggle)
@@ -194,7 +194,7 @@ func guide() -> void:
 	var body := page("플레이 안내",800,settings)
 	for line in ["WASD  ·  이동     /     마우스 왼쪽  ·  조준 및 사격",
 		"Space  ·  대시     /     R  ·  재장전     /     Q  ·  무기 교체",
-		"E  ·  상호작용     /     M  ·  지도 확대     /     Esc  ·  일시정지",
+		"E  ·  상호작용     /     Esc  ·  일시정지",
 		"경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.",
 		"일반 전투에선 매분 보스가 등장합니다. 최종전은 일반 10분, 챌린지 5분에 시작됩니다.",
 		"일반 전투에서 승천 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.",

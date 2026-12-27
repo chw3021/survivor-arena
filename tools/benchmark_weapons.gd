@@ -83,7 +83,6 @@ func measure(wid: String, traits: Array, count: int, seconds: int, moving: bool)
 			e.remove_from_group("enemies")
 			e.queue_free()
 			continue
-		e.armor = DamageTypes.Armor.NONE
 		e.position = origin + offsets[i].rotated(aim.angle())
 		field.targets[i][1] = e.position
 	seed(1701)

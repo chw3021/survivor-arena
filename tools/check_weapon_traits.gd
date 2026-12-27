@@ -164,11 +164,11 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		scene.add_child(orb)
 		orb.position = victim.position
 		if wid == "grenade_launcher":
-			p._detonate_grenade(orb, 10.0, 70.0, p._current_weapon().dmg_type, [], false)
+			p._detonate_grenade(orb, 10.0, 70.0, p._current_weapon().fx_style, [], false)
 		else:
-			p._detonate_emp_orb(orb, 10.0, 70.0, p._current_weapon().dmg_type)
+			p._detonate_emp_orb(orb, 10.0, 70.0, p._current_weapon().fx_style)
 	else:
-		p._deal_weapon_hit(victim, 10.0, p._current_weapon().dmg_type, false, 0.0, p._current_weapon())
+		p._deal_weapon_hit(victim, 10.0, p._current_weapon().fx_style, false, 0.0, p._current_weapon())
 	assert(victim.hp <= 0)
 	result.kill = [witness.hits - before, p.ammo_left, p.reload_left, p.precision_stacks]
 	for frame in 55:

@@ -124,9 +124,6 @@ func measure(id: String, cards: Array, support: bool, count: int, seconds: int) 
 			e.remove_from_group("enemies")
 			e.queue_free()
 			continue
-		# Match all dummies to the unarmored first target when armor is enabled.
-		if "armor" in e:
-			e.armor = field.targets[0][0].armor
 		e.position = origin + OFFSETS[i].rotated(aim.angle())
 		field.targets[i][1] = e.position
 	seed(RUN_SEED)

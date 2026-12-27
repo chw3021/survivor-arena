@@ -7,6 +7,7 @@ const DRONE_SCENE := preload("res://scenes/combat_drone.tscn")
 const TESLA_SCRIPT := preload("res://scripts/tesla_coil.gd")
 
 signal stats_changed
+signal weapon_switched(previous: String, current: String)
 signal died
 signal leveled_up(level: int)
 signal passive_choice_offered(options: Array, title: String)
@@ -833,6 +834,7 @@ func _try_switch_weapon() -> void:
 	var other_id := weapon_slot_id(other)
 	if other_id == "" or other_id == weapon_id:
 		return
+	var previous := weapon_id
 	_save_active_weapon_bag()
 	active_weapon_slot = other
 	_load_weapon_bag(other_id)
@@ -841,6 +843,7 @@ func _try_switch_weapon() -> void:
 	if weapon_visual:
 		weapon_visual.modulate.a = 0.15
 		create_tween().tween_property(weapon_visual, "modulate:a", 1.0, 0.18)
+	weapon_switched.emit(previous, weapon_id)
 	Sfx.play("weapon_switch", 1.0, -3.0)
 	stats_changed.emit()
 
@@ -1442,7 +1445,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		damage *= 7.0
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		damage *= 2.0
-	var dtype: int = int(weapon["dmg_type"])
+	var dtype: int = int(weapon["fx_style"])
 	var reach := _screen_reach(dir, float(shape["reach"]))
 	var spread := float(shape["spread"])
 	var aoe := float(shape["aoe"])
@@ -1709,7 +1712,7 @@ func _spawn_bullet(dir: Vector2, weapon: Dictionary, damage_override: float = -1
 
 
 func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_override: float = -1.0, split_depth: int = 0) -> void:
-	var dtype: int = int(weapon["dmg_type"])
+	var dtype: int = int(weapon["fx_style"])
 	var tint := _bullet_tint()
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
 	if bool(tint["styled"]):
@@ -2117,7 +2120,7 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 
 
 func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, reach: float) -> void:
-	var dtype: int = int(weapon["dmg_type"])
+	var dtype: int = int(weapon["fx_style"])
 	var speed := float(weapon["speed"])
 	var delay := 0.05
 	if has_aug("gl_impact") or has_aug("gl_ap"):
@@ -2175,7 +2178,7 @@ func _clamp_point_to_room(pos: Vector2, margin: float) -> Vector2:
 
 
 func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float, speed: float, reach: float, fuse: float, impact: Vector2 = Vector2.ZERO, to_point: bool = false) -> void:
-	var dtype: int = int(weapon["dmg_type"])
+	var dtype: int = int(weapon["fx_style"])
 	var orb := Area2D.new()
 	orb.collision_layer = 0
 	orb.collision_mask = 2 | 16
@@ -2879,7 +2882,7 @@ func _delayed_support_explode(pos: Vector2, radius: float, dmg: float, dtype: in
 		shot_db = -12.0
 		shot_gap = 40
 	Sfx.play(played, 0.96 if played == "support_mortar" else 1.05, shot_db, shot_gap)
-	if depth == 0 and dtype == DamageTypes.Type.EXPLOSION and sfx_key == "support_mine":
+	if depth == 0 and sfx_key == "support_mine":
 		if has_support_effect("auto_mine", "mine_chain"):
 			_delayed_support_explode(pos + Vector2(28, -10), radius * 0.65, dmg * 0.55, dtype, 0.18, "explosion", 1, source)
 		if has_support_effect("auto_mine", "mine_cluster"):
@@ -3475,25 +3478,9 @@ func _offer_title_for(options: Array) -> String:
 	if only_heal:
 		return "체력 회복"
 	if has_weapon_track and not has_support_track:
-		return "성흔 선택 - 무기 %s" % AugmentCatalog.band_short(current_meta_band())
+		return "무기 강화"
 	if has_support_track and not has_weapon_track:
-		var all_statish := true
-		for oid2 in options:
-			var id2 := str(oid2)
-			if id2 == AugmentCatalog.heal_choice_id():
-				continue
-			var d2 := AugmentCatalog.get_by_id(id2)
-			var k2 := str(d2.get("kind", ""))
-			if k2 == "support":
-				all_statish = false
-				break
-			if k2 == "passive_augment" and not AugmentCatalog.is_percent_passive(d2):
-				all_statish = false
-				break
-			if k2 != "passive_augment" and k2 != "pstat":
-				all_statish = false
-				break
-		return "성흔 선택 - 지원 능력치" if all_statish else "성흔 선택 - 지원 메타"
+		return "지원 장비 강화"
 	return "성흔 선택"
 
 
@@ -3781,11 +3768,10 @@ func preview_trait(wid: String, trait_id: String) -> String:
 	sample.augments[trait_id] = 1
 	var after: Dictionary = sample.sheet()
 	sample.free()
-	var changes := []
 	for key in before:
-		if not is_equal_approx(before[key],after[key]):
-			changes.append("%s %s → %s"%[tr(key),snappedf(before[key],0.01),snappedf(after[key],0.01)])
-	return "   ".join(changes.slice(0,2))
+		if key != "피해" and not is_equal_approx(before[key],after[key]):
+			return "%s %s → %s" % [tr(key), snappedf(before[key], 0.01), snappedf(after[key], 0.01)]
+	return ""
 
 
 func _reset_ammo() -> void:
@@ -4074,9 +4060,7 @@ func support_stat_total_pct(support_id: String, key: String) -> float:
 
 
 func get_weapon_name() -> String:
-	var w := _current_weapon()
-	var tname: String = DamageTypes.TYPE_NAMES[int(w["dmg_type"])]
-	return "%s(%s)" % [str(w["name"]), tname]
+	return str(_current_weapon()["name"])
 
 
 func get_dash_ready_ratio() -> float:

@@ -11,7 +11,7 @@ static var lookup := {}
 static func _catalog() -> Array:
 	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/weapons.json"))
 	for w in rows:
-		for key in ["ammo", "pierce", "pellets", "burst", "dmg_type"]:
+		for key in ["ammo", "pierce", "pellets", "burst", "fx_style"]:
 			if key in w:
 				w[key] = int(w[key])
 	return rows
@@ -49,10 +49,6 @@ static func pickable_ids() -> Array[String]:
 			continue
 		out.append(wid)
 	return out
-
-
-static func type_label(dmg_type: int) -> String:
-	return str(DamageTypes.TYPE_NAMES.get(dmg_type, "일반"))
 
 
 static func shot_sfx(weapon: Dictionary) -> String:

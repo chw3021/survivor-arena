@@ -497,8 +497,6 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		padlock.modulate = Art.GOLD
 		icon.add_child(padlock)
 		UI.label(info,tr("잠김")+"   /   "+tr("%s 클리어") % tr(Loadout.TRIALS[trials[wid]].title),16,Art.BAD)
-	else:
-		UI.label(info,WeaponCatalog.type_label(w.dmg_type),16,UiTheme.type_color(w.dmg_type))
 	UI.label(info,tr("최고 누적 피해")+"    "+str(roundi(Game.book.best.get(wid,0))),16)
 	var other := WeaponCatalog.get_by_id(_pin) if _pin!="" and _pin!=wid else {}
 	if not other.is_empty():
@@ -682,7 +680,7 @@ func _build_field_options() -> Control:
 	head.text = "전장 설정"
 	UiTheme.apply_font(head, 18, UiTheme.C_ACCENT, "semibold")
 	box.add_child(head)
-	box.add_child(_test_slider("맵 크기", 0.7, 1.6, 0.05, Loadout.map_scale, Loadout.set_map_scale))
+	box.add_child(_test_slider("맵 크기", 0.0, WorldWrap.MAX_MAP_SCALE, 0.05, Loadout.map_scale, Loadout.set_map_scale))
 	var structures := CheckBox.new()
 	UiTheme.style_toggle(structures)
 	structures.text = "필드 구조물"
@@ -763,8 +761,7 @@ func _build_codex_overlay() -> void:
 	close.pressed.connect(func() -> void: _codex_overlay.visible = false)
 	head.add_child(close)
 
-	outer.add_child(_muted_label("엘리트와 보스는 약점 속성에 1.75배, 다른 속성에 0.65배의 피해를 받습니다.\n일반 속성 공격과 일반 몬스터가 받는 피해는 항상 1배입니다.", 16))
-	_fill_codex_body(outer)
+	_fill_codex_body(UI.scroll(outer, 448))
 
 
 ## PanelContainer 위에 코너 장식을 올리려면 Control 셸이 필요하다.
@@ -911,31 +908,27 @@ func _build_equip_page() -> void:
 
 func _fill_codex_body(v: VBoxContainer) -> void:
 	var entries := [
-		[DamageTypes.Armor.LIGHT, DamageTypes.Type.EXPLOSION, "화염방사기, 유탄발사기", "얇은 예복을 입고 빠르게 접근합니다."],
-		[DamageTypes.Armor.HEAVY, DamageTypes.Type.PIERCE, "관통 권총, 자동화기, 샷건, 저격총", "두꺼운 갑주를 입고 이동하며 체력이 높습니다."],
-		[DamageTypes.Armor.SPECIAL, DamageTypes.Type.ELECTRIC, "레이저 소총, EMP발사기", "이능 방호막은 EMP 공격에 2배의 피해를 받습니다."],
+		["순례 신도", "무리 지어 쫓아옵니다. 포위되기 전에 한쪽을 뚫으세요."],
+		["중장 신도", "느리지만 체력이 높습니다. 뒤로 물러나며 공격하세요."],
+		["돌진 광신도", "가까워지면 돌진합니다. 옆으로 대시해 피하세요."],
+		["견인 사제", "사제 주위에 원이 뜨면 벗어나세요. 안에 있으면 끌려갑니다."],
+		["폭격 사제", "멀리서 폭격합니다. 발밑에 표시가 뜨면 계속 움직이세요."],
 	]
 	for entry in entries:
 		var panel := PanelContainer.new()
 		UiTheme.apply_slot(panel)
 		v.add_child(panel)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 18)
-		panel.add_child(row)
-		var badge := _section_title("%s 약점" % DamageTypes.TYPE_NAMES[entry[1]], 18)
-		badge.custom_minimum_size.x = 126
-		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.add_theme_color_override("font_color", DamageTypes.TYPE_COLORS[entry[1]].lightened(0.24))
-		row.add_child(badge)
-		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 6)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		info.add_child(_section_title(DamageTypes.ARMOR_NAMES[entry[0]], 20))
-		info.add_child(_muted_label(entry[3], 16))
-		var tip := _section_title("추천 무기    " + str(entry[2]), 15)
-		tip.add_theme_color_override("font_color", UiTheme.C_ACCENT)
-		info.add_child(tip)
+		var row := UI.row(panel)
+		var icon := TextureRect.new()
+		icon.texture = Art.cause_icon(entry[0])
+		icon.custom_minimum_size = Vector2(48, 48)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+		var info := UI.column(row, 4)
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		UI.label(info, entry[0], 19, UiTheme.C_ACCENT)
+		UI.label(info, entry[1], 16, UiTheme.C_TEXT, true)
 
 
 func _refresh_equip_page() -> void:
@@ -1001,13 +994,6 @@ func _inventory_cell(w: Dictionary) -> PanelContainer:
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_l)
 
-	var meta := Label.new()
-	meta.text = WeaponCatalog.type_label(int(w["dmg_type"]))
-	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiTheme.apply_font(meta, 14, UiTheme.type_color(int(w["dmg_type"])), "medium")
-	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(meta)
-
 	if id == Loadout.primary_id:
 		var badge := Label.new()
 		badge.text = "주무기"
@@ -1056,8 +1042,7 @@ func _slot_card(title: String, weapon_id: String, _slot_key: String) -> PanelCon
 	UiTheme.apply_font(name_l, 20, UiTheme.C_TEXT, "semibold")
 	v.add_child(name_l)
 	var meta := Label.new()
-	meta.text = "%s / 피해 %.0f / 탄창 %d" % [
-		WeaponCatalog.type_label(int(w.get("dmg_type", 0))),
+	meta.text = "피해 %.0f / 탄창 %d" % [
 		float(w.get("damage", 0.0)),
 		int(w.get("ammo", 0)),
 	]
@@ -1120,11 +1105,6 @@ func _open_detail(id: String) -> void:
 	title.text = str(w["name"])
 	UiTheme.apply_font(title, 26, UiTheme.C_TEXT, "semibold")
 	col.add_child(title)
-
-	var type_l := Label.new()
-	type_l.text = "속성: %s" % WeaponCatalog.type_label(int(w["dmg_type"]))
-	UiTheme.apply_font(type_l, 16, UiTheme.type_color(int(w["dmg_type"])), "medium")
-	col.add_child(type_l)
 
 	var lines := [
 		"설명: %s" % str(w.get("note", "")),

@@ -62,7 +62,7 @@ func _draw_aim_preview() -> void:
 	if player.has_method("_attack_shape"):
 		shape = player.call("_attack_shape", weapon)
 	var reach: float = float(shape.get("reach", weapon.get("range", 200.0)))
-	var dtype: int = int(weapon.get("dmg_type", 0))
+	var dtype: int = int(weapon.get("fx_style", 0))
 	var base: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.9, 0.9, 0.95))
 	var col := Color(base.r, base.g, base.b, 0.55)
 	var tip := Color(base.r, base.g, base.b, 0.9)

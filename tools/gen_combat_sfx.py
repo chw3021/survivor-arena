@@ -412,6 +412,23 @@ def hit_tick():
 	return _finish(x, .53)
 
 
+def weapon_switch(rng):
+	"""Release, passing gear at the HUD crossover (230 ms), then lock at 440 ms."""
+	release = _one_pole_lp(_latch(rng, .77), 3000)
+	lock = _one_pole_lp(_latch(rng, 1.04), 4100)
+	air_rng = np.random.default_rng(1530)
+	t = _time(.44)
+	swish = .075 * _band(air_rng, t, 210, 1100) * np.exp(-((t - .216) / .088) ** 2)
+	swish += .036 * _band(air_rng, t, 800, 3400) * np.exp(-((t - .246) / .057) ** 2)
+	x = _place(swish, .31 * release, .004)
+	x = _place(x, .17 * release, .402)
+	t = _time(.132)
+	seat = .35 * _sweep(t, 195, 90, .014) * np.exp(-t * 45)
+	x = _place(x, seat, .438)
+	x = _place(x, .57 * lock, .440)
+	return _finish(x, .50)
+
+
 def chime(notes, spacing, decay, peak, bright=.22):
 	"""A struck glass tone with a short detuned overtone and a softer sustain."""
 	x = np.zeros(1)
@@ -442,7 +459,7 @@ def reward_sounds():
 		"magnet": magnet,
 		"level_up": chime([62, 66, 69, 76, 81], .078, .157, .45, .31),
 		"victory": chime([50, 57, 62, 66, 69, 74, 81, 86], .124, .28, .46),
-		"weapon_switch": _finish(_place(.45 * _latch(rng, .71), .53 * _latch(rng, 1.16), .089), .58),
+		"weapon_switch": weapon_switch(rng),
 		"reload_ready": _finish(_place(.47 * _latch(rng, 1.16), .92 * _latch(rng, .85), .042), .66),
 	}
 

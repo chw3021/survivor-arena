@@ -107,7 +107,7 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 	_entities_root().add_child(enemy)
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
-		enemy.setup(player, _difficulty(), -1, "boss")
+		enemy.setup(player, _difficulty(), "boss")
 	return enemy
 
 
@@ -343,7 +343,7 @@ func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> 
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
 		var difficulty := _difficulty()
-		enemy.setup(player, difficulty, -1, rank, archetype)
+		enemy.setup(player, difficulty, rank, archetype)
 		if Loadout.is_normal_run():
 			enemy.max_hp *= _health_scale() / difficulty
 			enemy.hp = enemy.max_hp
@@ -351,17 +351,30 @@ func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> 
 
 
 func _clamp_pattern_pos(pos: Vector2) -> Vector2:
+	var origin := player.global_position
+	var point := pos
 	if WorldWrap.is_boxed():
-		var point := WorldWrap.clamp_box(pos, WorldWrap.box_pad())
-		if WorldWrap.layout == "oval" and point.distance_to(player.global_position) < 165.0:
-			# An outward spawn at the rim would collapse onto the player.
-			var inward := -player.global_position.normalized()
-			point = player.global_position + inward.rotated(randf_range(-0.65, 0.65)) * 380.0
-			point = WorldWrap.clamp_box(point, WorldWrap.box_pad())
+		point = WorldWrap.clamp_box(pos, WorldWrap.box_pad())
+	elif not WorldWrap.open_x() or not WorldWrap.open_y():
+		point = WorldWrap.clamp_closed(pos, WorldWrap.room_of(origin), WorldWrap.box_pad())
+	else:
+		return pos
+	if point.distance_to(origin) >= 165.0:
 		return point
-	if not WorldWrap.open_x() or not WorldWrap.open_y():
-		return WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
-	return pos
+	# 경계에서 소환 지점이 플레이어와 겹치면 긴 축을 따라 안쪽으로 옮긴다.
+	if WorldWrap.layout == "oval":
+		var inward := -origin.normalized() if not origin.is_zero_approx() else Vector2.RIGHT
+		return WorldWrap.clamp_box(origin + inward.rotated(randf_range(-0.65, 0.65)) * 380.0, WorldWrap.box_pad())
+	var side := 1.0 if randf() < 0.5 else -1.0
+	if WorldWrap.is_boxed():
+		side = -1.0 if origin.x > 0.0 else 1.0
+		point.x = origin.x + side * 380.0
+		return WorldWrap.clamp_box(point, WorldWrap.box_pad())
+	if WorldWrap.open_x():
+		point.x = origin.x + side * 380.0
+	else:
+		point.y = origin.y + side * 380.0
+	return point
 
 
 func _entities_root() -> Node:
@@ -403,11 +416,7 @@ func _spawn_pos_outside_view() -> Vector2:
 			_:
 				local = Vector2(outer.x, randf_range(-outer.y, outer.y))
 	var pos := player.global_position + local
-	if WorldWrap.layout == "oval":
-		return _clamp_pattern_pos(pos)
-	if not open_x or not open_y:
-		pos = WorldWrap.clamp_closed(pos, WorldWrap.room_of(player.global_position), WorldWrap.box_pad())
-	return pos
+	return _clamp_pattern_pos(pos)
 
 
 func _view_half_extents() -> Vector2:

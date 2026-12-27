@@ -117,8 +117,6 @@ func range_dps(level: int, single: bool) -> float:
 			e.remove_from_group("enemies")
 			e.queue_free()
 			continue
-		if "armor" in e:
-			e.armor = targets[0][0].armor
 		e.position = p.position + BENCH.OFFSETS[i]
 	var frames := 30 * FPS
 	for frame in frames:

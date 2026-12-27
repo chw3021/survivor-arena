@@ -1,6 +1,6 @@
 # 무기 / 지원 메타 진행 흐름 (전수)
 
-소스: `scripts/augment_catalog.gd`, `weapon_catalog.gd`, `passive_catalog.gd`
+소스: `scripts/augment_catalog.gd`, `data/weapons.json`, `scripts/passive_catalog.gd`
 
 미리보기 이미지: [weapons](meta-progress-flow-weapons.png) / [supports](meta-progress-flow-supports.png) / [all](meta-progress-flow.png)
 

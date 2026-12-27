@@ -16,6 +16,7 @@ var spawner
 var hud
 var battle
 var sites := []
+var site_scale := 1.0
 var guards := 0
 var progress := 0.0
 var toast: Label
@@ -70,8 +71,13 @@ func _ready() -> void:
 	setup_status()
 	if Loadout.developer:
 		UI.button(hud._admin_bar,"테스트 도구",lab.show_tools.bind(self))
+	var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
+	if WorldWrap.layout != "oval":
+		# 작은 방에서는 시설 중심을 울타리 안에 두고 점유 범위도 함께 줄인다.
+		site_scale = minf(1.0, WorldWrap.ROOM.y / (WorldWrap.ROOM_BASE.y * 0.7))
+		if WorldWrap.layout == "room" or not WorldWrap.open_y():
+			radii.y = minf(radii.y, WorldWrap.ROOM.y * 0.5 - WorldWrap.box_pad() - 8.0)
 	for i in PLACES.size():
-		var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
 		var spot := Vector2.from_angle(TAU*i/PLACES.size()-0.7)*radii
 		if WorldWrap.layout != "oval":
 			spot += WorldWrap.room_center(WorldWrap.room_of(p.position))
@@ -153,7 +159,7 @@ func _process(delta: float) -> void:
 	banner.visible = Game.running and banner_left > 0
 	toast.visible = Game.running and message_left > 0 and not banner.visible
 	if lessons:
-		lessons.visible = Game.running
+		lessons.visible = Game.running and not hud.weapon_swap.visible
 	action.visible = Game.running and nearby >= 0 and not Game.boss_phase
 	if practice_tools:
 		practice_tools.visible = Game.running
@@ -177,6 +183,7 @@ func _process(delta: float) -> void:
 		storm.visible = sand
 		announce("모래폭풍  ·  돌격병과 폭격병 증가" if sand else "시야가 맑아졌습니다")
 	nearby = -1
+	var nearest := INF
 	var screen := get_viewport_rect().size
 	for i in sites.size():
 		var s: Dictionary = sites[i]
@@ -191,7 +198,7 @@ func _process(delta: float) -> void:
 				if dist < 240 and not sand:
 					var seconds := ceili(s.remaining)
 					marker.text = "%s  ·  %02d:%02d" % [tr(PLACES[i]), seconds/60, seconds%60]
-					_show_marker(marker, get_canvas_transform()*s.pos)
+					_show_marker(marker, get_canvas_transform()*s.pos, i)
 				continue
 			s.used = false
 			if s.known and message_left <= 0 and banner_left <= 0 and not sand:
@@ -208,9 +215,10 @@ func _process(delta: float) -> void:
 				var angle := (point-screen*0.5).angle()
 				var direction: String = ["동","남동","남","남서","서","북서","북","북동"][posmod(roundi(angle*4/PI), 8)]
 				marker.text = "%s  %s  %dm" % [direction, PLACES[i], dist/10]
-			_show_marker(marker, clamped)
-		if dist < (CHEST_RADIUS if i == Site.CHEST else 82):
+			_show_marker(marker, clamped, i)
+		if dist < nearest and dist < (CHEST_RADIUS if i == Site.CHEST else 82) * site_scale:
 			nearby = i
+			nearest = dist
 	if nearby == Site.CHEST:
 		_defend_chest(delta)
 	action.visible = nearby >= 0
@@ -230,9 +238,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _show_marker(marker: Label, point: Vector2) -> void:
+func _show_marker(marker: Label, point: Vector2, site: int) -> void:
 	marker.reset_size()
 	var at := point - Vector2(marker.size.x*0.5, 82)
+	# 좁은 방에서는 아래쪽 두 시설의 이름을 바깥으로 빼서 위쪽 아이콘을 가리지 않는다.
+	if site_scale < 1.0 and site in [Site.CHEST, Site.MERCHANT]:
+		at.y = point.y + (CHEST_RADIUS if site == Site.CHEST else 66) * site_scale + 6.0
 	var hero: Vector2 = get_canvas_transform()*p.position
 	# 플레이어가 표식 아래를 지날 때 머리 위 탄약 수치를 가리지 않는다.
 	if absf(point.x-hero.x) < marker.size.x*0.5+40 and at.y > hero.y-82 and at.y < hero.y+40:
@@ -277,7 +288,7 @@ func _draw() -> void:
 			continue
 		var at: Vector2 = s.pos
 		var c := Color(HUES[i])
-		var r := CHEST_RADIUS if i == Site.CHEST else 66
+		var r := (CHEST_RADIUS if i == Site.CHEST else 66) * site_scale
 		draw_circle(at, r, Color(c, 0.10))
 		draw_arc(at, r, 0, TAU, 48, Color(c, 0.68), 2)
 		if i == nearby and Loadout.options.motion:
@@ -452,11 +463,7 @@ func setup_range() -> void:
 	for i in 4:
 		var pos := Vector2((i-1.5)*212, -135)
 		var e = spawner._spawn_formed(pos,"bruiser","elite")
-		e.setup(p, 1.0, i,"elite")
 		e.dummy = true
-		var tag := UI.label(e, DamageTypes.ARMOR_NAMES[i], 16)
-		tag.position = Vector2(-56, -68)
-		tag.add_theme_constant_override("outline_size", 5)
 		targets.append([e, pos])
 	reset_meter()
 
@@ -553,7 +560,7 @@ func snapshot() -> Dictionary:
 		if e.hp <= 0 or e.rank == "boss" or e.is_in_group("solar_guard") or e.is_in_group("shrine_guard") or e.is_queued_for_deletion():
 			continue
 		data.enemies.append(Game.book.fields(e, [
-			"global_position","archetype","rank","armor","hp","max_hp","move_speed","touch_damage",
+			"global_position","archetype","rank","hp","max_hp","move_speed","touch_damage",
 			"_march_exit","_march_dir","_march_origin","_march_gone","_march_weave","_march_freq",
 			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left"
 		]))
@@ -564,11 +571,11 @@ func snapshot() -> Dictionary:
 			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier","stack"]))
 	if is_instance_valid(battle.boss):
 		data.step = battle.step
-		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position","armor"])
+		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position"])
 		data.index = battle.index
 	data.other_bosses = []
 	for encounter in battle.concurrent:
-		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position", "armor"])
+		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position"])
 		record.index = encounter.index
 		record.step = encounter.step
 		data.other_bosses.append(record)
@@ -593,9 +600,8 @@ func restore(data: Dictionary) -> void:
 		# begin_march가 진입 전 가시성·충돌을 설정한다. 이동량 등은 저장값으로 복원한다.
 		if record.get("_march_exit", false):
 			e.begin_march(record._march_dir)
+		record.erase("armor") # 이전 저장본의 장갑 값은 더 이상 사용하지 않는다.
 		Game.book.apply_fields(e, record)
-		if e.rank == "elite":
-			e._apply_armor_visual()
 		if pattern or e._march_exit or e._spiral_r > 0:
 			e.add_to_group("pattern_units")
 	for record in data.get("loot", []):
@@ -609,16 +615,14 @@ func restore(data: Dictionary) -> void:
 	if data.has("boss"):
 		if not Game.boss_phase:
 			battle.begin(data.index, data.boss.global_position)
+		data.boss.erase("armor")
 		Game.book.apply_fields(battle.boss, data.boss)
-		battle.boss._apply_armor_visual()
 		battle.step = data.get("step", 0)
 	for record in data.get("other_bosses", []):
 		var encounter = battle.begin_mid(record.index, record.global_position)
 		encounter.boss.max_hp = record.max_hp
 		encounter.boss.hp = record.hp
 		encounter.step = record.step
-		encounter.boss.armor = record.get("armor", encounter.boss.armor)
-		encounter.boss._apply_armor_visual()
 
 var status: Label
 var lessons: HBoxContainer
@@ -631,11 +635,7 @@ var danger := false
 func setup_status() -> void:
 	status = UI.label(hud.root,"",16,Color("ffe6b2"))
 	status.add_theme_constant_override("outline_size",5)
-	status.position = Vector2(101,69)
-	hud._minimap.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud._minimap.gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed:
-			hud.toggle_map())
+	status.position = Vector2(14, 68 if Game.series != "" or Loadout.trial != "" or Loadout.epithet != "" else 34)
 	if Loadout.options.guide and Loadout.is_normal_run() and not Loadout.developer and Game.book.pending.is_empty():
 		lessons = UI.row(hud.root)
 		lessons.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -656,7 +656,7 @@ func end_guide() -> void:
 
 func tick_status(delta: float) -> void:
 	if lessons:
-		lessons.visible = Game.running
+		lessons.visible = Game.running and not hud.weapon_swap.visible
 		var steps := ["이동  ·  WASD 또는 왼쪽 스틱으로 이동하세요","사격  ·  마우스 왼쪽 또는 오른쪽 스틱",tr("대시  ·  이동 중 %s 또는 LB") % Loadout.key_name("dash"),"성장  ·  경험치 보석을 모아 레벨을 올리세요"]
 		instructions.text = steps[lesson_index]
 		if [p.velocity.length_squared()>1,p.attack_count>0,p.dash_left>0,p.level>1][lesson_index]:
@@ -667,8 +667,6 @@ func tick_status(delta: float) -> void:
 	if status_clock > 0:
 		return
 	status_clock = 0.1
-	if not Loadout.developer:
-		status.position.x = 192 if hud._minimap.scale.x > 1 else 101
 	var lines := []
 	if not Game.boss_phase and (battle.index < 0 or Loadout.is_normal_run()):
 		var target := Game.next_boss_time(battle.next_index)

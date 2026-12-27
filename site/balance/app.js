@@ -116,7 +116,7 @@ function renderWeapons() {
     ${download}
   </div>
   <div class="card">${state.view === 'table' ? weaponTable() : state.view === 'rank' ? rankChart() : compareGraph()}</div>
-  <div class="notes"><span>무장갑 표적 · ${arsenal.seconds}초 평균 DPS · 기준 빌드</span>
+  <div class="notes"><span>사격장 표적 · ${arsenal.seconds}초 평균 DPS · 기준 빌드</span>
     <span class="starter">${img(arsenal.starter)}강화 불가 · ${escape(arsenal.starter.name)} <b>${dps(arsenal.starter[state.target][0])} DPS</b></span></div>`;
   resetCharts();
   if (state.view === 'table') {

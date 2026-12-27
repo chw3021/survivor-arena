@@ -29,7 +29,8 @@ func _enter_tree() -> void:
 	if Game.series in ["seed","daily"]:
 		seed(Game.code.hash())
 	var normal := Loadout.is_normal_run()
-	WorldWrap.apply_map_scale(Loadout.map_scale if normal else 1.0)
+	var use_run_scale: bool = normal or not Game.book.pending.is_empty()
+	WorldWrap.apply_map_scale(Loadout.map_scale if use_run_scale else WorldWrap.DEFAULT_MAP_SCALE)
 	WorldWrap.configure(Loadout.stage if normal else "oval")
 
 
@@ -135,6 +136,8 @@ func _begin_boss_arena() -> void:
 				if WorldWrap.clamp_ellipse(pos, _arena_center, _arena_half - Vector2.ONE * WorldWrap.box_pad()) != pos:
 					node.queue_free()
 	else:
+		# 작은 방의 물리 벽이 최종전 경기장 안에 남지 않게 한다.
+		_clear_group("lane_barriers")
 		_build_arena_walls()
 	if _lane_walls != null:
 		_lane_walls.visible = false

@@ -25,7 +25,7 @@ func _paint() -> void:
 	if visual == null:
 		return
 	var def := ActiveCatalog.get_by_id(active_id)
-	var c: Color = DamageTypes.TYPE_COLORS.get(int(def["dmg_type"]), Color.WHITE)
+	var c: Color = DamageTypes.TYPE_COLORS.get(int(def["fx_style"]), Color.WHITE)
 	visual.color = c
 
 
