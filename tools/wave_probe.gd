@@ -41,7 +41,7 @@ func read_rules(world, costs: Array, drops: Array) -> void:
 	# Verify the linear HP scaling before using unit HP in the sampled runs.
 	for t in [0.0, Game.final_time() * 0.5]:
 		Game.elapsed = t
-		var scale: float = world.spawner._difficulty()
+		var scale: float = world.spawner._health_scale()
 		for key in EnemyProbe.profiles:
 			var rank := str(key) if key in ["elite", "boss"] else "normal"
 			var actor = world.spawner._spawn_formed(Vector2.ZERO, key, rank)
@@ -78,7 +78,7 @@ func _spawn_one(rank: String = "normal") -> void:
 	for i in SAMPLES:
 		total += unit_hp[_pick_archetype(rank)]
 	row.normal += 1
-	row.hp += total / SAMPLES * _difficulty()
+	row.hp += total / SAMPLES * _health_scale()
 
 
 func _try_spawn_pattern() -> bool:
@@ -96,5 +96,5 @@ func _spawn_pos_outside_view() -> Vector2:
 func _spawn_formed(_pos: Vector2, archetype: String, rank: String = "normal") -> Node2D:
 	var key := archetype if rank == "normal" else rank
 	row[rank] += weight
-	row.hp += weight * unit_hp[key] * _difficulty()
+	row.hp += weight * unit_hp[key] * _health_scale()
 	return null

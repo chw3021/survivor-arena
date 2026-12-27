@@ -117,7 +117,7 @@ func show_tools(field) -> void:
 	UI.button(row,"조절판 숨기기" if field.hud.tuning_visible else "조절판 표시",func():
 		field.hud.tuning_visible = not field.hud.tuning_visible
 		field.close())
-	UI.label(list,"F6  적 50명 추가    ·    F7  300초 경과    ·    F8  개발자 도구",15,UiTheme.C_MUTED,true)
+	UI.label(list,"F6  적 50명 추가    ·    F7  60초 경과    ·    F8  개발자 도구",15,UiTheme.C_MUTED,true)
 
 
 func preview(field) -> void:

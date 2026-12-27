@@ -52,10 +52,110 @@ func resume_manual():
 	await scene_changed
 
 
+func check_formation_autosave():
+	# 3분 프레임에는 자동 저장, 진형, 중간 보스가 동시에 발생한다.
+	var spawner = current_scene.spawner
+	var outside := Vector2(WorldWrap.ROOM.x + 250.0, 0)
+	var marcher = spawner._spawn_formed(outside, "walker")
+	marcher.begin_march(Vector2.LEFT)
+	var held = spawner._spawn_formed(Vector2(-220, 0), "walker")
+	held.begin_hold(4.0)
+	assert(not marcher.visible and not marcher.is_in_group("enemies"))
+	current_scene.auto_clock = 60.0
+	game.elapsed = 179.99
+	await process_frame
+	await process_frame
+	var checkpoint = game.book.read_data(game.book.AUTO)
+	assert(checkpoint.time >= 180.0 and checkpoint.field.next == 3)
+	var patterns = checkpoint.field.enemies.filter(func(e): return e.get("pattern_unit", false))
+	assert(patterns.size() >= 22) # 최소 진형 20명 + 위의 2명
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene._resume(true)
+	await scene_changed
+	current_scene.player.god_mode = true
+	var restored = get_nodes_in_group("pattern_units").filter(func(e): return e.rank != "boss")
+	assert(restored.size() == patterns.size())
+	assert(restored.any(func(e): return e._hold_left > 3.0 and e.is_in_group("enemies")))
+	assert(restored.any(func(e): return e._march_exit and e.position.x > WorldWrap.ROOM.x and not e.visible and not e.is_in_group("enemies") and not e.get_collision_layer_value(2)))
+	print("OK formation and boss autosave boundary")
+
+
+func check_minute_schedule():
+	for mode in ["seed", "endless"]:
+		game.set_series(mode)
+		assert(game.final_time() == 1800 and game.next_boss_time(0) == 300)
+		assert(game.mid_boss_count() == 5 and game.progression_rate() == 1.0)
+	game.set_series("")
+	current_scene._start_run()
+	await scene_changed
+	await process_frame
+	await process_frame
+	current_scene.hud._select_card(0)
+	current_scene.player.god_mode = true
+	assert(game.running and game.mid_boss_count() == 9 and game.progression_rate() == 3.0)
+	assert(game.book.suspend(current_scene))
+	var old = game.book.read_data(game.book.SLOT)
+	old.rules_version = 2
+	old.progression_rate = 1.0
+	old.time = 900.0
+	old.field.next = 3
+	old.stats.timeline = [[0, 0, 1], [900, 5, 2]]
+	for trial in ["", "rise_1"]:
+		old.rules.trial = trial
+		assert(game.book.write_data(game.book.SLOT, old))
+		var migrated = game.book.read_data(game.book.SLOT)
+		assert(migrated.time == 300 and migrated.field.next == 5)
+		assert(migrated.stats.timeline.back()[0] == 300)
+	# 한 마리도 처치하지 않고 각 분 경계 직전과 직후의 실제 보스 수를 확인한다.
+	for minute in range(1, 10):
+		game.elapsed = minute * 60.0 - 0.5
+		await process_frame
+		await process_frame
+		assert(get_node_count_in_group("boss") == minute - 1)
+		if minute == 3:
+			await check_formation_autosave()
+		else:
+			game.elapsed = minute * 60.0
+			await process_frame
+			await process_frame
+		var battle = current_scene.field.battle
+		assert(battle.next_index == minute and not game.boss_phase)
+		assert(get_node_count_in_group("boss") == minute and get_node_count_in_group("final_boss") == 0)
+		if minute == 8:
+			var extra = battle.concurrent.back()
+			extra.boss.take_damage(10)
+			var hp = extra.boss.hp
+			assert(game.book.suspend(current_scene))
+			await resume_manual()
+			assert(game.elapsed >= 480 and game.elapsed < 481)
+			battle = current_scene.field.battle
+			assert(battle.next_index == 8 and battle.concurrent.size() == 7)
+			assert(battle.concurrent.back().boss.hp == hp)
+	var last = current_scene.field.battle.concurrent.back()
+	last.boss.take_damage(1000000)
+	await process_frame
+	await process_frame
+	assert(current_scene.hud.passive_select.visible and not game.cleared)
+	current_scene.hud._select_card(0)
+	assert(current_scene.field.battle.concurrent.size() == 7)
+	game.elapsed = 599.99
+	for i in 5:
+		await process_frame
+	assert(game.boss_phase and current_scene.field.battle.concurrent.is_empty())
+	assert(get_node_count_in_group("boss") == 1 and get_node_count_in_group("final_boss") == 1)
+	current_scene.field.battle.boss.take_damage(1000000)
+	assert(game.cleared)
+	current_scene.hud._go_menu()
+	await scene_changed
+	print("OK minute bosses, simultaneous bosses, 8-minute resume, final cleanup")
+
+
 func check_old_ascension():
 	assert(game.book.suspend(current_scene))
 	var slot = game.book.read_data(game.book.SLOT)
 	# 구버전은 전장 설정을 저장했어도 실제 승천에서는 항상 기본 타원을 사용했다.
+	slot.rules_version = 1
 	slot.rules.stage = "room"
 	slot.rules.map_scale = 1.5
 	slot.rules.indoor_structures = false
@@ -66,6 +166,7 @@ func check_old_ascension():
 		else:
 			slot.progression_rate = rate
 		slot.time = 90.0 / rate
+		slot.field.next = 0
 		slot.stats.timeline = [[0, 0, 1], [slot.time, 1, 1]]
 		slot.stats.hits = [[87.0 / rate, "test", 4.0]]
 		assert(game.book.write_data(game.book.SLOT, slot))
@@ -73,13 +174,13 @@ func check_old_ascension():
 		assert(loadout.trial == "rise_1" and WorldWrap.layout == "oval")
 		assert(is_equal_approx(loadout.map_scale, 1.0) and loadout.indoor_structures)
 		assert(loadout.perk == "")
-		assert(game.elapsed >= 90.0 and game.elapsed < 91.0)
-		assert(game.book.stats.timeline.back()[0] == 90)
-		assert(game.book.stats.hits[0][0] == 87)
+		assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
+		assert(game.book.stats.timeline.back()[0] == 30)
+		assert(game.book.stats.hits[0][0] == 29)
 	# 새 포맷으로 저장 후 재개할 때 진행 시간을 다시 환산하면 안 된다.
 	assert(game.book.suspend(current_scene))
 	await resume_manual()
-	assert(game.elapsed >= 90.0 and game.elapsed < 91.0)
+	assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
 
 
 func check_final_checkpoint(index: int):
@@ -169,7 +270,7 @@ func test():
 	assert(not base.disabled)
 	base.pressed.emit()
 	await scene_changed
-	assert(loadout.trial == "" and game.final_time() == 1800)
+	assert(loadout.trial == "" and game.final_time() == 600)
 	var hud = current_scene.hud
 	field = current_scene.field
 	player = current_scene.player
@@ -268,9 +369,11 @@ func test():
 	assert(field.sites[3].remaining == 90)
 	hud._hide_chest()
 	hud._on_chest_discard_pressed()
+	field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = 216
 	await show_screen("storm")
-	game.elapsed = 301
+	field.battle.next_index = 0
+	game.elapsed = 61
 	await show_screen("mini")
 	assert(field.battle.index == 0)
 	field.battle.pattern("rush")
@@ -288,7 +391,7 @@ func test():
 	field = current_scene.field
 	player = current_scene.player
 	hud = current_scene.hud
-	assert(game.elapsed >= 301 and player.gold >= 70 and field.battle.index == 0 and field.sites[3].used)
+	assert(game.elapsed >= 61 and player.gold >= 70 and field.battle.index == 0 and field.sites[3].used)
 	assert(get_nodes_in_group("enemies").any(func(enemy): return is_equal_approx(enemy.hp, 14.5)))
 	assert(is_equal_approx(field.sites[3].remaining, left))
 	assert(field.sites[1].used and field.progress == 0.0)
@@ -298,13 +401,13 @@ func test():
 		assert(not site.used)
 	print("OK repeatable sites, treasure waves, cooldown save")
 	player.god_mode = true
-	for i in 5:
-		game.elapsed = (i+1)*300+1
+	for i in 9:
+		game.elapsed = (i+1)*60+1
 		await process_frame
 		await process_frame
-		assert(field.battle.index == i)
-		assert(root.get_node("Sfx")._pending_bgm == ("rite_of_red_sand_1" if i % 2 == 0 else "rite_of_red_sand_2"))
-		for move in field.battle.MOVES[i]:
+		assert(field.battle.index == i % 5 and field.battle.next_index == i+1)
+		assert(root.get_node("Sfx")._pending_bgm == ("rite_of_red_sand_1" if (i % 5) % 2 == 0 else "rite_of_red_sand_2"))
+		for move in field.battle.MOVES[i % 5]:
 			field.battle.pattern(move)
 			await process_frame
 		field.battle.boss.ward = false
@@ -314,7 +417,7 @@ func test():
 		assert(not game.cleared and hud.passive_select.visible and hud._offer_ids.size() == 3)
 		hud._select_card(0)
 		await process_frame
-	game.elapsed = 1800
+	game.elapsed = 600
 	await show_screen("final")
 	assert(field.battle.index == 5 and player.blessings.size()>0)
 	field.battle.boss.take_damage(10)
@@ -341,6 +444,7 @@ func test():
 	menu._record(game.book.history[0])
 	await show_screen("record")
 	assert(loadout.completed.is_empty() and loadout.can_enter("rise_1"))
+	await check_minute_schedule()
 	for id in loadout.ASCENSIONS+loadout.CHALLENGES:
 		if id in loadout.ASCENSIONS:
 			if id == "rise_2":
@@ -361,8 +465,8 @@ func test():
 		hud = current_scene.hud
 		assert(loadout.trial == id)
 		if id in loadout.ASCENSIONS:
-			assert(game.final_time() == 1800)
-			assert(game.next_boss_time(0) == 300 and game.next_boss_time(4) == 1500)
+			assert(game.final_time() == 600)
+			assert(game.next_boss_time(0) == 60 and game.next_boss_time(8) == 540)
 			assert(is_equal_approx(loadout.enemy_speed_mul, 0.7))
 			if loadout.ascended(2):
 				assert(WorldWrap.layout == "grid" and WorldWrap.ROOM == WorldWrap.ROOM_BASE * 1.25)
@@ -404,7 +508,8 @@ func test():
 		if id == "rise_1":
 			player.god_mode = true
 			player.add_xp_scaled(4)
-			assert(player.xp == 3)
+			assert(player.xp == 9)
+			current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 			for second in [90, 180]:
 				game.elapsed = second
 				current_scene.spawner._pattern_timer = 0.03
@@ -416,15 +521,15 @@ func test():
 			hud = current_scene.hud
 			player = current_scene.player
 			player.god_mode = true
-			for i in 5:
-				game.elapsed = (i + 1) * 300 - 1
+			for i in 9:
+				game.elapsed = (i + 1) * 60 - 1
 				await process_frame
 				await process_frame
 				assert(current_scene.field.battle.index == -1)
-				game.elapsed = (i + 1) * 300
+				game.elapsed = (i + 1) * 60
 				await process_frame
 				await process_frame
-				assert(current_scene.field.battle.index == i)
+				assert(current_scene.field.battle.index == i % 5)
 				current_scene.field.battle.boss.take_damage(100000)
 				await process_frame
 				assert(hud.passive_select.visible)

@@ -11,6 +11,24 @@ const build = [weapons.find(w => w.kind === 'main'), ...weapons.filter(w => w.ki
 const settings = {pickup:100, health:100, amount:100, efficiency:75, target:'multi', priority:'even', difficulty:'normal'};
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, a+' != '+b);
 
+test('ten-minute schedule keeps the reference build close to its limit at the end', () => {
+  assert.equal(waves.duration,600);
+  assert.equal(waves.seconds,30);
+  assert.equal(waves.midBossCount,9);
+  const ref = ['assault_rifle','auto_turret','tesla_coil','bomb_support','combat_drone']
+    .map(id => weapons.find(w => w.id === id));
+  const run = efficiency => timeline(waves,{...settings,efficiency,pickup:90},ref);
+  const onPace = run(55), behind = run(30);
+  const final = onPace.at(-1);
+  assert.ok(final.level >= 60 && final.dps / final.required > 0.9 && final.dps / final.required < 1.15);
+  assert.ok(behind.at(-1).level < 60 && behind.at(-1).dps < final.required);
+  for (const [i,row] of onPace.entries()) {
+    assert.equal(row.boss, Number(i > 0 && i % 2 === 0));
+    near(row.hp,behind[i].hp);
+    near(row.count,behind[i].count);
+  }
+});
+
 test('card allocation respects individual caps and never double counts', () => {
   assert.deepEqual(allocate(1,5,'even'),[1,0,0,0,0]);
   assert.deepEqual(allocate(15,5,'primary'),[12,1,1,1,0]);

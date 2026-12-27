@@ -150,26 +150,29 @@ func read_data(path: String) -> Dictionary:
 			if suffix != "":
 				recovered[path] = suffix
 			if path != HISTORY:
-				_migrate_ascension(data)
+				_migrate_schedule(data)
 			return data
 	return {}
 
 
-func _migrate_ascension(data: Dictionary) -> void:
-	if data.rules.trial not in Loadout.ASCENSIONS or data.get("progression_rate", 0.0) == 1.0:
+func _migrate_schedule(data: Dictionary) -> void:
+	if data.get("rules_version", 1) == 3 or data.get("series", "") != "" or data.rules.trial in Loadout.CHALLENGES:
 		return
-	# 분리 모드에서는 메뉴에 저장된 전장과 특성을 쓰지 않았다.
-	data.rules.stage = "oval"
-	data.rules.map_scale = 1.0
-	data.rules.indoor_structures = true
-	data.rules.perk = ""
-	# 초기 30분 저장본에는 배율이 없다. 압축판의 경과 시간만 환산한다.
-	if data.get("progression_rate", 0.0) == 3.0:
-		data.time *= 3.0
+	var standalone: bool = data.rules.trial in Loadout.ASCENSIONS and data.get("progression_rate", 0.0) != 1.0
+	if standalone:
+		# 분리 모드에서는 메뉴에 저장된 전장과 특성을 쓰지 않았다.
+		data.rules.stage = "oval"
+		data.rules.map_scale = 1.0
+		data.rules.indoor_structures = true
+		data.rules.perk = ""
+	# 구 승천 압축판은 이미 10분이었다. 30분 저장만 같은 진행률로 옮긴다.
+	if not standalone or data.get("progression_rate") != 3.0:
+		var ratio := Game.BOSS_TIME_SEC / Game.LONG_RUN_SEC
+		data.time *= ratio
 		for key in ["timeline", "hits"]:
 			for entry in data.stats.get(key, []):
-				entry[0] *= 3.0
-	data.progression_rate = 1.0
+				entry[0] *= ratio
+	data.field.next = mini(Game.MID_BOSS_COUNT, floori(data.time / Game.MID_BOSS_INTERVAL))
 
 
 func valid_history(data: Dictionary) -> bool:
@@ -224,7 +227,9 @@ func valid_slot(data: Dictionary) -> bool:
 	for n in [data.time,data.kills,data.field.get("guards"),data.field.get("progress"),data.field.get("next")]:
 		if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(n) or n<0:
 			return false
-	if data.field.next > 5 or not data.field.get("cooldowns",[]) is Array:
+	var normal: bool = data.get("series", "") == "" and data.rules.get("trial") not in Loadout.CHALLENGES
+	var limit := Game.MID_BOSS_COUNT if normal else Game.LONG_RUN_MIDS
+	if data.field.next > limit or not data.field.get("cooldowns",[]) is Array:
 		return false
 	for seconds in data.field.get("cooldowns",[]):
 		if typeof(seconds) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(seconds) or seconds<0:
@@ -241,6 +246,17 @@ func valid_slot(data: Dictionary) -> bool:
 	if data.field.has("boss"):
 		if not data.field.boss is Dictionary or not data.field.boss.get("global_position") is Vector2 or data.field.get("index") not in range(6):
 			return false
+	var others = data.field.get("other_bosses", [])
+	if not others is Array or others.size() >= limit or (not others.is_empty() and (data.final or not normal)):
+		return false
+	for other in others:
+		if not other is Dictionary or other.get("index") not in range(5) or not other.get("global_position") is Vector2:
+			return false
+		if not other.get("step") is int or other.step < 0:
+			return false
+		for key in ["hp", "max_hp"]:
+			if typeof(other.get(key)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(other[key]) or other[key] <= 0:
+				return false
 	for site in data.field.sites:
 		if not site is Array or site.size() != 3 or not site[0] is bool or not site[1] is bool or not site[2] is Vector2:
 			return false
@@ -317,8 +333,7 @@ func suspend(scene, automatic := false) -> bool:
 	p._save_active_weapon_bag()
 	var ok := write_data(AUTO if automatic else SLOT, {
 		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
-		"rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
-		"progression_rate": 1.0,
+		"rules_version": 3, "rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
 	if ok and automatic:
@@ -346,7 +361,7 @@ func prepare(automatic := false) -> bool:
 func restore(scene) -> void:
 	var p = scene.player
 	Game.round_no = pending.get("round_no",0)
-	Game.next_final = pending.get("next_final",1800.0)
+	Game.next_final = pending.get("next_final", Game.LONG_RUN_SEC)
 	stats = pending.stats
 	Game.elapsed = pending.time
 	Game.kills = pending.kills

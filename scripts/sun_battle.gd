@@ -1,6 +1,7 @@
 extends Node2D
 
 const SpriteBank = preload("res://scripts/sprite_bank.gd")
+const Pace := preload("res://scripts/battle_pace.gd")
 
 const NAMES := ["광신도 지휘관", "모래술사", "처형자", "대사제", "타락한 수호자", "태양의 사도"]
 const WIND_LEAD := 0.68
@@ -17,7 +18,10 @@ var boss
 var p
 var spawner
 var index := -1
+# 일정의 순번과 실제 보스 종류는 별개다. 마지막 종류는 최종전 전용이다.
 var next_index := 0
+var concurrent: Array[Node] = []
+var scheduler: Node
 var phase := 0
 var step := 0
 var cooldown := 0.0
@@ -36,7 +40,8 @@ func _ready() -> void:
 	p = get_parent().p
 	spawner = get_parent().spawner
 	Game.slain.connect(_slain)
-	p.dash_finished.connect(_dash_mark)
+	if scheduler == null:
+		p.dash_finished.connect(_dash_mark)
 	z_index = 6
 
 
@@ -49,7 +54,38 @@ func _final_guardian() -> bool:
 	return Game.boss_phase and Game.series.is_empty() and index == 4 and Loadout.ascended(10)
 
 
+func begin_mid(kind: int, pos: Vector2) -> Node:
+	var encounter = self
+	# 이전 보스가 살아 있으면 각자의 공격, 보호막, 장판을 독립적으로 유지한다.
+	if index >= 0:
+		encounter = get_script().new()
+		encounter.scheduler = self
+		concurrent.append(encounter)
+		get_parent().add_child(encounter)
+	encounter.begin(kind, pos)
+	return encounter
+
+
+func _check_schedule() -> void:
+	if next_index >= Game.mid_boss_count() or Game.elapsed < Game.next_boss_time(next_index):
+		return
+	if Loadout.is_normal_run():
+		# 개발자 도구 등으로 건너뛴 분의 보스를 한꺼번에 생성하지 않는다.
+		next_index = clampi(floori(Game.elapsed / Game.MID_BOSS_INTERVAL) - 1, next_index, Game.MID_BOSS_COUNT - 1)
+	elif index >= 0:
+		return
+	var offset := Vector2(300, -170)
+	if index >= 0 or not concurrent.is_empty():
+		offset = offset.rotated(next_index * 2.4)
+	begin_mid(next_index % (NAMES.size() - 1), spawner._clamp_pattern_pos(p.global_position + offset))
+	next_index += 1
+
+
 func begin(i: int, pos: Vector2) -> void:
+	if Game.boss_phase:
+		for encounter in concurrent:
+			encounter.queue_free()
+		concurrent.clear()
 	hazards.clear()
 	rushing = 0.0
 	altar = null
@@ -57,7 +93,10 @@ func begin(i: int, pos: Vector2) -> void:
 	boss = spawner.spawn_boss_at(pos)
 	boss.cultist_title = NAMES[i]
 	SpriteBank.bind(boss, "boss_%d" % (i+1))
-	boss.max_hp = ceilf(boss.max_hp * (2.5 if i == 5 else 1.6))
+	if Loadout.is_normal_run():
+		boss.max_hp = Pace.boss_hp(Game.elapsed, Game.boss_phase, i == 5)
+	else:
+		boss.max_hp = ceilf(boss.max_hp * (2.5 if i == 5 else 1.6))
 	boss.hp = boss.max_hp
 	if i == 5:
 		boss.add_to_group("final_boss")
@@ -73,7 +112,7 @@ func begin(i: int, pos: Vector2) -> void:
 
 
 func _slain(enemy) -> void:
-	if ember_cooldown <= 0 and Loadout.ascended(9) and randf() < 0.12:
+	if scheduler == null and ember_cooldown <= 0 and Loadout.ascended(9) and randf() < 0.12:
 		ember_cooldown = 0.4
 		warn(enemy.global_position, 62, 1.05, 10, "잔불")
 	if enemy != boss:
@@ -112,9 +151,16 @@ func _slain(enemy) -> void:
 	elif index != 5:
 		p.rare_reward()
 		get_parent().boss_banner(NAMES[index] + " 격파")
-		Sfx.play_bgm(Sfx.BGM_ARENA)
 	index = -1
 	boss = null
+	var main = scheduler if scheduler != null else self
+	if scheduler != null:
+		scheduler.concurrent.erase(self)
+		queue_free()
+	if main.index < 0 and main.concurrent.is_empty() and not Game.boss_phase:
+		Sfx.play_bgm(Sfx.BGM_ARENA)
+	elif Game.series == "rush" and transition > 0:
+		Sfx.play_bgm(Sfx.BGM_ARENA)
 
 
 func warn(pos: Vector2, r: float, delay: float, damage: float, kind: String, motion := Vector2.ZERO, duration := 0.18) -> void:
@@ -192,7 +238,7 @@ func _tick_storm(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not Game.running or not Loadout.practice.is_empty():
+	if not Game.running or not Loadout.practice.is_empty() or is_queued_for_deletion():
 		return
 	ember_cooldown = maxf(0.0, ember_cooldown - delta)
 	if transition > 0:
@@ -210,12 +256,12 @@ func _process(delta: float) -> void:
 			else:
 				begin(Game.round_no if Game.series == "rush" else 5, world._arena_center + Vector2(0,-235))
 		return
-	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < Game.MID_BOSS_COUNT and Game.elapsed >= Game.next_boss_time(next_index):
-		begin(next_index, spawner._clamp_pattern_pos(p.global_position + Vector2(300, -170)))
-		next_index += 1
+	if scheduler == null and not Game.boss_phase:
+		_check_schedule()
 	if index >= 0 and is_instance_valid(boss):
 		tick_boss(delta)
-	_tick_storm(delta)
+	if scheduler == null:
+		_tick_storm(delta)
 	if hazards.is_empty() and index < 0:
 		return
 	for h in hazards.duplicate():

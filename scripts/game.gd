@@ -12,12 +12,16 @@ const SERIES := {"endless":"무한 모드", "rush":"보스 러시", "daily":"일
 var series := ""
 var code := ""
 var round_no := 0
-var next_final := BOSS_TIME_SEC
+var next_final := LONG_RUN_SEC
 var storm := false
 var shake_left := 0.0
 
-const BOSS_TIME_SEC := 1800.0
-const MID_BOSS_COUNT := 5
+const BOSS_TIME_SEC := 600.0
+const MID_BOSS_COUNT := 9
+const MID_BOSS_INTERVAL := BOSS_TIME_SEC / (MID_BOSS_COUNT + 1)
+# 시드 전투와 무한 모드는 기존 30분 일정을 사용한다.
+const LONG_RUN_SEC := 1800.0
+const LONG_RUN_MIDS := 5
 
 var unlock_notice := ""
 var previous_weapon_progress := ""
@@ -55,7 +59,7 @@ func set_wave(value: int) -> void:
 func force_boss_phase() -> void:
 	if not Loadout.developer or boss_phase or cleared or not Loadout.trial.is_empty():
 		return
-	elapsed = maxf(elapsed, BOSS_TIME_SEC)
+	elapsed = maxf(elapsed, final_time())
 	boss_phase = true
 	boss_phase_started.emit()
 
@@ -74,7 +78,7 @@ func notify_stage_clear() -> void:
 func reset() -> void:
 	book.reset()
 	round_no = 0
-	next_final = BOSS_TIME_SEC
+	next_final = LONG_RUN_SEC
 	storm = false
 	shake_left = 0.0
 	unlock_notice = ""
@@ -91,10 +95,26 @@ func reset() -> void:
 	wave_changed.emit(wave)
 
 
+func progression_rate() -> float:
+	return LONG_RUN_SEC / BOSS_TIME_SEC if Loadout.is_normal_run() else 1.0
+
+
+func progression_time() -> float:
+	return elapsed * progression_rate()
+
+
+func mid_boss_count() -> int:
+	if series == "rush" or Loadout.trial in Loadout.CHALLENGES or not Loadout.practice.is_empty():
+		return 0
+	return MID_BOSS_COUNT if Loadout.is_normal_run() else LONG_RUN_MIDS
+
+
 func next_boss_time(index: int) -> float:
-	if index >= MID_BOSS_COUNT or Loadout.trial in Loadout.CHALLENGES or series == "rush":
+	if index >= mid_boss_count():
 		return final_time()
-	return (index + 1) * BOSS_TIME_SEC / (MID_BOSS_COUNT + 1)
+	if Loadout.is_normal_run():
+		return (index + 1) * MID_BOSS_INTERVAL
+	return (index + 1) * LONG_RUN_SEC / (LONG_RUN_MIDS + 1)
 
 
 func final_time() -> float:
@@ -102,7 +122,9 @@ func final_time() -> float:
 		return 2.0
 	if series == "endless":
 		return next_final
-	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
+	if Loadout.trial in Loadout.CHALLENGES:
+		return 300.0
+	return BOSS_TIME_SEC if Loadout.is_normal_run() else LONG_RUN_SEC
 
 
 func set_series(mode: String, value := "") -> void:

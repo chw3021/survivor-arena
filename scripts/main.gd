@@ -88,10 +88,9 @@ func _process(_delta: float) -> void:
 			_merge_gems()
 	if Game.running and Loadout.options.autosave and not Loadout.developer and Loadout.practice.is_empty():
 		auto_clock += _delta
-		if auto_clock >= 60 and field.battle.transition <= 0 and not player.choosing_passive:
-			auto_clock = 0
-			if not Game.book.suspend(self,true):
-				Game.notice.emit("자동 저장 실패  ·  저장 공간을 확인하세요")
+		if auto_clock >= 60:
+			# 같은 프레임의 자식 노드가 진형과 보스를 소환한 뒤 저장한다.
+			_autosave.call_deferred()
 	if Game.boss_phase:
 		_clamp_to_arena(player)
 		_keep_floor_on_arena()
@@ -99,6 +98,16 @@ func _process(_delta: float) -> void:
 	_clamp_player_bounds()
 	_stream_around_player()
 	_keep_floor_under_camera()
+
+
+func _autosave() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or not Game.running:
+		return
+	if field.battle.transition > 0 or player.choosing_passive or not player.alive:
+		return
+	auto_clock = 0
+	if not Game.book.suspend(self, true):
+		Game.notice.emit("자동 저장 실패  ·  저장 공간을 확인하세요")
 
 
 func _on_boss_phase_started() -> void:

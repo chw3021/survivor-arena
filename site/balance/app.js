@@ -39,9 +39,9 @@ const kindName = k => k === 'main' ? '주무기' : '지원무기';
 const targetName = t => t === 'single' ? '단일 표적' : '4표적 합산';
 const defaults = {
   kind: 'main', target: 'single', view: 'table', level: 12, order: -1, compare: [],
-  difficulty: 'normal', seconds: 60, pickup: 100, metric: 'xp', display: 'graph',
+  difficulty: 'normal', seconds: 30, pickup: 100, metric: 'xp', display: 'graph',
   main: 'assault_rifle', support: ['auto_turret', 'tesla_coil', 'bomb_support', 'combat_drone'],
-  priority: 'even', density: 'multi', efficiency: 75, health: 100, amount: 100, index: null
+  priority: 'even', density: 'multi', efficiency: 50, health: 100, amount: 100, index: null
 };
 let state = {...defaults}, tab, arsenal, waves, rows, build, main, supports;
 const weapon = id => arsenal.weapons.find(w => w.id === id);
@@ -192,7 +192,7 @@ function refreshTime() {
     ${graph ? '<div id="plot" class="chart"></div>' : timeTable(sim)}
     <div id="readout"></div>
     <div class="caption">${icon('info')}<span>${sim ?
-      '필요 DPS는 구간 내 모든 적을 처치하는 데 필요한 초당 피해량이야. 평균 화력이 충분해도 30초 단위로 적이 몰리면 일부를 놓칠 수 있어.' :
+      '필요 DPS는 그 구간에 나온 적을 모두 잡는 데 필요한 초당 피해량이야. 적 체력과 물량을 100%로 놓으면 게임에 적용된 출현 일정과 체력을 기준으로 계산해.' :
       '등장한 적을 모두 처치할 때의 예상치야. 적 종류와 특수 진형을 ' + waves.samples + '회씩 뽑아 평균을 냈어.'}
       ${graph ? ' 그래프를 누르면 구간별 수치가 나와. ◆는 중간 보스가 등장한 구간이야.' : ''}</span></div>
   </section>
@@ -216,7 +216,7 @@ function refreshTime() {
 }
 function readout() {
   const r = rows[state.index], sim = tab === 'sim';
-  const head = `<b>${interval(r)}</b>${r.boss ? `<span class="boss">◆ ${escape(r.bossName)}</span>` : ''}`;
+  const head = `<b>${interval(r)}</b>${r.boss ? `<span class="boss">◆ ${escape(r.bossName)} · ${r.boss > 1 ? '합계 ' : ''}${num(r.bossHp)} HP</span>` : ''}`;
   const extra = sim
     ? `<span>평균 화력 <b class="${r.coverage < 1 ? 'deficit' : 'positive'}">${num(100*r.coverage,1)}%</b></span>
        <span>예상 처치율 <b class="${r.cleared + 1e-6 < r.count ? 'deficit' : 'positive'}">${num(100*r.cleared/r.count,1)}%</b></span>
@@ -242,12 +242,13 @@ function finalBattle(last) {
       const hp = b.hp * state.health / 100;
       return `<span>${escape(b.name)} · ${num(hp)} HP <b>약 ${dps(hp / single)}초</b></span>`;
     }).join('')}
-    <p class="muted">최종전 시작 시점의 체력과 단일 표적 화력 기준이야. 이동과 무적 시간은 제외해.${bosses.length > 1 ? ' 연전에서 사도의 실제 체력은 수호자 처치 시각에 따라 달라져.' : ''}</p></section>`;
+    <p class="muted">최종전 시작 시점의 단일 표적 화력 기준이야. 이동과 무적 시간은 제외해.${bosses.length > 1 ? ' 승천 10에서는 수호자를 쓰러뜨리면 사도가 이어서 등장해.' : ''}</p></section>`;
 }
 const xpColumns = ['구간','등장 수','엘리트','보스','구간 XP','분당 XP','누적 XP','종료 Lv.'];
-const simColumns = ['구간','등장 수','평균 HP','총 HP','구간 XP','종료 Lv.','캐릭터 DPS','필요 DPS','평균 충족률','예상 처치율'];
+const simColumns = ['구간','등장 수','평균 HP','총 HP','구간 XP','종료 Lv.','캐릭터 DPS','필요 DPS','평균 충족률','예상 처치율','일반·엘리트 평균 HP','보스 합계 HP'];
 function rowValues(r, sim) {
-  return sim ? [interval(r), dps(r.count), dps(r.avgHp), num(r.hp), dps(r.xp), r.level, dps(r.dps), dps(r.required), num(r.coverage*100,1)+'%',num(r.cleared/r.count*100,1)+'%'] :
+  return sim ? [interval(r), dps(r.count), dps(r.avgHp), num(r.hp), dps(r.xp), r.level, dps(r.dps), dps(r.required), num(r.coverage*100,1)+'%',num(r.cleared/r.count*100,1)+'%',
+    dps((r.hp - r.bossHp) / (r.count - r.boss)), num(r.bossHp)] :
     [interval(r),dps(r.count),r.elite,r.bossName || '–',dps(r.xp),dps(r.perMinute),dps(r.total),r.level];
 }
 function timeTable(sim) {
@@ -255,7 +256,7 @@ function timeTable(sim) {
     <thead><tr>${(sim ? simColumns : xpColumns).map(v => `<th scope="col">${v}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r,i) => `<tr data-row="${i}">${rowValues(r,sim).map((v,c) => c === 0 ?
       `<th scope="row"><button data-action="row" data-row="${i}">${v}</button></th>` :
-      `<td class="${sim && c >= 8 ? ((c === 8 ? r.coverage < 1 : r.cleared + 1e-6 < r.count) ? 'deficit' : 'positive') : ''}">${escape(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      `<td class="${sim && (c === 8 || c === 9) ? ((c === 8 ? r.coverage < 1 : r.cleared + 1e-6 < r.count) ? 'deficit' : 'positive') : ''}">${escape(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function modal(title, content) {
@@ -283,6 +284,7 @@ function help() {
     <p>Godot 사격장에서 초당 ${arsenal.fps}프레임으로 ${arsenal.seconds}초간 계속 사격한 피해를 시간으로 나눈 값이야. 재장전과 발동 대기 시간을 포함해. 85px 앞의 고정 표적 1개 또는 밀집한 4개가 받은 피해를 합산해. 체력 조건은 표적 HP를 100%에서 0%까지 순환시켜 반영했어.</p>
     <p>지원무기는 무강화 관통 권총으로 사격하면서 해당 장비에 기록된 피해만 집계해. 기준 빌드 하나를 같은 난수 시드로 비교한 값이라 다른 특성이나 무기 조합, 적의 이동에 따라 달라져.</p>
     <h3>경험치와 등장 수</h3>
+    <p>일반·승천 전투는 ${waves.seconds}초마다 기본 물량과 체력이 바뀌어. 1분부터 1분 간격으로 중간 보스가 ${waves.midBossCount}번 나오고, ${duration()/60}분에 최종전이 시작돼. 중간 보스를 못 잡으면 다음 보스와 동시에 상대하게 돼. 캐릭터 레벨이 낮아도 적이 약해지지 않아.</p>
     <p>일반 전투 ${duration()/60}분의 출현 시각을 따라 적 종류와 특수 진형을 ${waves.samples}회씩 추출한 평균이야. 일반 전장 공통 규칙에 기본 출현 배율 ×${waves.spawnMul}과 경험치 배율 ×${waves.xpMul}을 적용해. 승천은 특수 웨이브마다 엘리트가 한 마리 추가되고 승천 10은 최종전이 연전이야.</p>
     <p>경험치 탭은 등장한 적을 전부 처치한다고 가정해. ${waves.seconds}초 동안 균등하게 처치하고 즉시 회수하며 레벨이 오르는 순간부터 새 드롭량을 적용해. 엘리트 추가 XP는 평균값을 사용해. 회수율은 드롭한 XP 중 획득한 비율이야.</p>
     <p>상자·신전·구조물과 보스 소환수, 생존 수 제한으로 생기는 출현 지연, 중간 보스 처치 지연은 제외해. 실제 이용자의 플레이 통계와는 차이가 있어.</p>

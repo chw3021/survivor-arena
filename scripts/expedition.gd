@@ -544,14 +544,21 @@ func snapshot() -> Dictionary:
 		data.cooldowns.append(s.remaining)
 	data.enemies = []
 	data.loot = []
-	for e in get_tree().get_nodes_in_group("enemies"):
+	# 타원 밖에서 진입 중인 행군병은 아직 enemies 그룹에 없다.
+	var units := get_tree().get_nodes_in_group("enemies")
+	for e in get_tree().get_nodes_in_group("pattern_units"):
+		if not e.is_in_group("enemies"):
+			units.append(e)
+	for e in units:
 		if e.hp <= 0 or e.rank == "boss" or e.is_in_group("solar_guard") or e.is_in_group("shrine_guard") or e.is_queued_for_deletion():
 			continue
 		data.enemies.append(Game.book.fields(e, [
 			"global_position","archetype","rank","armor","hp","max_hp","move_speed","touch_damage",
 			"_march_exit","_march_dir","_march_origin","_march_gone","_march_weave","_march_freq",
-			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin"
+			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left"
 		]))
+		if e.is_in_group("pattern_units"):
+			data.enemies.back()["pattern_unit"] = true
 	for item in get_tree().get_nodes_in_group("xp_gems"):
 		if not item._collecting and not item.is_queued_for_deletion():
 			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier","stack"]))
@@ -559,6 +566,12 @@ func snapshot() -> Dictionary:
 		data.step = battle.step
 		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position","armor"])
 		data.index = battle.index
+	data.other_bosses = []
+	for encounter in battle.concurrent:
+		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position", "armor"])
+		record.index = encounter.index
+		record.step = encounter.step
+		data.other_bosses.append(record)
 	return data
 
 
@@ -573,12 +586,17 @@ func restore(data: Dictionary) -> void:
 		var remaining: float = cooldowns[i] if i < cooldowns.size() else RESPAWN_SECONDS[i]
 		sites[i].remaining = remaining if sites[i].used else 0.0
 	progress = 0.0 if sites[Site.CHEST].used else clampf(data.progress,0.0,CHEST_SECONDS)
-	for record in data.get("enemies", []):
+	for saved in data.get("enemies", []):
+		var record: Dictionary = saved.duplicate()
+		var pattern := record.erase("pattern_unit")
 		var e = spawner._spawn_formed(record.global_position, record.archetype, record.rank)
+		# begin_march가 진입 전 가시성·충돌을 설정한다. 이동량 등은 저장값으로 복원한다.
+		if record.get("_march_exit", false):
+			e.begin_march(record._march_dir)
 		Game.book.apply_fields(e, record)
 		if e.rank == "elite":
 			e._apply_armor_visual()
-		if e._march_exit or e._spiral_r > 0:
+		if pattern or e._march_exit or e._spiral_r > 0:
 			e.add_to_group("pattern_units")
 	for record in data.get("loot", []):
 		var item = PICKUP.instantiate()
@@ -594,6 +612,13 @@ func restore(data: Dictionary) -> void:
 		Game.book.apply_fields(battle.boss, data.boss)
 		battle.boss._apply_armor_visual()
 		battle.step = data.get("step", 0)
+	for record in data.get("other_bosses", []):
+		var encounter = battle.begin_mid(record.index, record.global_position)
+		encounter.boss.max_hp = record.max_hp
+		encounter.boss.hp = record.hp
+		encounter.step = record.step
+		encounter.boss.armor = record.get("armor", encounter.boss.armor)
+		encounter.boss._apply_armor_visual()
 
 var status: Label
 var lessons: HBoxContainer
@@ -645,7 +670,7 @@ func tick_status(delta: float) -> void:
 	if not Loadout.developer:
 		status.position.x = 192 if hud._minimap.scale.x > 1 else 101
 	var lines := []
-	if not Game.boss_phase and battle.index < 0:
+	if not Game.boss_phase and (battle.index < 0 or Loadout.is_normal_run()):
 		var target := Game.next_boss_time(battle.next_index)
 		var remaining := maxi(0,ceili(target-Game.elapsed))
 		lines.append("%s  %02d:%02d"%[tr("다음 보스"),remaining/60,remaining%60])
@@ -687,4 +712,4 @@ func _unhandled_input(event: InputEvent) -> void:
 		for i in 50:
 			spawner._spawn_one()
 	elif event.keycode == KEY_F7:
-		Game.elapsed += 300
+		Game.elapsed += Game.MID_BOSS_INTERVAL

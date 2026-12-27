@@ -3215,7 +3215,7 @@ func add_xp(amount: int = 1) -> void:
 
 
 func add_xp_scaled(amount: int) -> void:
-	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul)
+	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul * Game.progression_rate())
 
 
 func _absorb_xp(gain: float) -> void:

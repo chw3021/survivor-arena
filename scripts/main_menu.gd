@@ -199,7 +199,7 @@ func _open_selection(mode: String) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	if mode == "normal":
-		UI.label(header,"중간 보스 5분마다  ·  최종전 30분",16,UiTheme.C_MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.label(header,"중간 보스 1분마다  ·  최종전 10분",16,UiTheme.C_MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _make_btn("돌아가기", Vector2(112, 40))
 	back.pressed.connect(_close_selection)
 	header.add_child(back)

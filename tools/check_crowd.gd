@@ -1,5 +1,24 @@
 extends SceneTree
 ## Run in isolated storage at 60 fixed FPS. Keep the player still to measure arrivals.
+const Pace := preload("res://scripts/battle_pace.gd")
+
+
+func verify_schedule(duration: int, spawn_mul: float) -> void:
+	assert(duration == Pace.SECONDS * Pace.ARRIVALS.size())
+	assert(Pace.HEALTH.size() == Pace.ARRIVALS.size())
+	for fps in [30, 60, 120]:
+		var now := 0.0
+		var dt := 1.0 / float(fps)
+		for index in Pace.ARRIVALS.size():
+			var arrivals := 0
+			for frame in Pace.SECONDS * fps:
+				now += dt
+				for slot in range(Pace.slots_due(now - dt), Pace.slots_due(now)):
+					assert(Pace.block(now) == index)
+					arrivals += Pace.batch(slot, spawn_mul)
+			assert(arrivals == Pace.ARRIVALS[index])
+			if index > 0:
+				assert(Pace.HEALTH[index] > Pace.HEALTH[index - 1])
 
 func _initialize():
 	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
@@ -27,29 +46,31 @@ func run():
 	p.god_mode = true
 	p.set_physics_process(false)
 	seed(752)
+	verify_schedule(int(game.final_time()), loadout.spawn_mul)
+	assert(Pace.MID_HP.size() == game.MID_BOSS_COUNT)
+	for i in game.MID_BOSS_COUNT:
+		var boss_hp := Pace.boss_hp(game.next_boss_time(i), false, false)
+		assert(boss_hp == Pace.MID_HP[i] and (i == 0 or boss_hp > Pace.MID_HP[i - 1]))
 	var last_cap := 0
 	var last_rate := 0.0
-	for minute in [0, 5, 10, 15, 20, 25, 28, 29]:
-		var rate := 0.0
-		for second in 60:
-			game.elapsed = minute * 60.0 + second
-			rate += s._batch_size() / s._current_interval() / 60.0
+	for minute in 10:
+		game.elapsed = (minute + 1) * 60.0 - 0.01
+		var rate := (Pace.count(minute * 2, loadout.spawn_mul) + Pace.count(minute * 2 + 1, loadout.spawn_mul)) / 60.0
 		var capacity = s._spawn_room()
 		print("Minute ",minute,": cap ",capacity,", avg offered/s ",snappedf(rate,0.01))
 		assert(capacity >= last_cap and rate > last_rate)
 		last_cap = capacity
 		last_rate = rate
-	assert(last_cap >= 200 and last_rate > 18.0)
-	game.elapsed = 1760.0
-	assert(s._batch_size() >= 7)
+	assert(last_cap >= 200 and last_rate > 17.0)
+	game.elapsed = 590.0
+	assert(Pace.batch(Pace.slots_due(game.elapsed), loadout.spawn_mul) >= 9)
 	var normal_cap = s._spawn_room()
-	var normal_batch = s._batch_size()
-	var normal_interval = s._current_interval()
+	assert(s._health_scale() == Pace.HEALTH.back())
 	for id in loadout.ASCENSIONS:
 		loadout.trial = id
-		assert(s._spawn_room() == normal_cap and s._batch_size() == normal_batch)
-		assert(is_equal_approx(s._current_interval(), normal_interval))
+		assert(s._spawn_room() == normal_cap and s._health_scale() == Pace.HEALTH.back())
 	loadout.trial = ""
+	game.elapsed = 1760.0
 	for mode in ["endless","seed","daily","rush"]:
 		game.series = mode
 		assert(s._spawn_room() == 68 and s._batch_size() == 1)
@@ -58,7 +79,7 @@ func run():
 		loadout.trial = trial
 		assert(s._spawn_room() == 68 and s._batch_size() == 1)
 	loadout.trial = ""
-	game.elapsed = 1779.0
+	game.elapsed = 579.0
 	var peak := 0
 	var on_screen := 0
 	for frame in 1200:
