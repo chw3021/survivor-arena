@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100f19">
+  <title>전투 밸런스 분석 · Survivor Arena</title>
+  <link rel="icon" href="gem_gold.png">
+  <link rel="preload" as="font" type="font/ttf" href="../NeoDunggeunmo.ttf" crossorigin>
+  <link rel="stylesheet" href="balance.css?v=__BUILD__">
+  <script type="module" src="app.js?v=__BUILD__"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="../" aria-label="Survivor Arena 홈">
+        <svg width="35" height="35" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
+          <path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/>
+          <path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/>
+        </svg>
+        <span>SURVIVOR <b>ARENA</b></span>
+      </a>
+      <nav aria-label="바로가기">
+        <a class="docs" href="../docs/meta-progress-flow.html"><span data-icon="tree"></span>증강 트리</a>
+        <a class="play" href="../play.html"><span data-icon="play"></span>게임 시작</a>
+      </nav>
+    </div>
+  </header>
+  <section class="hero">
+    <div class="wrap">
+      <h1>전투 밸런스 분석</h1>
+      <p id="summary">장비별 화력과 시간대별 성장 흐름</p>
+    </div>
+  </section>
+  <div class="navline">
+    <div class="wrap">
+      <nav id="tabs" aria-label="분석 메뉴">
+        <a href="#weapons"><span data-icon="target"></span>무기 DPS</a>
+        <a href="#xp"><span data-icon="gem"></span>경험치<span class="long"> 성장</span></a>
+        <a href="#sim"><span data-icon="swords"></span><span class="long">전투 </span>시뮬레이션</a>
+      </nav>
+      <button class="link about" data-action="help"><span data-icon="info"></span><span>계산 기준</span></button>
+    </div>
+  </div>
+  <main class="wrap">
+    <div id="panel" aria-busy="true">
+      <p class="empty" role="status">분석 데이터를 불러오는 중…</p>
+      <noscript>이 페이지를 보려면 자바스크립트를 켜 주세요.</noscript>
+    </div>
+    <footer>
+      <a href="../"><span data-icon="back"></span>게임 홈</a>
+      <a href="../docs/">설계 레퍼런스</a>
+      <a href="../docs/meta-progress-flow.html">증강 트리</a>
+    </footer>
+  </main>
+  <dialog id="detail" aria-labelledby="dialog-title"></dialog>
+  <div id="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

@@ -32,8 +32,13 @@ godot --path .
 - 사이트: https://chw3021.github.io/survivor-arena/
 - 플레이: https://chw3021.github.io/survivor-arena/play.html
 - 설계 문서: https://chw3021.github.io/survivor-arena/docs/
+- [무기 DPS · 경험치 · 전투 시뮬레이션](https://chw3021.github.io/survivor-arena/balance/)
 
 `main` 푸시 시 Godot Web export + `site/` 허브·문서를 함께 배포한다.
+
+`python tools/build_web.py`는 웹 빌드마다 사격장 DPS와 일반·승천의 출현량, 체력, 경험치를 다시 측정한다.
+데이터는 `build/web/balance/`에 생성된다. 빌드 후 `node --test tools/check_balance.mjs`로
+화면의 레벨별 경험치 계산과 Godot 기준값, 카드 배분 및 구간 합계를 대조할 수 있다.
 
 로컬 Web export (export template 필요):
 

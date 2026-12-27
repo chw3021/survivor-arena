@@ -1,0 +1,88 @@
+// One card at level 1, then one per level. Only the active primary deals damage.
+export function allocate(level, slots, priority) {
+  const result = Array(slots).fill(0);
+  if (priority === 'primary') {
+    result[0] = Math.min(level, 12);
+    level -= result[0];
+    if (slots === 1) return result;
+  }
+  const offset = priority === 'primary' ? 1 : 0;
+  for (let i = 0; i < level; i++) {
+    const slot = offset + i % (slots - offset);
+    result[slot] = Math.min(12, result[slot] + 1);
+  }
+  return result;
+}
+
+export function power(build, level, settings, target) {
+  const ranks = allocate(level, build.length, settings.priority);
+  const dps = build.reduce((sum, item, i) => sum + (item[target][ranks[i] - 1] ?? 0), 0);
+  return dps * settings.efficiency / 100;
+}
+
+// With a build, XP is limited by the share of newly arrived HP that can be
+// cleared in the interval. No banked damage or enemy backlog between intervals.
+export function timeline(data, settings, build = null) {
+  const mode = data.modes.find(m => m.id === (settings.difficulty === 'normal' ? 'normal' : 'ascended'));
+  const amount = build ? settings.amount / 100 : 1;
+  const health = build ? settings.health / 100 : 1;
+  let level = 1, progress = 0, total = 0;
+  return mode.rows.map(row => {
+    const normal = row.normal * amount;
+    const elite = row.elite * amount;
+    const count = normal + elite + row.boss;
+    const hp = ((row.hp - row.bossHp) * amount + row.bossHp) * health;
+    const required = hp / data.seconds;
+    let xp = 0, dps = 0, cleared = 0, remaining = 1;
+    while (remaining > 1e-10) {
+      const drop = data.drops[level - 1];
+      const potential = normal * drop.normal + elite * drop.elite + row.boss * drop.boss;
+      const attack = build ? power(build, level, settings, settings.target) : 0;
+      const share = build && required ? Math.min(1, attack / required) : 1;
+      const rate = potential * data.xpMul * settings.pickup / 100 * share;
+      const need = data.costs[level - 1] - progress;
+      const next = rate * remaining >= need;
+      const fraction = next ? need / rate : remaining;
+      const gain = next ? need : fraction * rate;
+      dps += fraction * attack;
+      cleared += fraction * share * count;
+      xp += gain;
+      if (!next) {
+        progress += gain;
+        break;
+      }
+      remaining -= fraction;
+      progress = 0;
+      level++;
+    }
+    total += xp;
+    return {start: row.start, end: row.start + data.seconds, count, normal, elite, boss: row.boss,
+      bossName: row.bossName, bossHp: row.bossHp * health, hp, required, xp, level, total, dps, cleared};
+  });
+}
+
+export function groupRows(rows, seconds) {
+  const size = seconds / (rows[0].end - rows[0].start);
+  const result = [];
+  for (let i = 0; i < rows.length; i += size) {
+    const slice = rows.slice(i, i + size);
+    const last = slice[slice.length - 1];
+    const r = {start: slice[0].start, end: last.end, total: last.total, level: last.level,
+      bossName: slice.map(s => s.bossName).filter(Boolean).join(' · ')};
+    for (const key of ['count', 'normal', 'elite', 'boss', 'bossHp', 'hp', 'xp', 'dps', 'cleared']) {
+      r[key] = slice.reduce((sum, x) => sum + x[key], 0);
+    }
+    const duration = r.end - r.start;
+    r.dps /= slice.length;
+    r.required = r.hp / duration;
+    r.perMinute = r.xp * 60 / duration;
+    r.coverage = r.dps / r.required;
+    r.avgHp = r.hp / r.count;
+    // Hold the boss fixed when solving for the number of non-boss enemies.
+    const mobHp = r.hp - r.bossHp;
+    r.targetCount = mobHp ? Math.max(0, r.dps * duration - r.bossHp) * (r.count - r.boss) / mobHp : 0;
+    r.targetHp = r.dps * duration / r.count;
+    result.push(r);
+  }
+  return result;
+}

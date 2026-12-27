@@ -4,12 +4,42 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 ASSETS = ROOT / "assets"
 OUT = ROOT / "build" / "web"
+
+
+def measure_balance(engine):
+    home = ROOT / ".godot" / "ui-preview" / "balance-waves"
+    home.mkdir(exist_ok=True, parents=True)
+    output = ROOT / ".godot" / "balance-waves.json"
+    output.unlink(missing_ok=True)
+    run = subprocess.run(
+        [engine, "--headless", "--fixed-fps", "60", "--path", ".", "-s",
+         "res://tools/balance_waves.gd"], cwd=ROOT, timeout=240,
+        env=dict(os.environ, APPDATA=str(home), XDG_DATA_HOME=str(home)),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace",
+    )
+    if run.returncode or "ERROR:" in run.stdout or not output.is_file():
+        raise RuntimeError("Wave analysis failed\n" + run.stdout[-3000:])
+    subprocess.run([sys.executable, "tools/measure_balance.py"], cwd=ROOT, check=True)
+
+
+def publish_balance(out, build):
+    target = out / "balance"
+    target.mkdir(exist_ok=True)
+    for file in (SITE / "balance").iterdir():
+        if file.suffix in (".html", ".css", ".js", ".mjs"):
+            source = file.read_text(encoding="utf-8")
+            (target / file.name).write_text(source.replace("__BUILD__", build), encoding="utf-8")
+    for name in ("weapons", "waves"):
+        shutil.copy2(ROOT / ".godot" / f"balance-{name}.json", target / f"{name}.json")
+    for tier in ("silver", "gold", "prism"):
+        shutil.copy2(ASSETS / "ui" / "gems" / f"gem_{tier}.png", target)
 
 
 def with_updater(html, page, build):
@@ -58,6 +88,7 @@ def assemble(out, build):
     for file in icons.iterdir():
         if file.suffix in (".png", ".svg"):
             shutil.copy2(file, docs / "icons")
+    publish_balance(out, build)
     (out / "bgm").mkdir(exist_ok=True)
     for file in (ASSETS / "bgm").iterdir():
         if file.suffix in (".ogg", ".wav"):
@@ -77,6 +108,7 @@ def main():
     engine = shutil.which("godot")
     if not engine:
         raise SystemExit("Godot not found on PATH")
+    measure_balance(engine)
     # Let Godot name the engine, resource pack, worklets and splash consistently.
     subprocess.run([engine, "--headless", "--path", ".", "--export-release", "Web",
                     str(OUT / f"index-{build}.html")], cwd=ROOT, check=True)
