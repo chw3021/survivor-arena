@@ -69,7 +69,7 @@ func finish(p, won: bool) -> Dictionary:
 	if not last.is_empty():
 		return last
 	var build := []
-	if Game.series.is_empty() and Loadout.trial == "" and Loadout.perk != "":
+	if Loadout.bonus(Loadout.perk):
 		build.append(Loadout.reward_name(Loadout.perk))
 	for id in p.blessings:
 		build.append("축복   /   %s × %d" % [AugmentCatalog.get_by_id(id).name, p.blessings[id]])
@@ -149,8 +149,27 @@ func read_data(path: String) -> Dictionary:
 		if valid_history(data) if path == HISTORY else valid_slot(data):
 			if suffix != "":
 				recovered[path] = suffix
+			if path != HISTORY:
+				_migrate_ascension(data)
 			return data
 	return {}
+
+
+func _migrate_ascension(data: Dictionary) -> void:
+	if data.rules.trial not in Loadout.ASCENSIONS or data.get("progression_rate", 0.0) == 1.0:
+		return
+	# 분리 모드에서는 메뉴에 저장된 전장과 특성을 쓰지 않았다.
+	data.rules.stage = "oval"
+	data.rules.map_scale = 1.0
+	data.rules.indoor_structures = true
+	data.rules.perk = ""
+	# 초기 30분 저장본에는 배율이 없다. 압축판의 경과 시간만 환산한다.
+	if data.get("progression_rate", 0.0) == 3.0:
+		data.time *= 3.0
+		for key in ["timeline", "hits"]:
+			for entry in data.stats.get(key, []):
+				entry[0] *= 3.0
+	data.progression_rate = 1.0
 
 
 func valid_history(data: Dictionary) -> bool:
@@ -197,6 +216,11 @@ func valid_slot(data: Dictionary) -> bool:
 		return false
 	if not data.final is bool or not valid_timeline(data.stats.get("timeline",[])):
 		return false
+	if not data.stats.get("hits", []) is Array:
+		return false
+	for hit in data.stats.get("hits", []):
+		if not hit is Array or hit.size() != 3 or typeof(hit[0]) not in [TYPE_FLOAT, TYPE_INT]:
+			return false
 	for n in [data.time,data.kills,data.field.get("guards"),data.field.get("progress"),data.field.get("next")]:
 		if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(n) or n<0:
 			return false
@@ -294,7 +318,7 @@ func suspend(scene, automatic := false) -> bool:
 	var ok := write_data(AUTO if automatic else SLOT, {
 		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
 		"rules": fields(Loadout, RULES), "player": fields(p, PLAYER_FIELDS),
-		"progression_rate": Game.progression_rate(),
+		"progression_rate": 1.0,
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
 	if ok and automatic:
@@ -325,14 +349,6 @@ func restore(scene) -> void:
 	Game.next_final = pending.get("next_final",1800.0)
 	stats = pending.stats
 	Game.elapsed = pending.time
-	# 30분 승천 저장본은 같은 진행 지점부터 이어간다.
-	if not pending.has("progression_rate") and Loadout.trial in Loadout.ASCENSIONS:
-		var rate := Game.progression_rate()
-		Game.elapsed /= rate
-		for point in stats.get("timeline", []):
-			point[0] /= rate
-		for hit in stats.get("hits", []):
-			hit[0] /= rate
 	Game.kills = pending.kills
 	Game.kills_changed.emit(Game.kills)
 	Game.time_changed.emit(Game.elapsed)
@@ -341,7 +357,11 @@ func restore(scene) -> void:
 	p._pending_passive_picks = 0
 	apply_fields(p, pending.player)
 	p._load_weapon_bag(p.weapon_id)
-	p._sync_hp_bar()
+	if Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul:
+		# 구버전의 체력 감소를 제거하고 저장 시점의 남은 체력 비율을 유지한다.
+		p.apply_run_tuning()
+	else:
+		p._sync_hp_bar()
 	p.invincible_left = 2.5
 	p.stats_changed.emit()
 	apply_fields(scene.spawner, pending.spawn)

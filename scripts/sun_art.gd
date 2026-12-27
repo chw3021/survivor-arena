@@ -204,22 +204,6 @@ func _draw() -> void:
 			for side in [-1,1]:
 				_spark(p+Vector2(side*66,-1)*unit,unit,Color("a32c31"))
 				_spark(p+Vector2(side*66,-1)*unit+Vector2.ONE*2,maxi(1,unit-3),LIGHT)
-		"ascent":
-			_sun(Vector2(size.x-48,31),14,GOLD)
-			for i in 8:
-				var ray := Vector2.from_angle(TAU*i/8.0)
-				for j in [21,25]:
-					draw_rect(Rect2((Vector2(size.x-48,31)+ray*j).snapped(Vector2(3,3)),Vector2(4,4)),LIGHT)
-			for i in 10:
-				var at := Vector2(26+i*44,340-i*28)
-				var done: bool = Loadout.ASCENSIONS[i] in Loadout.completed
-				var color := GOLD if done else Color("97728a")
-				draw_rect(Rect2(at+Vector2(-21,22),Vector2(44,size.y-at.y-22)),Color(color,0.12))
-				draw_rect(Rect2(at+Vector2(-21,22),Vector2(44,3)),color)
-				if i < 9:
-					draw_rect(Rect2(at+Vector2(20,-6),Vector2(3,28)),color)
-				for j in 5:
-					draw_rect(Rect2(at+Vector2(-18+j*8,27+4*(j%2)),Vector2(4,4)),Color(color,0.5))
 		"win","loss":
 			_landscape(kind=="win")
 		_:

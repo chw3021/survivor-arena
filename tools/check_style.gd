@@ -64,10 +64,13 @@ func test():
 		for view in ["modes","settings","compare"]:
 			desk.call(view)
 			await check_bounds(lang+"/"+view)
-		for mode in ["normal","armory","challenge","rise"]:
+		for mode in ["normal","armory","challenge"]:
 			current_scene._open_selection(mode)
-			if mode=="rise":
-				current_scene._selection.find_child("rise_10",true,false).pressed.emit()
+			if mode=="normal":
+				await check_bounds(lang+"/base")
+				for key in ["rise_1","rise_4","rise_8","rise_10"]:
+					current_scene._selection.find_child(key,true,false).pressed.emit()
+					await check_bounds(lang+"/"+key)
 			await check_bounds(lang+"/"+mode)
 	TranslationServer.set_locale("ko")
 	loadout.options.large = false
@@ -79,7 +82,7 @@ func test():
 	await screen("modes")
 	desk.settings()
 	await screen("settings")
-	for mode in ["rise","challenge","armory"]:
+	for mode in ["normal","challenge","armory"]:
 		current_scene._open_selection(mode)
 		await screen(mode)
 	var grid = current_scene._selection.find_child("shotgun",true,false).get_parent()
@@ -89,7 +92,7 @@ func test():
 	grid.get_node("machine_gun").pressed.emit()
 	assert(current_scene._pin=="shotgun" and current_scene._armory_id=="machine_gun")
 	await screen("pin")
-	current_scene._open_selection("rise")
+	current_scene._open_selection("normal")
 	current_scene._selection.find_child("rise_10",true,false).pressed.emit()
 	await screen("summit")
 	current_scene._tree_page("shotgun")

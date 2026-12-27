@@ -42,13 +42,20 @@ func run():
 	assert(last_cap >= 200 and last_rate > 18.0)
 	game.elapsed = 1760.0
 	assert(s._batch_size() >= 7)
+	var normal_cap = s._spawn_room()
+	var normal_batch = s._batch_size()
+	var normal_interval = s._current_interval()
+	for id in loadout.ASCENSIONS:
+		loadout.trial = id
+		assert(s._spawn_room() == normal_cap and s._batch_size() == normal_batch)
+		assert(is_equal_approx(s._current_interval(), normal_interval))
+	loadout.trial = ""
 	for mode in ["endless","seed","daily","rush"]:
 		game.series = mode
 		assert(s._spawn_room() == 68 and s._batch_size() == 1)
 	game.series = ""
-	for trial in ["rise_1","grounded"]:
+	for trial in loadout.CHALLENGES:
 		loadout.trial = trial
-		game.elapsed = 1760.0 / game.progression_rate()
 		assert(s._spawn_room() == 68 and s._batch_size() == 1)
 	loadout.trial = ""
 	game.elapsed = 1779.0

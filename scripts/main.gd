@@ -28,13 +28,12 @@ var _room: Vector2i = Vector2i.ZERO
 func _enter_tree() -> void:
 	if Game.series in ["seed","daily"]:
 		seed(Game.code.hash())
-	var normal := Game.series.is_empty() and Loadout.trial.is_empty() and Loadout.practice.is_empty()
+	var normal := Loadout.is_normal_run()
 	WorldWrap.apply_map_scale(Loadout.map_scale if normal else 1.0)
 	WorldWrap.configure(Loadout.stage if normal else "oval")
 
 
 func _ready() -> void:
-	Loadout.set_difficulty("normal")
 	Game.reset()
 	Sfx.ensure_web_unlocked()
 	Sfx.play_bgm(Sfx.BGM_ARENA, true)
@@ -394,7 +393,6 @@ func _spawn_barrier_tree(at: Vector2, group_name: String) -> void:
 	if prop.has_method("seal_as_barrier"):
 		prop.seal_as_barrier()
 	prop.add_to_group(group_name)
-	prop.y_sort_origin = 0.0
 
 
 func _merge_gems() -> void:

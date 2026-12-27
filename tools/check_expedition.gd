@@ -35,6 +35,69 @@ func click(item):
 		await process_frame
 
 
+func select_difficulty(id: String):
+	var choice = current_scene._selection.find_child(id, true, false)
+	assert(choice != null and not choice.disabled)
+	choice.pressed.emit()
+	await process_frame
+	var start = current_scene._selection.find_child("StartNormal", true, false)
+	assert(start != null and start.is_visible_in_tree())
+	return start
+
+
+func resume_manual():
+	current_scene.hud._go_menu()
+	await scene_changed
+	current_scene._resume()
+	await scene_changed
+
+
+func check_old_ascension():
+	assert(game.book.suspend(current_scene))
+	var slot = game.book.read_data(game.book.SLOT)
+	# 구버전은 전장 설정을 저장했어도 실제 승천에서는 항상 기본 타원을 사용했다.
+	slot.rules.stage = "room"
+	slot.rules.map_scale = 1.5
+	slot.rules.indoor_structures = false
+	slot.rules.perk = "rise_4"
+	for rate in [1.0, 3.0]:
+		if rate == 1.0:
+			slot.erase("progression_rate")
+		else:
+			slot.progression_rate = rate
+		slot.time = 90.0 / rate
+		slot.stats.timeline = [[0, 0, 1], [slot.time, 1, 1]]
+		slot.stats.hits = [[87.0 / rate, "test", 4.0]]
+		assert(game.book.write_data(game.book.SLOT, slot))
+		await resume_manual()
+		assert(loadout.trial == "rise_1" and WorldWrap.layout == "oval")
+		assert(is_equal_approx(loadout.map_scale, 1.0) and loadout.indoor_structures)
+		assert(loadout.perk == "")
+		assert(game.elapsed >= 90.0 and game.elapsed < 91.0)
+		assert(game.book.stats.timeline.back()[0] == 90)
+		assert(game.book.stats.hits[0][0] == 87)
+	# 새 포맷으로 저장 후 재개할 때 진행 시간을 다시 환산하면 안 된다.
+	assert(game.book.suspend(current_scene))
+	await resume_manual()
+	assert(game.elapsed >= 90.0 and game.elapsed < 91.0)
+
+
+func check_final_checkpoint(index: int):
+	var battle = current_scene.field.battle
+	assert(game.boss_phase and battle.index == index)
+	battle.boss.take_damage(10)
+	var remaining = battle.boss.hp
+	assert(game.book.suspend(current_scene))
+	await resume_manual()
+	battle = current_scene.field.battle
+	assert(loadout.trial == "rise_10" and loadout.bonus("rise_4"))
+	assert(WorldWrap.layout == "grid" and WorldWrap.ROOM == WorldWrap.ROOM_BASE * 1.25)
+	assert(get_node_count_in_group("world_props") == 0)
+	assert(game.boss_phase and battle.index == index and battle.boss.hp == remaining)
+	assert(get_node_count_in_group("boss") == 1)
+	assert(battle.boss.is_in_group("final_boss") == (index == 5))
+
+
 func test():
 	loadout = root.get_node("Loadout")
 	game = root.get_node("Game")
@@ -46,10 +109,12 @@ func test():
 	await scene_changed
 	menu = current_scene
 	loadout.completed.clear()
+	loadout.perk = ""
+	loadout.stage = "oval"
 	game.book.history.clear()
 	seed(731)
 	await show_screen("title")
-	for mode in ["normal","rise","challenge","armory"]:
+	for mode in ["normal","challenge","armory"]:
 		menu._open_selection(mode)
 		await show_screen(mode)
 		menu._close_selection()
@@ -96,8 +161,15 @@ func test():
 	await show_screen("range")
 	current_scene.hud._go_menu()
 	await scene_changed
-	current_scene._start_run()
+	current_scene._open_selection("normal")
+	await process_frame
+	var locked = await select_difficulty("rise_2")
+	assert(locked.disabled and not loadout.can_enter("rise_2"))
+	var base = await select_difficulty("DifficultyBase")
+	assert(not base.disabled)
+	base.pressed.emit()
 	await scene_changed
+	assert(loadout.trial == "" and game.final_time() == 1800)
 	var hud = current_scene.hud
 	field = current_scene.field
 	player = current_scene.player
@@ -268,11 +340,38 @@ func test():
 	await show_screen("history")
 	menu._record(game.book.history[0])
 	await show_screen("record")
+	assert(loadout.completed.is_empty() and loadout.can_enter("rise_1"))
 	for id in loadout.ASCENSIONS+loadout.CHALLENGES:
-		current_scene._start_run(id)
+		if id in loadout.ASCENSIONS:
+			if id == "rise_2":
+				loadout.stage = "grid"
+				loadout.map_scale = 1.25
+				loadout.indoor_structures = false
+			if id == "rise_5":
+				loadout.perk = "rise_4"
+			current_scene._open_selection("normal")
+			await process_frame
+			var start = await select_difficulty(id)
+			assert(not start.disabled and loadout.can_enter(id))
+			start.pressed.emit()
+		else:
+			current_scene._start_run(id)
 		await scene_changed
 		player = current_scene.player
 		hud = current_scene.hud
+		assert(loadout.trial == id)
+		if id in loadout.ASCENSIONS:
+			assert(game.final_time() == 1800)
+			assert(game.next_boss_time(0) == 300 and game.next_boss_time(4) == 1500)
+			assert(is_equal_approx(loadout.enemy_speed_mul, 0.7))
+			if loadout.ascended(2):
+				assert(WorldWrap.layout == "grid" and WorldWrap.ROOM == WorldWrap.ROOM_BASE * 1.25)
+				assert(get_node_count_in_group("world_props") == 0)
+				var expected_hp := 1.15 if loadout.ascended(5) else 1.0
+				assert(is_equal_approx(player.max_hp, player._base_max_hp * expected_hp))
+		else:
+			assert(game.final_time() == 300 and game.next_boss_time(0) == 300)
+			assert(WorldWrap.layout == "oval" and not loadout.bonus("rise_4"))
 		await process_frame
 		await process_frame
 		if id=="fortune":
@@ -301,56 +400,28 @@ func test():
 		if id=="rise_4":
 			player.hp = 20
 			player.heal(10)
-			assert(player.hp == 27)
-		if id in loadout.ASCENSIONS:
-			assert(game.final_time() == 600 and game.progression_rate() == 3)
-			assert(game.next_boss_time(0) == 100 and game.next_boss_time(4) == 500)
-		else:
-			assert(game.final_time() == 300 and game.progression_rate() == 1)
-			assert(game.next_boss_time(0) == 300)
+			assert(player.hp == 30)
 		if id == "rise_1":
 			player.god_mode = true
 			player.add_xp_scaled(4)
-			assert(player.xp == 9)
-			game.elapsed = 30
-			assert(game.progression_time() == 90)
-			current_scene.spawner._pattern_timer = 0.03
-			current_scene.spawner._process(0.011)
-			assert(get_nodes_in_group("enemies").any(func(e): return e.rank == "elite"))
-			current_scene.spawner.clear_all_enemies()
-			await process_frame
-			assert(game.book.suspend(current_scene))
-			var old_rise = game.book.read_data(game.book.SLOT)
-			old_rise.erase("progression_rate")
-			old_rise.time = 90.0
-			old_rise.stats.timeline = [[0, 0, 1], [90, 1, 1]]
-			old_rise.stats.hits = [[87.0, "test", 4.0]]
-			assert(game.book.write_data(game.book.SLOT, old_rise))
-			hud._go_menu()
-			await scene_changed
-			current_scene._resume()
-			await scene_changed
+			assert(player.xp == 3)
+			for second in [90, 180]:
+				game.elapsed = second
+				current_scene.spawner._pattern_timer = 0.03
+				current_scene.spawner._process(0.031)
+				assert(get_nodes_in_group("enemies").any(func(e): return e.rank == "elite"))
+				current_scene.spawner.clear_all_enemies()
+				await process_frame
+			await check_old_ascension()
 			hud = current_scene.hud
 			player = current_scene.player
 			player.god_mode = true
-			assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
-			assert(game.book.stats.timeline.back()[0] == 30)
-			assert(game.book.stats.hits[0][0] == 29)
-			assert(game.book.suspend(current_scene))
-			hud._go_menu()
-			await scene_changed
-			current_scene._resume()
-			await scene_changed
-			hud = current_scene.hud
-			player = current_scene.player
-			player.god_mode = true
-			assert(game.elapsed >= 30.0 and game.elapsed < 31.0)
 			for i in 5:
-				game.elapsed = (i + 1) * 100 - 1
+				game.elapsed = (i + 1) * 300 - 1
 				await process_frame
 				await process_frame
 				assert(current_scene.field.battle.index == -1)
-				game.elapsed = (i + 1) * 100
+				game.elapsed = (i + 1) * 300
 				await process_frame
 				await process_frame
 				assert(current_scene.field.battle.index == i)
@@ -360,6 +431,8 @@ func test():
 				hud._select_card(0)
 				await process_frame
 			assert(not player.blessings.is_empty())
+		# 건너뛴 구간의 중간 보스가 최종전 직전에 뒤늦게 등장하지 않도록 한다.
+		current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 		game.elapsed = game.final_time() - 1.0
 		await process_frame
 		await process_frame
@@ -369,11 +442,32 @@ func test():
 		await process_frame
 		assert(game.boss_phase)
 		if id == "rise_10":
+			await check_final_checkpoint(4)
+			var battle = current_scene.field.battle
+			battle.boss.take_damage(100000)
+			assert(not game.cleared and id not in loadout.completed and game.unlock_notice.is_empty())
+			assert(is_equal_approx(battle.transition, 2.5) and not game.book.suspend(current_scene))
+			battle._process(2.4)
+			assert(game.boss_phase and battle.index == -1)
+			battle._process(0.11)
+			await process_frame
+			await check_final_checkpoint(5)
+			hud = current_scene.hud
 			current_scene.field.battle.boss.hp *= 0.1
+			await process_frame
 			await process_frame
 			assert(current_scene.field.battle.phase == 3)
 		current_scene.field.battle.boss.take_damage(100000)
-		assert(id in loadout.completed)
+		assert(loadout.completed.count(id) == 1)
+		assert(game.unlock_notice.contains(loadout.reward_name(id)))
+		var extra = loadout.extra_reward(id)
+		assert(extra == "" or game.unlock_notice.contains(extra))
+		assert(loadout.complete_trial().is_empty())
+		if id in loadout.ASCENSIONS:
+			assert(game.book.last.mode.contains(loadout.STAGE_NAMES[loadout.stage]))
+			assert(game.book.last.mode.contains(loadout.TRIALS[id].title))
+		if id == "rise_5":
+			assert(loadout.reward_name("rise_4") in game.book.last.build)
 		print("won ", id)
 		hud._go_menu()
 		await scene_changed
@@ -387,9 +481,10 @@ func test():
 			assert(d.id in AugmentCatalog._filter_augments(d.weapon,"silver", {}, loadout.completed))
 			unlocked.append(d.weapon)
 	assert(unlocked.size() == 9)
-	current_scene._open_selection("rise")
+	current_scene._open_selection("normal")
 	await process_frame
-	current_scene._selection.find_child("rise_10", true, false).pressed.emit()
+	var replay = await select_difficulty("rise_10")
+	assert(not replay.disabled)
 	await show_screen("rise10")
 	current_scene._tree_page("shotgun")
 	await show_screen("unlocked-tree")

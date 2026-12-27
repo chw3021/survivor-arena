@@ -26,15 +26,16 @@ func resume() -> void:
 			continue
 		if Game.book.recovered.has(path):
 			caption += " (복구)"
-		var mode: String = Game.SERIES.get(slot.get("series",""), Loadout.STAGE_NAMES[slot.rules.stage] if slot.rules.trial == "" else Loadout.TRIALS[slot.rules.trial].title)
+		var mode: String = Game.mode_title(slot.rules.stage, slot.rules.trial, slot.get("series",""))
 		UI.button(body,"%s    /    %s     %02d:%02d    Lv.%d" % [caption,mode,int(slot.time)/60,int(slot.time)%60,slot.player.level], menu._resume.bind(path==Game.book.AUTO))
 
 
 func modes() -> void:
 	var body := page("전투 선택",970)
 	var choices := UI.row(body)
-	for key in ["normal","rise","challenge"]:
-		var btn := UI.button(choices,{"normal":"일반 전투","rise":"승천","challenge":"챌린지"}[key],menu._open_selection.bind(key),key=="normal")
+	for key in ["normal","challenge"]:
+		var btn := UI.button(choices,{"normal":"일반 전투","challenge":"챌린지"}[key],menu._open_selection.bind(key),key=="normal")
+		btn.name = key
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size.y = 116
 		btn.icon = menu.Art.icon(key)
@@ -43,7 +44,7 @@ func modes() -> void:
 		UiTheme.apply_font(btn,21,UiTheme.C_TEXT,"semibold")
 	var date := Time.get_date_string_from_system(true)
 	var trial: Dictionary = Loadout.TRIALS[Loadout.CHALLENGES[date.hash()%Loadout.CHALLENGES.size()]]
-	UI.label(body,"별도 기록  ·  승천과 챌린지 해금에 영향을 주지 않습니다.",16,UiTheme.C_ACCENT)
+	UI.label(body,"추가 전투  ·  승천과 챌린지 보상은 해금되지 않습니다.",16,UiTheme.C_ACCENT)
 	for pair in [["endless","30분 후 태양의 사도를 격파하고 5분마다 다시 상대하세요."],
 		["rush","2초 후 시작  ·  여섯 보스를 차례로 처치하세요."],
 		["daily",date+" UTC  ·  "+tr(trial.title)+"  /  "+tr(trial.rule)]]:
@@ -195,7 +196,8 @@ func guide() -> void:
 		"Space  ·  대시     /     R  ·  재장전     /     Q  ·  무기 교체",
 		"E  ·  상호작용     /     M  ·  지도 확대     /     Esc  ·  일시정지",
 		"경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.",
-		"일반 전투는 30분, 승천은 10분, 챌린지는 5분 뒤 최종 보스가 등장합니다.",
+		"일반 전투는 30분, 챌린지는 5분 뒤 최종전이 시작됩니다.",
+		"일반 전투에서 승천 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.",
 		"게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체",
 		"X 재장전   /   Y 상호작용   /   Start 일시정지   /   A 선택   /   B 뒤로"]:
 		UI.label(body,line,17,UiTheme.C_TEXT,true)

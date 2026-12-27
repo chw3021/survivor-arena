@@ -126,7 +126,11 @@ func begin_final(pos: Vector2) -> void:
 	action.hide()
 	storm.hide()
 	Game.storm = false
-	battle.begin(Game.round_no if Game.series == "rush" else 5, pos)
+	var index := Game.round_no if Game.series == "rush" else 5
+	if Loadout.ascended(10):
+		# 두 번째 보스에서 저장했다면 이미 처치한 수호자는 건너뛴다.
+		index = 5 if Game.book.pending.get("field", {}).get("index") == 5 else 4
+	battle.begin(index, pos)
 	queue_redraw()
 
 
@@ -167,7 +171,7 @@ func _process(delta: float) -> void:
 	if Game.boss_phase or Game.screen_lock:
 		action.hide()
 		return
-	var sand := fmod(Game.progression_time(), 240.0) >= 215.0
+	var sand := fmod(Game.elapsed, 240.0) >= 215.0
 	if sand != Game.storm:
 		Game.storm = sand
 		storm.visible = sand
@@ -214,7 +218,10 @@ func _process(delta: float) -> void:
 		if nearby == Site.CHEST:
 			action.text = "%s  ·  %.1f / %d초" % [tr(TIPS[nearby]), progress, CHEST_SECONDS]
 		else:
-			action.text = "%s    %s  ·  %s" % [Loadout.key_name("active_item"), PLACES[nearby], TIPS[nearby]]
+			var tip: String = TIPS[nearby]
+			if nearby == Site.OASIS and Loadout.ascended(4):
+				tip = "회복 또는 공격 속도 증가 중 하나 선택"
+			action.text = "%s    %s  ·  %s" % [Loadout.key_name("active_item"), tr(PLACES[nearby]), tr(tip)]
 		action.disabled = nearby == Site.CHEST
 		action.reset_size()
 		action.position = Vector2((screen.x-action.size.x)/2, screen.y-182)
@@ -251,6 +258,8 @@ func _defend_chest(delta: float) -> void:
 		var start := CHEST_SECONDS * wave / CHEST_WAVES.size()
 		if before <= start and start < progress:
 			spawner.spawn_chest_wave(CHEST_WAVES[wave], wave)
+			if Loadout.ascended(2):
+				battle.warn(p.global_position, 58, 1.2, 12, "봉인 함정")
 	if progress >= CHEST_SECONDS:
 		_consume(Site.CHEST)
 		progress = 0.0
@@ -316,15 +325,36 @@ func interact() -> void:
 			shop()
 			return
 		Site.OASIS:
-			p.heal(p.max_hp*0.4)
-			p.stats_changed.emit()
-			p.buff_as_left = 20
-			p.attack_speed_mul = 1.45
-			announce("오아시스  ·  20초간 공격 속도 +45%")
+			if Loadout.ascended(4):
+				var body := open("오아시스", 560)
+				UI.label(body, "한 가지 효과만 받을 수 있습니다.", 18, UiTheme.C_ACCENT)
+				UI.button(body, "최대 체력의 40% 회복", _choose_oasis.bind(true)).name = "OasisHeal"
+				UI.button(body, "20초간 공격 속도 +45%", _choose_oasis.bind(false)).name = "OasisHaste"
+				return
+			_oasis_effect(true, true)
 		Site.TEMPLE:
 			summon_guards(3)
 	_consume(nearby)
 	Sfx.play("pickup")
+
+
+func _choose_oasis(heal: bool) -> void:
+	if not panel.visible or nearby != Site.OASIS or sites[Site.OASIS].used:
+		return
+	_oasis_effect(heal, not heal)
+	_consume(Site.OASIS)
+	Sfx.play("pickup")
+	close()
+
+
+func _oasis_effect(heal: bool, haste: bool) -> void:
+	if heal:
+		p.heal(p.max_hp*0.4)
+		p.stats_changed.emit()
+	if haste:
+		p.buff_as_left = 20
+		p.attack_speed_mul = 1.45
+		announce("오아시스  ·  20초간 공격 속도 +45%")
 
 
 func summon_guards(n: int) -> void:
@@ -352,6 +382,8 @@ func close() -> void:
 
 
 func shop() -> void:
+	var price := 30 if Loadout.ascended(5) else 25
+	var swap_price := 20 if Loadout.ascended(5) else 15
 	var body := open("떠돌이 상인    /    골드 %d" % p.gold)
 	UI.label(body,"장비 구입   ·   실버 특성과 함께 획득", 18, UiTheme.C_ACCENT)
 	var choices := []
@@ -364,7 +396,7 @@ func shop() -> void:
 	for id in choices.slice(0, 4):
 		var d := AugmentCatalog.get_by_id(id)
 		var item = WeaponCatalog.get_by_id(d.weapon) if d.has("weapon") else AugmentCatalog.get_by_id(d.support)
-		UI.button(body,"%s  ·  %s     25 G" % [item.name, d.name], buy.bind(id,"", 25)).disabled = p.gold < 25
+		UI.button(body,"%s  ·  %s     %d G" % [item.name, d.name, price], buy.bind(id,"", price)).disabled = p.gold < price
 	UI.label(body,"현재 무기 특성 교체   ·   같은 등급 내에서 교체", 18, UiTheme.C_ACCENT)
 	var list := UI.scroll(body, 152)
 	for old in p.augments:
@@ -373,9 +405,9 @@ func shop() -> void:
 			if d.has("unlock") and d.unlock not in Loadout.completed:
 				continue
 			if d.get("weapon") == p.weapon_id and d.tier == prev.tier and d.id != old:
-				var btn := UI.button(list,"%s  >  %s     15 G" % [prev.name, d.name], buy.bind(d.id, old, 15))
+				var btn := UI.button(list,"%s  >  %s     %d G" % [prev.name, d.name, swap_price], buy.bind(d.id, old, swap_price))
 				btn.tooltip_text = d.desc
-				btn.disabled = p.gold < 15
+				btn.disabled = p.gold < swap_price
 	if list.get_child_count() == 0:
 		UI.label(list,"현재 무기에 교체할 특성이 없습니다.")
 
@@ -579,7 +611,7 @@ func setup_status() -> void:
 	hud._minimap.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed:
 			hud.toggle_map())
-	if Loadout.options.guide and Game.series.is_empty() and Loadout.trial.is_empty() and not Loadout.developer and Game.book.pending.is_empty():
+	if Loadout.options.guide and Loadout.is_normal_run() and not Loadout.developer and Game.book.pending.is_empty():
 		lessons = UI.row(hud.root)
 		lessons.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		lessons.position = Vector2(get_viewport_rect().size.x/2-245,get_viewport_rect().size.y-138)
@@ -623,7 +655,7 @@ func tick_status(delta: float) -> void:
 	if goal in Loadout.TRIALS and goal not in Loadout.completed:
 		lines.append("◇  "+Loadout.TRIALS[goal].title+"  ·  "+Loadout.reward_name(goal))
 	var effects := []
-	var storm_left := (240.0 - fmod(Game.progression_time(), 240.0)) / Game.progression_rate() if Game.storm else 0.0
+	var storm_left := 240.0 - fmod(Game.elapsed, 240.0) if Game.storm else 0.0
 	for effect in [["shield",p.shield_left],["bolt",p.buff_as_left],["speed",p.buff_ms_left],["challenge",p.invincible_left],["storm",storm_left]]:
 		if effect[1] > 0:
 			effects.append([effect[0],ceili(effect[1])])

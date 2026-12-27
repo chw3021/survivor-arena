@@ -3,6 +3,7 @@ extends Node2D
 const SpriteBank = preload("res://scripts/sprite_bank.gd")
 
 const NAMES := ["광신도 지휘관", "모래술사", "처형자", "대사제", "타락한 수호자", "태양의 사도"]
+const WIND_LEAD := 0.68
 const MOVES := [
 	["rush", "summon", "rush"],
 	["wind", "wall"],
@@ -20,6 +21,8 @@ var next_index := 0
 var phase := 0
 var step := 0
 var cooldown := 0.0
+var storm_cooldown := 0.0
+var ember_cooldown := 0.0
 var hazards := []
 var altar
 var ward_time := 0.0
@@ -33,7 +36,17 @@ func _ready() -> void:
 	p = get_parent().p
 	spawner = get_parent().spawner
 	Game.slain.connect(_slain)
+	p.dash_finished.connect(_dash_mark)
 	z_index = 6
+
+
+func _dash_mark(at: Vector2) -> void:
+	if Loadout.ascended(8) and transition <= 0.0:
+		warn(at, 66, 1.2, 12, "대시 낙인")
+
+
+func _final_guardian() -> bool:
+	return Game.boss_phase and Game.series.is_empty() and index == 4 and Loadout.ascended(10)
 
 
 func begin(i: int, pos: Vector2) -> void:
@@ -52,7 +65,7 @@ func begin(i: int, pos: Vector2) -> void:
 	phase = 0
 	cooldown = 1.8
 	boss.begin_hold(1.2)
-	get_parent().boss_banner(("최종전" if i == 5 else "중간 보스") + "   /   " + NAMES[i])
+	get_parent().boss_banner(("최종전" if i == 5 or _final_guardian() else "중간 보스") + "   /   " + NAMES[i])
 	Vfx.ring(pos, Color("ffcd75"), 155, 1.1)
 	# 전투 순서에 따라 결정하므로 이어하기와 곡 반복은 순서에 영향을 주지 않는다.
 	var track: String = Sfx.BGM_FINAL if i == 5 else Sfx.BGM_MIDBOSSES[i % Sfx.BGM_MIDBOSSES.size()]
@@ -60,7 +73,8 @@ func begin(i: int, pos: Vector2) -> void:
 
 
 func _slain(enemy) -> void:
-	if Loadout.ascended(9) and randf() < 0.12:
+	if ember_cooldown <= 0 and Loadout.ascended(9) and randf() < 0.12:
+		ember_cooldown = 0.4
 		warn(enemy.global_position, 62, 1.05, 10, "잔불")
 	if enemy != boss:
 		return
@@ -92,7 +106,10 @@ func _slain(enemy) -> void:
 		transition = 2.5
 		if Game.series == "endless":
 			Game.next_final = Game.elapsed + 300.0
-	if index != 5:
+	if _final_guardian():
+		transition = 2.5
+		get_parent().boss_banner(NAMES[index] + " 격파   /   " + NAMES[5] + " 출현 임박")
+	elif index != 5:
 		p.rare_reward()
 		get_parent().boss_banner(NAMES[index] + " 격파")
 		Sfx.play_bgm(Sfx.BGM_ARENA)
@@ -159,16 +176,30 @@ func pattern(move: String) -> void:
 		warn(target, 76, 1.1, 12, "태양 낙인")
 
 
+func _tick_storm(delta: float) -> void:
+	if not Game.storm or not Loadout.ascended(3):
+		storm_cooldown = 0.0
+		return
+	storm_cooldown -= delta
+	if storm_cooldown > 0:
+		return
+	storm_cooldown += 5.0
+	# 경고선 끝이 모두 예고 시점의 플레이어 위치에 닿도록 한다.
+	var target: Vector2 = p.global_position
+	for i in 3:
+		var velocity := Vector2.from_angle(Game.elapsed + i * TAU / 3) * 250.0
+		warn(target - velocity * WIND_LEAD, 44, 1.0, 9, "회오리", velocity, WIND_LEAD * 2.0)
+
+
 func _process(delta: float) -> void:
 	if not Game.running or not Loadout.practice.is_empty():
 		return
+	ember_cooldown = maxf(0.0, ember_cooldown - delta)
 	if transition > 0:
 		transition -= delta
 		if transition <= 0:
 			var world = get_parent().get_parent()
-			if Game.series == "rush":
-				begin(Game.round_no, world._arena_center + Vector2(0,-235))
-			else:
+			if Game.series == "endless":
 				Game.boss_phase = false
 				world._boss_started = false
 				world._set_oval_edge(Vector2.ZERO, WorldWrap.ROOM)
@@ -176,12 +207,15 @@ func _process(delta: float) -> void:
 				get_parent().queue_redraw()
 				Sfx.play_bgm(Sfx.BGM_ARENA)
 				Game.notice.emit("무한 모드  ·  다음 태양의 사도까지 5분")
+			else:
+				begin(Game.round_no if Game.series == "rush" else 5, world._arena_center + Vector2(0,-235))
 		return
 	if not Game.boss_phase and Loadout.trial not in Loadout.CHALLENGES and index < 0 and next_index < Game.MID_BOSS_COUNT and Game.elapsed >= Game.next_boss_time(next_index):
 		begin(next_index, spawner._clamp_pattern_pos(p.global_position + Vector2(300, -170)))
 		next_index += 1
 	if index >= 0 and is_instance_valid(boss):
 		tick_boss(delta)
+	_tick_storm(delta)
 	if hazards.is_empty() and index < 0:
 		return
 	for h in hazards.duplicate():
@@ -270,6 +304,6 @@ func _draw() -> void:
 		if not active:
 			draw_arc(h.pos, h.r, -PI/2, TAU*(1.0-h.t/h.delay)-PI/2, 32, Color("fff1ac"), 3)
 			if h.v != Vector2.ZERO:
-				draw_line(h.pos, h.pos+h.v*0.68, Color("ffb484a8"), 2)
+				draw_line(h.pos, h.pos+h.v*WIND_LEAD, Color("ffb484a8"), 2)
 		elif h.kind == "회오리":
 			draw_arc(h.pos, h.r*0.62, h.t*6, h.t*6+4.5, 24, Color.WHITE, 3)

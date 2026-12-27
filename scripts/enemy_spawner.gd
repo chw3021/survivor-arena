@@ -49,15 +49,14 @@ func _process(delta: float) -> void:
 	if enemy_scene and reserve.size() < 12:
 		reserve.append(enemy_scene.instantiate())
 
-	var progress_delta := delta * Game.progression_rate()
-	_wave_timer -= progress_delta
+	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_advance_wave()
 
-	_pattern_timer -= progress_delta
+	_pattern_timer -= delta
 	if _pattern_timer <= 0.0:
-		# 승천은 첫 특수 웨이브(30초)에 일반 적 생성 횟수와 무관하게 엘리트를 섞는다.
-		if Loadout.ascended(1) and Game.progression_time() < 2.0 * PATTERN_INTERVAL and _spawn_room() > 0:
+		# 승천 엘리트는 매 특수 웨이브에 한 마리씩, 일반 적 상한과 무관하게 등장한다.
+		if Loadout.ascended(1):
 			_spawn_one("elite")
 		_try_spawn_pattern()
 		_pattern_timer = PATTERN_INTERVAL
@@ -98,7 +97,7 @@ func spawn_boss_at(pos: Vector2) -> Node2D:
 
 # 일반 전투만 첫 중간 보스 이후부터 가속한다. 이어하기도 경과 시간 기준으로 복구된다.
 func _crowd_ramp(t: float) -> float:
-	if not Game.series.is_empty() or not Loadout.trial.is_empty() or not Loadout.practice.is_empty():
+	if not Loadout.is_normal_run():
 		return 0.0
 	var progress := clampf((t - CROWD_START) / (Game.BOSS_TIME_SEC - CROWD_START), 0.0, 1.0)
 	return progress * progress
@@ -113,7 +112,7 @@ func _calm_weight(t: float) -> float:
 
 
 func _current_interval() -> float:
-	var t := Game.progression_time()
+	var t := Game.elapsed
 	var by_time := lerpf(1.45, 0.58, clampf(t / 1200.0, 0.0, 1.0))
 	by_time *= lerpf(1.0, 1.7, _calm_weight(t))
 	by_time *= lerpf(1.0, 0.55, _crowd_ramp(t))
@@ -122,14 +121,14 @@ func _current_interval() -> float:
 
 
 func _batch_size() -> int:
-	var t := Game.progression_time()
+	var t := Game.elapsed
 	var n := mini(4, 1 + int(t / 220.0)) + 6.0 * _crowd_ramp(t)
 	return maxi(1, roundi(lerpf(n, 1.0, _calm_weight(t)) * Loadout.spawn_mul))
 
 
 func _difficulty() -> float:
-	var t := Game.progression_time()
-	var scale := (1.0 + t / 160.0) * Loadout.difficulty_mult()
+	var t := Game.elapsed
+	var scale := 1.0 + t / 160.0
 	if WorldWrap.pressure_at(t) < 0.7:
 		scale *= 0.55
 	return scale
@@ -139,10 +138,8 @@ func _spawn_batch(count: int) -> void:
 	var room := _spawn_room()
 	if room <= 0:
 		return
-	var t := Game.progression_time()
+	var t := Game.elapsed
 	var elite_every := 18 if t < 480.0 else 12
-	if Loadout.ascended(5):
-		elite_every = 7
 	# 늘어난 물량은 추격병으로 채워서 폭격과 견인까지 같은 비율로 늘어나지 않게 한다.
 	var mixed := 1 if WorldWrap.pressure_at(t) < 0.7 else mini(4, 1 + int(t / 220.0))
 	var mixed_count := maxi(1, roundi(mixed * Loadout.spawn_mul))
@@ -186,7 +183,7 @@ func _spawn_room() -> int:
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and not node.is_in_group("pattern_units"):
 			live += 1
-	var growth := 1.0 + 2.2 * _crowd_ramp(Game.progression_time())
+	var growth := 1.0 + 2.2 * _crowd_ramp(Game.elapsed)
 	var cap := maxi(8, roundi(max_enemies * Loadout.spawn_mul * growth))
 	return cap - live
 
@@ -361,7 +358,7 @@ func _pick_archetype(rank: String) -> String:
 		return "bruiser"
 	if Game.storm and randf() < 0.65:
 		return ["runner", "bomber"].pick_random()
-	var t := Game.progression_time()
+	var t := Game.elapsed
 	return WorldWrap.archetype_at(t, WorldWrap.pressure_at(t), randf())
 
 

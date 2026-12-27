@@ -18,6 +18,9 @@ var _menu_title: Control
 var _hero: Control
 var _codex_overlay: ColorRect
 var _stage_btns: Dictionary = {}
+var _normal_trial := ""
+var _normal_start: Button
+var _developer_toggle: CheckBox
 
 @onready var bg: TextureRect = $Root/Bg
 @onready var bg_dim: ColorRect = $Root/BgDim
@@ -134,6 +137,8 @@ func _build_hero() -> void:
 			var slot: Dictionary = Game.book.read_data(path)
 			if not slot.is_empty():
 				var weapon := WeaponCatalog.get_by_id(slot.player.weapon_id)
+				if slot.rules.trial in Loadout.ASCENSIONS:
+					caption += "  ·  " + tr(Loadout.TRIALS[slot.rules.trial].title)
 				caption += "    %02d:%02d  ·  %s" % [int(slot.time)/60,int(slot.time)%60,tr(weapon.get("name","—"))]
 				break
 		UI.button(_actions,caption,desk.resume).custom_minimum_size = Vector2(230,62)
@@ -184,15 +189,17 @@ func _reset_panel(back := Callable()) -> void:
 
 func _open_selection(mode: String) -> void:
 	_reset_panel(Callable() if mode == "armory" else desk.modes)
-	var panel := UiTheme.modal(_selection, 1100 if mode != "normal" else 776)
+	var panel := UiTheme.modal(_selection, 1100)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 20)
 	panel.add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
-	var title := _section_title({"normal": "일반 전투", "rise": "승천", "challenge": "챌린지", "armory": "무기고"}[mode], 30)
+	var title := _section_title({"normal": "일반 전투", "challenge": "챌린지", "armory": "무기고"}[mode], 30)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	if mode == "normal":
+		UI.label(header,"중간 보스 5분마다  ·  최종전 30분",16,UiTheme.C_MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var back := _make_btn("돌아가기", Vector2(112, 40))
 	back.pressed.connect(_close_selection)
 	header.add_child(back)
@@ -202,89 +209,81 @@ func _open_selection(mode: String) -> void:
 	if mode == "normal":
 		_build_normal_options(stack)
 		return
-	var rise := mode == "rise"
-	var goal := "10분 후 최종 보스를 처치해 다음 단계를 여세요. 페널티는 누적됩니다." if rise else "5분간 생존한 뒤 보스를 처치하세요."
-	stack.add_child(_muted_label("타원형 성소  ·  " + goal, 17))
-	var ids := Loadout.ASCENSIONS if rise else Loadout.CHALLENGES
+	stack.add_child(_muted_label("타원형 성소  ·  5분간 생존한 뒤 보스를 처치하세요.", 17))
 	var content := UI.row(stack)
-	var list: Control
-	if rise:
-		list = Control.new()
-		list.custom_minimum_size = Vector2(464,390)
-		list.clip_contents = true
-		Art.place(list,"ascent")
-	else:
-		var grid := GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation",10)
-		grid.add_theme_constant_override("v_separation",10)
-		list = grid
-	content.add_child(list)
 	content.add_theme_constant_override("separation",24)
+	var list := GridContainer.new()
+	list.columns = 2
+	list.add_theme_constant_override("h_separation",10)
+	list.add_theme_constant_override("v_separation",10)
+	content.add_child(list)
 	var detail := UI.column(content,13)
-	var selected: String = ids[0]
-	for id in ids:
-		if Loadout.can_enter(id) and id not in Loadout.completed:
+	var selected := ""
+	for id in Loadout.CHALLENGES:
+		var done: bool = id in Loadout.completed
+		if not done and selected.is_empty():
 			selected = id
-			break
-	for i in ids.size():
-		var id: String = ids[i]
-		var state := "완료" if id in Loadout.completed else ("도전" if Loadout.can_enter(id) else "잠김")
-		var btn := UI.button(list,"",_trial_info.bind(detail,list,id))
+		var btn := UI.button(list,tr(Loadout.TRIALS[id].title)+"\n"+tr("완료" if done else "도전"),_trial_info.bind(detail,list,id))
 		btn.name = id
-		btn.tooltip_text = tr(Loadout.TRIALS[id].title)+"  ·  "+tr(state)
-		if rise:
-			btn.position = Vector2(5+i*44,320-i*28)
-			btn.custom_minimum_size = Vector2(42,40)
-			btn.size = btn.custom_minimum_size
-			btn.text = str(i+1)
-		else:
-			btn.custom_minimum_size = Vector2(222,84)
-			btn.icon = Art.icon(id)
-			btn.add_theme_constant_override("icon_max_width",42)
-			btn.add_theme_constant_override("h_separation",14)
-			btn.text = tr(Loadout.TRIALS[id].title)+"\n"+tr(state)
-			btn.add_theme_color_override("icon_normal_color",Art.GOOD if state=="완료" else Art.GOLD)
-	_trial_info(detail,list,selected)
+		btn.custom_minimum_size = Vector2(222,84)
+		btn.icon = Art.icon(id)
+		btn.add_theme_constant_override("icon_max_width",42)
+		btn.add_theme_constant_override("h_separation",14)
+		btn.add_theme_color_override("icon_normal_color",Art.GOOD if done else Art.GOLD)
+	_trial_info(detail,list,selected if selected != "" else Loadout.CHALLENGES[0])
 
 
-func _trial_info(detail, list, id: String) -> void:
+func _trial_info(detail: VBoxContainer, list: Container, id: String) -> void:
 	for c in detail.get_children():
 		detail.remove_child(c)
 		c.queue_free()
-	for b in list.get_children():
-		if b is Button:
-			UiTheme.style_button(b,b.name == id)
-			if str(b.name) in Loadout.ASCENSIONS:
-				for state in ["normal","pressed","focus","hover"]:
-					b.get_theme_stylebox(state).set_content_margin_all(3)
-				if str(b.name) in Loadout.completed:
-					b.add_theme_stylebox_override("normal", UiTheme.pixel_box(UiTheme.C_BTN_ACTIVE if b.name == id else Color("523348"), Art.GOLD, 3, 3))
-				elif not Loadout.can_enter(b.name) and b.name != id:
-					b.add_theme_stylebox_override("normal", UiTheme.pixel_box(Art.INK,Color("5b4761"),3,3))
-				b.add_theme_color_override("font_color",Art.GOLD if str(b.name) in Loadout.completed else (Art.LIGHT if Loadout.can_enter(b.name) or b.name==id else Color("b19c94")))
 	UiTheme.appear(detail)
+	if id in Loadout.CHALLENGES:
+		for b in list.get_children():
+			UiTheme.style_button(b, b.name == id)
+	else:
+		_select_difficulty(list, id)
+		if id.is_empty():
+			_base_difficulty_info(detail, list)
+			return
 	var d: Dictionary = Loadout.TRIALS[id]
 	var heading := UI.row(detail)
 	var crest := TextureRect.new()
-	crest.custom_minimum_size = Vector2(64,64)
+	crest.custom_minimum_size = Vector2(46,46)
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.texture = Art.icon(id if id in Loadout.CHALLENGES else "rise")
 	crest.modulate = Art.GOLD
 	heading.add_child(crest)
-	UI.label(heading,d.title,25,UiTheme.C_ACCENT)
+	UI.label(heading,d.title,23,UiTheme.C_ACCENT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if id not in Loadout.completed:
 		UI.button(heading,"추적 해제" if Loadout.options.goal == id else "목표 추적",desk.track.bind(id,detail,list))
-	var group: Array = Loadout.ASCENSIONS if id in Loadout.ASCENSIONS else Loadout.CHALLENGES
-	var cleared: int = group.filter(func(key): return key in Loadout.completed).size()
-	UI.label(detail,"%s    ·    %s %d / %d" % [tr("승천" if id in Loadout.ASCENSIONS else "챌린지"),tr("완료"),cleared,group.size()],16,Art.GOOD)
-	UI.label(detail,d.rule,19,UiTheme.C_TEXT,true)
+	if id in Loadout.CHALLENGES:
+		var cleared := Loadout.CHALLENGES.filter(func(key): return key in Loadout.completed).size()
+		UI.label(detail,"%s    ·    %s %d / %d" % [tr("챌린지"),tr("완료"),cleared,Loadout.CHALLENGES.size()],16,Art.GOOD)
+	UI.label(detail,d.rule,18,UiTheme.C_TEXT,true)
 	var n := Loadout.ASCENSIONS.find(id)
 	if n > 0:
 		UI.label(detail,"이전 단계 누적 효과",16,UiTheme.C_ACCENT)
-		UI.label(detail,Loadout.trial_rules(Loadout.ASCENSIONS[n-1]),16,UiTheme.C_MUTED,true)
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size.y = 72
+		detail.add_child(scroll)
+		var rules := UI.column(scroll,4)
+		for i in range(n-1,-1,-1):
+			UI.label(rules,"%d   %s" % [i+1, tr(Loadout.TRIALS[Loadout.ASCENSIONS[i]].rule)],15,UiTheme.C_MUTED,true)
 	elif n == 0:
-		UI.label(detail,"경험치와 적 성장 속도 3배. 1분 40초마다 중간 보스를 처치하고 축복을 선택하세요.",16,UiTheme.C_MUTED,true)
+		UI.label(detail,"승리하면 다음 단계가 열립니다. 이전 단계의 규칙도 유지됩니다.",16,UiTheme.C_MUTED,true)
+	_reward_panel(detail,id)
+	if id in Loadout.CHALLENGES:
+		var pad := Control.new()
+		pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		detail.add_child(pad)
+		UI.button(detail,"도전 시작",_start_run.bind(id),true)
+
+
+func _reward_panel(detail: VBoxContainer, id: String, preview := false) -> void:
+	var d: Dictionary = Loadout.TRIALS[id]
 	var prize := PanelContainer.new()
 	UiTheme.apply_slot(prize)
 	detail.add_child(prize)
@@ -298,17 +297,15 @@ func _trial_info(detail, list, id: String) -> void:
 		inner.add_child(icon)
 	var reward := UI.column(inner)
 	reward.alignment = BoxContainer.ALIGNMENT_CENTER
-	UI.label(reward,("획득 완료   /   " if id in Loadout.completed else "첫 승리 보상   /   ")+Loadout.reward_name(id),18,UiTheme.C_ACCENT,true)
+	var caption := tr("획득 완료" if id in Loadout.completed else "첫 승리 보상")
+	if preview:
+		caption = tr(d.title) + " " + caption
+	UI.label(reward,caption+"   /   "+tr(Loadout.reward_name(id)),18,UiTheme.C_ACCENT,true)
 	var extra := Loadout.extra_reward(id)
 	if extra != "":
 		UI.label(reward,extra,16,UiTheme.C_TEXT,true)
 	if d.get("effect","") != "":
-		UI.label(reward,"일반 전투  ·  "+d.effect,16)
-	var pad := Control.new()
-	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail.add_child(pad)
-	var can := Loadout.can_enter(id)
-	UI.button(detail,"도전 시작" if can else "이전 단계를 먼저 클리어하세요",_start_run.bind(id),can).disabled = not can
+		UI.label(reward,tr("일반 전투")+"  ·  "+tr(d.effect),16)
 
 
 func _tree_page(wid: String) -> void:
@@ -581,35 +578,104 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_normal_options(stack: VBoxContainer) -> void:
+	var split := UI.row(stack)
+	split.add_theme_constant_override("separation",32)
+	# 규칙이 긴 단계로 바꿔도 선택 버튼과 시작 버튼을 같은 위치에 둔다.
+	split.custom_minimum_size.y = 448
+	var field := UI.column(split,12)
+	field.custom_minimum_size.x = 426
+	field.size_flags_horizontal = Control.SIZE_FILL
+	UI.label(field,"성소 선택",19,Art.GOLD)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
-	stack.add_child(grid)
+	field.add_child(grid)
 	_stage_btns.clear()
 	for id in Loadout.STAGE_ORDER:
-		var button := _make_btn(Loadout.STAGE_NAMES[id], Vector2(214, 48))
+		var button := _make_btn(Loadout.STAGE_NAMES[id], Vector2(190, 46))
+		button.name = id
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_set_stage.bind(id))
 		grid.add_child(button)
 		_stage_btns[id] = button
 	_set_stage(Loadout.stage)
-	stack.add_child(_build_test_panel())
-	var dev := CheckBox.new()
-	UiTheme.style_toggle(dev)
-	dev.text = "개발자 모드   ·   테스트 도구 표시, 기록과 저장 비활성화"
-	UiTheme.apply_font(dev,16,UiTheme.C_MUTED)
-	stack.add_child(dev)
-	var cta := _make_btn("전투 시작", Vector2(240, 54))
-	UiTheme.style_cta_button(cta)
-	cta.pressed.connect(func():
-		Loadout.developer = dev.button_pressed
-		_start_run()
-	)
-	stack.add_child(cta)
+	field.add_child(_build_field_options())
+	_developer_toggle = CheckBox.new()
+	UiTheme.style_toggle(_developer_toggle)
+	_developer_toggle.text = "개발자 모드  ·  기본 난이도 전용"
+	UiTheme.apply_font(_developer_toggle,16,UiTheme.C_MUTED)
+	field.add_child(_developer_toggle)
+	UI.label(field,"개발자 모드에서는 기록과 저장이 비활성화됩니다.",14,UiTheme.C_MUTED,true)
+
+	var options := UI.column(split,12)
+	var head := UI.row(options)
+	UI.label(head,"난이도",19,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var count := Loadout.ASCENSIONS.filter(func(key): return key in Loadout.completed).size()
+	UI.label(head,"%s  %d / %d" % [tr("승천"), count, Loadout.ASCENSIONS.size()],16,Art.GOOD)
+	var list := UI.row(options)
+	list.add_theme_constant_override("separation",5)
+	var detail := UI.column(options,9)
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for i in Loadout.ASCENSIONS.size()+1:
+		var id: String = "" if i == 0 else Loadout.ASCENSIONS[i-1]
+		var btn := UI.button(list,"기본" if i == 0 else str(i),_trial_info.bind(detail,list,id))
+		btn.name = "DifficultyBase" if i == 0 else id
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(58 if i == 0 else 39,44)
+		if i > 0:
+			var state := "완료" if id in Loadout.completed else ("도전" if Loadout.can_enter(id) else "잠김")
+			btn.tooltip_text = tr(Loadout.TRIALS[id].title)+"  ·  "+tr(state)
+	_normal_start = _make_btn("", Vector2(240, 54))
+	_normal_start.name = "StartNormal"
+	UiTheme.style_cta_button(_normal_start)
+	_normal_start.pressed.connect(_start_normal)
+	stack.add_child(_normal_start)
+	_trial_info(detail,list,"")
 
 
-func _build_test_panel() -> Control:
+func _select_difficulty(list: Container, id: String) -> void:
+	_normal_trial = id
+	_developer_toggle.disabled = not id.is_empty()
+	if _developer_toggle.disabled:
+		_developer_toggle.button_pressed = false
+	for b in list.get_children():
+		var key := "" if b.name == "DifficultyBase" else str(b.name)
+		UiTheme.style_button(b,key == id)
+		for state in ["normal","pressed","focus","hover"]:
+			b.get_theme_stylebox(state).set_content_margin_all(3)
+		if key != id and key != "":
+			if key in Loadout.completed:
+				b.add_theme_color_override("font_color",Art.GOOD)
+			elif not Loadout.can_enter(key):
+				b.add_theme_stylebox_override("normal", UiTheme.pixel_box(Art.INK,Color("5b4761"),3,3))
+				b.add_theme_color_override("font_color",Color("b19c94"))
+	_normal_start.disabled = not id.is_empty() and not Loadout.can_enter(id)
+	if _normal_start.disabled:
+		var previous: String = Loadout.ASCENSIONS[Loadout.ASCENSIONS.find(id)-1]
+		_normal_start.text = tr("%s 클리어 후 도전 가능") % tr(Loadout.TRIALS[previous].title)
+	else:
+		_normal_start.text = tr("전투 시작")+"   ·   "+tr("기본" if id.is_empty() else Loadout.TRIALS[id].title)
+
+
+func _base_difficulty_info(detail: VBoxContainer, list: Container) -> void:
+	UI.label(detail,"기본 난이도",23,UiTheme.C_ACCENT)
+	UI.label(detail,"추가 규칙 없이 플레이합니다. 위의 숫자를 누르면 승천 단계별 규칙과 보상을 볼 수 있습니다.",17,UiTheme.C_TEXT,true)
+	for id in Loadout.ASCENSIONS:
+		if id not in Loadout.completed and Loadout.can_enter(id):
+			var preview := UI.button(detail,tr("%s 규칙 보기") % tr(Loadout.TRIALS[id].title),_trial_info.bind(detail,list,id))
+			preview.icon = Art.icon("rise")
+			preview.add_theme_constant_override("icon_max_width",32)
+			_reward_panel(detail,id,true)
+			break
+
+
+func _start_normal() -> void:
+	Loadout.developer = _normal_trial.is_empty() and _developer_toggle.button_pressed
+	_start_run(_normal_trial)
+
+
+func _build_field_options() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var head := Label.new()

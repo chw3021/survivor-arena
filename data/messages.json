@@ -347,10 +347,6 @@
     "Autosave updates every 60 seconds. Manual saves are kept.",
     "60秒ごとに自動保存します。手動セーブは保持されます。"
   ],
-  "별도 기록  ·  승천과 챌린지 해금에 영향을 주지 않습니다.": [
-    "Separate records. No Ascension or Challenge unlocks.",
-    "別スコア。昇天と挑戦の解放には影響しません。"
-  ],
   "30분 후 태양의 사도를 격파하고 5분마다 다시 상대하세요.": [
     "Defeat the Apostle at 30 minutes, then again every 5 minutes.",
     "30分後に太陽の使徒を倒し、以後5分おきに戦います。"
@@ -378,10 +374,6 @@
   "경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.": [
     "Collect XP gems to level up and choose gear or traits.",
     "EXPの宝石で成長し、装備や特性を選びます。"
-  ],
-  "일반 전투는 30분, 승천은 10분, 챌린지는 5분 뒤 최종 보스가 등장합니다.": [
-    "Final boss at 30 min in Normal, 10 min in Ascension, 5 min in Challenges.",
-    "通常は30分、昇天は10分、挑戦は5分で最終ボスが出現します。"
   ],
   "게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체": [
     "Controller · Left stick move, right stick shoot, LB dash, RB swap",
@@ -707,46 +699,6 @@
     "Details",
     "詳細"
   ],
-  "적 이동 속도 +20%": [
-    "Enemy speed +20%",
-    "敵の速度 +20%"
-  ],
-  "최대 체력 -25%": [
-    "Max HP -25%",
-    "最大HP -25%"
-  ],
-  "적 물량 +30%": [
-    "Enemy count +30%",
-    "敵の量 +30%"
-  ],
-  "회복량 -30%": [
-    "Healing -30%",
-    "回復量 -30%"
-  ],
-  "엘리트 출현 빈도 증가": [
-    "More elites",
-    "エリートがより多く出現"
-  ],
-  "레벨업 선택지 -1": [
-    "One fewer level-up option",
-    "レベルアップの候補 -1"
-  ],
-  "보스 공격 주기 단축 및 추가 장판": [
-    "Faster bosses and extra hazards",
-    "ボスのこうげき間隔短縮、ダメージエリア追加"
-  ],
-  "재장전 시간 +20%": [
-    "Reload time +20%",
-    "リロード時間 +20%"
-  ],
-  "적 처치 시 12% 확률로 지연 폭발": [
-    "12% chance of delayed blast on kill",
-    "敵を倒すと12%の確率で時間差で爆発"
-  ],
-  "태양의 사도 최종 각성": [
-    "Apostle's final awakening",
-    "太陽の使徒の最終覚醒"
-  ],
   "승천 2": [
     "Ascension 2",
     "昇天 2"
@@ -840,7 +792,131 @@
     "%s クリア"
   ],
   "이전 단계 누적 효과": [
-    "Previous penalties",
+    "Rules from earlier levels",
     "前の段階の効果"
+  ],
+  "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.": [
+    "An elite joins each special wave every 90 seconds.",
+    "90秒ごとの特殊ウェーブにエリートが1体追加。"
+  ],
+  "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.": [
+    "A trap appears underfoot with each treasure chest wave.",
+    "宝箱を守るとき、ウェーブごとに足元にわなが出現。"
+  ],
+  "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.": [
+    "During sandstorms, three whirlwinds cross your position every 5s.",
+    "砂あらしの間、5秒ごとに3つのつむじ風が自分の位置を通過。"
+  ],
+  "오아시스에서 체력 회복과 공격 속도 증가 중 하나만 고릅니다.": [
+    "At an oasis, choose healing or attack speed.",
+    "オアシスではHP回復かこうげき速度アップのどちらかを選ぶ。"
+  ],
+  "상인이 장비에 30 G, 특성 교체에 20 G를 받습니다.": [
+    "Merchants charge 30 G for gear and 20 G to swap a trait.",
+    "店での装備は30 G、特性の交換は20 G。"
+  ],
+  "레벨업 선택지가 1개 줄어듭니다.": [
+    "One fewer choice at level-up.",
+    "レベルアップの候補が1つ減る。"
+  ],
+  "보스의 공격 간격이 짧아지고 발밑에 태양 낙인이 생깁니다.": [
+    "Bosses attack faster and place a solar mark underfoot.",
+    "ボスのこうげきが速くなり、足元に太陽の印が出現。"
+  ],
+  "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.": [
+    "Your dash leaves a mark at its endpoint that explodes after 1.2s.",
+    "ダッシュの着地点が1.2秒後に爆発。"
+  ],
+  "적 처치 시 12% 확률로 잔불이 남아 뒤늦게 폭발합니다.": [
+    "Kills have a 12% chance to leave an ember that explodes after a delay.",
+    "敵を倒すと12%の確率で時間差で爆発。"
+  ],
+  "최종전은 타락한 수호자와 태양의 사도(최종 각성) 연전입니다.": [
+    "Face the Fallen Guardian and the awakening Apostle back to back in the finale.",
+    "最終戦では守護者と覚醒する太陽の使徒と連戦。"
+  ],
+  "기본": [
+    "Base",
+    "基本"
+  ],
+  "성소 선택": [
+    "Arena",
+    "ステージを選ぶ"
+  ],
+  "난이도": [
+    "Difficulty",
+    "難易度"
+  ],
+  "기본 난이도": [
+    "Base difficulty",
+    "基本の難易度"
+  ],
+  "개발자 모드  ·  기본 난이도 전용": [
+    "Developer mode · Base only",
+    "開発モード  ·  基本のみ"
+  ],
+  "개발자 모드에서는 기록과 저장이 비활성화됩니다.": [
+    "Developer mode disables records and saves.",
+    "開発モードではスコアと保存はできません。"
+  ],
+  "추가 규칙 없이 플레이합니다. 위의 숫자를 누르면 승천 단계별 규칙과 보상을 볼 수 있습니다.": [
+    "Play without extra rules. Select a number to preview Ascension rules and rewards.",
+    "追加ルールなし。レベルを選ぶと昇天のルールと報酬を確認できます。"
+  ],
+  "%s 규칙 보기": [
+    "View %s rules",
+    "%s のルール"
+  ],
+  "%s 클리어 후 도전 가능": [
+    "Clear %s first",
+    "%s クリアで解放"
+  ],
+  "중간 보스 5분마다  ·  최종전 30분": [
+    "Boss every 5 min  ·  Final battle at 30 min",
+    "5分ごとに中ボス  ·  30分で最終戦"
+  ],
+  "승리하면 다음 단계가 열립니다. 이전 단계의 규칙도 유지됩니다.": [
+    "Win to unlock the next level. Earlier rules stay in effect.",
+    "勝利で次の段階を解放。前のルールも続きます。"
+  ],
+  "획득 완료": [
+    "Unlocked",
+    "入手済み"
+  ],
+  "첫 승리 보상": [
+    "First win",
+    "初回クリア報酬"
+  ],
+  "회복 또는 공격 속도 증가 중 하나 선택": [
+    "Choose healing or attack speed",
+    "HP回復かこうげき速度アップを選ぶ"
+  ],
+  "한 가지 효과만 받을 수 있습니다.": [
+    "Choose one effect.",
+    "効果を1つ選んでください。"
+  ],
+  "최대 체력의 40% 회복": [
+    "Restore 40% of max HP",
+    "最大HPの40%を回復"
+  ],
+  "20초간 공격 속도 +45%": [
+    "Attack speed +45% for 20s",
+    "20秒間、こうげき速度 +45%"
+  ],
+  "오아시스": [
+    "Oasis",
+    "オアシス"
+  ],
+  "추가 전투  ·  승천과 챌린지 보상은 해금되지 않습니다.": [
+    "Extra battles  ·  Ascension and challenge rewards are unavailable.",
+    "追加バトル  ·  昇天と挑戦の報酬は解放されません。"
+  ],
+  "일반 전투는 30분, 챌린지는 5분 뒤 최종전이 시작됩니다.": [
+    "The final battle begins at 30 min in Normal and 5 min in Challenges.",
+    "通常バトルでは30分、挑戦では5分で最終戦が始まります。"
+  ],
+  "일반 전투에서 승천 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.": [
+    "Choose Ascension in Normal. Each level includes all earlier rules.",
+    "通常バトルで昇天を選べます。前の段階のルールも続きます。"
   ]
 }

@@ -10,7 +10,6 @@ const SAVE_PATH := "user://survivor_settings.cfg"
 # 무기는 인게임에서 고름. 아래 필드는 구세이브 호환용.
 var primary_id: String = "pistol"
 var secondary_id: String = "pistol"
-var difficulty: String = "normal" # easy | normal | hard
 var stage: String = "oval"
 var ui_theme_id: String = "cult"
 # 시작 전 테스트. 세이브하지 않는다. 1.0 이 코드에 적힌 기본 속도/물량이다.
@@ -18,12 +17,12 @@ var spawn_mul: float = 0.85:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
 			return spawn_mul
-		return 0.85 * (1.3 if ascended(3) else 1.0)
+		return 0.85
 var enemy_speed_mul: float = 0.7:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
 			return enemy_speed_mul
-		return 0.7 * (1.2 if trial in ASCENSIONS or trial == "fragile" else 1.0)
+		return 0.7 * (1.2 if trial == "fragile" else 1.0)
 var player_speed_mul: float = 0.75:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
@@ -33,7 +32,7 @@ var hp_mul: float = 1.0:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
 			return hp_mul
-		return 0.5 if trial == "fragile" else (0.75 if ascended(2) else 1.0)
+		return 0.5 if trial == "fragile" else 1.0
 var xp_mul: float = 0.75:
 	get:
 		if trial.is_empty() and Game.series.is_empty():
@@ -42,22 +41,22 @@ var xp_mul: float = 0.75:
 var map_scale: float = 1.0
 var indoor_structures: bool = true
 
-# 일반 모드에서 조정한 테스트 값은 도전에 영향을 주지 않는다.
+# 개발자 도구에서 조정한 테스트 값은 승천 단계와 챌린지에 영향을 주지 않는다.
 const ASCENSIONS := ["rise_1", "rise_2", "rise_3", "rise_4", "rise_5", "rise_6", "rise_7", "rise_8", "rise_9", "rise_10"]
 const CHALLENGES := ["grounded", "fragile", "last", "solo", "silent", "blood", "march", "fortune"]
 const TRIALS := {
-	"rise_1": {"title": "승천 1", "rule": "적 이동 속도 +20%", "weapon": "machine_gun"},
-	"rise_2": {"title": "승천 2", "rule": "최대 체력 -25%", "weapon": "sniper"},
-	"rise_3": {"title": "승천 3", "rule": "적 물량 +30%", "weapon": "taser"},
+	"rise_1": {"title": "승천 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "weapon": "machine_gun"},
+	"rise_2": {"title": "승천 2", "rule": "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.", "weapon": "sniper"},
+	"rise_3": {"title": "승천 3", "rule": "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.", "weapon": "taser"},
 	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
 	"fragile": {"title": "유리 심장", "rule": "최대 체력 -50%  ·  적 이동 속도 +20%", "weapon": "emp_launcher"},
-	"rise_4": {"title": "승천 4", "rule": "회복량 -30%", "reward": "시작 특성 · 생명력", "effect": "최대 체력 +15%"},
-	"rise_5": {"title": "승천 5", "rule": "엘리트 출현 빈도 증가", "reward": "칭호 · 추적자", "effect": ""},
-	"rise_6": {"title": "승천 6", "rule": "레벨업 선택지 -1", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
-	"rise_7": {"title": "승천 7", "rule": "보스 공격 주기 단축 및 추가 장판", "reward": "외형 · 서리불", "effect": ""},
-	"rise_8": {"title": "승천 8", "rule": "재장전 시간 +20%", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
-	"rise_9": {"title": "승천 9", "rule": "적 처치 시 12% 확률로 지연 폭발", "reward": "외형 · 잿빛 태양", "effect": ""},
-	"rise_10": {"title": "승천 10", "rule": "태양의 사도 최종 각성", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
+	"rise_4": {"title": "승천 4", "rule": "오아시스에서 체력 회복과 공격 속도 증가 중 하나만 고릅니다.", "reward": "시작 특성 · 생명력", "effect": "최대 체력 +15%"},
+	"rise_5": {"title": "승천 5", "rule": "상인이 장비에 30 G, 특성 교체에 20 G를 받습니다.", "reward": "칭호 · 추적자", "effect": ""},
+	"rise_6": {"title": "승천 6", "rule": "레벨업 선택지가 1개 줄어듭니다.", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
+	"rise_7": {"title": "승천 7", "rule": "보스의 공격 간격이 짧아지고 발밑에 태양 낙인이 생깁니다.", "reward": "외형 · 서리불", "effect": ""},
+	"rise_8": {"title": "승천 8", "rule": "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
+	"rise_9": {"title": "승천 9", "rule": "적 처치 시 12% 확률로 잔불이 남아 뒤늦게 폭발합니다.", "reward": "외형 · 잿빛 태양", "effect": ""},
+	"rise_10": {"title": "승천 10", "rule": "최종전은 타락한 수호자와 태양의 사도(최종 각성) 연전입니다.", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
 	"last": {"title": "마지막 한 발", "rule": "탄창 1발 고정, 무기 피해 5배", "reward": "무기 특성 · 정밀 사격", "effect": "무기 피해 +10%"},
 	"solo": {"title": "외로운 총잡이", "rule": "주무기 한 자루만 사용 가능", "reward": "칭호 · 독행자", "effect": ""},
 	"silent": {"title": "침묵의 성소", "rule": "지원 장비와 액티브 스킬 금지", "reward": "시작 특성 · 후원", "effect": "시작 골드 +25"},
@@ -82,12 +81,16 @@ var bindings := {}
 const KEYS := {"move_up": "위", "move_left": "왼쪽", "move_down": "아래", "move_right": "오른쪽", "dash": "대시", "weapon_next": "무기 교체", "reload": "재장전", "active_item": "상호작용"}
 
 
+func is_normal_run() -> bool:
+	return Game.series.is_empty() and practice.is_empty() and (trial.is_empty() or trial in ASCENSIONS)
+
+
 func ascended(n: int) -> bool:
 	return ASCENSIONS.find(trial) >= n - 1
 
 
 func bonus(id: String) -> bool:
-	return Game.series.is_empty() and trial.is_empty() and practice.is_empty() and perk == id and id in completed
+	return is_normal_run() and perk == id and id in completed
 
 
 func weapon_trials() -> Array:
@@ -114,15 +117,6 @@ func bind_key(action: String, code: int) -> void:
 func can_enter(id: String) -> bool:
 	var index := ASCENSIONS.find(id)
 	return TRIALS.has(id) and (index <= 0 or ASCENSIONS[index - 1] in completed)
-
-
-func trial_rules(id: String) -> String:
-	if id in CHALLENGES:
-		return TRIALS[id].rule
-	var rules := PackedStringArray()
-	for i in range(ASCENSIONS.find(id) + 1):
-		rules.append(TRIALS[ASCENSIONS[i]].rule)
-	return "  ·  ".join(rules)
 
 
 func extra_reward(id: String) -> String:
@@ -170,19 +164,6 @@ const STAGE_NAMES := {
 	"open": "사방 무한",
 }
 
-const DIFFICULTY_MULT := {
-	"easy": 0.75,
-	"normal": 1.0,
-	"hard": 1.45,
-}
-
-const DIFFICULTY_NAMES := {
-	"easy": "쉬움",
-	"normal": "보통",
-	"hard": "어려움",
-}
-
-
 const PAD := {"dash":JOY_BUTTON_LEFT_SHOULDER, "weapon_next":JOY_BUTTON_RIGHT_SHOULDER,
 	"reload":JOY_BUTTON_X, "active_item":JOY_BUTTON_Y}
 
@@ -213,10 +194,6 @@ func _ready() -> void:
 	TranslationServer.set_locale(options.language)
 
 
-func difficulty_mult() -> float:
-	return float(DIFFICULTY_MULT.get(difficulty, 1.0))
-
-
 func set_primary(id: String) -> void:
 	if id in locked_weapons() or WeaponCatalog.get_by_id(id).is_empty():
 		return
@@ -234,13 +211,6 @@ func set_secondary(id: String) -> void:
 		primary_id = secondary_id
 	secondary_id = id
 	loadout_changed.emit()
-	save_settings()
-
-
-func set_difficulty(id: String) -> void:
-	if not DIFFICULTY_MULT.has(id):
-		return
-	difficulty = id
 	save_settings()
 
 
@@ -289,8 +259,8 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("loadout", "primary", primary_id)
 	cfg.set_value("loadout", "secondary", secondary_id)
-	cfg.set_value("run", "difficulty", difficulty)
-	cfg.set_value("run", "stage", stage)
+	# 이어하기 중 임시로 적용한 전장과 장착 특성은 메뉴 설정을 덮어쓰지 않는다.
+	cfg.set_value("run", "stage", Game.book.old_rules.get("stage", stage))
 	cfg.set_value("progress", "completed", completed)
 	cfg.set_value("ui", "theme", ui_theme_id)
 	cfg.set_value("audio", "master", Sfx.volume_master)
@@ -298,7 +268,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", Sfx.volume_sfx)
 	for channel in Sfx.mix:
 		cfg.set_value("mix",channel,Sfx.mix[channel])
-	for key in ["perk", "costume", "epithet", "numbers", "shake", "bindings"]:
+	cfg.set_value("preferences", "perk", Game.book.old_rules.get("perk", perk))
+	for key in ["costume", "epithet", "numbers", "shake", "bindings"]:
 		cfg.set_value("preferences", key, get(key))
 	cfg.set_value("ui","options",options)
 	if cfg.save(SAVE_PATH+".tmp") != OK:
@@ -332,7 +303,6 @@ func load_settings() -> void:
 			bind_key(key, saved_keys[key])
 	primary_id = str(cfg.get_value("loadout", "primary", primary_id))
 	secondary_id = str(cfg.get_value("loadout", "secondary", secondary_id))
-	difficulty = str(cfg.get_value("run", "difficulty", difficulty))
 	var loaded_stage := str(cfg.get_value("run", "stage", stage))
 	completed.clear()
 	for id in cfg.get_value("progress", "completed", []):

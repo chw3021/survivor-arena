@@ -11,6 +11,7 @@ signal died
 signal leveled_up(level: int)
 signal passive_choice_offered(options: Array, title: String)
 signal treasure_waiting
+signal dash_finished(at: Vector2)
 @export var move_speed: float = 220.0
 @export var dash_speed: float = 520.0
 @export var dash_duration: float = 0.18
@@ -316,6 +317,7 @@ func _tick_timers(delta: float) -> void:
 	if dash_left > 0.0:
 		dash_left = maxf(0.0, dash_left - delta)
 		if dash_left <= 0.0:
+			dash_finished.emit(global_position)
 			_update_visual()
 
 	_refresh_ammo_label()
@@ -681,7 +683,7 @@ func heal(amount: float) -> void:
 	if hp >= max_hp or not alive:
 		return
 	var before := hp
-	hp = minf(max_hp, hp + amount * (0.7 if Loadout.ascended(4) else 1.0))
+	hp = minf(max_hp, hp + amount)
 	Game.book.stats.healed += hp - before
 
 
@@ -3213,7 +3215,7 @@ func add_xp(amount: int = 1) -> void:
 
 
 func add_xp_scaled(amount: int) -> void:
-	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul * Game.progression_rate())
+	_absorb_xp(float(maxi(0, amount)) * Loadout.xp_mul)
 
 
 func _absorb_xp(gain: float) -> void:
@@ -3756,7 +3758,7 @@ func _reload_duration(duration: float) -> float:
 	if has_aug("ar_momentum"):
 		mul *= 1.0 - 0.01 * float(momentum_stacks)
 	mul *= pow(0.9, int(blessings.get("sun_reload",0)))
-	return maxf(0.05, duration * mul * (1.2 if Loadout.ascended(8) else 1.0) * (0.9 if Loadout.bonus("rise_8") else 1.0))
+	return maxf(0.05, duration * mul * (0.9 if Loadout.bonus("rise_8") else 1.0))
 
 
 func sheet() -> Dictionary:
@@ -3994,7 +3996,7 @@ func get_pause_combat_stats() -> Dictionary:
 	var cd := float(w.get("cooldown", 0.35)) / maxf(0.2, attack_speed_mul)
 	return {
 		"max_hp": max_hp,
-		"recovery": 5.6 if Loadout.ascended(4) else 8.0,
+		"recovery": 8.0,
 		"move_speed": move_speed * move_speed_mul,
 		"damage_pct": _weapon_damage_scale() * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
 		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),

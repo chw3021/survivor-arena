@@ -17,7 +17,6 @@ var storm := false
 var shake_left := 0.0
 
 const BOSS_TIME_SEC := 1800.0
-const ASCENSION_TIME_SEC := 600.0
 const MID_BOSS_COUNT := 5
 
 var unlock_notice := ""
@@ -92,19 +91,10 @@ func reset() -> void:
 	wave_changed.emit(wave)
 
 
-# 전투 조작과 기록은 실제 시간, 적 성장과 웨이브만 압축된 시간으로 진행한다.
-func progression_rate() -> float:
-	return BOSS_TIME_SEC / ASCENSION_TIME_SEC if Loadout.trial in Loadout.ASCENSIONS else 1.0
-
-
-func progression_time() -> float:
-	return elapsed * progression_rate()
-
-
 func next_boss_time(index: int) -> float:
 	if index >= MID_BOSS_COUNT or Loadout.trial in Loadout.CHALLENGES or series == "rush":
 		return final_time()
-	return (index + 1) * BOSS_TIME_SEC / (MID_BOSS_COUNT + 1) / progression_rate()
+	return (index + 1) * BOSS_TIME_SEC / (MID_BOSS_COUNT + 1)
 
 
 func final_time() -> float:
@@ -112,7 +102,7 @@ func final_time() -> float:
 		return 2.0
 	if series == "endless":
 		return next_final
-	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC / progression_rate()
+	return 300.0 if Loadout.trial in Loadout.CHALLENGES else BOSS_TIME_SEC
 
 
 func set_series(mode: String, value := "") -> void:
@@ -124,10 +114,15 @@ func set_series(mode: String, value := "") -> void:
 		Loadout.trial = Loadout.CHALLENGES[code.hash() % Loadout.CHALLENGES.size()]
 
 
-func mode_title() -> String:
-	if series in SERIES:
-		return SERIES[series]
-	return Loadout.STAGE_NAMES[Loadout.stage] if Loadout.trial.is_empty() else Loadout.TRIALS[Loadout.trial].title
+func mode_title(stage: String = Loadout.stage, trial: String = Loadout.trial, mode: String = series) -> String:
+	if mode in SERIES:
+		return SERIES[mode]
+	if trial in Loadout.CHALLENGES:
+		return Loadout.TRIALS[trial].title
+	var title: String = Loadout.STAGE_NAMES[stage]
+	if trial in Loadout.ASCENSIONS:
+		title += " · " + Loadout.TRIALS[trial].title
+	return title
 
 
 var gems: Array[Node2D] = []
