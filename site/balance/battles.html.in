@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f19">
+<title>자동전투 분석 · Survivor Arena</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f3fb;--muted:#b8b9d0;--panel:#1c1c2b;--line:#38384b;--gold:#ffbd63;--mint:#66dbca;--pink:#ff9287}
+*{box-sizing:border-box}
+body{margin:0;background:#100f19;color:var(--ink);font:15px/1.55 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,38px);letter-spacing:-.05em}h2{font-size:21px}h3{font-size:16px}
+button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:var(--gold)}
+button,select{border:1px solid var(--line);border-radius:7px;background:#252537;padding:8px 12px}
+button:hover,select:hover,summary:hover{color:var(--gold);border-color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{color:#141322;background:var(--accent);font-weight:800;border-color:transparent}
+button[aria-pressed=true]:hover{color:#141322;filter:brightness(1.08)}
+.wrap{width:min(1200px,92%);margin:auto}
+.row,nav,.brand,.line,.gear{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row{justify-content:space-between}
+header .row{min-height:62px}
+.brand{color:#ffebd2;font:bold 20px/1.2 monospace;letter-spacing:.02em}
+.brand b,summary,.gold{color:var(--gold)}
+nav{gap:20px}
+a{font-weight:700;color:inherit;text-decoration:none}
+a:hover{color:var(--gold)}
+.hero{background:linear-gradient(90deg,#1e182c 5%,#291b30ed 44%,#2e1c3530),url("__DAWN__") right 74% / cover no-repeat;box-shadow:inset 0 1px #ffffff14,inset 0 -1px #ffffff14}
+.snapshot{font-size:14px;color:#ffcc84;font-weight:700}
+.hero .wrap{padding-block:27px 30px}
+.hero p{color:#f0deec;max-width:640px;margin-top:5px}
+main{padding:26px 0 60px}
+section{margin-bottom:28px}
+section>.row{margin-bottom:14px}
+.muted,small,th,footer{color:var(--muted)}
+small,.small,th,footer{font-size:13px}
+.cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(206px,100%),1fr));gap:12px}
+.panel,.card,.metrics>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.panel{padding:19px}
+.card{padding:16px 18px;border-top:3px solid var(--accent)}
+.card h3,.accent{color:var(--accent)}
+.big{font-size:32px;font-weight:800;letter-spacing:-.03em}
+.track{height:7px;background:#343449;border-radius:3px;overflow:hidden;margin:6px 0 14px}
+.track i{display:block;background:var(--accent);height:100%}
+.pair{background:#252433;padding:12px 16px;border-left:3px solid var(--mint);margin-top:13px;border-radius:0 7px 7px 0}
+.pair strong,.win{color:var(--mint)}
+.loss{color:var(--pink)}
+.legend{gap:12px 22px;margin:14px 0 4px}
+.legend i{display:inline-block;height:10px;width:10px;background:var(--accent);border-radius:2px;margin-right:7px}
+#chart svg{display:block;overflow:visible}
+#chart{width:100%;touch-action:pan-y;cursor:crosshair}
+#clock{font-size:20px;color:var(--gold);font-weight:800}
+#time{display:block;width:100%;margin:4px 0 14px}
+.metrics>div{padding:10px 13px;background:#232335}
+.metrics b{color:var(--accent)}
+.metrics small{display:block}
+#metric{--accent:var(--gold)}
+.metrics strong{font-size:19px}
+.desc{margin-top:12px;color:var(--muted);font-size:14px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:700;padding:5px 0}
+.scroll{overflow:auto;max-height:460px;margin-top:10px}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:14px}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#252537;white-space:nowrap;position:sticky;top:0;z-index:1}
+th:first-child{border-radius:7px 0 0 0}th:last-child{border-radius:0 7px 0 0}
+.num{text-align:right;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#ffffff05}
+.runs{margin-top:15px}
+.runs td:first-child{min-width:154px}
+.runs td:nth-child(2){max-width:312px;color:#dbdbef}
+.gear{flex-wrap:nowrap;font-weight:700;gap:8px}
+.gear img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated}
+.gear small{display:block;font-weight:400}
+.runs button{white-space:nowrap;color:var(--gold);font-weight:700}
+.filters{gap:8px}
+#summary{margin-top:13px}
+dialog{padding:0;width:min(900px,96%);max-height:92dvh;color:var(--ink);background:#181824;border:1px solid #515169;border-radius:13px;overscroll-behavior:contain}
+dialog::backdrop{background:#090711c9}
+body:has(dialog[open]){overflow:hidden}
+.dialogtop{position:sticky;top:0;background:#242437;z-index:3;padding:14px 19px;flex-wrap:nowrap;border-bottom:1px solid #414158}
+.dialogtop button{flex:none}
+#detail{padding:19px}
+#detail h3{margin-top:18px}
+.build{padding:12px 0;border-bottom:1px solid var(--line)}
+.build .line{margin:6px 0 0}
+.tag{border-radius:5px;background:#28293e;padding:4px 8px;font-size:14px}
+.silver{color:#d3ddff}.prism{color:#e7b2ff}.blessing{color:var(--mint)}
+.log td{white-space:nowrap}
+.log :is(th,td):first-child{position:sticky;left:0;background:#252537;z-index:1}
+.log th:first-child{z-index:2}
+footer{border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:930px){
+.runs,.runs tbody,.runs tr,.runs td{display:block}
+.runs thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.runs tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.runs tr{background:#222235;border:1px solid var(--line);border-radius:9px;padding:13px}
+.runs td{padding:4px 1px;border:none}
+.runs td[data-title]{display:flex;justify-content:space-between;gap:12px;text-align:right}
+.runs td[data-title]::before{content:attr(data-title);color:var(--muted);white-space:nowrap}
+.runs td:nth-child(2){max-width:none}
+.runs button{width:100%;margin-top:5px}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+}
+@media(max-width:600px){
+.hero{box-shadow:inset 0 0 0 250px #150c2090}
+header .row{padding:12px 0}
+.hero .wrap{padding-block:20px}
+.panel,#detail{padding:12px}
+.brand{font-size:16px;gap:6px}
+nav{gap:10px;font-size:13px}
+.cards,.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card,.metrics>div{padding:10px}
+.card:only-child,.metrics>div:only-child{grid-column:1/-1}
+.card .row,.metrics .row{gap:4px}
+.card h3,.metrics b{font-size:14px}
+.big{font-size:25px}
+.card small,.card .row{font-size:13px}
+h2{font-size:18px}
+th,td{padding:9px 8px}
+.dialogtop{padding:10px}
+button,select{padding:9px;font-size:14px}
+}
+</style>
+</head>
+<body>
+<header class="wrap"><div class="row">
+<div class="brand"><svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
+<path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/><path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/>
+</svg><span>SURVIVOR <b>ARENA</b></span></div>
+<nav><a href="./#sim" id="back" class="gold" hidden>← 밸런스 분석</a><a href="#survival">생존 추이</a><a href="#results">전투 기록</a></nav>
+</div></header>
+<div class="hero"><div class="wrap"><div class="snapshot">10분 웨이브 조정 당시 측정값</div><h1>자동전투 분석</h1>
+<p>일반 전투에서 자동 조작으로 얻은 결과야. 실제 플레이어의 승률과는 차이가 있어.</p></div></div>
+<main class="wrap">
+<section><div class="row"><h2>조건별 클리어율</h2><span class="muted" id="total"></span></div>
+<div class="cards" id="cards"></div><div id="paired"></div></section>
+<section class="panel" id="survival">
+<div class="row"><h2>시간대별 전투 기록</h2>
+<div class="line" id="metric" role="group" aria-label="그래프 지표">
+  <button data-stat="0" aria-pressed="true">생존율</button>
+  <button data-stat="9" aria-pressed="false">획득 XP</button>
+  <button data-stat="10" aria-pressed="false">실측 DPS</button>
+</div><output id="clock" for="time"></output></div>
+<p class="muted" id="help"></p>
+<div id="legend" class="line legend"></div>
+<div id="chart" aria-hidden="true"></div>
+<input type="range" id="time" aria-label="생존 기록 조회 시점" min="0" max="20" value="20">
+<div class="metrics" id="counts" aria-live="polite"></div>
+<p class="desc">각 시점에 살아 있는 판만 평균을 냈어. 10분에는 최종전이 시작돼 보스 1명만 남아. 직전 30초의 최대 적 수는 증강 상세에서 볼 수 있어.</p>
+<details><summary id="tableTitle"></summary><div class="scroll"><table id="timeline" class="log"></table></div></details>
+</section>
+<section id="results">
+<div class="row"><h2>전투별 결과</h2><span class="muted">실제로 장착한 첫 번째 주무기 기준</span></div>
+<div class="panel">
+<div id="tabs" class="line" role="group" aria-label="전투 조건"></div>
+<div class="row" style="margin-top:16px">
+<div class="line filters">
+<select id="weapon" aria-label="주무기"></select>
+<select id="result" aria-label="전투 결과"><option value="">모든 결과</option><option value="win">클리어</option><option value="loss">사망</option><option value="limit">시간 초과</option></select>
+<select id="order" aria-label="정렬"><option value="weapon">주무기순</option><option value="seed">시드순</option><option value="end">오래 버틴 순</option><option value="level">높은 레벨순</option></select>
+</div><button id="reset">필터 초기화</button></div>
+<p id="summary" class="muted" aria-live="polite"></p>
+<table class="runs"><thead><tr><th>주무기 · 시드</th><th>지원무기</th><th class="num">종료 시점</th><th class="num">레벨</th><th class="num">처치 수</th><th>결과</th><th>사망 원인</th><th>상세</th></tr></thead><tbody id="rows"></tbody></table>
+</div></section>
+<footer>타원형 맵에서 초당 60프레임으로 실행했어. 자동 조작은 실제 제시된 카드 중에서 선택하고, 보스전도 직접 진행해. 시드마다 우선하는 무기와 지원 조합이 달라. 클리어와 사망, 시간 초과를 모두 포함하며 판 수가 적을수록 결과 차이가 커질 수 있어.</footer>
+</main>
+<dialog id="modal" aria-labelledby="caption"><div class="row dialogtop"><h2 id="caption"></h2><button id="close">닫기 ✕</button></div><div id="detail"></div></dialog>
+<script>
+const {groups,cards,weapons,icons}=__DATA__
+const $=id=>document.getElementById(id)
+$('back').hidden=location.protocol==='file:'
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const gearName=id=>esc(weapons[id]||cards[id]?.[0]||id)
+const num=x=>Math.round(x).toLocaleString('ko-KR')
+const two=x=>String(x).padStart(2,'0')
+const stamp=t=>`${two(Math.floor(t/60))}:${two(Math.floor(t%60))}`
+const precise=t=>stamp(t)+'.'+two(Math.round(t*100)%100)
+const pct=(n,total)=>(100*n/total).toFixed(1)+'%'
+const wins=runs=>runs.filter(r=>r.won).length
+const result=r=>r.won?'win':r.alive?'limit':'loss'
+const outcome=r=>({win:'클리어',loss:'사망',limit:'시간 초과'})[result(r)]
+const cause=r=>result(r)==='loss'?esc(r.cause||'미기록'):'—'
+const avg=(rows,k)=>(rows.reduce((s,v)=>s+v[k],0)/rows.length).toFixed(1)
+const median=runs=>{
+  const a=runs.map(r=>r.end).sort((a,b)=>a-b)
+  return (a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2
+}
+const colors={baseline:'#ffbd63',tuned:'#66dbca',basic:'#ff9287',precise:'#d6a4ff',random:'#7ccaff'}
+const times=Array.from({length:21},(_,i)=>i*30)
+const all=groups.flatMap(g=>g.runs)
+$('total').textContent=`${groups.length}개 조건 · 총 ${all.length}판`
+groups.forEach((g,i)=>{
+  g.color=colors[g.id]||`hsl(${(i*137+44)%360} 81% 74%)`
+  g.reached=times.map(t=>t===0?g.runs:g.runs.map(r=>r.samples.find(s=>s[0]===t)).filter(Boolean))
+})
+$('cards').innerHTML=groups.map(g=>{
+  const n=g.runs.length, w=wins(g.runs), rate=pct(w,n)
+  return `<article class="card" style="--accent:${g.color}"><h3>${esc(g.title)}</h3>
+    <div class="row"><strong class="big">${rate}</strong><small>${n}판 중 ${w}승</small></div>
+    <div class="track"><i style="width:${rate}"></i></div>
+    <div class="row"><small>10분 도달</small><b>${g.reached[20].length}판</b></div>
+    <div class="row"><small>종료 시간 중앙값</small><b>${stamp(median(g.runs))}</b></div>
+  </article>`
+}).join('')
+const before=groups.find(g=>g.id==='baseline'), after=groups.find(g=>g.id==='tuned')
+if(before&&after){
+  const pairs=before.runs.map(a=>[a,after.runs.find(b=>a.seed===b.seed)]).filter(([a,b])=>b)
+  if(pairs.length){
+    const a=wins(pairs.map(pair=>pair[0])), b=wins(pairs.map(pair=>pair[1]))
+    const shift=(b-a)*100/pairs.length
+    $('paired').innerHTML=`<div class="pair">같은 시드 ${pairs.length}쌍의 클리어율 <b>${pct(a,pairs.length)} → ${pct(b,pairs.length)}</b> <strong>${shift>0?'+':''}${shift.toFixed(1)}%p</strong> · 실패에서 성공 ${pairs.filter(([a,b])=>!a.won&&b.won).length}판 · 성공에서 실패 ${pairs.filter(([a,b])=>a.won&&!b.won).length}판</div>`
+  }
+}
+if(before && after) $('paired').insertAdjacentHTML('beforeend','<p class="desc">패치 전후 모두 같은 시작 무기와 선택 우선순위로 적을 피하고, 근접하면 대시했어. 적 수와 전투 진행에 따라 이후 제시되는 카드와 실제 조합은 달라져.</p>')
+if(groups.some(g=>g.id==='precise')) $('paired').insertAdjacentHTML('beforeend','<p class="desc">패턴 회피는 보스가 표시하는 공격 범위와 회오리 방향까지 보고 이동과 대시를 결정해. 대시 없이 진행한 조건은 기본 이동으로만 회피해.</p>')
+if(groups.some(g=>g.id==='random')) $('paired').insertAdjacentHTML('beforeend','<p class="desc">무작위 선택은 근접 대시를 유지하고 첫 무기 이후 제시된 카드를 무작위로 골랐어. 재추첨은 쓰지 않았어.</p>')
+
+// A step at each sample is more honest than interpolating unknown death times.
+const labels=groups.map(g=>`<span style="--accent:${g.color}"><i></i>${esc(g.title)} · ${g.runs.length}판</span>`)
+$('legend').innerHTML=labels.join('')
+const graph=$('chart'), slider=$('time')
+const left=48, right=22
+let metric=0, ceiling=100
+function setMetric(key){
+  metric=key
+  for(const button of $('metric').children)button.setAttribute('aria-pressed',Number(button.dataset.stat)===metric)
+  $('help').textContent={
+    0:'시작한 판 중 각 시점까지 살아남은 비율이야. 그래프나 슬라이더로 30초씩 살펴봐.',
+    9:'직전 30초에 실제로 획득한 경험치야. 레벨을 올리는 데 쓴 XP까지 더했어.',
+    10:'직전 30초간 전투 기록에 쌓인 피해량을 30으로 나눈 값이야. 이동과 장전 시간도 포함해.'
+  }[metric]
+  const labels={0:'생존 판 수',9:'평균 획득 XP',10:'평균 실측 DPS'}
+  $('tableTitle').textContent='30초별 '+labels[metric]+' 보기'
+  for(const g of groups)g.series=g.reached.map((rows,i)=>!metric?100*rows.length/g.runs.length:
+    (i && rows.length ? Number(avg(rows,metric)) : null))
+  const peak=Math.max(...groups.flatMap(g=>g.series))
+  ceiling=metric?Math.max(400,Math.ceil(peak/400)*400):100
+  const value=(g,i)=>!metric?g.reached[i].length+' / '+g.runs.length+'판':g.series[i]===null?'—':g.series[i].toLocaleString('ko-KR')
+  $('timeline').innerHTML=`<thead><tr><th>시간</th>${groups.map(g=>`<th style="color:${g.color}">${esc(g.title)}</th>`).join('')}</tr></thead>
+    <tbody>${times.map((t,i)=>`<tr><td>${stamp(t)}</td>${groups.map(g=>`<td>${value(g,i)}</td>`).join('')}</tr>`).join('')}</tbody>`
+  draw()
+}
+$('metric').onclick=e=>{if(e.target.dataset.stat)setMetric(Number(e.target.dataset.stat))}
+function draw(){
+  const width=Math.max(180,graph.clientWidth), w=width-left-right, h=212
+  const idx=Number(slider.value)
+  const x=i=>left+w*i/20, y=p=>18+(1-p)*h
+  const axis=(x,y,s,anchor='middle')=>`<text x="${x}" y="${y}" fill="#c9c9df" text-anchor="${anchor}" font-size="13">${s}</text>`
+  let svg=`<svg width="100%" height="${h+54}">`
+  for(const tick of [0,25,50,75,100]){
+    const v=y(tick/100)
+    const label=metric?num(tick*ceiling/100):tick+'%'
+    svg+=`<path d="M${left} ${v}h${w}" stroke="#424257"/>`+axis(left-8,v+5,label,'end')
+  }
+  const step=w<280?10:w<550?4:2
+  for(let i=0;i<=20;i+=step) svg+=axis(x(i),h+44,stamp(times[i]))
+  svg+=`<path d="M${x(idx)} 9v${h+17}" stroke="#fff0d9" stroke-dasharray="4 3"/>`
+  groups.forEach((g,k)=>{
+    const points=g.series.map(v=>v===null?null:y(v/ceiling))
+    const path=points.map((v,i)=>{
+      if(v===null)return ''
+      if(i===0 || points[i-1]===null)return `M${x(i)} ${v}`
+      return metric?`L${x(i)} ${v}`:`H${x(i)}V${v}`
+    }).join('')
+    svg+=`<path d="${path}" fill="none" stroke="${g.color}" stroke-width="2.6" stroke-dasharray="${['none','10 3','4 4','14 3 3 3','2 3'][k%5]}"/>
+      ${points[idx]===null?'':`<circle cx="${x(idx)}" cy="${points[idx]}" r="5" fill="${g.color}" stroke="#12121f" stroke-width="1.5"/>`}`
+  })
+  graph.innerHTML=svg+'</svg>'
+  $('clock').textContent=stamp(times[idx])
+  slider.setAttribute('aria-valuetext',stamp(times[idx]))
+  slider.style.marginLeft=(left-8)+'px'
+  slider.style.width=(w+16)+'px'
+  $('counts').innerHTML=groups.map(g=>{
+    const rows=g.reached[idx], n=rows.length
+    const more=idx&&n?`<small>평균 Lv ${avg(rows,1)} · ${idx===20?'보스전 ':''}적 ${avg(rows,5)}명</small><small>${num(avg(rows,9))} XP · ${num(avg(rows,10))} DPS</small>`:''
+    return `<div style="--accent:${g.color}"><b>${esc(g.title)}</b><div class="row"><strong>${n} / ${g.runs.length}판</strong><span>${pct(n,g.runs.length)}</span></div>${more}</div>`
+  }).join('')
+}
+slider.oninput=draw
+function scrub(e){
+  const rect=graph.getBoundingClientRect()
+  const value=Math.min(20,Math.max(0,Math.round((e.clientX-rect.left-left)*20/(rect.width-left-right))))
+  if(value!==Number(slider.value)){slider.value=value;draw()}
+}
+graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);scrub(e)}
+graph.onpointermove=e=>{if(e.buttons===1)scrub(e)}
+window.addEventListener('resize',draw)
+setMetric(0)
+
+const gear=(id,sub='')=>`<div class="gear">${icons[id]?`<img src="${icons[id]}" alt="">`:''}<span>${gearName(id)}${sub?`<small>${sub}</small>`:''}</span></div>`
+let selected=Math.max(0,groups.indexOf(after))
+const weapon=$('weapon'), filter=$('result'), order=$('order')
+weapon.innerHTML='<option value="">모든 주무기</option>'+[...new Set(all.map(r=>r.weapon))].sort((a,b)=>gearName(a).localeCompare(gearName(b),'ko')).map(id=>`<option value="${esc(id)}">${gearName(id)}</option>`).join('')
+$('tabs').innerHTML=groups.map((g,i)=>`<button style="--accent:${g.color}" data-index="${i}">${esc(g.title)}</button>`).join('')
+function results(){
+  const g=groups[selected]
+  for(const b of $('tabs').children)b.setAttribute('aria-pressed',Number(b.dataset.index)===selected)
+  const runs=g.runs.filter(r=>(!weapon.value||r.weapon===weapon.value)&&(!filter.value||result(r)===filter.value))
+  runs.sort((a,b)=>{
+    if(order.value==='weapon')return gearName(a.weapon).localeCompare(gearName(b.weapon),'ko')||a.seed-b.seed
+    return (order.value==='seed'?a.seed-b.seed:b[order.value]-a[order.value])||a.seed-b.seed
+  })
+  $('summary').textContent=runs.length?`${g.title} · 전체 ${g.runs.length}판 중 ${runs.length}판 표시 · 클리어 ${wins(runs)}판 · 사망 ${runs.filter(r=>result(r)==='loss').length}판`:'이 조건의 전투 기록이 없어. 필터를 초기화해 봐.'
+  $('rows').innerHTML=runs.map(r=>`<tr>
+    <td>${gear(r.weapon,'시드 '+r.seed)}</td>
+    <td data-title="지원무기">${r.supports.map(gearName).join(' · ')||'없음'}</td>
+    <td data-title="종료 시점" class="num">${stamp(r.end)}</td><td data-title="레벨" class="num">${r.level}</td>
+    <td data-title="처치 수" class="num">${num(r.kills)}</td>
+    <td data-title="결과"><b class="${result(r)}">${outcome(r)}</b></td><td data-title="사망 원인">${cause(r)}</td>
+    <td><button data-seed="${r.seed}" aria-label="${gearName(r.weapon)} 시드 ${r.seed} 증강 상세">증강 상세</button></td>
+    </tr>`).join('')
+}
+$('tabs').onclick=e=>{if(e.target.dataset.index!==undefined){selected=Number(e.target.dataset.index);results()}}
+weapon.onchange=filter.onchange=order.onchange=results
+$('reset').onclick=()=>{weapon.value='';filter.value='';order.value='weapon';results()}
+results()
+
+const tierNames={silver:'실버',gold:'골드',prism:'프리즘',blessing:'축복',heal:'회복',basic:'능력치'}
+function lookup(id){
+  const [kind,target,key]=id.split(':')
+  if(kind==='wstat')return [cards[key]?.[0]||key,target,'basic']
+  if(kind==='pstat'){
+    const cd=['explosive_rounds','emp_shockwave'].includes(target)?'발동 간격 단축':target==='combat_drone'?'연사 속도 증가':'재사용 시간 단축'
+    return [{cd,area:'범위 증가',dmg:'피해 증가'}[key]||key,target,'basic']
+  }
+  if(kind==='weapon')return ['무기 획득',target,'basic']
+  return cards[id]||[id,'','basic']
+}
+function detail(r){
+  const bag=new Map()
+  const choices=r.choices.map(([time,level,type,id])=>{
+    const [name,target,tier]=lookup(id)
+    if(!bag.has(target))bag.set(target,new Map())
+    const list=bag.get(target)
+    list.set(id,(list.get(id)||0)+1)
+    const source=({level:'레벨업',rare:'축복',chest:'보물상자'})[type]||type
+    return `<tr><td>${precise(time)}</td><td>${level}</td><td>${esc(source)}</td><td>${target?gearName(target):'공통'}</td><td class="${esc(tier)}">${esc(name)}</td></tr>`
+  }).join('')
+  const builds=[...bag.entries()].sort(([a],[b])=>Number(b===r.weapon)-Number(a===r.weapon)||Number(!a)-Number(!b)).map(([target,picks])=>{
+    const tags=[...picks.entries()].map(([id,count])=>{
+      const [name,_,tier]=lookup(id)
+      return `<span class="tag ${esc(tier)}">${tierNames[tier]?tierNames[tier]+' · ':''}${esc(name)}${count>1?` ×${count}`:''}</span>`
+    }).join('')
+    const damage=r.damage[target]
+    return `<div class="build"><div class="row">${target?gear(target):'<b>공통 보상</b>'}<small>${damage!==undefined?'누적 피해 '+num(damage):''}</small></div><div class="line">${tags}</div></div>`
+  }).join('')
+  const samples=r.samples.map(s=>`<tr>${[stamp(s[0]),s[1],s[3],num(s[9]),s[10].toLocaleString('ko-KR'),num(s[2]),num(s[4]),s[5],s[6],s[7],num(s[8])].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')
+  const play=r.style==='random'?'대시 사용 · 무작위 선택':({basic:'대시 없이',precise:'패턴 회피',careful:'근접 대시'}[r.style]||esc(r.style))+' · '+({area:'광역',trigger:'발동형',mixed:'혼합',focus:'집중 공격'}[r.strategy]||esc(r.strategy))+' 우선'
+  $('caption').textContent=`${groups[selected].title} · 시드 ${r.seed}`
+  $('detail').innerHTML=`<p><strong class="${result(r)}">${outcome(r)}</strong> · ${precise(r.end)} · Lv ${r.level} · ${num(r.kills)}회 처치 · 받은 피해 ${num(r.received)}${result(r)==='loss'?' · 사망 원인 '+cause(r):''}</p>
+    <p class="desc">${r.fresh?'신규 계정':'도전 보상 전체 해금'} · ${play} · 재추첨 ${r.rerolls}회</p>
+    <h3>장비별 증강과 특성</h3><small>같은 능력치는 선택 횟수를 합쳤어. 다른 주무기를 얻은 경우도 포함해.</small>${builds}
+    <details><summary>카드 선택 순서 · ${r.choices.length}회</summary><div class="scroll"><table class="log">
+    <thead><tr><th>시간</th><th>레벨</th><th>획득 경로</th><th>장비</th><th>선택한 카드</th></tr></thead><tbody>${choices}</tbody></table></div></details>
+    <details><summary>30초 간격 전투 기록</summary><p class="desc">최대 적 수는 직전 30초 동안 동시에 등장한 적의 최댓값이야. 10분부터는 최종 보스전이야.</p>
+    <div class="scroll"><table class="log"><thead><tr><th>시간</th><th>레벨</th><th>체력</th><th>구간 XP</th><th>구간 DPS</th><th>누적 처치</th><th>누적 피격량</th><th>현재 적</th><th>최대 적</th><th>보스 처치</th><th>누적 피해량</th></tr></thead><tbody>${samples}</tbody></table></div></details>
+    <details><summary>보스 처치 · ${r.bosses.length}회</summary>${r.bosses.map(([name,t])=>`<p>${precise(t)} · ${esc(name)}</p>`).join('')||'처치 기록 없음'}</details>`
+  $('modal').showModal()
+  $('modal').scrollTop=0
+}
+$('rows').onclick=e=>{
+  const seed=e.target.dataset.seed
+  if(seed)detail(groups[selected].runs.find(r=>r.seed===Number(seed)))
+}
+$('close').onclick=()=>$('modal').close()
+</script>
+</body>
+</html>

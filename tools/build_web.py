@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 
+import battle_report
+
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 ASSETS = ROOT / "assets"
@@ -38,6 +40,9 @@ def publish_balance(out, build):
             (target / file.name).write_text(source.replace("__BUILD__", build), encoding="utf-8")
     for name in ("weapons", "waves"):
         shutil.copy2(ROOT / ".godot" / f"balance-{name}.json", target / f"{name}.json")
+    # Publish the measured sessions as a snapshot, without rerunning combat in CI.
+    sessions = battle_report.read_json(battle_report.SNAPSHOT)
+    (target / "battles.html").write_text(battle_report.render(sessions), encoding="utf-8")
     for tier in ("silver", "gold", "prism"):
         shutil.copy2(ASSETS / "ui" / "gems" / f"gem_{tier}.png", target)
 

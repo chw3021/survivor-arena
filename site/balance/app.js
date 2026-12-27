@@ -1,4 +1,4 @@
-import {timeline, groupRows, power, allocate} from './model.mjs?v=__BUILD__';
+import {timeline, groupRows, power, allocate, reference} from './model.mjs?v=__BUILD__';
 import {plot, palette, hideTip, resetCharts} from './charts.js?v=__BUILD__';
 
 const $ = id => document.getElementById(id);
@@ -41,8 +41,11 @@ const defaults = {
   kind: 'main', target: 'single', view: 'table', level: 12, order: -1, compare: [],
   difficulty: 'normal', seconds: 30, pickup: 100, metric: 'xp', display: 'graph',
   main: 'assault_rifle', support: ['auto_turret', 'tesla_coil', 'bomb_support', 'combat_drone'],
-  priority: 'even', density: 'multi', efficiency: 50, health: 100, amount: 100, index: null
+  priority: reference.priority, density: reference.target, efficiency: reference.efficiency,
+  health: reference.health, amount: reference.amount, index: null
 };
+// Show full XP supply on the XP tab and use the reference build's recovery rate in combat.
+const pickupByTab = {xp: defaults.pickup, sim: reference.pickup};
 let state = {...defaults}, tab, arsenal, waves, rows, build, main, supports;
 const weapon = id => arsenal.weapons.find(w => w.id === id);
 const filtered = () => arsenal.weapons.filter(w => state.kind === 'all' || w.kind === state.kind);
@@ -161,7 +164,10 @@ function renderTime() {
     ${reset}<div class="grow"></div>
     ${segments('display',[['graph','그래프','graph'],['table','표','table']],'보기 방식')}
     ${download}
-  </div>${sim ? settings : ''}<div id="results"></div>`;
+  </div>${sim ? settings + `<div class="notes">
+    <span>10분 웨이브 조정 때 게임에서 기록한 생존 시간과 증강 조합도 비교해 봐.</span>
+    <a class="outline" href="battles.html?v=__BUILD__">자동전투 결과 보기 →</a>
+  </div>` : ''}<div id="results"></div>`;
   refreshTime();
 }
 function stat(label, value, unit = '') {
@@ -388,6 +394,7 @@ document.addEventListener('click', e => {
   }
   if (action === 'reset') {
     for (const k of ['main','support','seconds','difficulty','pickup','priority','density','efficiency','health','amount','index']) state[k] = defaults[k];
+    if (tab === 'sim') state.pickup = reference.pickup;
   }
   const scroll = document.querySelector('.scroll');
   const pos = scroll ? [scroll.scrollLeft,scroll.scrollTop] : null;
@@ -421,7 +428,9 @@ window.addEventListener('scroll',hideTip,true);
 document.addEventListener('pointerdown',hideTip);
 function go() {
   const hash = location.hash.slice(1);
+  if (tab === 'xp' || tab === 'sim') pickupByTab[tab] = state.pickup;
   tab = ['xp','sim'].includes(hash) ? hash : 'weapons';
+  if (tab !== 'weapons') state.pickup = pickupByTab[tab];
   state.index = null;
   if ($('detail').open) $('detail').close();
   document.querySelectorAll('#tabs a').forEach(a => {

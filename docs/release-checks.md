@@ -21,6 +21,28 @@
 
 기존 30분 일반 전투와 승천 저장본은 경과 시간과 전투 기록의 시각을 3으로 나눠 이어간다. 기존 10분 승천의 경과 시간은 유지한다. 승천 10의 최종전은 수호자와 사도 사이에 축복을 지급하지 않으며 두 번째 보스를 처치해야 승리한다.
 
+## 10분 웨이브 조정 검증
+
+[전투 시뮬레이션](https://chw3021.github.io/survivor-arena/balance/#sim)은 30초마다 등장하는 적과 중간 보스의 체력 합계를 30으로 나눠 필요 DPS를 구한다. 기본 비교 조건은 4표적, 화력 효율 55%, 경험치 회수율 90%, 균등 강화다. 이는 계산에 쓰는 가정이며 실제 전투의 명중률과 경험치에 배율을 추가하지 않는다. 8분 보스와 겹치는 물량 일부를 다음 30초로 옮기고, 9분부터 두 구간의 필요 DPS를 각각 약 2,662와 2,690으로 맞췄다. 장비와 성장 속도에 따라 적 능력치가 변하지 않는다.
+
+[자동전투 기록](https://chw3021.github.io/survivor-arena/balance/battles.html)은 패치 시점의 고정 자료다. 타원형 일반 전투에서 주무기 9종을 두 번씩 시작할 수 있는 18개 시드를 골랐다. 모든 도전 보상을 해금하고 시작 특성은 장착하지 않았다. 첫 무기도 실제 제시된 카드에서 골랐다. 같은 시드라도 처치 시점과 난수 소비에 따라 드롭과 다음 선택지는 달라진다. 각 조건은 같은 시드로 비교했고, 시점별 평균에는 그때까지 살아 있는 판만 포함했다. 10분 도달과 최종 보스 처치는 별개다.
+
+1. Godot 4.7.2에서 `godot --headless --import` 및 `python tools/build_web.py`를 실행한다. `node tools/analyze_pace.mjs`로 주무기 하나와 지원무기 네 개를 조합한 1,890가지의 30초별 DPS 분포를 확인한다. 지원무기는 목록 순으로 배치한다.
+2. 패치 전 기준을 다시 수집하려면 별도 작업 폴더에 현재 측정 도구와 이전 버전의 `scripts/battle_pace.gd`를 준비한다. 이번 기준은 `39bd162`다. `python tools/simulate_runs.py baseline --jobs 4`로 측정한 후 `.godot/battles/baseline`을 비교할 작업 폴더로 복사한다.
+3. 조정 후 다음 명령으로 새 전투를 측정한다. 각 폴더는 새로 생성되며 기존 기록은 덮어쓰지 않는다. `--seed-offset 100`으로 시작 시드를 변경하면 선호 무기가 제시되지 않을 수 있다.
+
+```sh
+python tools/simulate_runs.py tuned --jobs 4
+python tools/simulate_runs.py precise --jobs 4 --style precise
+python tools/simulate_runs.py basic --jobs 4 --style basic
+python tools/simulate_runs.py random --jobs 4 --style random
+python tools/battle_report.py baseline tuned precise basic random
+```
+
+기본 조작은 적 위치와 이동 방향을 따라 회피하고 근접 시 대시한다. `precise`는 보스 예고 범위와 회오리 진행 방향을 추가로 피하고 `basic`은 대시를 생략한다. `random`은 기본 조작으로 첫 무기 이후 모든 보상을 무작위 선택하고 재추첨하지 않는다. 전투마다 제시된 선택지와 실제 선택은 `.godot/battles`에 저장된다. `build/pace-review/index.html`에서 검토 후 보고서 명령에 `--snapshot`을 붙여 배포용 `site/balance/battles.json`을 갱신한다. 웹 빌드는 저장된 측정값으로 보고서를 만들며 자동전투를 재실행하지 않는다.
+
+## 추가 전투와 조작
+
 챌린지는 5분에 최종전이 시작된다. ‘추가 전투’는 타원형 맵의 기본 수치를 사용하며 기존 챌린지와 승천 해금 조건에 포함되지 않는다. 새 전투는 별도의 모드 기록을 남긴다. 일반 전투의 시작 보너스는 추가 전투에 적용되지 않는다.
 
 | 모드 | 조건 |

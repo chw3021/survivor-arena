@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
-import {allocate, groupRows, timeline} from '../site/balance/model.mjs';
+import {allocate, groupRows, timeline, reference} from '../site/balance/model.mjs';
 
 const data = name => JSON.parse(readFileSync(new URL('../build/web/balance/' + name + '.json', import.meta.url)));
 const waves = data('waves');
@@ -17,10 +17,17 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   assert.equal(waves.midBossCount,9);
   const ref = ['assault_rifle','auto_turret','tesla_coil','bomb_support','combat_drone']
     .map(id => weapons.find(w => w.id === id));
-  const run = efficiency => timeline(waves,{...settings,efficiency,pickup:90},ref);
-  const onPace = run(55), behind = run(30);
+  const onPace = timeline(waves, reference, ref);
+  const behind = timeline(waves, {...reference, efficiency:30}, ref);
   const final = onPace.at(-1);
-  assert.ok(final.level >= 60 && final.dps / final.required > 0.9 && final.dps / final.required < 1.15);
+  assert.ok(final.level >= 60);
+  // Avoid a single spike when the eighth boss arrives or in the final half-minute.
+  const at = sec => onPace.find(r => r.start === sec).required;
+  assert.ok(at(480) < at(450) * 1.4);
+  for (const row of onPace.slice(-2)) {
+    assert.ok(row.dps / row.required > 0.9 && row.dps / row.required < 1.15);
+  }
+  assert.ok(Math.abs(at(570) / at(540) - 1) < 0.05);
   assert.ok(behind.at(-1).level < 60 && behind.at(-1).dps < final.required);
   for (const [i,row] of onPace.entries()) {
     assert.equal(row.boss, Number(i > 0 && i % 2 === 0));

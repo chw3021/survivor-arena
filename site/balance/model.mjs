@@ -1,3 +1,9 @@
+// Reference assumptions for the simulator and the offline weapon sweep.
+export const reference = Object.freeze({
+  difficulty: 'normal', pickup: 90, efficiency: 55, target: 'multi',
+  priority: 'even', health: 100, amount: 100
+});
+
 // One card at level 1, then one per level. Only the active primary deals damage.
 export function allocate(level, slots, priority) {
   const result = Array(slots).fill(0);
