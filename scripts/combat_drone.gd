@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 	var dir: Vector2 = (enemy.global_position - global_position).normalized()
 	body.rotation = dir.angle()
 	shots += 1
-	var dmg: float = (5.0 + 2.6 * float(rank) + (4.0 if awakened else 0.0)) * dmg_mul * (1.25 if overclock else 1.0)
+	var dmg: float = (6.5 + 3.1 * float(rank) + (4.0 if awakened else 0.0)) * dmg_mul * (1.25 if overclock else 1.0)
 	var dtype: int = DamageTypes.Type.PIERCE if awakened else [DamageTypes.Type.EXPLOSION, DamageTypes.Type.PIERCE, DamageTypes.Type.ELECTRIC][randi() % 3]
 	var zap := owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "combat_drone", "drone_zap"))
 	if zap:

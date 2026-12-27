@@ -28,6 +28,7 @@ var _pause_tip_title: Label
 var _pause_tip_list: VBoxContainer
 var _gem_balloon: PanelContainer
 var _gem_balloon_list: VBoxContainer
+var _gem_anchor: Control
 
 var _top_xp: ProgressBar
 var _top_lv: Label
@@ -143,6 +144,8 @@ var _admin_btn_vis: bool = true
 func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
+	if _gem_balloon.visible:
+		_place_gem_balloon()
 	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			for button in _card_buttons:
@@ -914,7 +917,11 @@ func _make_augment_card(index: int) -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon_frame.add_child(icon)
-	icon_col.add_child(_make_gem_row())
+	var gems := _make_gem_row()
+	icon_col.add_child(gems)
+	# The full-card button receives pointer events, even over its gems.
+	btn.gui_input.connect(_card_gem_input.bind(btn, gems))
+	btn.mouse_exited.connect(_hide_gem_balloon)
 
 	var details := VBoxContainer.new()
 	details.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -967,10 +974,9 @@ func _lift_card(card: Control,btn: Button) -> void:
 
 
 # 한글이 한두 글자만 다음 줄로 밀리면, 두 줄에 들어가는 어절 경계에서 나눈다.
-func _wrap_card_text(label: Label, text: String) -> String:
+func _wrap_card_text(label: Label, text: String, width := CARD_WIDTH - 2 * CARD_PADDING) -> String:
 	var font := label.get_theme_font("font")
 	var size := label.get_theme_font_size("font_size")
-	var width := CARD_WIDTH - 2 * CARD_PADDING
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
 		return text
 	var best := text
@@ -1219,7 +1225,7 @@ func _build_pause_modal() -> void:
 	btn_row.add_child(menu_btn)
 
 	_pause_help = Label.new()
-	_pause_help.text = "Esc  계속하기     Q  무기 전환     보석에 마우스를 올리면 상세 정보가 표시됩니다."
+	_pause_help.text = _pause_shortcuts()
 	_pause_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiTheme.apply_font(_pause_help, 13, Color(0.8, 0.68, 0.62), "medium")
 	body.add_child(_pause_help)
@@ -1231,70 +1237,95 @@ func _build_pause_modal() -> void:
 func _build_gem_balloon() -> void:
 	_gem_balloon = PanelContainer.new()
 	_gem_balloon.visible = false
-	_gem_balloon.z_index = 50
+	_gem_balloon.z_index = 60
 	_gem_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gem_balloon.custom_minimum_size = Vector2(220, 40)
+	_gem_balloon.custom_minimum_size.x = 370
 	_gem_balloon.add_theme_stylebox_override(
 		"panel",
-		_pixel_panel(Color(0.08, 0.06, 0.08, 0.96), Color(0.85, 0.55, 0.4), 2, 10)
+		UiTheme.pixel_box(Color("1c1419"), Color("dc9657"), 16, 14)
 	)
-	_pause_layer.add_child(_gem_balloon)
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 10)
-	pad.add_theme_constant_override("margin_right", 10)
-	pad.add_theme_constant_override("margin_top", 8)
-	pad.add_theme_constant_override("margin_bottom", 8)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gem_balloon.add_child(pad)
+	root.add_child(_gem_balloon)
+	_pause_layer.visibility_changed.connect(_hide_gem_balloon)
+	passive_select.visibility_changed.connect(_hide_gem_balloon)
 	_gem_balloon_list = VBoxContainer.new()
 	_gem_balloon_list.add_theme_constant_override("separation", 6)
 	_gem_balloon_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_child(_gem_balloon_list)
+	_gem_balloon.add_child(_gem_balloon_list)
 
 
 func _hide_gem_balloon() -> void:
+	_gem_anchor = null
 	if _gem_balloon != null:
 		_gem_balloon.visible = false
 
 
-func _show_gem_balloon_at(screen_pos: Vector2, rows: Array) -> void:
-	if _gem_balloon == null or _gem_balloon_list == null:
+func _card_gem_input(event: InputEvent, button: Button, gems: Control) -> void:
+	if not event is InputEventMouseMotion:
 		return
+	if gems.is_visible_in_tree() and gems.get_global_rect().has_point(button.get_global_transform() * event.position):
+		_show_gem_balloon(gems)
+	elif _gem_anchor == gems:
+		_hide_gem_balloon()
+
+
+func _show_gem_balloon(gems: Control) -> void:
+	if _gem_anchor == gems or not gems.has_meta("gem_owner"):
+		return
+	_gem_anchor = gems
+	var owner: Dictionary = gems.get_meta("gem_owner")
+	var rows := _gem_rows_for(owner)
 	_free_children(_gem_balloon_list)
+	var title := _weapon_meta_title_for(owner.id, "") if owner.kind == "weapon" else _support_meta_title(owner.id, "")
+	var header := UI.row(_gem_balloon_list)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.label(header, title, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.label(header, "획득한 증강", 16, Art.GOLD)
 	if rows.is_empty():
-		var empty := Label.new()
-		empty.text = "아직 비어 있습니다."
-		UiTheme.apply_font(empty, 13, UiTheme.C_MUTED, "medium")
-		_gem_balloon_list.add_child(empty)
-	else:
-		for row_v in rows:
-			var row_data: Dictionary = row_v
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var icon_id := str(row_data.get("icon", ""))
-			if icon_id != "":
-				var icon := TextureRect.new()
-				icon.custom_minimum_size = Vector2(22, 22)
-				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				icon.texture = AugmentCatalog.icon_texture(icon_id)
-				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				row.add_child(icon)
-			var lab := Label.new()
-			lab.text = str(row_data.get("text", ""))
-			lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			UiTheme.apply_font(lab, 13, UiTheme.C_TEXT, "medium")
-			row.add_child(lab)
-			_gem_balloon_list.add_child(row)
+		UI.label(_gem_balloon_list, "아직 획득한 증강이 없습니다.", 16, UiTheme.C_MUTED)
+	var stats_started := false
+	for item in rows:
+		if item.has("tier"):
+			var line := UI.row(_gem_balloon_list)
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var gem := _make_gem_icon(20)
+			gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_set_gem_icon(gem, true, item.tier)
+			line.add_child(gem)
+			UI.label(line, item.text, 17, AugmentCatalog.band_star_color(item.tier))
+			# Give wrapping a real width on its first measurement, before the
+			# container layout pass. Otherwise each glyph starts on its own line.
+			var desc := UI.label(_gem_balloon_list, item.desc, 16, UiTheme.C_MUTED, true)
+			desc.size.x = _gem_balloon.custom_minimum_size.x - 32.0
+			desc.text = _wrap_card_text(desc, tr(item.desc), int(desc.size.x))
+		else:
+			if not stats_started:
+				UI.label(_gem_balloon_list, "능력치 합계", 16, Art.GOLD)
+				stats_started = true
+			var stat := UI.row(_gem_balloon_list)
+			stat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			UI.label(stat, item.label, 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UI.label(stat, item.value, 16, Art.GOOD)
 	_gem_balloon.visible = true
+	_place_gem_balloon()
+
+
+func _place_gem_balloon() -> void:
+	if not is_instance_valid(_gem_anchor) or not _gem_anchor.is_visible_in_tree():
+		_hide_gem_balloon()
+		return
+	# Late font wrapping, card lift and window resizing all affect the final bounds.
 	_gem_balloon.reset_size()
-	var tip_size := _gem_balloon.get_combined_minimum_size()
-	var local := _pause_layer.get_global_transform_with_canvas().affine_inverse() * screen_pos
-	var x := clampf(local.x + 14.0, 8.0, maxf(8.0, _pause_layer.size.x - tip_size.x - 8.0))
-	var y := clampf(local.y - tip_size.y - 10.0, 8.0, maxf(8.0, _pause_layer.size.y - tip_size.y - 8.0))
-	_gem_balloon.position = Vector2(x, y)
+	var area := root.size - Vector2(16, 16)
+	var rect := _gem_anchor.get_global_rect()
+	rect.position -= root.global_position
+	var fit := minf(1.0, minf(area.x / _gem_balloon.size.x, area.y / _gem_balloon.size.y))
+	_gem_balloon.scale = Vector2.ONE * fit
+	var extent := _gem_balloon.size * fit
+	var x := rect.end.x + 18.0
+	if x + extent.x > root.size.x - 8.0:
+		x = rect.position.x - extent.x - 18.0
+	var y := rect.get_center().y - extent.y * 0.5
+	_gem_balloon.position = Vector2(x, y).round().clamp(Vector2(8, 8), root.size - extent - Vector2(8, 8))
 
 
 func _build_pause_tip_layer() -> void:
@@ -1364,6 +1395,12 @@ func _build_settings_modal() -> void:
 	preload("res://scripts/audio_settings.gd").build(_settings_layer)
 
 
+func _pause_shortcuts() -> String:
+	return "Esc  계속하기   %s  무기 전환   %s  상호작용   ·   보석에 마우스를 올려 증강 확인" % [
+		Loadout.key_name("weapon_next"), Loadout.key_name("active_item")
+	]
+
+
 func _sync_keys() -> void:
 	var move := ""
 	for action in ["move_up","move_left","move_down","move_right"]:
@@ -1372,7 +1409,7 @@ func _sync_keys() -> void:
 	help_label.hide()
 	help_label.text = "%s 이동  |  마우스 조준/공격  |  %s 재장전  |  %s  |  Esc 일시정지" % [move,Loadout.key_name("reload"),dash]
 	if _pause_help != null:
-		_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
+		_pause_help.text = _pause_shortcuts()
 
 
 func _open_settings_modal() -> void:
@@ -1385,6 +1422,7 @@ func _open_settings_modal() -> void:
 func _refresh_pause_modal() -> void:
 	if _pause_stats == null or player == null or not is_instance_valid(player):
 		return
+	_hide_gem_balloon()
 	var t: int = int(Game.elapsed)
 	var band: String = "silver"
 	if player.has_method("current_meta_band"):
@@ -1559,20 +1597,22 @@ func _stat_label_for(stat_id: String, support_id: String = "") -> String:
 		"stat_damage", "dmg":
 			return "피해량"
 		"stat_aspeed":
-			return "공격속도"
+			return "공격 속도"
 		"stat_ammo":
 			return "장탄수"
 		"stat_reload":
-			return "장전속도"
-		"stat_range", "area":
-			return "공격범위"
+			return "재장전 시간"
+		"stat_range":
+			return "사거리·범위"
+		"area":
+			return "공격 범위"
 		"stat_crit_dmg":
-			return "치명 피해"
+			return "치명타 배율"
 		"cd":
 			if AugmentCatalog.support_uses_shot_interval(support_id):
 				return "발동 간격"
 			if not AugmentCatalog.support_has_cooldown(support_id):
-				return "연사"
+				return "사격 간격"
 			return "쿨타임"
 		_:
 			return stat_id
@@ -1601,75 +1641,56 @@ func _interval_owned_text(support_id: String, cd_bonus: float) -> String:
 	return "발동 간격 %d발 / 초과 피해 +%d%%" % [every, dmg]
 
 
-func _gem_rows_for(owner: Dictionary, gem_index: int) -> Array:
-	if player == null or not is_instance_valid(player):
+func _gem_rows_for(owner: Dictionary) -> Array:
+	if not is_instance_valid(player) or owner.get("id", "") == "":
 		return []
-	var kind := str(owner.get("kind", ""))
-	var oid := str(owner.get("id", ""))
-	if oid == "":
-		return []
-	if gem_index <= 0:
-		var metas: Array = []
-		if kind == "weapon" and player.has_method("weapon_meta_entries"):
-			metas = player.call("weapon_meta_entries", oid) as Array
-		elif kind == "support" and player.has_method("support_meta_entries"):
-			metas = player.call("support_meta_entries", oid) as Array
-		var rows: Array = []
-		for m_v in metas:
-			var m: Dictionary = m_v
-			rows.append({
-				"icon": str(m.get("id", "")),
-				"text": "[%s] %s" % [AugmentCatalog.band_short(str(m.get("tier", "silver"))), str(m.get("name", ""))],
-			})
-		return rows
-	var locked: Array = []
-	if kind == "weapon" and player.has_method("weapon_locked_stat_ids"):
-		locked = player.call("weapon_locked_stat_ids", oid) as Array
-	elif kind == "support" and player.has_method("support_locked_stat_keys"):
-		locked = player.call("support_locked_stat_keys", oid) as Array
-	var si := gem_index - 1
-	if si < 0 or si >= locked.size():
-		return []
-	var sid := str(locked[si])
-	var pct := 0.0
-	if kind == "weapon" and player.has_method("weapon_stat_total_pct"):
-		pct = float(player.call("weapon_stat_total_pct", oid, sid))
-	elif kind == "support" and player.has_method("support_stat_total_pct"):
-		pct = float(player.call("support_stat_total_pct", oid, sid))
-	var icon_key := sid if kind == "weapon" else ("pstat:%s:%s" % [oid, sid])
-	var stat_text := "%s %+d%%" % [_stat_label_for(sid, oid if kind == "support" else ""), int(round(pct * 100.0))]
-	if kind == "support" and sid == "cd" and AugmentCatalog.support_uses_shot_interval(oid):
-		stat_text = _interval_owned_text(oid, pct)
-	return [{
-		"icon": icon_key,
-		"text": stat_text,
-	}]
+	var id := str(owner.id)
+	var weapon: bool = owner.kind == "weapon"
+	var traits: Array = player.weapon_meta_entries(id) if weapon else player.support_meta_entries(id)
+	var rows := []
+	for entry in traits:
+		rows.append({
+			"tier": entry.tier, "desc": entry.desc,
+			"text": "%s  ·  %s" % [tr(AugmentCatalog.band_short(entry.tier)), tr(entry.name)],
+		})
+	# The current tier's gem slots reset on promotion. These totals retain all
+	# earlier picks, including multiple rolls of the same stat in one tier.
+	var bonuses: Dictionary = player.weapon_stats_for(id).bonus if weapon else player.support_stat_bonus.get(id, {})
+	var keys := AugmentCatalog.WEAPON_STAT_IDS if weapon else AugmentCatalog.SUPPORT_STAT_KEYS
+	for key in keys:
+		var bonus := float(bonuses.get(key, 0.0))
+		if bonus <= 0:
+			continue
+		var value := "+%d%%" % roundi(bonus * 100)
+		match key:
+			"stat_ammo":
+				value = "+%d발" % roundi(bonus * 100)
+			"stat_crit_dmg":
+				value = "×1.75 → ×%.2f" % (1.75 + bonus * 5.0)
+			"stat_reload", "cd":
+				value = "-%d%%" % roundi(bonus * 100)
+				if key == "cd" and AugmentCatalog.support_uses_shot_interval(id):
+					value = _interval_owned_text(id, bonus).trim_prefix("발동 간격 ")
+		rows.append({"label": _stat_label_for(key, id), "value": value})
+	return rows
 
 
 func _make_band_gem_row(filled: int, band: String, owner: Dictionary = {}) -> HBoxContainer:
 	var row := HBoxContainer.new()
+	row.name = "GemRow"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_theme_constant_override("separation", 6)
+	if not owner.is_empty():
+		row.set_meta("gem_owner", owner)
+		row.mouse_entered.connect(_show_gem_balloon.bind(row))
+		row.mouse_exited.connect(_hide_gem_balloon)
 	for i in range(4):
-		var hold := Control.new()
-		hold.custom_minimum_size = Vector2(26, 26)
-		hold.mouse_filter = Control.MOUSE_FILTER_STOP
 		var icon := _make_gem_icon(26.0)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_set_gem_icon(icon, i < filled, band, false)
-		hold.add_child(icon)
-		if not owner.is_empty():
-			var gi := i
-			hold.mouse_entered.connect(func() -> void:
-				_show_gem_balloon_at(hold.get_global_rect().position, _gem_rows_for(owner, gi))
-			)
-			hold.mouse_exited.connect(func() -> void:
-				_hide_gem_balloon()
-			)
-		row.add_child(hold)
+		row.add_child(icon)
 	return row
 
 
@@ -2001,7 +2022,7 @@ func _toggle_pause_modal() -> void:
 		Loadout.save_settings()
 		return
 	_pause_help.remove_meta("confirm")
-	_pause_help.text = "Esc  계속하기     %s  무기 전환     %s  상호작용" % [Loadout.key_name("weapon_next"),Loadout.key_name("active_item")]
+	_pause_help.text = _pause_shortcuts()
 	_pause_open = not _pause_open
 	Sfx.set_paused(_pause_open)
 	_pause_layer.visible = _pause_open
@@ -2025,6 +2046,7 @@ func _present_chest_cards(ids: Array[String]) -> void:
 
 
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
+	_hide_gem_balloon()
 	_ensure_card_buttons()
 	# Ignore the whole firing click, including a release over a newly dealt card.
 	# Leave keyboard and controller activation available during the deal.
@@ -2146,6 +2168,7 @@ func _fill_card(index: int, id: String) -> void:
 	var band_index := AugmentCatalog.BANDS.find(tier)
 	gems.visible = band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
 	if gems.visible:
+		gems.set_meta("gem_owner", {"kind": "weapon", "id": wid} if support_id.is_empty() else {"kind": "support", "id": support_id})
 		var fills: Array = player.support_band_fills(support_id) if not support_id.is_empty() else player.weapon_band_fills_for(wid)
 		var filled := int(fills[band_index])
 		if kind in ["weapon", "augment", "support"] or (kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def)):

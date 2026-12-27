@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		if owner_player.has_method("has_support_effect") and bool(owner_player.call("has_support_effect", "auto_turret", "turret_twin")):
 			var other := _nearest_enemy_except(target, (360.0 if awakened else 320.0) * range_mul)
 			if other != null:
-				owner_player.call("_deal_to", other, dmg * 0.75, damage_type, false, 8.0, "auto_turret")
+				owner_player.call("_deal_to", other, dmg * 0.95, damage_type, false, 8.0, "auto_turret")
 				Vfx.trail_streak(other.global_position, (other.global_position - global_position).normalized(), DamageTypes.TYPE_COLORS[damage_type], 22.0)
 			else:
 				owner_player.call("_deal_to", target, dmg * 0.3, damage_type, false, 4.0, "auto_turret")

@@ -177,6 +177,8 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		await check_precision(p, victim)
 	if p.has_aug("gl_chain"):
 		check_chain(p, targets)
+	if p.has_aug("ft_melt") or p.has_aug("sn_execute"):
+		check_primary_bonus(p, victim)
 	if p.has_aug("lz_mark"):
 		check_beam_stacking(p, targets)
 	if p.has_aug("mg_overheat"):
@@ -234,6 +236,21 @@ func check_chain(p, targets):
 	current_scene.add_child(orb)
 	p._detonate_grenade(orb, 10.0, 30.0, DamageTypes.Type.EXPLOSION, [], false)
 	assert(targets[0].hp <= 0.0 and targets[1].hp <= 0.0 and targets[2].hp == 1.0)
+
+
+func check_primary_bonus(p, victim):
+	# Neither an automated hit nor a damage tick should prime or inherit a weapon bonus.
+	p.next_shot_guaranteed_crit = false
+	p.melt_stacks.clear()
+	victim.hp = victim.max_hp * 0.3
+	var support := {"id":"combat_drone", "crit_chance":0.0}
+	var primary := {"id":p.weapon_id, "crit_chance":0.0}
+	assert(is_equal_approx(p._deal_weapon_hit(victim, 10.0, 0, false, 0.0, support), 10.0))
+	for i in 9:
+		var damage = p._deal_weapon_hit(victim, 10.0, 0, false, 0.0, primary)
+		var expected := 40.0 if p.has_aug("sn_execute") else 10.0 + 0.8 * mini(8, i+1)
+		assert(is_equal_approx(damage, expected))
+	assert(is_equal_approx(p._deal_weapon_hit(victim, 10.0, 0, false, 0.0, support), 10.0))
 
 
 func check_beam_stacking(p, targets):

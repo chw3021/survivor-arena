@@ -19,20 +19,63 @@ OUT_PNG = ROOT / "docs" / "meta-progress-flow.png"
 OUT_PNG_W = ROOT / "docs" / "meta-progress-flow-weapons.png"
 OUT_PNG_S = ROOT / "docs" / "meta-progress-flow-supports.png"
 
-BANDS = ("silver", "gold", "prism")
+
+def catalog_value(name: str):
+    """Read JSON-compatible arrays and dictionaries from AugmentCatalog."""
+    start = re.search(rf"^const {name}\s*:=\s*", AUG, re.M)
+    if not start:
+        raise ValueError(f"Missing AugmentCatalog.{name}")
+    return json.JSONDecoder().raw_decode(AUG[start.end():])[0]
+
+
+BANDS = catalog_value("BANDS")
 BAND_KO = {"silver": "실버", "gold": "골드", "prism": "프리즘"}
 STAT_PCT = {"silver": "+5%", "gold": "+10%", "prism": "+15%"}
-
-WSTAT = [
-    ("stat_damage", "데미지"),
-    ("stat_aspeed", "공격속도"),
-    ("stat_ammo", "장탄수"),
-    ("stat_reload", "장전속도"),
-    ("stat_range", "사거리/범위"),
-    ("stat_crit_dmg", "치명타 데미지"),
+TRAIT_PCT = {k: f"{v:+.0%}" for k, v in catalog_value("TRAIT_DAMAGE").items()}
+SHOT_INTERVAL = catalog_value("SHOT_INTERVAL_SUPPORTS")
+SHOT_MIN_SECONDS = catalog_value("SHOT_MIN_SECONDS")
+NO_COOLDOWN = catalog_value("NO_COOLDOWN_SUPPORTS")
+STAT_NAMES = {
+    "stat_damage": "피해량", "stat_aspeed": "공격속도", "stat_ammo": "장탄수",
+    "stat_reload": "장전속도", "stat_range": "공격범위", "stat_crit_dmg": "치명 피해",
+    "dmg": "피해량", "cd": "쿨타임", "area": "공격범위",
+}
+WSTAT = [(k, STAT_NAMES[k]) for k in catalog_value("WEAPON_STAT_IDS")]
+PSTAT = catalog_value("SUPPORT_STAT_KEYS")
+RULES = [
+    ("장비 획득", "실버 특성 카드를 고르면 장비와 첫 특성을 함께 획득"),
+    ("등급 진행", "실버 → 골드 → 프리즘 · 등급마다 특성 1개와 능력치 3개로 젬 4칸 완성"),
+    ("능력치 후보", "등급마다 장비별 전체 후보에서 다시 추첨 · 같은 능력치도 여러 번 선택 가능"),
+    ("누적 효과", "승급 후에도 기존 특성과 능력치 유지 · 같은 능력치의 보너스는 합산"),
+    ("젬 툴팁", "같은 장비의 젬 4칸 모두에서 지금까지 얻은 특성 전체와 능력치 합계를 확인"),
+    ("능력치 단위", "장탄수는 등급별로 5·10·15발 증가 · 치명 피해는 기본 배율 1.75에 0.25·0.50·0.75를 더해 계산"),
 ]
-SNIPER_SKIP = {"stat_ammo"}
-PSTAT = [("dmg", "피해"), ("cd", "쿨타임"), ("area", "범위")]
+
+
+def stat_pool(item_id: str, support: bool) -> list[tuple[str, str]]:
+    if not support:
+        return [(k, name) for k, name in WSTAT if not (item_id == "sniper" and k == "stat_ammo")]
+    return [
+        (k, "발동 간격" if k == "cd" and item_id in SHOT_INTERVAL else STAT_NAMES[k])
+        for k in PSTAT if not (k == "cd" and item_id in NO_COOLDOWN)
+    ]
+
+
+def stat_note(item_id: str) -> str:
+    if item_id in SHOT_INTERVAL:
+        seconds = SHOT_MIN_SECONDS[item_id]
+        return f"발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 {seconds:.2f}초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어."
+    if item_id in NO_COOLDOWN:
+        return "항상 따라다니는 장비라 쿨타임 카드가 나오지 않아."
+    if item_id == "sniper":
+        return "장탄수 카드는 나오지 않아. 공격속도를 높이면 조준 시간이 줄어들어."
+    if item_id == "taser":
+        return "공격속도를 높이면 레이저 충전 시간이 줄어들어."
+    return ""
+
+
+def stat_label(item_id: str, support: bool) -> str:
+    return " · ".join(name for _, name in stat_pool(item_id, support))
 
 
 def parse_named_dicts(text: str, id_key: str = "id") -> list[dict]:
@@ -104,7 +147,7 @@ def mmd_label(text: str) -> str:
 
 def mermaid_item(prefix: str, title: str, traits: dict[str, list], stats_label: str) -> str:
     sid = re.sub(r"[^a-zA-Z0-9_]", "_", prefix)
-    lines = ["```mermaid", "flowchart TD", f"  acq_{sid}{mmd_label(f'획득: {title}')} --> silver_meta_{sid}"]
+    lines = ["```mermaid", "flowchart TD", f"  acq_{sid}{mmd_label(f'{title} 획득')} --> silver_meta_{sid}"]
     for band in BANDS:
         opts = traits.get(band, [])
         names = " / ".join(o["name"] for o in opts) if opts else "후보 없음"
@@ -112,20 +155,18 @@ def mermaid_item(prefix: str, title: str, traits: dict[str, list], stats_label: 
         meta_id = f"{band}_meta_{sid}" if band != "silver" else f"silver_meta_{sid}"
         stats_id = f"{band}_stats_{sid}"
         after_stats = f"{BANDS[BANDS.index(band) + 1]}_meta_{sid}" if band != "prism" else f"done_{sid}"
-        note = "장비+메타 동시" if band == "silver" else "메타 1택"
-        lines.append(f"  {meta_id}{mmd_label(f'{bko} {note}: {names}')} --> {stats_id}")
-        lock = "서로 다른 3종 고정" if band == "silver" else "실버 3종만 상승"
+        note = "장비와 특성 동시 획득" if band == "silver" else "특성 1개 선택"
+        lines.append(f"  {meta_id}{mmd_label(f'{bko} · {note}<br/>{names}')} --> {stats_id}")
         lines.append(
-            f"  {stats_id}{mmd_label(f'{bko} 능력치 3칸 / {stats_label} / {STAT_PCT[band]} / {lock}')}"
+            f"  {stats_id}{mmd_label(f'{bko} 능력치 3회 · {STAT_PCT[band]} · 중복 선택 가능<br/>{stats_label}')}"
             f" --> {after_stats}"
         )
-    lines.append(f"  done_{sid}{mmd_label('프리즘 밴드 완료')}")
+    lines.append(f"  done_{sid}{mmd_label('프리즘 완료 · 모든 선택 효과 누적')}")
     lines.append("```")
     return "\n".join(lines)
 
 
-def trait_table(traits: dict[str, list], base_name: str) -> str:
-    _ = base_name
+def trait_table(traits: dict[str, list]) -> str:
     rows = ["| 티어 | 선택지 |", "|------|--------|"]
     for band in BANDS:
         cells = []
@@ -138,80 +179,50 @@ def trait_table(traits: dict[str, list], base_name: str) -> str:
 
 def build_md(wnames, pnames, wtraits, straits, worder) -> str:
     parts = [
-        "# 무기 / 지원 메타 진행 흐름 (전수)",
+        "# 무기와 지원 장비의 증강 트리",
         "",
-        "소스: `scripts/augment_catalog.gd`, `data/weapons.json`, `scripts/passive_catalog.gd`",
+        "카탈로그 · `scripts/augment_catalog.gd`, `data/weapons.json`, `scripts/passive_catalog.gd`",
         "",
-        "미리보기 이미지: [weapons](meta-progress-flow-weapons.png) / [supports](meta-progress-flow-supports.png) / [all](meta-progress-flow.png)",
+        "미리보기 · [주무기](meta-progress-flow-weapons.png) / [지원 장비](meta-progress-flow-supports.png) / [전체](meta-progress-flow.png)",
         "",
         "## 공통 규칙",
         "",
         "| 구분 | 규칙 |",
         "|------|------|",
-        "| 밴드 | 실버 -> 골드 -> 프리즘 |",
-        "| 밴드 구성 | 메타특성 1 + 능력치 3 = 젬 4 |",
-        "| 실버 메타 | 미보유 무기/지원은 **실버 특성 카드**로 등장. 고르면 장비+실버 메타 동시 획득 |",
-        "| 골드/프리즘 메타 | 레벨업 카드에서 해당 티어 메타 1택 |",
-        "| 능력치 중복 | 같은 밴드 안 동일 능력치 재선택 가능 |",
-        "| 티어 승급 후 | 실버에서 고른 능력치 슬롯 3개(중복 포함)만 계속 상승 |",
-        "| 특성 피해 | 실버 +10% / 골드 +20% / 프리즘 +35% - 해당 장비에만 합산 |",
-        "| 능력치 % | 실버 +5% / 골드 +10% / 프리즘 +15% - 동일 키 합산 |",
-        "| 무기 골드 메타 | `mutex: gold_form` 무기당 1개 |",
-        "| 지원 메타 | 지원별 `*_gold` / `*_prism` mutex |",
-        "| 제외 | 낡은 권총(pistol), 각성 `aw_*` |",
+        *(f"| {label} | {text} |" for label, text in RULES),
+        "| 특성 피해 | " + " / ".join(f"{BAND_KO[b]} {TRAIT_PCT[b]}" for b in BANDS) + " · 해당 장비에만 합산 |",
+        "| 기본 강화량 | " + " / ".join(f"{BAND_KO[b]} {STAT_PCT[b]}" for b in BANDS) + " |",
+        "| 제외 | 낡은 권총(`pistol`), 각성 `aw_*` |",
         "",
-        "> 무기/지원 모두 동일: 레벨업에 장비별 실버 메타 중 랜덤 1장씩 섞여 나오고, 고르면 장비와 실버 메타를 함께 얻는다.",
+        "> 실버에서 공격속도만 세 번 골라도 골드에서 피해량이나 장전속도를 고를 수 있어. 실버에서 얻은 공격속도 보너스는 그대로 남아.",
         "",
-        "## 능력치 풀",
+        "## 주무기 능력치",
         "",
-        "### 무기",
-        "",
-        "| id | 이름 | 비고 |",
+        "| ID | 이름 | 비고 |",
         "|----|------|------|",
     ]
     for sid, sname in WSTAT:
-        note = "저격총 제외 (장탄 고정)" if sid in SNIPER_SKIP else ""
+        note = "저격총 제외" if sid == "stat_ammo" else ""
         if sid == "stat_aspeed":
-            note = "저격/레이저는 충전·조준 속도에 반영"
+            note = "저격총과 레이저 소총은 조준·충전 속도에 반영"
         parts.append(f"| `{sid}` | {sname} | {note} |")
-    parts += [
-        "",
-        "### 지원 - 모든 지원 동일",
-        "",
-        "| key | 이름 |",
-        "|-----|------|",
-    ]
-    for key, sname in PSTAT:
-        parts.append(f"| `{key}` | {sname} |")
-
-    parts += ["", "## 무기별 흐름", ""]
-    for wid in worder:
-        name = wnames.get(wid, wid)
-        traits = wtraits[wid]
-        if wid == "sniper":
-            stats_label = "데미지/공속/장전/사거리/치명 중 3 - 중복 가능"
-        else:
-            stats_label = "데미지/공속/장탄/장전/사거리/치명 중 3 - 중복 가능"
-        parts.append(f"### {name} (`{wid}`)")
-        parts.append("")
-        parts.append(mermaid_item(f"w_{wid}", name, traits, stats_label))
-        parts.append("")
-        parts.append(trait_table(traits, name))
-        parts.append("")
-
-    parts += ["## 지원별 흐름", ""]
-    for pid in pnames:
-        if pid not in straits:
-            continue
-        name = pnames[pid]
-        traits = straits[pid]
-        stats_label = "피해/쿨타임/범위 - 중복 가능 - 실버에서 고정"
-        parts.append(f"### {name} (`{pid}`)")
-        parts.append("")
-        parts.append(mermaid_item(f"s_{pid}", name, traits, stats_label))
-        parts.append("")
-        parts.append(trait_table(traits, name))
-        parts.append("")
+    parts += ["", "## 지원 장비별 능력치", "", "| 장비 | 후보 | 비고 |", "|------|------|------|"]
+    for pid, name in pnames.items():
+        parts.append(f"| {name} | {stat_label(pid, True)} | {stat_note(pid)} |")
+    for label, prefix, names, traits, order in [
+        ("주무기", "w", wnames, wtraits, worder),
+        ("지원 장비", "s", pnames, straits, pnames),
+    ]:
+        parts += ["", f"## {label}별 흐름", ""]
+        for item_id in order:
+            name = names[item_id]
+            cards = traits[item_id]
+            stats = stat_label(item_id, prefix == "s")
+            parts.extend([
+                f"### {name} (`{item_id}`)", "",
+                mermaid_item(f"{prefix}_{item_id}", name, cards, stats), "",
+                trait_table(cards), "",
+            ])
 
     return "\n".join(parts).rstrip() + "\n"
 
@@ -255,49 +266,24 @@ def trait_payload(traits: dict[str, list], parent_id: str, trait_kind: str) -> d
 
 
 def write_json(wnames, pnames, wtraits, straits, worder) -> None:
-    weapons = []
-    for wid in worder:
-        name = wnames.get(wid, wid)
-        stats = [s for s in WSTAT if not (wid == "sniper" and s[0] in SNIPER_SKIP)]
-        weapons.append({
-            "id": wid,
+    def item(item_id, name, traits, support):
+        kind = "support" if support else "weapon"
+        return {
+            "id": item_id,
             "name": name,
-            "kind": "weapon",
-            "icon": icon_for_item(wid, "weapon"),
-            "stats": [{"id": sid, "name": sname} for sid, sname in stats],
-            "stats_note": (
-                "저격 5풀 중 3 / 그 외 6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정."
-                if wid == "sniper"
-                else "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정."
-            ),
-            "bands": trait_payload(wtraits[wid], wid, "augment"),
-        })
-    supports = []
-    for pid, pname in pnames.items():
-        if pid not in straits:
-            continue
-        supports.append({
-            "id": pid,
-            "name": pname,
-            "kind": "support",
-            "icon": icon_for_item(pid, "support"),
-            "stats": [{"id": key, "name": sname} for key, sname in PSTAT],
-            "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
-            "bands": trait_payload(straits[pid], pid, "passive_augment"),
-        })
+            "kind": kind,
+            "icon": icon_for_item(item_id, kind),
+            "stats": [{"id": key, "name": label} for key, label in stat_pool(item_id, support)],
+            "stats_note": stat_note(item_id),
+            "bands": trait_payload(traits, item_id, "passive_augment" if support else "augment"),
+        }
+
     payload = {
-        "rules": [
-            "미보유 무기/지원은 실버 메타 카드로 등장 - 고르면 장비+실버 메타 동시 획득",
-            "장비별 실버 후보 중 랜덤 1장이 카드풀에 섞임",
-            "밴드 = 메타 1 + 능력치 3",
-            "같은 밴드에서 능력치 중복 선택 가능",
-            "실버에서 고른 능력치 슬롯 3개(중복 포함)만 골드/프리즘에서 상승",
-            "특성 피해 보너스는 해당 장비에만 실버 +10%, 골드 +20%, 프리즘 +35%로 합산",
-            "능력치 증가량은 실버 +5%, 골드 +10%, 프리즘 +15%",
-        ],
+        "rules": [text for _, text in RULES],
         "stat_pct": STAT_PCT,
-        "weapons": weapons,
-        "supports": supports,
+        "trait_pct": TRAIT_PCT,
+        "weapons": [item(w, wnames[w], wtraits[w], False) for w in worder],
+        "supports": [item(p, name, straits[p], True) for p, name in pnames.items()],
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -368,7 +354,7 @@ def render_section_png(
         h += 36
         for band in BANDS:
             opts = " / ".join(o["name"] for o in traits.get(band, []))
-            label = f"{BAND_KO[band]} 메타: {opts}"
+            label = f"{BAND_KO[band]} 특성 1개    {opts}"
             lines = wrap(md, label, body_font, col_w - 40)
             h += 22 * len(lines) + 18
             h += 20
@@ -382,7 +368,7 @@ def render_section_png(
     y += 44
     draw.text(
         (pad, y),
-        "실버카드=장비+메타 동시 | 밴드=메타1+능력치3 | 능력치 중복가능 | 실버 슬롯3 고정 후 골드/프리즘 상승",
+        "등급별 특성 1개 + 능력치 3개  ·  장비별 후보에서 매 등급 재추첨  ·  중복 선택 가능  ·  젬 4칸 모두 누적 특성·능력치 표시",
         font=small_font,
         fill=(160, 170, 185),
     )
@@ -399,7 +385,7 @@ def render_section_png(
         box_h = 30
         for band in BANDS:
             opts = " / ".join(o["name"] for o in traits.get(band, []))
-            label = f"{BAND_KO[band]} 메타: {opts}"
+            label = f"{BAND_KO[band]} 특성 1개    {opts}"
             box_h += 22 * len(wrap(draw, label, body_font, col_w - 48)) + 18
             box_h += 18
         box_h += 10
@@ -413,14 +399,13 @@ def render_section_png(
         y += 36
         for band in BANDS:
             opts = " / ".join(o["name"] for o in traits.get(band, []))
-            label = f"{BAND_KO[band]} 메타: {opts}"
+            label = f"{BAND_KO[band]} 특성 1개    {opts}"
             for line in wrap(draw, label, body_font, col_w - 48):
                 draw.text((pad + 20, y), line, font=body_font, fill=band_colors[band])
                 y += 22
-            lock = "서로 다른 3종 확정" if band == "silver" else "고정 3종만 상승"
             draw.text(
                 (pad + 28, y),
-                f"-> 능력치 3칸 {STAT_PCT[band]} / {stats_note} / {lock}",
+                f"능력치 3회  {STAT_PCT[band]}    {stats_note}",
                 font=small_font,
                 fill=(140, 155, 175),
             )
@@ -444,15 +429,15 @@ def main() -> None:
 
     weapon_items = []
     for wid in worder:
-        stats_note = "5풀 중 3(중복가능)" if wid == "sniper" else "6풀 중 3(중복가능)"
+        stats_note = stat_label(wid, False)
         weapon_items.append((wnames.get(wid, wid), wid, wtraits[wid], stats_note))
     support_items = []
     for pid, pname in pnames.items():
         if pid in straits:
-            support_items.append((pname, pid, straits[pid], "피해/쿨/범위"))
+            support_items.append((pname, pid, straits[pid], stat_label(pid, True)))
 
-    render_section_png(OUT_PNG_W, "무기 메타 흐름 (전수)", weapon_items)
-    render_section_png(OUT_PNG_S, "지원 메타 흐름 (전수)", support_items)
+    render_section_png(OUT_PNG_W, "주무기 증강 트리", weapon_items)
+    render_section_png(OUT_PNG_S, "지원 장비 증강 트리", support_items)
 
     w_img = Image.open(OUT_PNG_W)
     s_img = Image.open(OUT_PNG_S)

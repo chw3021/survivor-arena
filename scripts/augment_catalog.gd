@@ -38,7 +38,7 @@ const CHOICES := [
 	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격"},
 	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
 	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전"},
-	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "플레이어 사방에 포탄이 떨어진다. 특성을 찍을수록 3발에서 8발"},
+	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "첫 포탄은 근처 적을 조준하고 나머지는 주변에 떨어진다. 강화 시 3발에서 8발로 증가"},
 
 	# ========== 지원 메타 (고유 효과). 티어당 선택지 3개 ==========
 	{"id": "am_chain", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "연쇄 기폭", "desc": "지뢰 폭발 시 주변에 2차 파편 폭발", "effect": "mine_chain"},
@@ -81,7 +81,7 @@ const CHOICES := [
 	{"id": "ss_horizon", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "지평선 사격", "desc": "먼 적부터 저격. 약점 조준과 함께 쓰면 거리와 남은 체력을 함께 고려", "effect": "ss_far"},
 	{"id": "ss_ghost", "kind": "passive_augment", "tier": "prism", "support": "sniper_support", "mutex": "ss_prism", "name": "유령 탄도", "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다", "effect": "ss_ghost"},
 
-	{"id": "at_twin", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "이중 총열", "desc": "다른 적에게 75% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격", "effect": "turret_twin"},
+	{"id": "at_twin", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "이중 총열", "desc": "다른 적에게 95% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격", "effect": "turret_twin"},
 	{"id": "at_scan", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "광역 스캔", "desc": "포탑이 가장 먼 적도 우선 견제", "effect": "turret_far"},
 	{"id": "at_cool", "kind": "passive_augment", "tier": "silver", "support": "auto_turret", "name": "제압 사격", "desc": "사격에 맞은 적을 잠시 둔화시킨다", "effect": "turret_suppress"},
 	{"id": "at_gatling", "kind": "passive_augment", "tier": "gold", "support": "auto_turret", "mutex": "at_gold", "name": "개틀링", "desc": "포탑 연사가 폭주한다", "effect": "turret_gatling", "bonus_cd": 0.15},
@@ -191,7 +191,7 @@ const CHOICES := [
 	{"id": "ft_heart", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "지옥의 심장", "desc": "발밑 원형 화염 추가"},
 	{"id": "ft_super", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "슈퍼차저", "desc": "연료 2 소모, 피해 +70%"},
 	{"id": "ft_chain", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "연쇄 연소", "desc": "화염 처치 시 폭발"},
-	{"id": "ft_melt", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "고열 용해 장치", "desc": "연속 피격 적 피해 대폭 증가"},
+	{"id": "ft_melt", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "고열 용해 장치", "desc": "같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩"},
 	{"id": "ft_protocol", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "멸화 프로토콜", "desc": "장착 8초 후 피해 2배"},
 	{"id": "ft_overload", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "임계 과부화", "desc": "연료 소진 시 대폭발"},
 	{"id": "ft_armageddon", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "아마겟돈", "desc": "화염 범위에 불장판 생성"},
@@ -219,7 +219,7 @@ const CHOICES := [
 	{"id": "gl_gravity", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "중력장 유탄", "desc": "폭발 전 적을 중심으로 끌기"},
 	{"id": "gl_thermobaric", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "열압력 유탄", "desc": "폭발 넉백 강화, 피해 상승"},
 	{"id": "gl_cluster_small", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "고밀도 소형탄", "desc": "장탄 +20, 폭발범위 축소"},
-	{"id": "gl_ap", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "철갑 직사탄", "desc": "직선 즉시폭발, 범위 감소, 피해 증가"},
+	{"id": "gl_ap", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "철갑 직사탄", "desc": "직선 즉시폭발, 반경 -20%, 피해 +45%"},
 	{"id": "gl_spread", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "확산 집속탄", "desc": "발사 시 추가 자탄"},
 	{"id": "gl_barrage", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "융단 폭격 프로토콜", "desc": "탄약 소진까지 무차별 연사"},
 	{"id": "gl_chain", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "연쇄 기폭", "desc": "유탄으로 적을 처치하면 그 자리에서 80% 피해로 한 번 더 폭발"},
@@ -491,11 +491,10 @@ static func support_has_cooldown(support_id: String) -> bool:
 	return not (support_id in NO_COOLDOWN_SUPPORTS)
 
 
-## locked에 이미 들어 있는 쿨 키는 다음 밴드 잠금이 깨지지 않게 유지한다.
-static func support_stat_keys(support_id: String, locked: Array = []) -> Array[String]:
+static func support_stat_keys(support_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for key in SUPPORT_STAT_KEYS:
-		if key == "cd" and not support_has_cooldown(support_id) and not locked.has(key):
+		if key == "cd" and not support_has_cooldown(support_id):
 			continue
 		out.append(key)
 	return out
@@ -940,7 +939,6 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var weapon_id := str(ctx.get("weapon_id", ""))
 	var band := str(ctx.get("band", "silver"))
 	var trait_taken := bool(ctx.get("trait_taken", false))
-	var band_stat_ids: Array = ctx.get("band_stat_ids", [])
 	var owned_augments: Dictionary = ctx.get("augments", {})
 	var owned_passives: Dictionary = ctx.get("passives", {})
 	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
@@ -994,30 +992,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			guaranteed.append(str(wmetas_fallback[0]))
 			for i in range(1, wmetas_fallback.size()):
 				fillers.append(str(wmetas_fallback[i]))
-	var stat_pool: Array[String] = []
-	if not weapon_tracks.is_empty():
-		for tr_v in weapon_tracks:
-			var tr: Dictionary = tr_v
-			var twid := str(tr.get("id", ""))
-			if twid == "" or twid == "pistol":
-				continue
-			if not bool(tr.get("trait_taken", false)):
-				continue
-			var tids: Array = tr.get("band_stat_ids", [])
-			if tids.size() >= META_STAT_SLOTS:
-				continue
-			var locked_w: Array = tr.get("locked_stat_ids", [])
-			# 같은 밴드 안 능력치 중복 허용. 승급 후에는 locked 트랙만.
-			for sid2 in weapon_stat_pool(twid):
-				if locked_w.size() > 0 and not locked_w.has(sid2):
-					continue
-				stat_pool.append(wstat_id(twid, sid2))
-	elif weapon_id != "" and weapon_id != "pistol" and trait_taken and band_stat_ids.size() < META_STAT_SLOTS:
-		for sid3 in weapon_stat_pool(weapon_id):
-			stat_pool.append(wstat_id(weapon_id, sid3))
-	stat_pool.shuffle()
-	for sid4 in stat_pool:
-		fillers.append(sid4)
+	fillers.append_array(stat_offer_pool(ctx))
 
 	# --- 패시브 장비별 트랙 ---
 	var support_ids: Array = owned_passives.keys()
@@ -1029,10 +1004,7 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 		if completed >= BANDS.size():
 			continue
 		var sband := meta_band(completed)
-		var s_trait := bool(st.get("trait_taken", false))
-		var s_stats: Array = st.get("stat_picks", [])
-		var s_locked: Array = st.get("locked_stats", [])
-		if not s_trait:
+		if not bool(st.get("trait_taken", false)):
 			var smetas := _filter_passive_augments_for(sid, sband, owned_passive_augs)
 			if smetas.is_empty():
 				continue
@@ -1040,12 +1012,6 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			guaranteed.append(str(smetas[0]))
 			for i in range(1, smetas.size()):
 				fillers.append(str(smetas[i]))
-		elif s_stats.size() < META_STAT_SLOTS:
-			# 같은 밴드 안 능력치 중복 허용. 승급 후에는 locked 트랙만.
-			for key in support_stat_keys(sid, s_locked):
-				if s_locked.size() > 0 and not s_locked.has(key):
-					continue
-				fillers.append(pstat_id(sid, key))
 
 	# 신규 지원: bare support 대신 지원별 실버 메타 중 랜덤 1장.
 	if not passive_slot_full:
@@ -1128,8 +1094,16 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 
 
 static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
+	return stat_offer_pool(ctx)
+
+
+## 레벨업·상자·다시 뽑기에서 같은 후보를 쓴다. 이전 선택은 남은 칸 수에만 영향을 준다.
+static func stat_offer_pool(ctx: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
+	if weapon_tracks.is_empty():
+		weapon_tracks = [{"id":ctx.get("weapon_id", ""), "trait_taken":ctx.get("trait_taken", false),
+			"band_stat_ids":ctx.get("band_stat_ids", [])}]
 	var owned_passives: Dictionary = ctx.get("passives", {})
 	var passive_meta: Dictionary = ctx.get("passive_meta", {})
 	for tr_v in weapon_tracks:
@@ -1142,9 +1116,8 @@ static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
 		var tids: Array = tr.get("band_stat_ids", [])
 		if tids.size() >= META_STAT_SLOTS:
 			continue
-		var locked_w: Array = tr.get("locked_stat_ids", [])
 		for sid2 in weapon_stat_pool(twid):
-			if locked_w.size() > 0 and not locked_w.has(sid2):
+			if sid2 == "stat_ammo" and ctx.get("exclude_ammo", false):
 				continue
 			out.append(wstat_id(twid, sid2))
 	for sid_v in owned_passives.keys():
@@ -1158,10 +1131,7 @@ static func chest_stat_pool(ctx: Dictionary) -> Array[String]:
 		var s_stats: Array = st.get("stat_picks", [])
 		if s_stats.size() >= META_STAT_SLOTS:
 			continue
-		var s_locked: Array = st.get("locked_stats", [])
-		for key in support_stat_keys(sid, s_locked):
-			if s_locked.size() > 0 and not s_locked.has(key):
-				continue
+		for key in support_stat_keys(sid):
 			out.append(pstat_id(sid, key))
 	return out
 

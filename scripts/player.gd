@@ -732,7 +732,6 @@ func _empty_weapon_bag() -> Dictionary:
 		"meta_completed": 0,
 		"trait_taken": false,
 		"stat_ids": [],
-		"locked_stat_ids": [],
 		"augments": {},
 		"stats_ranks": {},
 		"stat_bonus_pct": {},
@@ -744,21 +743,7 @@ func _ensure_weapon_bag(wid: String) -> Dictionary:
 		return _empty_weapon_bag()
 	if not weapon_bags.has(wid):
 		weapon_bags[wid] = _empty_weapon_bag()
-	var bag: Dictionary = weapon_bags[wid]
-	if not bag.has("locked_stat_ids"):
-		bag["locked_stat_ids"] = []
-	# Migrate older saves that already promoted without a lock list.
-	if int(bag.get("meta_completed", 0)) > 0 and (bag.get("locked_stat_ids", []) as Array).is_empty():
-		var ranks: Dictionary = bag.get("stats_ranks", {})
-		var keys: Array = ranks.keys()
-		var locked: Array = []
-		for k in keys:
-			if locked.size() >= AugmentCatalog.META_STAT_SLOTS:
-				break
-			locked.append(str(k))
-		bag["locked_stat_ids"] = locked
-	weapon_bags[wid] = bag
-	return bag
+	return weapon_bags[wid]
 
 
 func _save_active_weapon_bag() -> void:
@@ -929,21 +914,8 @@ func _ensure_support_meta(support_id: String) -> Dictionary:
 			"completed": 0,
 			"trait_taken": false,
 			"stat_picks": [],
-			"locked_stats": [],
 		}
-	var st: Dictionary = passive_meta[support_id]
-	if not st.has("locked_stats"):
-		st["locked_stats"] = []
-	if int(st.get("completed", 0)) > 0 and (st.get("locked_stats", []) as Array).is_empty():
-		var bag: Dictionary = support_stat_bonus.get(support_id, {})
-		var locked: Array = []
-		for k in bag.keys():
-			if locked.size() >= AugmentCatalog.META_STAT_SLOTS:
-				break
-			locked.append(str(k))
-		st["locked_stats"] = locked
-	passive_meta[support_id] = st
-	return st
+	return passive_meta[support_id]
 
 
 func _support_band_for(id: String) -> String:
@@ -1102,7 +1074,7 @@ func _can_gain_new_slot_item(id: String) -> bool:
 	if Loadout.trial == "solo" and weapons_picked_count >= 1:
 		if kind == "weapon" or (kind == "augment" and not _owns_weapon(def.weapon)):
 			return false
-	if Loadout.trial == "last" and def.get("stat_id") == "stat_ammo":
+	if Loadout.trial == "last" and def.get("stat_id", id) == "stat_ammo":
 		return false
 	if kind == "heal" or kind == "pstat" or kind == "stat":
 		return true
@@ -1168,15 +1140,12 @@ func _advance_meta_band_if_ready() -> void:
 
 
 func _apply_weapon_stat_pick(wid: String, stat_id: String) -> void:
-	if wid == "" or stat_id == "":
+	if not _owns_weapon(wid) or stat_id not in AugmentCatalog.weapon_stat_pool(wid):
 		return
 	_save_active_weapon_bag()
 	var bag := _ensure_weapon_bag(wid)
 	var ids: Array = bag.get("stat_ids", [])
-	var locked: Array = bag.get("locked_stat_ids", [])
-	if locked.size() > 0 and not locked.has(stat_id):
-		return
-	if ids.size() >= AugmentCatalog.META_STAT_SLOTS:
+	if not bag.get("trait_taken", false) or ids.size() >= AugmentCatalog.META_STAT_SLOTS:
 		return
 	var band := AugmentCatalog.meta_band(int(bag.get("meta_completed", 0)))
 	var bonus := AugmentCatalog.stat_bonus_pct(band)
@@ -1203,9 +1172,6 @@ func _advance_weapon_bag_if_ready(bag: Dictionary) -> void:
 	var ids: Array = bag.get("stat_ids", [])
 	if ids.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
-	var locked: Array = bag.get("locked_stat_ids", [])
-	if locked.is_empty():
-		bag["locked_stat_ids"] = ids.duplicate()
 	bag["meta_completed"] = completed + 1
 	if int(bag["meta_completed"]) >= AugmentCatalog.BANDS.size():
 		return
@@ -1278,9 +1244,6 @@ func _advance_support_band_if_ready(support_id: String) -> void:
 	var picks: Array = st.get("stat_picks", [])
 	if picks.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
-	var locked: Array = st.get("locked_stats", [])
-	if locked.is_empty():
-		st["locked_stats"] = picks.duplicate()
 	st["completed"] = completed + 1
 	st["trait_taken"] = false
 	st["stat_picks"] = []
@@ -1362,7 +1325,7 @@ func _attack_shape(weapon: Dictionary) -> Dictionary:
 		if has_aug("gl_cluster_small"):
 			aoe *= 0.7
 		if has_aug("gl_ap"):
-			aoe *= 0.55
+			aoe *= 0.8
 		if has_aug("gl_spread"):
 			forks = [0.25, -0.25]
 	if kind == "emp_orb" and has_aug("em_orb_slow"):
@@ -1634,7 +1597,7 @@ func _on_attack_fired(weapon: Dictionary) -> void:
 		var pow_es := support_power("emp_shockwave")
 		var area_es := support_area_scale("emp_shockwave")
 		var emp_r := _emp_radius(area_es)
-		var emp_dmg := (20.0 + 6.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
+		var emp_dmg := (39.0 + 2.0 * float(es_rank)) * pow_es * _shot_interval_overflow_mul("emp_shockwave")
 		var emp_knock := 55.0 if has_support_effect("emp_shockwave", "emp_stun") else 35.0
 		# 프리즘은 파동 안에 적이 하나뿐이면 남은 전하를 그 대상에게 집중한다.
 		var isolated := _isolated_emp_target(emp_r) if es_rank == 3 else null
@@ -2007,7 +1970,7 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		color = Color(0.35, 0.72, 1.0)
 	if has_aug("ft_jet"):
-		damage *= 1.35
+		damage *= 1.42
 	# Pixel flame jet. Muzzle flash reads as a gun shot, so the jet starts at the nozzle.
 	Vfx.flame_cone(global_position + dir * 18.0, dir, color, reach, spread)
 	if has_aug("ft_heart"):
@@ -2417,7 +2380,7 @@ func _tick_passives(delta: float) -> void:
 		var area_bs := support_area_scale("bomb_support")
 		if has_support_effect("bomb_support", "bomb_doom"):
 			area_bs *= 1.45
-			pow_m *= 1.35
+			pow_m *= 1.24
 		var artillery := has_awakened("awaken_artillery_rite")
 		# 가까운 곳, 넓은 한 방, 느린 쿨. 표식 뜨자마자 거의 바로 터진다.
 		_arm_support_cd("bomb_support", ((4.4 if artillery else 5.0) - 0.35 * float(rank)) * 0.8 * support_cd_scale("bomb_support"))
@@ -2464,7 +2427,7 @@ func _tick_passives(delta: float) -> void:
 			area_am *= 1.55
 			pow2 *= 1.3
 		_arm_support_cd("auto_mine", (3.6 - 0.3 * float(rank2)) * support_cd_scale("auto_mine"))
-		_plant_mine(global_position, (90.0 + 13.0 * (rank2 - 1)) * area_am, (24.0 + 8.0 * float(rank2)) * pow2, 0.7, "auto_mine")
+		_plant_mine(global_position, (110.0 + 3.0 * (rank2 - 1)) * area_am, (30.0 + 6.0 * float(rank2)) * pow2, 0.7, "auto_mine")
 		if has_support_effect("auto_mine", "mine_trapnet"):
 			for side in [-1, 1]:
 				var trap_pos := global_position + facing.rotated(0.4 * side) * 100.0
@@ -2482,7 +2445,7 @@ func _tick_passives(delta: float) -> void:
 		_arm_support_cd("mortar_support", maxf(1.25, 2.35 - 0.16 * float(rank_m)) * support_cd_scale("mortar_support"))
 		var shell_n := _mortar_shell_count()
 		var points := _mortar_ring_points(shell_n)
-		var shell_dmg := (13.0 + 7.0 * float(rank_m)) * pow_m2
+		var shell_dmg := (15.0 + 5.0 * float(rank_m)) * pow_m2
 		for i in points.size():
 			var at: Vector2 = points[i]
 			var delay_m := 0.48 + float(i) * 0.07
@@ -2797,8 +2760,13 @@ func _mortar_ring_points(count: int) -> Array:
 	var spin := randf() * TAU
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	var reach := 84.0 + 14.0 * (support_rank("mortar_support") - 1)
+	# 발수가 적은 초반에도 첫 포탄은 근처 적을 겨냥한다. 나머지는 원형 산포를 유지한다.
+	var first := _nearest_enemy(far_r)
 	var points: Array = []
 	for i in n:
+		if i == 0 and first != null:
+			points.append(_clamp_point_to_room(first.global_position, 52.0))
+			continue
 		var dist := near_r if i % 2 == 0 else far_r
 		var pos := global_position + Vector2.RIGHT.rotated(spin + TAU * float(i) / float(n)) * dist
 		# 원형 산포는 유지하고 탄착점 가까이에 있는 적에게만 조준을 보정한다.
@@ -3128,10 +3096,10 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 			focus_target_id = eid
 			focus_stacks = 1
 		dmg *= 1.0 + 0.08 * float(focus_stacks)
-	if has_aug("ft_melt"):
+	if has_aug("ft_melt") and primary_hit:
 		var mid := body.get_instance_id()
-		melt_stacks[mid] = int(melt_stacks.get(mid, 0)) + 1
-		dmg *= 1.0 + 0.12 * float(mini(8, int(melt_stacks[mid])))
+		melt_stacks[mid] = mini(8, int(melt_stacks.get(mid, 0)) + 1)
+		dmg *= 1.0 + 0.08 * float(melt_stacks[mid])
 	if has_aug("sg_riot") and not no_proc and primary_hit and global_position.distance_to((body as Node2D).global_position) < 110.0:
 		dmg *= 1.25
 	if has_aug("sn_pierce_all") and body.is_in_group("enemies") and not bool(weapon.get("no_curve", false)):
@@ -3149,7 +3117,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	if is_crit:
 		var crit_mul := 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
 		dmg *= crit_mul
-	if has_aug("sn_execute") and not no_proc and "hp" in body and "max_hp" in body:
+	if has_aug("sn_execute") and primary_hit and not no_proc and "hp" in body and "max_hp" in body:
 		if float(body.hp) / maxf(1.0, float(body.max_hp)) <= 0.40:
 			dmg *= 4.0
 	if has_aug("sg_frag") and body.has_method("apply_vuln"):
@@ -3277,13 +3245,11 @@ func _mixed_offer_ctx() -> Dictionary:
 			owned_ids.append(w)
 			var bag := _ensure_weapon_bag(w)
 			var ids: Array = bag.get("stat_ids", [])
-			var locked: Array = bag.get("locked_stat_ids", [])
 			tracks.append({
 				"id": w,
 				"band": AugmentCatalog.meta_band(int(bag.get("meta_completed", 0))),
 				"trait_taken": bool(bag.get("trait_taken", false)),
 				"band_stat_ids": ids.duplicate(),
-				"locked_stat_ids": locked.duplicate(),
 				"augments": (bag.get("augments", {}) as Dictionary).duplicate(),
 			})
 	return {
@@ -3293,6 +3259,7 @@ func _mixed_offer_ctx() -> Dictionary:
 		"locked_weapons": Loadout.locked_weapons(),
 		"completed": Loadout.completed,
 		"weapon_tracks": tracks,
+		"exclude_ammo": Loadout.trial == "last",
 		"weapon_id": weapon_id,
 		"band": current_meta_band(),
 		"trait_taken": meta_band_trait_taken,
@@ -3315,26 +3282,12 @@ func _hard_fallback_options() -> Array[String]:
 			out.append(str(aid))
 		if weapons_picked_count == 0:
 			return _pad_with_heal(out, 3)
-	_save_active_weapon_bag()
-	for wid in equipped_weapon_ids():
-		var w := str(wid)
-		if w == "" or w == "pistol":
-			continue
-		var bag := _ensure_weapon_bag(w)
-		if not bool(bag.get("trait_taken", false)):
-			continue
-		var ids: Array = bag.get("stat_ids", [])
-		if ids.size() >= AugmentCatalog.META_STAT_SLOTS:
-			continue
-		var locked_fb: Array = bag.get("locked_stat_ids", [])
-		for sid in AugmentCatalog.weapon_stat_pool(w):
-			if out.size() >= 3:
-				break
-			if locked_fb.size() > 0 and not locked_fb.has(sid):
-				continue
-			out.append(AugmentCatalog.wstat_id(w, sid))
+	var stats := _filter_gainable_options(AugmentCatalog.stat_offer_pool(_mixed_offer_ctx()))
+	stats.shuffle()
+	for card in stats:
 		if out.size() >= 3:
 			break
+		out.append(card)
 	if out.size() < 3 and not _passive_slot_full():
 		var support_cards := AugmentCatalog._silver_acquire_support_cards(passives, passive_augments)
 		for sid_card in support_cards:
@@ -3406,6 +3359,7 @@ func _level_choices() -> Array[String]:
 func _offer_passive_choice_if_needed() -> void:
 	if Game.cleared or choosing_passive or _pending_passive_picks <= 0 or not alive:
 		return
+	offer_rerolled = false
 	_active_offer_kind = "level"
 	if not _offer_kinds.is_empty():
 		_active_offer_kind = str(_offer_kinds[0])
@@ -3433,7 +3387,6 @@ func _offer_passive_choice_if_needed() -> void:
 		title = _offer_title_for(options)
 	_offer_options = options.duplicate()
 	_offer_title = title
-	offer_rerolled = false
 	choosing_passive = true
 	Game.running = false
 	passive_choice_offered.emit(options, title)
@@ -3506,6 +3459,8 @@ func reroll_offer() -> bool:
 	var options: Array[String] = []
 	if _active_offer_kind == "chest":
 		options = _chest_offer_options()
+		_chest_ids = options.duplicate()
+		_chest_revealed = true
 		_offer_title = "보물 상자"
 	else:
 		options = _level_choices()
@@ -3594,13 +3549,10 @@ func _grant_offer_card(id: String) -> void:
 		"pstat":
 			var sid := str(def.get("support", ""))
 			var key := str(def.get("stat_key", "dmg"))
-			if sid != "" and passives.has(sid):
+			if passives.has(sid) and key in AugmentCatalog.support_stat_keys(sid):
 				var st := _ensure_support_meta(sid)
 				var picks: Array = st.get("stat_picks", [])
-				var locked: Array = st.get("locked_stats", [])
-				if locked.size() > 0 and not locked.has(key):
-					pass
-				elif picks.size() < AugmentCatalog.META_STAT_SLOTS:
+				if st.get("trait_taken", false) and picks.size() < AugmentCatalog.META_STAT_SLOTS:
 					var pband := AugmentCatalog.meta_band(int(st.get("completed", 0)))
 					var pbonus := AugmentCatalog.stat_bonus_pct(pband)
 					var bag: Dictionary = support_stat_bonus.get(sid, {})
@@ -3884,7 +3836,7 @@ func _current_weapon() -> Dictionary:
 	if has_aug("gl_barrage"):
 		as_mul *= 1.7
 	if has_aug("sn_antimater"):
-		dmg_mul *= 2.6
+		dmg_mul *= 2.2
 		w["reload"] = float(w["reload"]) * 1.22
 	if has_aug("sn_rail"):
 		dmg_mul *= 1.35
@@ -3988,22 +3940,6 @@ func get_pause_combat_stats() -> Dictionary:
 		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),
 		"cooldown": cd,
 	}
-
-
-func weapon_locked_stat_ids(wid: String) -> Array:
-	var bag := _ensure_weapon_bag(wid)
-	var locked: Array = bag.get("locked_stat_ids", [])
-	if not locked.is_empty():
-		return locked.duplicate()
-	return (bag.get("stat_ids", []) as Array).duplicate()
-
-
-func support_locked_stat_keys(support_id: String) -> Array:
-	var st := _ensure_support_meta(support_id)
-	var locked: Array = st.get("locked_stats", [])
-	if not locked.is_empty():
-		return locked.duplicate()
-	return (st.get("stat_picks", []) as Array).duplicate()
 
 
 func weapon_meta_entries(wid: String) -> Array:

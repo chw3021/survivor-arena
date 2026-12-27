@@ -13,7 +13,7 @@ const PASSIVES := [
 	{"id": "combat_drone", "name": "전투드론", "desc": "따라다니며 자동공격"},
 	{"id": "tesla_coil", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
 	{"id": "emp_shockwave", "name": "EMP충격파", "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전"},
-	{"id": "mortar_support", "name": "박격포 지원", "desc": "플레이어 사방에 포탄이 떨어진다. 특성을 찍을수록 3발에서 8발"},
+	{"id": "mortar_support", "name": "박격포 지원", "desc": "첫 포탄은 근처 적을 조준하고 나머지는 주변에 떨어진다. 강화 시 3발에서 8발로 증가"},
 ]
 
 

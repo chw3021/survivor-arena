@@ -21,7 +21,7 @@
   {
     "id": "pierce_pistol",
     "name": "관통 권총",
-    "damage": 15.0,
+    "damage": 17.0,
     "cooldown": 0.22,
     "range": 280.0,
     "kind": "projectile",
@@ -40,7 +40,7 @@
   {
     "id": "flamethrower",
     "name": "화염방사기",
-    "damage": 7.5,
+    "damage": 6.75,
     "cooldown": 0.08,
     "range": 130.0,
     "kind": "cone",
@@ -58,7 +58,7 @@
   {
     "id": "shotgun",
     "name": "샷건",
-    "damage": 8.75,
+    "damage": 9.25,
     "cooldown": 0.55,
     "range": 170.0,
     "kind": "projectile",
@@ -95,7 +95,7 @@
   {
     "id": "sniper",
     "name": "저격총",
-    "damage": 52.5,
+    "damage": 72.0,
     "cooldown": 0.15,
     "range": 520.0,
     "kind": "projectile",
@@ -131,7 +131,7 @@
   {
     "id": "taser",
     "name": "레이저 소총",
-    "damage": 24.0,
+    "damage": 27.0,
     "cooldown": 0.35,
     "range": 260.0,
     "kind": "beam",
@@ -151,7 +151,7 @@
   {
     "id": "emp_launcher",
     "name": "EMP발사기",
-    "damage": 26.0,
+    "damage": 29.0,
     "cooldown": 0.7,
     "range": 260.0,
     "kind": "emp_orb",
@@ -171,7 +171,7 @@
   {
     "id": "grenade_launcher",
     "name": "유탄발사기",
-    "damage": 27.5,
+    "damage": 32.5,
     "cooldown": 0.65,
     "range": 300.0,
     "kind": "grenade",

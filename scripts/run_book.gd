@@ -382,6 +382,11 @@ func restore(scene) -> void:
 	p._pending_levels.clear()
 	p._pending_passive_picks = 0
 	apply_fields(p, pending.player)
+	# 이전 저장의 후보 제한만 버리고 누적 보너스와 현재 등급의 선택은 보존한다.
+	for bag in p.weapon_bags.values():
+		bag.erase("locked_stat_ids")
+	for state in p.passive_meta.values():
+		state.erase("locked_stats")
 	p._load_weapon_bag(p.weapon_id)
 	if pending.get("rules_version", 1) == 1 or (Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul):
 		# 이전 기본 이동 속도와 승천 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.

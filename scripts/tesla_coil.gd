@@ -76,7 +76,7 @@ func _pulse() -> void:
 		storm = true
 	if god:
 		area *= 1.4
-		power *= 1.3
+		power *= 1.2
 	var radius := (78.0 + 8.0 * float(rank)) * area
 	var dmg := (6.0 + 2.0 * float(rank)) * power
 	pulse_left = maxf(0.32, (0.62 if storm else 0.85) * cd)
@@ -105,7 +105,7 @@ func _pulse() -> void:
 			if _effect("tesla_fork") and owner_player.has_method("_nearest_enemy_excluding") and owner_player.has_method("_deal_to"):
 				var en2: Node2D = owner_player.call("_nearest_enemy_excluding", en, 140.0, {})
 				if en2 != null:
-					owner_player.call("_deal_to", en2, dmg * 0.55, DamageTypes.Type.ELECTRIC, false, 8.0, "tesla_coil")
+					owner_player.call("_deal_to", en2, dmg * 0.30, DamageTypes.Type.ELECTRIC, false, 8.0, "tesla_coil")
 					Vfx.lightning(en.global_position, en2.global_position, col, 0.1)
 			bolts += 1
 	if _effect("tesla_flash"):

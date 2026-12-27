@@ -1,17 +1,21 @@
 {
   "rules": [
-    "미보유 무기/지원은 실버 메타 카드로 등장 - 고르면 장비+실버 메타 동시 획득",
-    "장비별 실버 후보 중 랜덤 1장이 카드풀에 섞임",
-    "밴드 = 메타 1 + 능력치 3",
-    "같은 밴드에서 능력치 중복 선택 가능",
-    "실버에서 고른 능력치 슬롯 3개(중복 포함)만 골드/프리즘에서 상승",
-    "특성 피해 보너스는 해당 장비에만 실버 +10%, 골드 +20%, 프리즘 +35%로 합산",
-    "능력치 증가량은 실버 +5%, 골드 +10%, 프리즘 +15%"
+    "실버 특성 카드를 고르면 장비와 첫 특성을 함께 획득",
+    "실버 → 골드 → 프리즘 · 등급마다 특성 1개와 능력치 3개로 젬 4칸 완성",
+    "등급마다 장비별 전체 후보에서 다시 추첨 · 같은 능력치도 여러 번 선택 가능",
+    "승급 후에도 기존 특성과 능력치 유지 · 같은 능력치의 보너스는 합산",
+    "같은 장비의 젬 4칸 모두에서 지금까지 얻은 특성 전체와 능력치 합계를 확인",
+    "장탄수는 등급별로 5·10·15발 증가 · 치명 피해는 기본 배율 1.75에 0.25·0.50·0.75를 더해 계산"
   ],
   "stat_pct": {
     "silver": "+5%",
     "gold": "+10%",
     "prism": "+15%"
+  },
+  "trait_pct": {
+    "silver": "+10%",
+    "gold": "+20%",
+    "prism": "+35%"
   },
   "weapons": [
     {
@@ -22,7 +26,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -38,16 +42,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "pp_sun",
+            "name": "일점 돌파",
+            "desc": "관통 +2, 탄창 2발 감소",
+            "mutex": "",
+            "icon": "icons/held/pierce_pistol.png"
+          },
           {
             "id": "pp_ricochet",
             "name": "도비탄",
@@ -102,7 +113,7 @@
           {
             "id": "pp_golden",
             "name": "황금총",
-            "desc": "약한 적/보스를 추적하는 마법탄",
+            "desc": "집은 적을 사거리 없이 끝까지 추적",
             "mutex": "gold_form",
             "icon": "icons/augments/pp_golden.png"
           }
@@ -147,7 +158,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -163,16 +174,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "ft_sun",
+            "name": "붉은 숨결",
+            "desc": "체력이 절반 이하면 피해 +45%",
+            "mutex": "",
+            "icon": "icons/held/flamethrower.png"
+          },
           {
             "id": "ft_vacuum",
             "name": "진공 흡기노즐",
@@ -236,7 +254,7 @@
           {
             "id": "ft_melt",
             "name": "고열 용해 장치",
-            "desc": "연속 피격 적 피해 대폭 증가",
+            "desc": "같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩",
             "mutex": "",
             "icon": "icons/augments/ft_melt.png"
           },
@@ -272,7 +290,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -288,16 +306,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "sg_sun",
+            "name": "좁은 길",
+            "desc": "산탄 퍼짐 40% 감소, 피해 +15%",
+            "mutex": "",
+            "icon": "icons/held/shotgun.png"
+          },
           {
             "id": "sg_explosive",
             "name": "폭발 산탄",
@@ -397,7 +422,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -413,16 +438,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "ar_sun",
+            "name": "기동 사격",
+            "desc": "이동 중 연사 속도 +25%",
+            "mutex": "",
+            "icon": "icons/held/assault_rifle.png"
+          },
           {
             "id": "ar_roulette",
             "name": "러시안 룰렛",
@@ -515,7 +547,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -527,16 +559,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "저격 5풀 중 3 / 그 외 6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "장탄수 카드는 나오지 않아. 공격속도를 높이면 조준 시간이 줄어들어.",
       "bands": {
         "silver": [
+          {
+            "id": "sn_sun",
+            "name": "첫 빛",
+            "desc": "탄창 첫 사격 피해 +35%",
+            "mutex": "",
+            "icon": "icons/held/sniper.png"
+          },
           {
             "id": "sn_steady",
             "name": "안정 개머리판",
@@ -636,7 +675,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -652,16 +691,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "mg_sun",
+            "name": "예비 탄띠",
+            "desc": "탄창 +35발, 재장전 시간 +10%",
+            "mutex": "",
+            "icon": "icons/held/machine_gun.png"
+          },
           {
             "id": "mg_belt",
             "name": "연장 탄띠",
@@ -761,7 +807,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -777,16 +823,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "공격속도를 높이면 레이저 충전 시간이 줄어들어.",
       "bands": {
         "silver": [
+          {
+            "id": "lz_sun",
+            "name": "섬광",
+            "desc": "충전 시간 -25%, 피해 -10%. 리피터는 대신 3발마다 충전탄",
+            "mutex": "",
+            "icon": "icons/held/taser.png"
+          },
           {
             "id": "lz_cool",
             "name": "급속냉각 파츠",
@@ -886,7 +939,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -902,16 +955,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "em_sun",
+            "name": "자기 가속",
+            "desc": "탄속 +45%, 피해 +10%",
+            "mutex": "",
+            "icon": "icons/held/emp_launcher.png"
+          },
           {
             "id": "em_fast",
             "name": "고속 커패시터",
@@ -1011,7 +1071,7 @@
       "stats": [
         {
           "id": "stat_damage",
-          "name": "데미지"
+          "name": "피해량"
         },
         {
           "id": "stat_aspeed",
@@ -1027,16 +1087,23 @@
         },
         {
           "id": "stat_range",
-          "name": "사거리/범위"
+          "name": "공격범위"
         },
         {
           "id": "stat_crit_dmg",
-          "name": "치명타 데미지"
+          "name": "치명 피해"
         }
       ],
-      "stats_note": "6풀 중 3. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
+          {
+            "id": "gl_sun",
+            "name": "열풍",
+            "desc": "폭발 범위 +30%, 탄창 1발 감소",
+            "mutex": "",
+            "icon": "icons/held/grenade_launcher.png"
+          },
           {
             "id": "gl_impact",
             "name": "충격 신관",
@@ -1100,7 +1167,7 @@
           {
             "id": "gl_ap",
             "name": "철갑 직사탄",
-            "desc": "직선 즉시폭발, 범위 감소, 피해 증가",
+            "desc": "직선 즉시폭발, 반경 -20%, 피해 +45%",
             "mutex": "",
             "icon": "icons/augments/gl_ap.png"
           },
@@ -1138,7 +1205,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1146,10 +1213,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
@@ -1230,7 +1297,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1238,10 +1305,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
@@ -1322,18 +1389,18 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
-          "name": "쿨타임"
+          "name": "발동 간격"
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 0.65초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어.",
       "bands": {
         "silver": [
           {
@@ -1414,7 +1481,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1422,10 +1489,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
@@ -1506,7 +1573,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1514,16 +1581,16 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
             "id": "at_twin",
             "name": "이중 총열",
-            "desc": "다른 적에게 75% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격",
+            "desc": "다른 적에게 95% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격",
             "mutex": "",
             "icon": "icons/augments/auto_turret.png"
           },
@@ -1598,7 +1665,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1606,10 +1673,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
@@ -1690,18 +1757,14 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
+          "name": "피해량"
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "항상 따라다니는 장비라 쿨타임 카드가 나오지 않아.",
       "bands": {
         "silver": [
           {
@@ -1782,7 +1845,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1790,10 +1853,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {
@@ -1874,18 +1937,18 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
-          "name": "쿨타임"
+          "name": "발동 간격"
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 0.60초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어.",
       "bands": {
         "silver": [
           {
@@ -1966,7 +2029,7 @@
       "stats": [
         {
           "id": "dmg",
-          "name": "피해"
+          "name": "피해량"
         },
         {
           "id": "cd",
@@ -1974,10 +2037,10 @@
         },
         {
           "id": "area",
-          "name": "범위"
+          "name": "공격범위"
         }
       ],
-      "stats_note": "피해/쿨타임/범위. 같은 밴드 중복 가능. 실버 슬롯 3개가 이후 티어에 고정.",
+      "stats_note": "",
       "bands": {
         "silver": [
           {

@@ -73,6 +73,10 @@ func measure(sid: String, traits: Array) -> Dictionary:
 			e.hp = 10
 		targets.append(e)
 	seed(1801)
+	if sid == "mortar_support" and traits.is_empty():
+		var points = p._mortar_ring_points(3)
+		assert(points.size() == 3 and points[0].is_equal_approx(targets[0].global_position))
+		seed(1801)
 	var start := Engine.get_physics_frames()
 	p._tick_passives(0.0)
 	if AugmentCatalog.support_uses_shot_interval(sid):

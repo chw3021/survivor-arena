@@ -177,17 +177,18 @@
       font-size: 0.92rem;
     }
     .rules {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
       margin: 0 0 1rem;
-    }
-    .chip {
-      font-size: 0.75rem;
       color: var(--muted);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 0.2rem 0.55rem;
+      font-size: 0.86rem;
+      line-height: 1.65;
+    }
+    .rules summary {
+      cursor: pointer;
+      color: var(--gold);
+    }
+    .rules ul {
+      margin: 0.5rem 0;
+      padding-left: 1.3rem;
     }
     .band {
       margin-bottom: 1rem;
@@ -234,18 +235,14 @@
       font-size: 0.8rem;
       line-height: 1.4;
     }
-    .opt .mutex {
-      margin-top: 0.25rem;
-      color: var(--gold);
-      font-size: 0.72rem;
-    }
     .stats-box {
-      margin-top: 0.35rem;
+      margin: 0 0 0.7rem;
       padding: 0.7rem 0.8rem;
       border: 1px dashed var(--line);
       border-radius: 8px;
       color: var(--muted);
       font-size: 0.88rem;
+      line-height: 1.65;
     }
     .stats-box strong { color: var(--text); }
     .hidden { display: none !important; }
@@ -263,10 +260,11 @@
       <div class="links">
         <a href="../">홈</a>
         <a href="../play.html">플레이</a>
+        <a href="../balance/">전투 밸런스</a>
         <a href="./">설계 레퍼런스</a>
       </div>
     </header>
-    <p class="lead">무기나 지원 장비를 고르면 실버/골드/프리즘 증강 트리를 바로 볼 수 있습니다. 레벨업에서는 장비별 실버 메타 중 랜덤 1장이 카드로 나오고, 고르면 장비와 실버 메타를 함께 얻습니다.</p>
+    <p class="lead">등급마다 특성 1개와 능력치 3개로 젬 4칸을 채워. 다음 등급에선 장비별 전체 후보에서 능력치를 다시 뽑고, 이미 얻은 효과는 그대로 남아.</p>
     <div class="tabs" role="tablist">
       <button class="tab active" type="button" data-tab="weapons" id="tab-weapons">무기</button>
       <button class="tab" type="button" data-tab="supports" id="tab-supports">지원</button>
@@ -277,7 +275,7 @@
         <div class="grid" id="equip-grid"><p class="loading">불러오는 중...</p></div>
       </aside>
       <section class="detail" id="detail">
-        <p class="detail-empty">왼쪽에서 장비를 선택하세요.</p>
+        <p class="detail-empty">장비를 선택해 줘.</p>
       </section>
     </div>
   </div>
@@ -335,29 +333,25 @@
     function renderBand(item, band) {
       const pct = DATA.stat_pct[band] || "";
       const opts = (item.bands[band] || []).map((o) => {
-        const mutex = o.mutex ? `<div class="mutex">mutex: ${esc(o.mutex)}</div>` : "";
         return `<div class="opt">
           ${iconTag(o.icon || item.icon, o.name)}
           <div>
             <strong>${esc(o.name)}</strong>
             <span>${esc(o.desc)}</span>
-            ${mutex}
           </div>
         </div>`;
       }).join("");
-      const note = band === "silver"
-        ? `레벨업 카드로 등장 · 고르면 ${esc(item.name)} + 이 메타 동시 획득 · 능력치 ${esc(pct)}`
-        : `선택 후 능력치 3칸 ${esc(pct)} · 실버에서 고정한 슬롯 3개만 상승(중복 포함)`;
+      const note = band === "silver" ? "장비와 첫 특성 동시 획득" : "장비별 전체 후보에서 재추첨";
       return `<div class="band">
-        <p class="band-title ${esc(band)}">${bandLabel(band)} · 메타 1택</p>
-        <p class="band-note">${note}</p>
+        <p class="band-title ${esc(band)}">${bandLabel(band)} · 특성 1개 · 피해 ${esc(DATA.trait_pct[band])}</p>
+        <p class="band-note">${note} · 능력치 3회 · 회당 ${esc(pct)}</p>
         <div class="opts">${opts || "<p class='band-note'>후보 없음</p>"}</div>
       </div>`;
     }
 
     function renderDetail() {
       if (!selectedKey) {
-        detail.innerHTML = `<p class="detail-empty">왼쪽에서 장비를 선택하세요.</p>`;
+        detail.innerHTML = `<p class="detail-empty">장비를 선택해 줘.</p>`;
         return;
       }
       const [kind, id] = selectedKey.split(":");
@@ -367,25 +361,28 @@
         detail.innerHTML = `<p class="error">항목을 찾지 못했습니다.</p>`;
         return;
       }
-      const rules = (DATA.rules || []).map((r) => `<span class="chip">${esc(r)}</span>`).join("");
+      const rules = (DATA.rules || []).map((r) => `<li>${esc(r)}</li>`).join("");
       const stats = (item.stats || []).map((s) => esc(s.name)).join(" / ");
       detail.innerHTML = `
         <div class="detail-head">
           ${iconTag(item.icon, item.name, 64)}
           <div>
             <h2>${esc(item.name)}</h2>
-            <p>${esc(item.kind === "weapon" ? "무기 트랙" : "지원 트랙")} · ${esc(item.id)}</p>
+            <p>${item.kind === "weapon" ? "주무기" : "지원 장비"} · 실버 → 골드 → 프리즘</p>
           </div>
         </div>
-        <div class="rules">${rules}</div>
+        <div class="stats-box">
+          <strong>능력치 후보 · 중복 선택 가능</strong><br>
+          ${stats}
+          ${item.stats_note ? "<br>" + esc(item.stats_note) : ""}
+        </div>
+        <details class="rules">
+          <summary>등급별 강화와 젬 툴팁 안내</summary>
+          <ul>${rules}</ul>
+        </details>
         ${renderBand(item, "silver")}
         ${renderBand(item, "gold")}
         ${renderBand(item, "prism")}
-        <div class="stats-box">
-          <strong>능력치 풀</strong><br>
-          ${stats}<br>
-          ${esc(item.stats_note || "")}
-        </div>
       `;
     }
 
@@ -400,7 +397,7 @@
       });
     });
 
-    fetch("./meta-progress-data.json")
+    fetch("./meta-progress-data.json", {cache: "no-cache"})
       .then((r) => {
         if (!r.ok) throw new Error("data load failed");
         return r.json();

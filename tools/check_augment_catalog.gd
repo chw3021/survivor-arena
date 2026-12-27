@@ -1,6 +1,6 @@
 extends SceneTree
 
-## 증강 카탈로그 무결성 체크. godot --headless -s res://tools/check_augment_catalog.gd
+## 증강 카탈로그와 구 저장의 승급·재추첨을 검증한다. 저장 테스트는 regression.py의 격리 경로에서만 실행한다.
 
 func _init() -> void:
 	var ok := true
@@ -66,5 +66,113 @@ func _init() -> void:
 	if mid.x <= near.x or mid.y >= near.y or mid.y <= far.y:
 		push_error("pierce curve mid %s" % str(mid))
 		ok = false
-	print("check_augment_catalog: ", "OK" if ok else "FAIL")
-	quit(0 if ok else 1)
+	if not ok:
+		quit(1)
+		return
+	check_stat_pools()
+	if OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
+		call_deferred("check_saved_promotion")
+	else:
+		print("check_augment_catalog: OK")
+		quit(0)
+
+
+func check_stat_pools() -> void:
+	# 구 저장에 실버 3칸이 동일한 능력치로 남아 있어도 전 등급에서 매번 전체 후보를 쓴다.
+	for tier in AugmentCatalog.BANDS:
+		var ctx := {
+			"weapons_picked_count": 2, "passive_slot_full": true,
+			"weapon_tracks": [
+				{"id":"sniper", "band":tier, "trait_taken":true, "band_stat_ids":["stat_damage"],
+					"locked_stat_ids":["stat_damage", "stat_damage", "stat_damage"]},
+				{"id":"shotgun", "band":tier, "trait_taken":true, "band_stat_ids":["stat_range", "stat_range"]}],
+			"passives":{"auto_mine":1, "combat_drone":1},
+			"passive_meta":{
+				"auto_mine":{"completed":AugmentCatalog.BANDS.find(tier), "trait_taken":true,
+					"stat_picks":["dmg"], "locked_stats":["dmg", "dmg", "dmg"]},
+				"combat_drone":{"trait_taken":true, "locked_stats":["cd"]}},
+		}
+		var expected := AugmentCatalog.stat_offer_pool(ctx)
+		assert(expected.size() == 5 + 6 + 3 + 2)
+		assert("wstat:sniper:stat_ammo" not in expected and "pstat:combat_drone:cd" not in expected)
+		assert("wstat:sniper:stat_damage" in expected and "pstat:auto_mine:area" in expected)
+		expected.sort()
+		for cards in [AugmentCatalog.roll_mixed_offer(ctx, 32), AugmentCatalog.roll_chest_offer(ctx, 32)]:
+			cards.sort()
+			assert(cards == expected)
+		ctx.exclude_ammo = true
+		assert("wstat:shotgun:stat_ammo" not in AugmentCatalog.stat_offer_pool(ctx))
+
+
+func check_saved_promotion() -> void:
+	# 슬롯을 모두 채워 레벨업과 상자에서 능력치만 나오는 상태를 만든다.
+	var game = root.get_node("Game")
+	root.get_node("Loadout").options.autosave = false
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	await process_frame
+	var p = current_scene.player
+	p.apply_passive("pp_precise_load")
+	for id in ["sg_explosive", "am_chain", "cd_twin", "bs_dual", "ss_mark"]:
+		p._grant_offer_card(id)
+	for i in 3:
+		p._grant_offer_card("wstat:pierce_pistol:stat_damage")
+		p._grant_offer_card("pstat:auto_mine:dmg")
+	assert(p.weapon_meta_band_for("pierce_pistol") == "gold" and p.support_rank("auto_mine") == 2)
+	p._grant_offer_card("pp_dual")
+	p._grant_offer_card("am_cluster")
+	p._grant_offer_card("wstat:pierce_pistol:stat_damage")
+	p._grant_offer_card("pstat:auto_mine:dmg")
+	p.weapon_bags.pierce_pistol.locked_stat_ids = ["stat_damage", "stat_damage", "stat_damage"]
+	p.passive_meta.auto_mine.locked_stats = ["dmg", "dmg", "dmg"]
+	assert(game.book.suspend(current_scene))
+	assert(game.book.prepare())
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	p = current_scene.player
+	assert(not p.weapon_bags.pierce_pistol.has("locked_stat_ids"))
+	assert(not p.passive_meta.auto_mine.has("locked_stats"))
+	assert(p.weapon_band_fills_for("pierce_pistol") == [4, 2, 0])
+	assert(p.support_band_fills("auto_mine") == [4, 2, 0])
+	assert(is_equal_approx(p.weapon_stat_total_pct("pierce_pistol", "stat_damage"), 0.25))
+	assert(is_equal_approx(p.support_stat_total_pct("auto_mine", "dmg"), 0.25))
+	p.passive_choice_offered.disconnect(current_scene.hud._on_passive_choice_offered)
+	seed(813)
+	for kind in ["level", "chest"]:
+		var seen := {}
+		p._offer_kinds.append(kind)
+		p._pending_passive_picks = 1
+		p.gold = AugmentCatalog.REROLL_COST
+		p._offer_passive_choice_if_needed()
+		assert(p.can_reroll_offer())
+		for i in 96:
+			p.gold = AugmentCatalog.REROLL_COST
+			p.offer_rerolled = false
+			assert(p.reroll_offer() and not p.can_reroll_offer())
+			if kind == "chest":
+				assert(p.reveal_chest() == p.peek_offer_options())
+			for card in p.peek_offer_options():
+				seen[card] = true
+		assert("wstat:pierce_pistol:stat_reload" in seen and "pstat:auto_mine:cd" in seen)
+		assert("pstat:combat_drone:cd" not in seen)
+		p._close_offer()
+	for i in 2:
+		p._grant_offer_card("wstat:pierce_pistol:stat_reload")
+		p._grant_offer_card("pstat:auto_mine:cd")
+	assert(p.weapon_meta_band_for("pierce_pistol") == "prism" and p.support_rank("auto_mine") == 3)
+	p._grant_offer_card("pp_style")
+	p._grant_offer_card("am_nuke")
+	for i in 3:
+		p._grant_offer_card("wstat:pierce_pistol:stat_aspeed")
+		p._grant_offer_card("pstat:auto_mine:area")
+	assert(p.weapon_band_fills_for("pierce_pistol") == [4, 4, 4])
+	assert(p.support_band_fills("auto_mine") == [4, 4, 4])
+	assert(is_equal_approx(p.weapon_stat_total_pct("pierce_pistol", "stat_aspeed"), 0.45))
+	assert(is_equal_approx(p.support_stat_total_pct("auto_mine", "area"), 0.45))
+	for card in AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()):
+		assert(not card.contains("pierce_pistol") and not card.contains("auto_mine"))
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await scene_changed
+	await process_frame
+	print("check_augment_catalog: OK including saved promotion, level and chest rerolls")
+	quit(0)
