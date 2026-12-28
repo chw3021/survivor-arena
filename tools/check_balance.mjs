@@ -22,6 +22,25 @@ test('published synergy guide lists every ordered pair and embeds the game catal
   assert.deepEqual(JSON.parse(html.match(/id="catalog">([^<]+)<\/script>/)[1]), catalog);
 });
 
+test('link growth report covers every direction at equal card budgets', () => {
+  const html = readFileSync(new URL('../build/web/docs/synergy-growth.html', import.meta.url), 'utf8');
+  const {names, rows} = JSON.parse(html.match(/id="results">([^<]+)<\/script>/)[1]);
+  assert.equal(Object.keys(names).length, 72);
+  assert.equal(rows.length, 72 * 2 * 2);
+  const seen = new Set();
+  for (const [id, targets, seed, hits, , steps] of rows) {
+    assert.ok(names[id] && [1,5].includes(targets) && [1701,4591].includes(seed) && hits>0);
+    seen.add([id,targets,seed].join('/'));
+    assert.equal(steps.length, 12);
+    steps.forEach(([a,b,old,now,free,left,right,xp], i) => {
+      assert.ok([a,b,old,now].every(x => x>0 && Number.isFinite(x)));
+      assert.ok(free<=i+2 && xp>=6*free-1 && xp<=77);
+      assert.equal(left+right, i+free);
+    });
+  }
+  assert.equal(seen.size, rows.length);
+});
+
 test('battle comparison uses matched runs from every main and covers all supports', () => {
   const records = JSON.parse(readFileSync(new URL('../site/balance/battles.json', import.meta.url)));
   const runs = id => records.find(group => group.id === id).runs;

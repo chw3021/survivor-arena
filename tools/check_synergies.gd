@@ -110,11 +110,14 @@ func pair_test(a: String,b: String):
 		quit(1)
 		return false
 	assert(game.book.synergies[key].grade>=1)
+	assert(p.synergy.link_xp==2 and p.synergy.growth_level==0)
 	if saved.reload_left>0:
 		assert(is_equal_approx(p.weapon_bags[a].reload_left,saved.reload_left-saved.reload_total*0.2))
 	else:
 		var extra := 10 if key=="machine_gun>assault_rifle" else 0
 		assert(p.weapon_bags[a].ammo_left==mini(saved.capacity,saved.ammo_left+maxi(1,floori(saved.capacity*0.20))+extra))
+	if key == "taser>sniper":
+		_check_execute(p,targets[0],targets[1])
 	if key == "shotgun>pierce_pistol":
 		assert(targets[2].damage > 0)
 	if key == "shotgun>assault_rifle":
@@ -165,6 +168,25 @@ func _check_pursuit(p, enemy):
 	assert(syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),enemy,100,0).fx==0)
 
 
+func _check_execute(p,enemy,neighbor):
+	p.augments["sn_execute"] = 1
+	var syn = p.synergy
+	var w: Dictionary = p._current_weapon()
+	w.crit_chance = 0.0
+	p.next_shot_guaranteed_crit = false
+	enemy.hp = enemy.max_hp * 0.3
+	var before: float = enemy.hp
+	var other: float = neighbor.hp
+	syn.marks.clear()
+	syn._mark(enemy,"taser",syn.turn-1,3.0)
+	syn.begin(w,Vector2.RIGHT)
+	p._deal_weapon_hit(enemy,100,0,false,0,w)
+	assert(is_equal_approx(before-enemy.hp,400.0))
+	syn.tick(0.5)
+	assert(is_equal_approx(before-enemy.hp,400.0+40.0*Catalog.POWER[syn.grade()]))
+	assert(is_equal_approx(other-neighbor.hp,25.0*Catalog.POWER[syn.grade()]))
+
+
 func _checkpoint():
 	var game = root.get_node("Game")
 	change_scene_to_file("res://scenes/main.tscn")
@@ -177,6 +199,9 @@ func _checkpoint():
 	var target = current_scene.spawner._spawn_formed(Vector2(-220,0),"walker")
 	p.synergy._mark(target,"shotgun",p.synergy.turn,3.0)
 	p.ammo_left = 1
+	p.synergy.link_xp = 7
+	p.synergy.growth_level = 1
+	p.synergy.previous_link = "assault_rifle>shotgun"
 	p._try_switch_weapon()
 	assert(p.weapon_id=="assault_rifle")
 	assert(game.book.suspend(current_scene))
@@ -186,12 +211,14 @@ func _checkpoint():
 	p = current_scene.player
 	var syn = p.synergy
 	assert(syn.marks.size()==1 and syn.last_source=="shotgun")
+	assert(syn.link_xp==7 and syn.growth_level==1 and syn.previous_link=="assault_rifle>shotgun")
 	var restored = instance_from_id(syn.marks.keys()[0])
 	assert(is_instance_valid(restored) and restored.is_in_group("enemies"))
 	var w: Dictionary = p._current_weapon()
 	syn.begin(w,Vector2.LEFT)
 	p._deal_weapon_hit(restored,2,0,false,0,w)
 	assert(syn.rewarded and p.weapon_bags.shotgun.ammo_left==2)
+	assert(syn.link_xp==9 and syn.growth_level==1)
 	var hud = current_scene.hud
 	hud._toggle_pause_modal()
 	hud._weapon_sheet()

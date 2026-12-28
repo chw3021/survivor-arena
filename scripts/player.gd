@@ -3156,6 +3156,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		dmg *= curve.x
 		crit_chance += curve.y
 	var shot: Dictionary = weapon.get("link_shot",{})
+	var base_damage := dmg
 	var link := {}
 	if not shot.is_empty() and body.is_in_group("enemies") and (bolt == null or bolt.get_meta("split_depth",0)==0):
 		link = synergy.prepare(shot,body,dmg,crit_chance)
@@ -3173,16 +3174,23 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
 		is_crit = true
 	next_shot_guaranteed_crit = false
+	var base_crit := is_crit
 	if link.get("fx")==4:
 		if is_crit:
 			dmg *= 1.0+0.2*shot.k
 		is_crit = true
+	var crit_mul := 1.0
 	if is_crit:
-		var crit_mul := 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
+		crit_mul = 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
 		dmg *= crit_mul
+	var link_damage := dmg
 	if has_aug("sn_execute") and primary_hit and not no_proc and "hp" in body and "max_hp" in body:
 		if float(body.hp) / maxf(1.0, float(body.max_hp)) <= 0.40:
-			dmg *= 4.0
+			# 처형 배율은 연계로 얻은 치명타, 추가 피해, 후속 폭발에는 적용하지 않는다.
+			if link.get("fx",0) == 0:
+				dmg *= 4.0
+			else:
+				dmg += 3.0 * base_damage * (crit_mul if base_crit else 1.0)
 	if has_aug("sg_frag") and body.has_method("apply_vuln"):
 		body.apply_vuln(3.0)
 	elif has_aug("sg_frag") and "vuln_left" in body:
@@ -3195,7 +3203,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		if not link.is_empty() and is_instance_valid(body):
 			if link.fx != 0:
 				Game.book.synergy_hit(synergy.last_source+">"+str(shot.wid), maxf(0,before_hp-body.hp))
-			synergy.resolve(shot,link,body,dmg,is_crit,body.hp<=0)
+			synergy.resolve(shot,link,body,link_damage,is_crit,body.hp<=0)
 	elif body.is_in_group("world_props"):
 		body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
@@ -3416,6 +3424,48 @@ func rare_reward() -> void:
 	_pending_passive_picks += 1
 
 
+func weapon_upgrade_count(wid: String) -> int:
+	var total := 0
+	for n in weapon_band_fills_for(wid):
+		total += n
+	return total
+
+
+func growth_target() -> String:
+	if not synergy.equipped():
+		return ""
+	var previous := weapon_slot_id(1-active_weapon_slot)
+	var a := weapon_upgrade_count(previous)
+	var b := weapon_upgrade_count(weapon_id)
+	if mini(a,b) >= AugmentCatalog.BANDS.size()*AugmentCatalog.META_SLOTS_PER_BAND:
+		return ""
+	return previous if a <= b else weapon_id
+
+
+func queue_synergy_upgrade() -> void:
+	# 현재 사격의 관통·폭발 처리가 끝난 뒤 기존 선택 대기열에서 연다.
+	_offer_kinds.append("synergy")
+	_pending_passive_picks += 1
+
+
+func _growth_pool(wid: String) -> Array[String]:
+	var ctx := _mixed_offer_ctx()
+	for track in ctx.weapon_tracks:
+		if track.id != wid:
+			continue
+		if not track.trait_taken:
+			return AugmentCatalog._filter_augments(wid,track.band,track.augments,ctx.completed)
+		return AugmentCatalog.stat_offer_pool({"weapon_tracks":[track],"exclude_ammo":ctx.exclude_ammo})
+	return []
+
+
+func _growth_choices() -> Array[String]:
+	var pool := _filter_gainable_options(_growth_pool(growth_target()))
+	pool.shuffle()
+	pool.resize(mini(pool.size(),2 if Loadout.ascended(6) else 3))
+	return pool
+
+
 func _level_choices() -> Array[String]:
 	var count := 2 if Loadout.ascended(6) else 3
 	var choices := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
@@ -3443,6 +3493,17 @@ func _offer_passive_choice_if_needed() -> void:
 		Game.running = false
 		treasure_waiting.emit()
 		return
+	elif _active_offer_kind == "synergy":
+		options = _growth_choices()
+		if options.is_empty():
+			_close_offer()
+			return
+		title = "연계 Lv.%d  ·  주무기 무료 강화" % synergy.growth_level
+		if Loadout.trial == "fortune":
+			var chosen: String = options.pick_random()
+			Game.notice.emit("연계 강화  ·  " + str(AugmentCatalog.get_by_id(chosen).name))
+			apply_passive(chosen)
+			return
 	elif _active_offer_kind == "rare":
 		options.assign(AugmentCatalog.BLESSINGS.keys())
 		options.shuffle()
@@ -3516,7 +3577,7 @@ func _filter_gainable_options(raw: Array) -> Array[String]:
 func can_reroll_offer() -> bool:
 	if not alive or Game.cleared or not choosing_passive or offer_rerolled or _pending_passive_picks <= 0:
 		return false
-	if _active_offer_kind != "level" and not (_active_offer_kind == "chest" and _chest_revealed):
+	if _active_offer_kind not in ["level","synergy"] and not (_active_offer_kind == "chest" and _chest_revealed):
 		return false
 	# 축복, 개봉 전 상자, 회복만 남은 선택에는 다시 뽑기를 제공하지 않는다.
 	var options := _chest_ids if _active_offer_kind == "chest" else _offer_options
@@ -3537,6 +3598,8 @@ func reroll_offer() -> bool:
 		_chest_ids = options.duplicate()
 		_chest_revealed = true
 		_offer_title = "보물 상자"
+	elif _active_offer_kind == "synergy":
+		options = _growth_choices()
 	else:
 		options = _level_choices()
 		_offer_title = _offer_title_for(options)
@@ -3581,6 +3644,8 @@ func _apply_support_augment_pick(id: String, def: Dictionary) -> void:
 
 
 func apply_passive(id: String) -> void:
+	if _active_offer_kind == "synergy" and choosing_passive and id not in _offer_options:
+		return
 	_grant_offer_card(id)
 	_close_offer()
 

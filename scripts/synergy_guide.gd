@@ -74,7 +74,12 @@ func _select(a: String,b: String) -> void:
 			_icon(btn,id)
 	_info(first,second)
 	_info(second,first)
-	UI.label(detail,"시너지 성장   ·   효과 설명은 골드 기준",18,Art.GOLD)
+	UI.label(detail,"연계 성장   ·   전투마다 초기화",18,Art.GOOD)
+	UI.label(detail,Catalog.GROWTH_HELP,16,UiTheme.C_TEXT,true)
+	UI.label(detail,Catalog.GROWTH_LIMIT,16,UiTheme.C_MUTED,true)
+	if "sniper" in [first,second]:
+		UI.label(detail,"처형 조준의 4배 효과는 저격 자체 피해에만 적용됩니다. 연계로 추가된 피해에는 적용되지 않습니다.",16,UiTheme.C_MUTED,true)
+	UI.label(detail,"시너지 등급   ·   효과 설명은 골드 기준",18,Art.GOLD)
 	UI.label(detail,"두 무기 중 낮은 등급을 따릅니다. 추가 피해는 실버 70%, 골드 100%, 프리즘 130%입니다. 등급마다 상태 지속 시간이 1초 늘어납니다.",16,UiTheme.C_TEXT,true)
 	UI.label(detail,"교체 후 첫 연계 명중 시 이전 무기의 탄창 20%를 채웁니다. 장전 중이면 전체 장전 시간의 20%만큼 단축됩니다.",16,UiTheme.C_MUTED,true)
 

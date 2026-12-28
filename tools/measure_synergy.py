@@ -35,17 +35,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("output", type=Path)
     ap.add_argument("--seconds", type=int, default=30)
+    ap.add_argument("--hp-cycles", type=int, default=1, help="Health cycles per run, 12 resets health at each growth step")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--seeds", type=int, nargs="+", default=[1701, 4591])
     ap.add_argument("--picks", type=int, nargs="+", default=[0, 4, 8])
     ap.add_argument("--modes", nargs="+", choices=("both", "off", "forward"), default=["both", "off", "forward"])
     ap.add_argument("--priority", action="store_true", help="11 cards: bare setup and 9 upgrades on finisher vs 10 upgrades solo")
+    ap.add_argument("--growth", nargs="+", choices=("growth", "plain"), help="2–13 paid primary cards with or without link XP")
     ap.add_argument("--follow", choices=CAT["states"])
     ap.add_argument("--reuse", type=Path, help="Use existing matching rows except --follow, or fill in missing trials")
     options = ap.parse_args()
     BASE.mkdir(parents=True,exist_ok=True)
     jobs = []
     for seed, n in itertools.product(options.seeds, [1,5]):
+        if options.growth:
+            if options.seconds <= 0 or options.seconds % 12 != 0:
+                ap.error("Use a positive multiple of 12 seconds for card progression")
+            for wid in CAT["states"]:
+                jobs.append(dict(a=wid, b="", seed=seed, targets=n, picks=0, mode="solo", seconds=options.seconds))
+            for pair, mode in itertools.product(CAT["combos"],options.growth):
+                a,b = pair.split(">")
+                jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=0, mode=mode, seconds=options.seconds))
+            continue
         if options.priority:
             for wid in CAT["states"]:
                 jobs.append(dict(a=wid, b="", seed=seed, targets=n, picks=10, mode="single", seconds=options.seconds))
@@ -59,8 +70,16 @@ def main():
         for level, pair, mode in itertools.product(options.picks, CAT["combos"], options.modes):
             a,b = pair.split(">")
             jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=level, mode=mode, seconds=options.seconds))
+    if options.hp_cycles < 1:
+        ap.error("--hp-cycles must be positive")
+    for job in jobs:
+        job["hp_cycles"] = options.hp_cycles
+
+    def key(row):
+        return (*(row[field] for field in ("a", "b", "seed", "targets", "picks", "mode", "seconds")),
+                row.get("hp_cycles", 1))
+
     previous = {}
-    key = lambda r: tuple(r[x] for x in ("a", "b", "seed", "targets", "picks", "mode", "seconds"))
     if options.reuse:
         previous = {key(r): r for r in map(json.loads, options.reuse.read_text().splitlines())
                     if "dps" in r and r["b"] != options.follow}
@@ -71,7 +90,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(options.workers) as pool, options.output.open("w", encoding="utf8") as stream:
         for row in reuse:
             print(json.dumps(row), file=stream)
-        futures = [pool.submit(worker, jobs[i:i+32]) for i in range(0,len(jobs),32)]
+        size = 8 if options.growth else 32
+        futures = [pool.submit(worker, jobs[i:i+size]) for i in range(0,len(jobs),size)]
         done = 0
         for future in concurrent.futures.as_completed(futures):
             for row in future.result():

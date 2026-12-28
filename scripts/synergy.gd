@@ -27,7 +27,11 @@ var charge_started := false
 var notice := ""
 var notice_end := 0.0
 var sweep := 0.0
-const SAVED := ["now","turn","last_source","rewarded","buff","loaded","hits","shots","last_fired","charge_started"]
+var link_xp := 0
+var growth_level := 0
+var previous_link := ""
+const SAVED := ["now","turn","last_source","rewarded","buff","loaded","hits","shots","last_fired","charge_started",
+	"link_xp","growth_level","previous_link"]
 
 
 func _init(player) -> void:
@@ -212,8 +216,6 @@ func begin(w: Dictionary, dir: Vector2) -> Dictionary:
 			w.damage *= 1.0+0.25*k
 			if w.pellets == 1:
 				w.range *= 1.3
-		28:
-			w.damage *= 1.0+0.3*k
 		31:
 			w.aoe *= 1.2
 		41:
@@ -246,7 +248,37 @@ func spread_multiplier(fx: int, pellets: int) -> float:
 	return 1.0
 
 
-func _success(s: Dictionary, fx: int) -> void:
+func growth_complete() -> bool:
+	return growth_level >= Catalog.GROWTH_XP.size() or p.growth_target().is_empty()
+
+
+# 일반 카드로 획득하거나 강화한 횟수만큼만 보상을 연다. 무료 강화는 다시 한도를 늘리지 않는다.
+func growth_limit() -> int:
+	if not equipped():
+		return 0
+	var gems: int = p.weapon_upgrade_count(p.weapon_slot_id(0)) + p.weapon_upgrade_count(p.weapon_slot_id(1))
+	return clampi(2+gems-growth_level,0,Catalog.GROWTH_XP.size())
+
+
+func _earn_link_xp(key: String, rank: String) -> int:
+	if not Game.running or not Loadout.practice.is_empty() or growth_complete():
+		return 0
+	var points := int(Catalog.LINK_XP.get(rank,1))
+	if previous_link == p.weapon_id + ">" + last_source:
+		points += 1
+	previous_link = key
+	var before := link_xp
+	var threshold: int = Catalog.GROWTH_XP[growth_level]
+	var available := growth_level < growth_limit()
+	# 한도에 걸려도 다음 레벨까지는 적립한다. 한도 해제 후 새 연계에 성공해야 지급한다.
+	link_xp = mini(link_xp+points,Catalog.GROWTH_XP.back() if available else threshold)
+	if available and link_xp >= threshold:
+		growth_level += 1
+		p.queue_synergy_upgrade()
+	return link_xp-before
+
+
+func _success(s: Dictionary, fx: int, enemy) -> void:
 	if s.turn != turn or rewarded or last_source == "":
 		return
 	var key := last_source + ">" + str(s.wid)
@@ -256,6 +288,9 @@ func _success(s: Dictionary, fx: int) -> void:
 	rewarded = true
 	var fresh: bool = not Game.book.synergies.has(key)
 	var reward := stock(last_source, 0, true)
+	var points := _earn_link_xp(key,str(enemy.get("rank")))
+	if points > 0:
+		reward += "  ·  연계 +%d" % points
 	notice = "%s%s  ·  %s%s" % ["발견  " if fresh and not Loadout.developer and Loadout.practice.is_empty() else "", entry.name, Catalog.TIERS[s.g], reward]
 	notice_end = now+1.5
 	Game.book.discover(key, s.g)
@@ -434,7 +469,7 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 		if first and not win.is_empty():
 			win.n += 1
 		if fx != 0:
-			_success(s,fx)
+			_success(s,fx,e)
 	else:
 		fx = 0
 	var ctx := {"fx":fx,"first":first,"window":win,"pos":pos,"id":id,"pierce":0,"d":dmg,"chance":chance}
@@ -465,11 +500,14 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 			ctx.pierce = 1
 		18: ctx.d *= 1.0+0.35*k
 		19: ctx.d *= 1.0+k*minf(0.40,0.15+0.05*(n-1))
-		20: ctx.d *= 1.0+k*(0.7 if m.get("pushed",0.0)>now else 0.45)
+		20: ctx.d *= 1.0+k*(0.55 if m.get("pushed",0.0)>now else 0.30)
 		25: ctx.chance += 0.25
+		28: ctx.d *= 1.0+0.30*k
 		31:
-			if id == s.get("strongest",0):
-				ctx.d *= 1.0+0.50*k
+			if s.get("neighbors",0)==1:
+				ctx.d *= 1.0+2.0*k
+			else:
+				ctx.d *= 1.0+k*(1.0 if id == s.get("strongest",0) else 0.35)
 		33:
 			if n <= 4:
 				ctx.d *= 1.0+0.5*(1.0-ratio)*k
@@ -522,7 +560,7 @@ func _finish_batch(b: Dictionary) -> void:
 			Vfx.flame_burst(at,b.dir,GOLD,125)
 			for other in _near(at,125,b.id):
 				if (other.global_position-at).normalized().dot(b.dir) > 0.55:
-					_hit(other,d*(0.4 if b.fx==10 else 0.5),SG,at,48 if b.fx==67 else 0)
+					_hit(other,d*(0.65 if b.fx==10 else 0.5),SG,at,48 if b.fx==67 else 0)
 		51:
 			_area(at,82,d*0.60,SG,ARC,0,b.limits)
 		59:
@@ -532,12 +570,12 @@ func _finish_batch(b: Dictionary) -> void:
 				var id: int = other.get_instance_id()
 				if id != b.id and not b.limits.hits.has(id):
 					b.limits.hits[id] = 1
-					_hit(other,d*0.30,SG)
-			_hit(e,d*0.25,SG)
+					_hit(other,d*0.55,SG)
+			_hit(e,d*0.40,SG)
 		57:
 			if b.single: _hit(e,d*0.30,"pierce_pistol")
 		68:
-			_area(e.global_position if _live(e) else at,75,d*mini(b.win.n+1,5),AR,FIRE,0,b.win.get("limits",{}))
+			_area(e.global_position if _live(e) else at,75,d*mini(b.win.n+1,4),AR,FIRE,0,b.win.get("limits",{}))
 
 
 func _scatter(at: Vector2, damage: float, dir: Vector2) -> void:
@@ -592,13 +630,13 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		11:
 			if not burn.is_empty() and n <= 5:
 				burn.until += 0.4
-				_hit(e,burn.d*k,FT)
+				_hit(e,burn.d*3.0*k,FT)
 		12:
 			if not burn.is_empty():
 				var left := maxf(0.0,burn.until-now)
 				var ticks := maxi(0,floori((burn.until-burn.next)/0.5+0.001)+1)
 				burns.erase(id)
-				_hit(e,burn.d*ticks+d*minf(0.40,left*0.1),wid)
+				_hit(e,burn.d*ticks+d*minf(0.2,left*0.05),wid)
 		13:
 			if n%4 == 0 and n<=12 and _zone(s):
 				s.limits.max = 1
@@ -620,7 +658,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		23:
 			if _zone(s): _area(at,104,d*0.35,wid,ARC,55,s.limits)
 		24:
-			if _zone(s): _scatter(at,d*0.40,s.dir)
+			if _zone(s): _scatter(at,d*(0.65 if s.neighbors==1 else 0.40),s.dir)
 		29:
 			var targets: Dictionary = s.loaded.targets
 			targets[id] = targets.get(id,0)+1
@@ -671,9 +709,9 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		52:
 			if n%3 == 0 and n<=9 and _zone(s,1): _area(at,64,d*1.5,wid,ARC)
 		53:
-			_later(0.4,"echo",at,d*0.5,wid,id)
+			_later(0.4,"echo",at,d*0.40,wid,id)
 			if _zone(s,1):
-				_later(0.4,"echo_splash",at,d*0.4,wid,id)
+				_later(0.4,"echo_splash",at,d*0.25,wid,id)
 		54:
 			if _zone(s,1): _field("copy",at,85,0.50*k,wid,2.0)
 		55:
@@ -715,7 +753,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 						highest = unit.hp
 						other = unit
 				if other != null:
-					_arc(other.global_position-Vector2(0,145),other,d*(2 if nearby.size()==1 else 4),wid)
+					_arc(other.global_position-Vector2(0,145),other,d*(2 if nearby.size()==1 else 6),wid)
 		64:
 			if _zone(s,1): _field("mine",s.center,s.radius,d*0.65,wid,3.0)
 		65:
@@ -729,7 +767,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		69:
 			if _zone(s):
 				s.limits.max = 1
-				_later(0.5,"blast",at,d*0.35,wid,0,150 if killed else 75,Vector2.ZERO,s.limits)
+				_later(0.5,"blast",at,d*0.15,wid,0,150 if killed else 75,Vector2.ZERO,s.limits)
 		70:
 			if n%2==0 and n<=6 and _zone(s,1): _area(at,64,d*1.5,wid)
 		71:

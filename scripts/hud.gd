@@ -76,6 +76,8 @@ var _gem_tex_cache: Dictionary = {}
 
 const SynergyCatalog := preload("res://scripts/synergy_catalog.gd")
 var _link_label: Label
+var _link_growth: ProgressBar
+var _link_caption: Label
 var _link_refresh := 0.0
 
 
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_link_label.offset_right = 245
 	_link_label.offset_top = -86
 	_link_label.offset_bottom = -57
+	_build_link_growth()
 	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
@@ -154,6 +157,56 @@ var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
 
 
+func _build_link_growth() -> void:
+	_link_growth = ProgressBar.new()
+	_link_growth.name = "SynergyProgress"
+	_link_growth.show_percentage = false
+	_link_growth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_link_growth)
+	_link_growth.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_link_growth.offset_left = -128
+	_link_growth.offset_right = 128
+	_link_growth.offset_top = -55
+	_link_growth.offset_bottom = -31
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color("160f28da")
+	base.set_border_width_all(2)
+	base.border_color = UiTheme.C_BORDER
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("256957")
+	fill.border_color = Art.GOOD
+	fill.border_width_bottom = 2
+	_link_growth.add_theme_stylebox_override("background",base)
+	_link_growth.add_theme_stylebox_override("fill",fill)
+	_link_caption = UI.label(_link_growth,"",14,UiTheme.C_TEXT)
+	_link_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_link_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_link_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_link_caption.add_theme_constant_override("outline_size",3)
+	_link_growth.hide()
+
+
+func _refresh_link_growth() -> void:
+	var link = player.synergy
+	_link_growth.visible = Game.running and not player.choosing_passive and link.equipped() and Loadout.practice.is_empty()
+	if not _link_growth.visible:
+		return
+	var lv: int = link.growth_level
+	if link.growth_complete():
+		_link_caption.text = "연계 Lv.%d   ·   강화 완료" % lv
+		_link_growth.value = _link_growth.max_value
+		return
+	var start: int = SynergyCatalog.GROWTH_XP[lv-1] if lv else 0
+	var cost: int = SynergyCatalog.GROWTH_XP[lv]-start
+	_link_growth.max_value = cost
+	_link_growth.value = link.link_xp-start
+	if link.link_xp >= SynergyCatalog.GROWTH_XP[lv]:
+		var next := "연계 성공 시 강화" if lv < link.growth_limit() else "주무기 강화 필요"
+		_link_caption.text = "연계 Lv.%d   ·   %s" % [lv,next]
+	else:
+		_link_caption.text = "연계 Lv.%d   ·   %d / %d" % [lv,link.link_xp-start,cost]
+
+
 func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
@@ -161,6 +214,7 @@ func _process(delta: float) -> void:
 	if _link_label != null and is_instance_valid(player) and _link_refresh <= 0:
 		_link_refresh = 0.1
 		_link_label.text = player.synergy.hint() if Game.running and not player.choosing_passive else ""
+		_refresh_link_growth()
 	if _gem_balloon.visible:
 		_place_gem_balloon()
 	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
@@ -2493,6 +2547,10 @@ func _weapon_sheet() -> void:
 	if player.synergy.equipped():
 		var grade: int = player.synergy.grade()
 		UI.label(body,"시너지   ·   %s   ·   추가 피해 배율 %d%%" % [SynergyCatalog.TIERS[grade],roundi(100*SynergyCatalog.POWER[grade])],18,Art.GOLD)
+		if Loadout.practice.is_empty():
+			UI.label(body,"연계 Lv.%d   ·   누적 경험치 %d" % [player.synergy.growth_level,player.synergy.link_xp],17,Art.GOOD)
+			UI.label(body,SynergyCatalog.GROWTH_HELP,15,UiTheme.C_TEXT,true)
+			UI.label(body,SynergyCatalog.GROWTH_LIMIT,15,UiTheme.C_MUTED,true)
 		UI.label(body,"아래 효과 설명은 골드 기준입니다. 고유 상태 시간은 현재 등급으로 표시됩니다.",15,UiTheme.C_MUTED,true)
 		for i in 2:
 			var first: String = player.weapon_slot_id(i)
