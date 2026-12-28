@@ -14,6 +14,14 @@ func _initialize():
 	call_deferred("test")
 
 
+func wait_for_deal(hud):
+	for i in 50:
+		await process_frame
+		if hud.passive_select.visible and not hud._wait_for_release:
+			return
+	assert(false, "Card reveal never completed")
+
+
 func show_screen(id):
 	await process_frame
 	await process_frame
@@ -277,6 +285,7 @@ func test():
 	var hud = current_scene.hud
 	field = current_scene.field
 	player = current_scene.player
+	await wait_for_deal(hud)
 	await show_screen("offer")
 	assert(hud._reroll_btn.is_visible_in_tree() and not hud._reroll_btn.disabled)
 	hud._reroll_btn.pressed.emit()
@@ -350,10 +359,16 @@ func test():
 	assert(not player.can_reroll_offer())
 	hud._hide_chest()
 	hud._present_chest_cards(player.reveal_chest())
+	assert(hud._chest_skip_btn.disabled and hud._reroll_btn.disabled)
+	hud._on_chest_skip_pressed()
+	assert(hud.passive_select.visible and player.choosing_passive)
+	await wait_for_deal(hud)
 	assert(hud._reroll_btn.visible and not hud._reroll_btn.disabled)
 	hud._reroll_btn.pressed.emit()
 	assert(hud._chest_skip_btn.visible and hud._reroll_btn.disabled)
 	assert(player.reveal_chest() == hud._offer_ids and not player.reroll_offer())
+	assert(hud._chest_skip_btn.disabled)
+	await wait_for_deal(hud)
 	hud._on_chest_discard_pressed()
 	field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = 216
@@ -581,14 +596,14 @@ func test():
 		await scene_changed
 	current_scene._rewards()
 	await show_screen("all-rewards")
-	assert(loadout.weapon_progress()=="9/9")
+	assert(loadout.weapon_progress()=="8/8")
 	var unlocked = []
 	for d in AugmentCatalog.CHOICES:
 		if d.has("unlock"):
 			assert(d.id not in AugmentCatalog._filter_augments(d.weapon,"silver", {}))
 			assert(d.id in AugmentCatalog._filter_augments(d.weapon,"silver", {}, loadout.completed))
 			unlocked.append(d.weapon)
-	assert(unlocked.size() == 9)
+	assert(unlocked.size() == 10 and unlocked.count("assault_rifle") == 3)
 	current_scene._open_selection("normal")
 	await process_frame
 	var replay = await select_difficulty("rise_10")

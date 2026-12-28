@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import json
 import uuid
 import zipfile
 from pathlib import Path
@@ -11,16 +12,8 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "survivor-arena-systems.xmind"
 CATALOG = ROOT / "scripts" / "augment_catalog.gd"
-WEAPON = ROOT / "scripts" / "weapon_catalog.gd"
-WEAPON_ORDER = [
-	"pierce_pistol", "shotgun", "assault_rifle", "flamethrower", "taser",
-	"grenade_launcher", "sniper", "machine_gun", "emp_launcher",
-]
-WEAPON_FALLBACK = {
-	"pierce_pistol": "관통 권총", "shotgun": "샷건", "assault_rifle": "자동화기",
-	"flamethrower": "화염방사기", "taser": "레이저 소총", "grenade_launcher": "유탄발사기",
-	"sniper": "저격총", "machine_gun": "기관총", "emp_launcher": "EMP발사기",
-}
+CLASSES = json.loads((ROOT / "data/classes.json").read_text(encoding="utf-8"))
+WEAPON_ORDER = list(CLASSES["families"])
 TIER_KO = {"silver": "실버", "gold": "골드", "prism": "프리즘"}
 
 
@@ -48,13 +41,6 @@ def parse_dicts(text: str, const_name: str) -> list[dict]:
 	return items
 
 
-def parse_weapon_names(text: str) -> dict[str, str]:
-	return {
-		m.group(1): m.group(2)
-		for m in re.finditer(r'"id":\s*"([^"]+)"\s*,\s*\n\s*"name":\s*"([^"]+)"', text)
-	}
-
-
 def topic_xml(title: str, children: list[str] | None = None, note: str | None = None, labels: list[str] | None = None) -> str:
 	parts = [f'<topic id="{nid()}">', f"<title>{escape(title)}</title>"]
 	if labels:
@@ -69,11 +55,8 @@ def topic_xml(title: str, children: list[str] | None = None, note: str | None = 
 
 def main() -> None:
 	cat = CATALOG.read_text(encoding="utf-8")
-	wtxt = WEAPON.read_text(encoding="utf-8")
 	choices = parse_dicts(cat, "CHOICES")
-	wnames = parse_weapon_names(wtxt)
-	for k, v in WEAPON_FALLBACK.items():
-		wnames.setdefault(k, v)
+	wnames = {w["id"]: w["name"] for w in json.loads((ROOT / "data/weapons.json").read_text(encoding="utf-8"))}
 	stats = [c for c in choices if c.get("kind") == "stat"]
 	supports = [c for c in choices if c.get("kind") == "support"]
 	augments = [c for c in choices if c.get("kind") == "augment"]
@@ -140,13 +123,17 @@ def main() -> None:
 			tier_nodes.append(topic_xml(TIER_KO.get(tier, tier) + " 메타 (신규 1종)", kids))
 		weapon_branch.append(topic_xml(wname, [
 			topic_xml("메타 증강", tier_nodes),
-		], labels=["무기"]))
+		], labels=["무기", CLASSES["families"][wid]]))
 
 	root = topic_xml("Survivor Arena 시스템", [
 		rules,
 		stats_root,
 		support_root,
 		topic_xml("무기 / 메타 증강", weapon_branch),
+		topic_xml("계열 시너지", [
+			topic_xml(f"{c['name']} · {c['skill']}", note=c["effect"], labels=c["families"])
+			for c in CLASSES["combos"].values()
+		]),
 	], note="augment_catalog.gd 기준 자동 생성 (각성/무기레벨 제거)")
 
 	content = (

@@ -1,5 +1,6 @@
 """Build the standalone Korean combat report.
 
+Archived joint system only. See tools/archive/README.md before rerunning.
 Run tools/measure_synergy.py before.jsonl in the baseline checkout, with
 measure_synergy.py, measure_synergy.gd and synergy_off.gd copied from this
 revision. Run it again for after.jsonl and with --priority for focus.jsonl.
@@ -12,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean, median
 
-from measure_synergy import CAT, read_trials
+from archive.measure_synergy import CAT, read_trials
 
 
 def read(file):

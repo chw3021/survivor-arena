@@ -439,9 +439,9 @@
     "Paste this code on your other device.",
     "別の端末でコードを貼り付けてください。"
   ],
-  "관통 권총": [
-    "Piercing pistol",
-    "貫通ピストル"
+  "권총": [
+    "Pistol",
+    "ピストル"
   ],
   "낡은 권총": [
     "Old pistol",
@@ -475,9 +475,29 @@
     "Grenade launcher",
     "グレネード"
   ],
-  "EMP발사기": [
-    "EMP launcher",
-    "EMPランチャー"
+  "시너지 도감": [
+    "Synergies",
+    "シナジー図鑑"
+  ],
+  "시너지": [
+    "Synergy",
+    "シナジー"
+  ],
+  "계열": [
+    "Type",
+    "系統"
+  ],
+  "냉정": [
+    "Calm",
+    "冷静"
+  ],
+  "광폭": [
+    "Fury",
+    "狂乱"
+  ],
+  "바주카": [
+    "Bazooka",
+    "バズーカ"
   ],
   "일반": [
     "Normal",

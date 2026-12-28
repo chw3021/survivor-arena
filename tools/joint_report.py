@@ -1,5 +1,6 @@
 """Generate the 72-order report from matched 120-second Godot trials.
 
+Archived joint system only. See tools/archive/README.md before rerunning.
 python -B tools/measure_synergy.py .godot/joint_post.jsonl --growth growth joint --seconds 120 --workers 3 --seeds 1701 4591
 python -B tools/joint_report.py .godot/joint_post.jsonl
 """
@@ -8,7 +9,7 @@ from pathlib import Path
 import re
 import sys
 
-from measure_synergy import CAT, ROOT, read_trials
+from archive.measure_synergy import CAT, ROOT, read_trials
 
 REPORT = ROOT / "site/docs/joint-report.html"
 START = '<script type="application/json" id="data">'

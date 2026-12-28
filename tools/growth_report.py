@@ -1,5 +1,6 @@
 """Publish the equal-budget link comparison (the game never reads this snapshot).
 
+Archived joint system only. See tools/archive/README.md before rerunning.
 Run from the project root after Godot import. Plain runs disable XP.
 Only results from the current switch and hit rules can replace the archive.
 python tools/measure_synergy.py .godot/growth2.jsonl --growth growth plain --seconds 120 --workers 4
@@ -12,7 +13,7 @@ import math
 from pathlib import Path
 from statistics import mean, median
 
-from measure_synergy import CAT, ROOT, read_trials
+from archive.measure_synergy import CAT, ROOT, read_trials
 
 SEEDS = (1701, 4591)
 TARGETS = (1, 5)

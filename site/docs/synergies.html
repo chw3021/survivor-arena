@@ -3,529 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>무기 시너지와 9×9 조합표 · Survivor Arena</title>
-<meta name="description" content="주무기 두 개를 고르고 교체 순서에 따라 달라지는 효과를 비교하세요. 9×9 조합표에서 교체 순서 72가지와 합동 공격 36종을 확인할 수 있습니다.">
+<title>무기 계열과 직업 시너지 · Survivor Arena</title>
+<meta name="description" content="주무기 8종으로 만들 수 있는 직업 여섯 가지와 각 기술의 발동 조건을 확인하세요.">
 <style>
-svg{flex:none;width:20px;height:20px;fill:currentColor;vertical-align:middle}
-img{image-rendering:pixelated;object-fit:contain}
-small,.note{color:var(--muted);font-size:.9rem}
-.flex,.between,.heading nav,.direction,button,.type{display:flex;align-items:center;gap:10px}
-.between,.heading nav,.flex{flex-wrap:wrap}
-.between{justify-content:space-between}
-button{justify-content:center}
-[data-type="교체"]{--tone:var(--change)}
-[data-type="버프"]{--tone:var(--buff)}
-[data-type="디버프"]{--tone:var(--debuff)}
-.gold,output{color:var(--gold)}
-.heading{margin-bottom:12px}
-.intro{color:#d6dcea;line-height:1.7;margin-bottom:16px}
-.intro b{color:var(--ink);white-space:nowrap}
-kbd{color:var(--gold);border:1px solid var(--rule);padding:0 5px;border-radius:4px;font:inherit}
-.rules p,.state-card p,.intro,.result p,.joint p,.joint-heading p,#all td{word-break:keep-all;overflow-wrap:anywhere;line-height:1.75}
-.rules p{padding:14px 16px;background:var(--panel);border-radius:10px}
-.result .steps{margin:14px 0 0;color:#e2e8f3}
-.result .outcome{margin:6px 0 0}
-.outcome strong{color:var(--tone);margin-right:8px}
-.joint-heading b{color:var(--ink)}
-.heading nav{font-size:.94rem;gap:16px;color:#d9dfec}
-.heading nav a{border-bottom:1px solid var(--rule)}
-.legend,.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.legend{margin-bottom:24px;padding:14px 0;border-block:1px solid var(--rule);gap:12px}
-.legend>div{color:#d6dcea;font-size:.95rem;gap:8px 12px}
-.type{color:var(--tone);font-size:.93rem;font-weight:700;white-space:nowrap;gap:5px}
-.picks,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.picks{position:relative;margin:0 0 14px;gap:60px}
-.pick{position:relative;display:flex;align-items:center;gap:16px;padding:10px 16px 10px 10px;background:var(--lift);border:1px solid #505a72;border-radius:12px;cursor:pointer}
-.pick:hover{border-color:var(--gold)}
-.pick:focus-within{outline:3px solid var(--gold);outline-offset:2px}
-.pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
-.pick>svg{margin-left:auto;pointer-events:none}
-.pick .identity{display:flex;align-items:center;gap:16px;min-width:0}
-.gun{height:68px;width:104px;background:repeating-conic-gradient(#374154 0 25%,#3d495f 0 50%) 0 0/16px 16px;border-radius:7px;filter:brightness(1.2)}
-.identity b{display:block;font-size:1.22rem;line-height:1.4}
-.identity small{display:block;margin-top:2px}
-#swap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:44px;width:44px;padding:0;color:var(--gold);background:#302738;border-color:#735947}
-#swap:hover{color:#15121a;background:var(--gold)}
-.result,.joint{min-width:0;padding:21px 24px;border-radius:12px;background:var(--panel);border:1px solid var(--rule)}
-.result{border-top:3px solid var(--tone);display:flex;flex-direction:column}
-.direction{flex-wrap:wrap;font-size:1rem;font-weight:700;gap:6px}
-.direction svg{width:17px;height:17px;color:var(--muted)}
-.result .type{border-radius:6px;background:#10141e;padding:3px 9px;margin-right:6px}
-.result p,.joint p{line-height:1.75}
-.value{font-weight:700;white-space:nowrap;color:var(--tone)}
-.joint{grid-column:1/-1}
-.joint-heading h2 span{color:var(--gold);margin-left:8px}
-.joint-heading p{margin-top:5px;color:var(--muted)}
-.joint button{font-size:.9rem;min-height:40px;padding:5px 10px;gap:6px;color:var(--gold);background:#272632}
-.joint button svg{width:16px;height:16px}
-.preview{display:grid;grid-template-columns:minmax(210px,32%) 1fr;align-items:center;gap:24px;margin-top:15px}
-.joint-shot{background-size:600% 600%;image-rendering:pixelated;width:100%;aspect-ratio:16/9;border-radius:7px}
-.joint small{display:block;margin-top:10px}
-.joint strong{color:var(--gold)}
-.guide{margin:28px 0 34px;border-block:1px solid var(--rule)}
-main details+details{border-top:1px solid var(--rule)}
-main summary{font-weight:bold;list-style:none;display:flex;align-items:center;gap:12px;padding:16px 2px}
-main summary::-webkit-details-marker{display:none}
-main summary::after{content:"+";margin-left:auto;color:var(--gold);font:23px/1 ArenaPixel,monospace}
-main details[open]>summary::after{content:"−";font-family:system-ui,sans-serif}
-main summary:hover{color:var(--gold)}
-.guide details>div{margin-bottom:24px}
-.rules{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px}
-.rules strong{display:block;color:var(--gold);margin-bottom:3px}
-.rules p,.state-card p{color:#dae0ed}
-.states{gap:12px}
-.state-card{background:var(--panel);border-radius:10px;padding:16px;display:grid;align-content:start;gap:8px}
-.state-card h3{font-size:1rem}
-.state-card img{height:40px;width:54px}
-.state-card b{color:var(--tone)}
-.matchup-guide{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-bottom:10px}
-#weapon-matrix td b,#weapon-matrix th span{color:var(--tone)}
-.matchup-guide .swipe{display:none}
-.matchup-guide .skip-table{position:absolute;clip-path:inset(50%);color:var(--gold)}
-.matchup-guide .skip-table:focus{position:static;clip-path:none}
-.matchup-scroll{overflow:auto;max-height:max(22rem,78svh);scroll-padding:6rem 6px 6px 6.8rem;border:1px solid var(--rule);border-radius:10px}
-#weapon-matrix{width:100%;min-width:61rem;table-layout:fixed;text-align:center;font-size:.9rem;line-height:1.4}
-#weapon-matrix th,#weapon-matrix td{padding:2px}
-#weapon-matrix thead{position:sticky;top:0;z-index:2}
-#weapon-matrix th{padding:7px 2px;background:var(--lift);border-bottom:1px solid var(--rule)}
-#weapon-matrix th:first-child{position:sticky;left:0;z-index:1;width:6.6rem;border-right:1px solid var(--rule)}
-#weapon-matrix th img{display:block;margin:auto;width:60px;height:32px;background:none}
-#weapon-matrix th span{display:block;font-size:.84rem;margin-top:3px}
-#weapon-matrix td{color:var(--muted)}
-#weapon-matrix button{width:100%;flex-direction:column;gap:2px;padding:6px 1px;border:1px solid transparent;border-radius:6px;font-size:inherit;color:var(--ink)}
-#weapon-matrix button span{font-size:.84rem}
-#weapon-matrix button.reverse{border-color:var(--tone)}
-#weapon-matrix button:is(:hover,:focus-visible){background:var(--lift);border-color:var(--gold)}
-#weapon-matrix button:focus-visible{outline-offset:-2px}
-#weapon-matrix button[aria-current]{background:var(--tone);color:var(--bg)}
-#weapon-matrix button[aria-current] b{color:inherit}
-@media(max-width:1040px){
- .matchup-guide .swipe{display:block}
-}
-@media(max-width:400px){
- #weapon-matrix{min-width:57rem}
- #weapon-matrix th:first-child{width:6rem}
-}
-#matrix h3{font-size:1.05rem;margin:0 0 8px}
-#matrix .note{margin-bottom:12px}
-#starters{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
-#starters button{flex-direction:column;gap:4px;padding:11px 4px;font-weight:bold;border-color:var(--rule)}
-#starters img{width:68px;height:38px}
-#starters small{color:var(--tone);font-weight:500}
-#starters button:hover,#starters button[aria-pressed="true"]{border-color:var(--tone);background:var(--lift)}
-#starters button[aria-pressed="true"]{box-shadow:inset 0 -3px var(--tone)}
-#chosen-link{margin-top:12px;padding:12px 16px;border-left:3px solid var(--tone);background:var(--panel);border-radius:0 8px 8px 0}
-#chosen-link b{color:var(--tone)}
-#modes{gap:7px;margin:17px 0 12px}
-#modes button{color:#dce2ef;gap:6px}
-#modes button[aria-pressed="true"]{background:var(--tone);border-color:var(--tone);color:#141825;font-weight:700}
-#modes button span{font:14px ArenaPixel,monospace}
-.filters{display:grid;grid-template-columns:minmax(150px,1fr) repeat(2,minmax(164px,auto)) auto;gap:10px;margin-bottom:16px}
-#reset{color:var(--muted)}
-table{border-collapse:separate;border-spacing:0;text-align:left}
-#all{width:100%;table-layout:fixed;margin-top:16px}
-#all th,#all td{padding:14px 16px;vertical-align:top;border-bottom:1px solid var(--rule)}
-#all thead th{position:sticky;top:0;background:#2a3042;font-size:.9rem;color:#d5dcee}
-#all thead th:first-child{width:24%;border-top-left-radius:9px}
-#all thead th:nth-child(2){width:21%}
-#all thead th:last-child{width:26%;border-top-right-radius:9px}
-#all tbody tr:nth-child(odd){background:#171b26}
-#all tbody tr:hover{background:#202638}
-#all tbody th{font-weight:600}
-#all small{display:block;margin-top:3px;color:var(--muted);font-weight:400}
-#all button{display:inline;text-align:left;font-weight:600;color:#f3f6ff;min-height:0;border:0;border-bottom:1px dashed #818aa2;padding:0;border-radius:0;background:none}
-#all button:hover{color:var(--gold)}
-#all td b{color:var(--tone)}
-#all summary{display:flex;justify-content:space-between;gap:6px;color:var(--gold);padding:0}
-#all summary::after{font-size:18px}
-#all details p{margin-top:7px}
-#empty{text-align:center;padding:30px 0}
-@media(max-width:1040px){
- .legend>div{align-content:start;gap:4px}
- .legend .type{width:100%}
- #all th,#all td{padding:12px}
- #all thead th:first-child{width:25%}
- #all thead th:last-child{width:22%}
- #starters{grid-template-columns:repeat(3,minmax(0,1fr))}
- #starters button{font-size:.94rem}
-}
-@media(max-width:780px){
- .heading nav{font-size:.9rem;gap:12px}
- .heading{margin-bottom:16px}
- .pick,.pick .identity{gap:10px}
- .gun{width:68px;height:58px}
- .result,.joint{padding:16px}
- .states{grid-template-columns:1fr 1fr}
- .filters{grid-template-columns:1fr 1fr auto}
- .filters input{grid-column:1/-1}
- #starters button{padding:9px 2px}
- #starters img{height:32px;width:56px}
- #all,#all tbody{display:block}
- #all thead{display:none}
- #all tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:16px 12px;border-bottom:1px solid var(--rule)}
- #all tbody th,#all tbody td{padding:0;border:0;font-size:1rem}
- #all tbody td:nth-child(n+3){grid-column:1/-1}
- #all tbody td:last-child{margin-top:5px}
- #all small{margin-top:2px}
-}
-@media(max-width:650px){
- .heading{display:block}
- .heading nav{gap:6px 14px;margin-top:8px}
- .legend{grid-template-columns:1fr;gap:6px;padding:12px 0;margin-bottom:17px}
- .legend>div{flex-wrap:nowrap;gap:6px;font-size:.91rem}
- .legend .type{width:84px;flex:none}
- .picks{gap:50px;margin-bottom:12px}
- .pick{padding:7px 5px 10px;justify-content:center;gap:0}
- .pick .identity{flex-direction:column;text-align:center;gap:6px}
- .pick>svg{position:absolute;right:5px;top:8px;width:16px;height:16px}
- .identity b{font-size:1rem}
- .identity small{font-size:.82rem}
- .gun{width:78px;height:48px}
- .pair,.rules,.states{grid-template-columns:1fr;gap:12px}
- .guide{margin:20px 0 26px}
- .guide summary{gap:6px;flex-wrap:wrap}
- .guide summary small{display:none}
- .preview{grid-template-columns:1fr;gap:12px;margin-top:10px}
- .joint-shot{max-width:300px;margin:auto}
- .rules{gap:20px}
- .filters{gap:8px}
- .filters select,.filters button{padding:8px 5px;font-size:.9rem}
- #modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
- #modes button{padding:7px 2px;font-size:.93rem;gap:5px}
- #modes button span{font-size:.8rem}
-}
-@media(max-width:405px){
- .heading nav{font-size:.84rem;gap:6px 10px}
- #starters{gap:5px}
- #starters button,#starters small{font-size:.82rem}
- .pick>svg{right:3px;width:13px}
- .identity small{font-size:.76rem}
- .gun{width:70px}
- .result,.joint{padding:14px}
- .result .type{padding:2px 6px;margin-right:0}
- .direction{gap:4px;font-size:.95rem}
- .filters{grid-template-columns:1fr 1fr}
- .filters button{grid-column:1/-1}
- #modes button span{display:none}
- #all tbody tr{display:flex;flex-direction:column}
- #all small{display:inline;padding-left:5px}
-}
+[data-family="냉정"]{color:#94c9ff}
+[data-family="광폭"]{color:#ff9096}
+[data-family="폭발"]{color:#ffb965}
+h2{margin:30px 0 14px}
+h3{margin-bottom:9px}
+small{display:block;color:var(--muted);font-weight:400}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+article,.families>div,#picker{border:1px solid var(--rule);background:var(--panel);padding:20px;border-radius:12px}
+ul{padding:0;list-style:none;margin:0}
+li{display:flex;align-items:center;gap:12px}
+li img{image-rendering:pixelated;width:72px;height:42px;object-fit:contain}
+#picker{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:22px 0}
+#picker[hidden]{display:none}
+#picker select{background:var(--lift);flex:1 1 170px}
+#picker a,b,summary{color:var(--gold)}
+#picker a{flex:1 1 165px;font-size:1.1rem;font-weight:700;text-align:center}
+table{border-spacing:4px;width:100%;table-layout:fixed}
+th:first-child,thead td{width:16%}
+td a{display:block;padding:14px 0;border-radius:8px;background:var(--panel);border:1px solid var(--rule);text-align:center;font-weight:700}
+td a:hover{background:var(--lift)}
+article{display:flex;flex-direction:column;scroll-margin-top:20px}
+article:target,td a.selected{border-color:var(--gold);background:var(--lift)}
+article b{font-weight:600;margin-left:6px;font-size:1rem}
+article p{margin-bottom:14px}
+details{margin-top:auto;border-top:1px solid var(--rule);padding-top:10px}
+details ul{margin-top:8px;color:var(--muted)}
+@media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.families{grid-template-columns:1fr}.families ul{display:flex;flex-wrap:wrap;gap:6px 18px}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}td a,th{font-size:14px}td a{padding:12px 0}table{border-spacing:2px}.families li{gap:6px}.families li img{width:52px}#picker{display:grid}}
 </style>
 </head>
 <body>
-<svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
- <symbol id="down" viewBox="0 0 16 16"><path d="M2 5h3v2h2v2h2V7h2V5h3v3h-2v2h-2v2H6v-2H4V8H2z"/></symbol>
- <symbol id="arrow" viewBox="0 0 16 16"><path d="M8 2h2v2h2v2h2v1h2v2h-2v1h-2v2h-2v2H8v-3h2V9H0V7h10V5H8Z"/></symbol>
- <symbol id="exchange" viewBox="0 0 20 20"><path d="M12 0h2v2h2v2h2v1h2v2h-2v1h-2v2h-2V7H3V4h11V3h-2zM8 20H6v-2H4v-2H2v-1H0v-2h2v-1h2v-2h2v3h11v3H6v1h2z"/></symbol>
- <symbol id="buff" viewBox="0 0 20 20"><path d="M8 1h4v2h2v2h2v2h2v4h-5v7H7v-7H2V7h2V5h2V3h2Z"/></symbol>
- <symbol id="debuff" viewBox="0 0 20 20"><path d="M8 1h4v3h2v2h3v4h2v4h-4v3h-3v2H8v-2H5v-3H1v-4h2V6h3V4h2zM5 9v3h4V9zm6 0v3h4V9z" fill-rule="evenodd"/></symbol>
- <symbol id="speaker" viewBox="0 0 20 20"><path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1zm11-1h2v2h1v4h-1v2h-2zm3-4h2v2h1v2h1v8h-1v2h-1v2h-2v-3h1v-2h1V7h-1V5h-1z"/></symbol>
-</svg>
 <!--arena-header-->
 <main class="wrap">
- <div class="heading between">
-  <h1>주무기 시너지</h1>
-  <nav aria-label="시너지 안내"><a href="#rules">연계 방법</a><a href="#passives" class="dynamic" hidden>고유 효과</a><a href="#grid" class="dynamic" hidden>9×9 조합표</a><a href="#details">전체 목록</a><a class="gold" href="./synergy-balance.html">밸런스 실험</a></nav>
+ <h1>직업 시너지</h1>
+ <p>서로 다른 주무기 두 자루를 갖추면 두 계열에 따라 직업이 정해집니다. 같은 계열도 조합할 수 있고 무기 순서는 상관없습니다.</p>
+ <div id="picker" hidden>
+  <select id="first" aria-label="첫 번째 주무기"><!--options--></select>
+  <select id="second" aria-label="두 번째 주무기"><!--options--></select>
+  <a id="selection" aria-live="polite"></a>
  </div>
- <section id="compare" aria-label="두 무기의 교체 순서별 효과">
-  <p class="intro">주무기 두 개를 고르세요. <b>먼저 쓴 무기</b>에 따라 어떤 효과가 발동하는지 두 순서를 나란히 비교할 수 있습니다.</p>
-  <div class="legend">
-   <div class="flex" data-type="교체"><span class="type"><svg aria-hidden="true"><use href="#exchange"/></svg>교체</span>쏘지 않고 바꿔도 발동</div>
-   <div class="flex" data-type="버프"><span class="type"><svg aria-hidden="true"><use href="#buff"/></svg>버프</span>한 번 맞히고 바꾸면 새 무기 강화</div>
-   <div class="flex" data-type="디버프"><span class="type"><svg aria-hidden="true"><use href="#debuff"/></svg>디버프</span>바꾼 무기로 같은 적을 다시 맞히기</div>
-  </div>
-  <div class="picks dynamic" hidden>
-   <label class="pick"><span class="identity" aria-hidden="true"></span><svg aria-hidden="true"><use href="#down"/></svg><select id="first" aria-label="먼저 사용할 무기"></select></label>
-   <button type="button" id="swap" aria-label="무기 순서 바꾸기" title="무기 순서 바꾸기"><svg aria-hidden="true"><use href="#exchange"/></svg></button>
-   <label class="pick"><span class="identity" aria-hidden="true"></span><svg aria-hidden="true"><use href="#down"/></svg><select id="second" aria-label="두 번째 무기"></select></label>
-  </div>
-  <div id="pair" class="pair" aria-live="polite"></div>
- </section>
- <section class="guide" aria-label="시너지 참고 자료">
-  <details id="rules">
-   <summary>연계는 어떻게 하나요? <small>무기 교체 · 탄약 보충 · 무료 강화</small></summary>
-   <div class="rules">
-    <p><strong>언제 무기를 바꾸나요?</strong>주무기 두 개를 얻으면 <kbd>Q</kbd>로 바꿀 수 있습니다. 교체형은 쏘지 않고 바꿔도 됩니다. 버프와 디버프는 적을 한 번 맞힌 뒤 바꾸세요.</p>
-    <p><strong>같은 적을 다시 맞혀야 하나요?</strong>디버프만 그렇습니다. 화상·출혈·감전이 사라지기 전에 같은 적을 맞히세요. 버프와 교체 효과는 다른 적을 맞혀도 됩니다.</p>
-    <p><strong>몇 초 안에 바꿔야 하나요?</strong>버프와 디버프는 마지막으로 맞힌 뒤 4초간 유지됩니다. 버프는 그 안에 무기를 바꾸면 새 무기에 4초간 적용됩니다. 디버프는 무기를 바꿔도 남은 시간이 늘어나지 않습니다.</p>
-    <p><strong>순서가 바뀌면 효과도 달라지나요?</strong>샷건으로 적을 맞히고 자동화기로 바꾸면 자동화기의 피해가 늘어납니다. 자동화기를 먼저 쏘고 샷건으로 같은 적을 맞히면 출혈이 터집니다.</p>
-    <p><strong>한 번 바꾸고 여러 번 맞히면 어떻게 되나요?</strong>탄약과 연계 경험치는 무기를 바꾼 뒤 첫 연계에만 받습니다. 지원무기와 추가 공격으로는 연계할 수 없습니다.</p>
-    <p><strong>탄약은 어느 무기에 채워지나요?</strong>방금 넣어 둔 무기에 부족한 탄약의 20%를 채웁니다. 예를 들어 10발이 부족하면 2발을 받습니다. 1발 미만은 다음에 합산합니다. 이미 장전 중이면 전체 장전 시간의 20%만큼 단축됩니다. 넣어 둔 동안에는 자동으로 장전되지 않습니다.</p>
-    <p><strong>연계 경험치는 어떻게 모으나요?</strong>무기를 바꾸고 처음 연계에 성공하면 일반 적과 엘리트는 2점, 보스는 3점을 얻습니다. 직전과 반대 순서로 연계하면 1점을 더 받습니다.</p>
-    <p><strong>어떤 무기가 무료로 강화되나요?</strong>처음 5점을 모으면 젬이 적은 주무기가 강화됩니다. 이후에는 6점마다 강화됩니다. 젬 수가 같으면 방금 넣어 둔 무기를 강화합니다.</p>
-    <p><strong>무료 강화는 몇 번까지 되나요?</strong>주무기를 얻거나 일반 카드로 강화할 때마다 한도가 1회씩 늘어납니다. 전투당 최대 13회입니다. 지원무기 카드나 무료 강화로는 한도가 늘지 않습니다. 한도에 도달해도 다음 단계까지 경험치를 모을 수 있습니다. 새 전투에서는 처음부터 다시 시작합니다.</p>
-    <p><strong>합동 공격은 언제 나가나요?</strong>두 무기로 한 번씩 연계한 뒤 다시 연계하면 두 무기가 함께 공격합니다. 재사용까지 12초가 걸리며, 그동안에도 다시 충전할 수 있습니다. 사격장에서는 발동하지 않습니다.</p>
-    <p><strong>등급이 다르면 어떤 수치를 쓰나요?</strong>두 무기 중 낮은 등급을 따릅니다. 표에 적힌 골드 추가 피해를 기준으로 실버는 70%, 프리즘은 130%입니다. 치명타 확률, 속도, 지속 시간은 같습니다.</p>
-    <p><strong>한 번에 여러 적을 맞히면 어떻게 되나요?</strong>화상이나 감전이 한 공격에서 여러 번 터져도 같은 범위 피해는 적마다 한 번만 들어갑니다. 합동 공격은 두 무기의 화력에 따라 강해지며, 적 한 명과 전체에 줄 수 있는 피해에 각각 상한이 있습니다.</p>
-    <p><strong>강화한 무기가 카드에 덜 나오나요?</strong>주무기와 지원무기 모두 등급이 오르면 덜 나옵니다. 레벨업·새로고침·보물 상자에서 쓰는 추첨 가중치는 실버 100, 골드 65, 프리즘 40입니다. 실제 확률은 다른 후보에 따라 달라집니다.</p>
-    <p><strong>도감에는 무엇이 남나요?</strong>일반 전투에서 성공한 연계는 교체 순서별로, 합동 공격은 무기 조합별로 기록됩니다. 최고 등급, 승리 횟수, 직접 공격의 최대 피해도 볼 수 있습니다. 72가지 연계를 모두 발견하면 ‘연계의 달인’ 칭호를 얻습니다.</p>
-   </div>
-  </details>
-  <details id="passives" class="dynamic" hidden>
-   <summary>주무기 9종의 고유 효과 <small>교체 · 버프 · 디버프</small></summary>
-   <div class="states" id="states"></div>
-  </details>
-  <details id="grid" class="dynamic" open hidden>
-   <summary>무기 조합표 9 × 9 <small>교체 순서 72가지 · 합동 공격 36종</small></summary>
-   <div>
-    <div class="matchup-guide">
-     <p>왼쪽이 첫 무기, 위쪽이 다음 무기입니다. 두 무기가 만나는 칸을 눌러 순서별 효과를 비교하세요.</p>
-     <p class="note" id="matchup-hint">각 칸의 숫자는 골드 등급 효과입니다. 그 아래는 두 무기가 함께 쓰는 합동 공격 이름입니다.</p>
-     <small class="swipe">표를 좌우로 밀어 다른 무기도 확인하세요.</small>
-     <a class="skip-table" href="#matrix">조합표 건너뛰기</a>
-    </div>
-    <div class="matchup-scroll">
-     <table id="weapon-matrix" aria-label="먼저 쓴 무기와 바꿔 든 무기별 연계 효과와 합동 공격" aria-describedby="matchup-hint"></table>
-    </div>
-   </div>
-   <div id="matrix" tabindex="-1">
-    <h3>먼저 쓴 무기의 효과</h3>
-    <p class="note">무기를 눌러 발동 방법과 골드 등급 효과를 확인하세요.</p>
-    <div id="starters" role="group" aria-label="먼저 쓸 무기"></div>
-    <div id="chosen-link" aria-live="polite"></div>
-   </div>
-  </details>
- </section>
- <section id="details">
-  <div class="between"><h2>교체 순서별 효과</h2><output id="count" aria-live="polite">72 / 72</output></div>
-  <div id="filters" class="dynamic" hidden>
-   <div id="modes" class="flex" role="group" aria-label="시너지 유형"></div>
-   <div class="filters">
-    <input type="search" id="query" aria-label="시너지 검색" placeholder="무기, 상태, 효과, 합동 공격 검색">
-    <select id="from" aria-label="먼저 사용할 무기 필터"><option value="">먼저 쓸 무기</option></select>
-    <select id="to" aria-label="두 번째 무기 필터"><option value="">바꿔 들 무기</option></select>
-    <button id="reset">초기화</button>
-   </div>
-   <p class="note">무기 순서를 누르면 반대 순서와 비교할 수 있습니다. 합동 공격 이름을 누르면 공격 방법이 펼쳐집니다. 수치는 골드 기준입니다.</p>
-  </div>
-  <table id="all" aria-label="72가지 교체 순서별 시너지와 합동 공격">
-   <thead><tr><th>무기 순서</th><th>발동 조건</th><th>연계 효과</th><th>합동 공격</th></tr></thead>
-   <tbody><!--combos--></tbody>
-  </table>
-  <p id="empty" hidden>조건에 맞는 연계가 없습니다.</p>
- </section>
+ <h2>계열별 주무기</h2>
+ <div class="families grid"><!--families--></div>
+ <h2>계열 조합표</h2>
+ <table aria-label="두 계열로 결정되는 직업과 기술"><!--matrix--></table>
+ <h2>직업별 기술</h2>
+ <p>시너지 등급은 두 무기 중 낮은 등급을 따릅니다. 핵폭발, 사형 선고의 폭발, 불도저의 피해는 플레이어 레벨에 따라 증가합니다.</p>
+ <div class="grid" style="margin-top:16px"><!--cards--></div>
 </main>
 <!--arena-footer-->
-<script type="application/json" id="catalog"></script>
 <script type="module">
-const $ = id => document.getElementById(id);
-const raw = $('catalog').textContent;
-const {states,combos,joints} = raw ? JSON.parse(raw) : await (await fetch('../../data/synergies.json')).json();
-const ids = Object.keys(states);
-const key = (a,b) => a+'>'+b;
-function jointKey(a,b) {
- const forward=key(a,b), reverse=key(b,a);
- return combos[forward].id<combos[reverse].id ? forward : reverse;
-}
-const name = id => states[id].name;
-const types = {'교체':'exchange','버프':'buff','디버프':'debuff'};
-const symbol = id => '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const typeTag = type => '<span class="type">'+symbol(types[type])+type+'</span>';
-const weapon = id => '<img class="gun" alt="" src="'+(raw?'icons':'../../assets/icons')+'/held/'+id+'.png">';
-const order = (a,b) => '<span>'+name(a)+'</span> <svg role="img" aria-label="에서"><use href="#arrow"/></svg> <span>'+name(b)+'</span>';
-const numbers = text => text.replace(/\d+(?:\.\d+)?%p?/g,'<span class="value">$&</span>');
-const first = $('first'), second = $('second');
-const pair = $('pair'), rows = $('all').tBodies[0];
-
-for (const select of [first,second,$('from'),$('to')]) {
- for(const id of ids) select.append(new Option(name(id),id));
-}
-for (const type of Object.keys(types)) {
- for (const id of ids.filter(id=>states[id].type===type)) {
-  const s=states[id];
-  $('states').insertAdjacentHTML('beforeend',`<article class="state-card" data-type="${type}">
-   <div class="between"><div class="flex">${weapon(id)}<h3>${s.name}</h3></div>${typeTag(type)}</div>
-   <p><b>${s.state}</b> · ${s.link.effect}</p><small>${s.type==='디버프'?s.desc:howTo(id)}</small>
-  </article>`);
+const get = id => document.getElementById(id);
+const first = get('first'), second = get('second'), selection = get('selection');
+function choose() {
+ if (first.value === second.value) {
+  second.value = [...second.options].find(o => o.value !== first.value).value;
  }
+ for (const option of second.options) option.disabled = option.value === first.value;
+ const a = first.value, b = second.value;
+ const item = document.querySelector(`li[data-a="${a}"][data-b="${b}"],li[data-a="${b}"][data-b="${a}"]`);
+ const article = item.closest('article');
+ selection.href = '#' + article.id;
+ selection.textContent = article.querySelector('h3').textContent + ' ↓';
+ for (const link of document.querySelectorAll('td a')) link.classList.toggle('selected', link.hash === selection.hash);
 }
-
-const matchupTable=$('weapon-matrix');
-function drawMatchups() {
- const headers=ids.map(id=>`<th scope="col">${weapon(id)}${name(id)}</th>`);
- const lines=ids.map(a=>{
-  const {link,type}=states[a];
-  const values=link.effect.match(/\d+(?:\.\d+)?%p?/g)?.join(' · ') || link.name;
-  const cells=ids.map(b=>{
-   if(a===b) return '<td aria-label="같은 무기">—</td>';
-   const joint=joints[jointKey(a,b)].name;
-   const label=`${name(a)} → ${name(b)}, ${link.effect} 합동 공격 ${joint}`;
-   return `<td><button data-a="${a}" data-b="${b}" aria-label="${label}" title="${label}"><b>${values}</b><span>${joint}</span></button></td>`;
-  });
-  const effect=a==='taser'?'이동 속도·피해':link.name;
-  return `<tr data-type="${type}"><th scope="row">${name(a)}<span>${effect}</span></th>${cells.join('')}</tr>`;
- });
- matchupTable.innerHTML=`<thead><tr><th>먼저 ↓<br>다음 →</th>${headers.join('')}</tr></thead><tbody>${lines.join('')}</tbody>`;
+first.onchange = second.onchange = choose;
+if (first.options.length) {
+ second.value = 'assault_rifle';
+ choose();
+ get('picker').hidden = false;
 }
-drawMatchups();
-function markMatchup(a,b) {
- const previous=matchupTable.querySelector('[aria-current]');
- if(previous) previous.removeAttribute('aria-current');
- matchupTable.querySelector('.reverse')?.classList.remove('reverse');
- const find=(from,to)=>matchupTable.querySelector(`[data-a="${from}"][data-b="${to}"]`);
- find(a,b).setAttribute('aria-current','true');
- find(b,a).classList.add('reverse');
-}
-matchupTable.onclick=e=>{
- const cell=e.target.closest('button');
- if(cell) compare(cell.dataset.a,cell.dataset.b);
-};
-
-const starters=$('starters');
-for(const id of ids) {
- const s=states[id];
- starters.insertAdjacentHTML('beforeend',`<button data-first="${id}" data-type="${s.type}" aria-label="${s.name}, ${s.type}, ${s.link.name}">${weapon(id)}${s.name}<small>${s.link.name}</small></button>`);
-}
-function matrixFocus(id) {
- const s=states[id], detail=$('chosen-link');
- for(const button of starters.children) button.setAttribute('aria-pressed',String(button.dataset.first===id));
- detail.dataset.type=s.type;
- detail.innerHTML=`<div class="flex">${typeTag(s.type)} <span>${s.name}</span> <b>${s.state}</b></div><p>${howTo(id)}</p><p>${numbers(s.link.effect)}</p>`;
-}
-
-function pick(select,id) {
- select.value=id;
- select.dataset.selected=id;
- const s=states[id];
- select.parentNode.querySelector('.identity').innerHTML=weapon(id)+'<span><b>'+s.name+'</b><small>'+s.type+' · '+s.state+'</small></span>';
-}
-
-function using(id) {
- const word=name(id), last=(word.charCodeAt(word.length-1)-0xac00)%28;
- return word+(last && last!==8?'으로':'로');
-}
-function howTo(a,b) {
- const s=states[a], next=b?using(b):'다른 무기로';
- if(s.type==='버프') return using(a)+' 적을 맞히고 '+s.seconds+'초 안에 '+next+' 바꾸세요.';
- if(s.type==='디버프') return using(a)+' 적을 맞히고 '+s.seconds+'초 안에 '+next+' 같은 적을 다시 맞히세요.';
- return name(a)+'에서 '+next+' 바꾸세요. 먼저 쏠 필요는 없습니다.';
-}
-function shortAction(s) {
- if(s.type==='디버프') return s.state+'이 남은 적을 다시 맞히세요.';
- return s.type==='버프'?'한 번 맞힌 뒤 교체하세요.':'바로 교체하세요.';
-}
-function card(a,b) {
- const s=states[a], c=s.link;
- return `<article class="result" data-type="${s.type}">
-   <div class="between"><div class="direction">${typeTag(s.type)} ${order(a,b)}</div><small>골드 기준</small></div>
-   <p class="steps">${howTo(a,b)}</p>
-   <p class="outcome"><strong>${s.type==='디버프'?c.name:s.state}</strong>${s.type!=='디버프' && a!=='grenade_launcher'?s.seconds+'초 동안 ':''}${numbers(c.effect)}${a==='grenade_launcher'?' 재사용까지 4초가 걸립니다.':''}</p>
- </article>`;
-}
-function jointCard(a,b) {
- const id=jointKey(a,b), j=joints[id], n=j.pair-1;
- const shot="background-image:url("+(raw?'':'../../assets/vfx/')+"joint_guide.png);background-position:"+(n%6)*20+"% "+Math.floor(n/6)*20+"%";
- return `<article class="joint">
-  <div class="joint-heading">
-   <div class="between">
-    <h2>합동 공격 <span>${j.name}</span></h2>
-    <button data-cue="${j.pair}" aria-label="${j.name} 효과음 듣기">${symbol('speaker')}효과음 듣기</button>
-   </div>
-   <p>두 무기로 번갈아 한 번씩 연계하세요. <b>세 번째 연계</b>에서 두 무기가 함께 공격합니다.</p>
-  </div>
-  <div class="preview">
-   <div class="joint-shot" role="img" aria-label="${j.name} · ${j.role}" style="${shot}"></div>
-   <div><p>${j.effect}</p><small><strong>${j.role}</strong> · ${j.use}</small></div>
-  </div>
- </article>`;
-}
-const preview = new Audio();
-preview.volume=.62;
-pair.onclick=async e=>{
- const button=e.target.closest('button[data-cue]');
- if(!button) return;
- preview.pause();
- preview.src=(raw?'sfx/':'../../assets/sfx/')+'joint_'+button.dataset.cue.padStart(2,'0')+'.wav';
- preview.playbackRate=1;
- try { await preview.play(); }
- catch(err) { if(err.name!=='AbortError') button.textContent='재생 실패 · 다시 듣기'; }
-};
-function show(a,b) {
- if(!combos[key(a,b)]) return;
- preview.pause();
- pick(first,a);
- pick(second,b);
- pair.innerHTML=card(a,b)+card(b,a)+jointCard(a,b);
- matrixFocus(a);
- markMatchup(a,b);
-}
-first.onchange=()=>show(first.value,first.value===second.value ? first.dataset.selected : second.value);
-second.onchange=()=>show(first.value===second.value ? second.dataset.selected : first.value,second.value);
-$('swap').onclick=()=>show(second.value,first.value);
-function compare(a,b) {
- show(a,b);
- first.focus({preventScroll:true});
- $('compare').scrollIntoView();
-}
-starters.onclick=e=>{
- const button=e.target.closest('button');
- if(button) matrixFocus(button.dataset.first);
-};
-
-// The published table is pre-rendered. Running the source site locally uses the same catalog.
-if(!rows.rows.length) {
- for(const pair of Object.keys(combos)){
-  const [a,b]=pair.split('>'), s=states[a], c=s.link, j=joints[jointKey(a,b)], row=rows.insertRow();
-  Object.assign(row.dataset,{a,b});
-  row.innerHTML=`<th scope="row"><span>${name(a)} → ${name(b)}</span></th>
-   <td data-type="${s.type}"><b>${s.type}</b><small>${s.trigger}</small></td>
-   <td><b>${c.name}</b><p>${c.effect}</p></td>
-   <td><details><summary>${j.name}</summary><p>${j.effect}</p><small>${j.role} · ${j.use}</small></details></td>`;
- }
-}
-const entries = Array.from(rows.rows,row=>{
- const {a,b}=row.dataset, s=states[a];
- const text=row.querySelector('th span'), button=document.createElement('button');
- button.textContent=text.textContent;
- button.setAttribute('aria-label',text.textContent+' 비교');
- button.onclick=()=>compare(a,b);
- text.replaceWith(button);
- row.cells[1].querySelector('small').textContent=shortAction(s);
- const words=[row.textContent,s.state,s.link.role].join(' ').toLowerCase().replace(/\s/g,'');
- return {row,a,b,type:s.type,words};
-});
-let mode='';
-function filter(){
- const a=$('from').value,b=$('to').value,q=$('query').value.toLowerCase().replace(/\s/g,'');
- let count=0;
- for(const entry of entries){
-  entry.row.hidden=Boolean((mode && mode!==entry.type) || (a && a!==entry.a) || (b && b!==entry.b) || !entry.words.includes(q));
-  if(!entry.row.hidden) count++;
- }
- $('count').value=count+' / '+entries.length;
- $('empty').hidden=count>0;
-}
-function setMode(type) {
- mode=type;
- for(const button of $('modes').children) button.setAttribute('aria-pressed',String(button.dataset.type===type));
- filter();
-}
-for(const type of ['',...Object.keys(types)]) {
- const count=entries.filter(entry=>!type || entry.type===type).length;
- const button=document.createElement('button');
- button.dataset.type=type;
- button.innerHTML=(type || '전체')+' <span>'+count+'</span>';
- button.onclick=()=>setMode(type);
- $('modes').append(button);
-}
-$('filters').oninput=filter;
-$('reset').onclick=()=>{
- for(const id of ['from','to','query']) $(id).value='';
- setMode('');
-};
-for(const item of document.querySelectorAll('.dynamic')) item.hidden=false;
-function revealSection() {
- const target=document.querySelector('.guide details:target');
- if(target) target.open=true;
-}
-for(const link of document.querySelectorAll('.heading a[href^="#"]')) {
- const target=document.querySelector(link.hash);
- if(target.matches('details')) link.onclick=()=>{target.open=true;};
-}
-window.addEventListener('hashchange',revealSection);
-show('shotgun','assault_rifle');
-revealSection();
-setMode('');
 </script>
 </body>
 </html>

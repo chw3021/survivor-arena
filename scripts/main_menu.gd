@@ -79,7 +79,6 @@ func _rebuild_ui() -> void:
 
 func _setup_background() -> void:
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	bg.texture = preload("res://assets/dawn.png")
 	bg_dim.color = Color.TRANSPARENT
 
 
@@ -396,8 +395,8 @@ func _rewards() -> void:
 		var col := UI.column(cols)
 		UI.label(col,{"perk":"시작 / 무기 특성","costume":"외형","epithet":"칭호"}[key],19,UiTheme.C_ACCENT)
 		UI.button(col,"기본",_wear.bind(key,""),Loadout.get(key)=="")
-		if key == "epithet" and Game.book.synergies.size() == 72:
-			UI.button(col,"연계의 달인",_wear.bind(key,"synergy_master"),Loadout.epithet=="synergy_master")
+		if key == "epithet" and Game.book.synergies.size() == UI.Catalog.data.combos.size():
+			UI.button(col,UI.Catalog.TITLE,_wear.bind(key,"synergy_master"),Loadout.epithet=="synergy_master")
 		for id in Loadout.TRIALS:
 			var d: Dictionary = Loadout.TRIALS[id]
 			if not d.has("reward"):
@@ -474,6 +473,8 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		UiTheme.apply_font(btn,15,Art.GOLD if btn.name==wid or btn.text.ends_with("NEW") else Art.LIGHT)
 		if btn.name==wid and clicked:
 			btn.text = btn.text.replace("NEW",tr("해금 완료"))
+		if btn.text.ends_with("NEW"):
+			btn.add_theme_constant_override("outline_size",0)
 	for c in detail.get_children():
 		detail.remove_child(c)
 		c.queue_free()
@@ -489,6 +490,7 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 	var info := UI.column(heading,5)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	UI.label(info,w.name,24,Art.GOLD)
+	UI.label(info,UI.weapon_summary(wid),16,UiTheme.C_TEXT,true,1)
 	if locked:
 		icon.self_modulate = Color("1a1316")
 		var padlock := TextureRect.new()
@@ -734,7 +736,7 @@ func _set_stage(id: String) -> void:
 
 func _open_synergies() -> void:
 	_reset_panel()
-	var body := UI.modal(_selection,"시너지 도감     %d / 72" % Game.book.synergies.size(),1090,_close_selection)
+	var body := UI.modal(_selection,"시너지 도감     %d / %d" % [Game.book.synergies.size(),UI.Catalog.data.combos.size()],1090,_close_selection)
 	body.add_child(preload("res://scripts/synergy_guide.gd").new())
 
 
@@ -770,7 +772,7 @@ func _build_codex_overlay() -> void:
 	close.pressed.connect(func() -> void: _codex_overlay.visible = false)
 	head.add_child(close)
 
-	outer.add_child(preload("res://scripts/monster_guide.gd").new())
+	outer.add_child(load("res://scripts/monster_guide.gd").new())
 
 
 ## PanelContainer 위에 코너 장식을 올리려면 Control 셸이 필요하다.
@@ -1091,7 +1093,7 @@ func _open_detail(id: String) -> void:
 	col.add_child(title)
 
 	var lines := [
-		"설명: %s" % str(w.get("note", "")),
+		UI.weapon_summary(id),
 		"피해: %.1f" % float(w["damage"]),
 		"공격 간격: %.2fs" % float(w["cooldown"]),
 		"사거리: %.0f" % float(w["range"]),
@@ -1105,6 +1107,7 @@ func _open_detail(id: String) -> void:
 	for line in lines:
 		var lab := Label.new()
 		lab.text = line
+		EffectTips.watch(lab,1)
 		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UiTheme.apply_font(lab, 14, UiTheme.C_MUTED, "regular")
 		col.add_child(lab)

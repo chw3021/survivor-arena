@@ -2,6 +2,14 @@ extends SceneTree
 ## Actual combat, one run per isolated profile. No injected cards, stats or heals.
 ## Usage and argument selection in simulate_runs.py.
 const FPS := 60
+const Catalog := preload("res://scripts/synergy_catalog.gd")
+# Target every role in the first eight runs. The desired family still has to be offered.
+const PARTNERS := {
+	"pierce_pistol": "냉정", "flamethrower": "광폭", "shotgun": "폭발", "assault_rifle": "냉정",
+	"sniper": "폭발", "taser": "광폭", "emp_launcher": "폭발", "grenade_launcher": "광폭"
+}
+var dual := false
+var next_switch := 0.0
 const BLESSINGS := ["sun_quick", "sun_flare", "sun_scope", "sun_reload", "sun_heart"]
 const PRIORITIES := {
 	"area": ["tesla_coil", "bomb_support", "mortar_support", "auto_mine"],
@@ -41,20 +49,22 @@ func score(id: String) -> int:
 			return 120 - order if order >= 0 else 70
 		"weapon":
 			if p.weapons_picked_count:
+				if dual and Catalog.FAMILIES[info.weapon_id] == PARTNERS[p.weapon_slot_id(0)]:
+					return 115
 				return -10
 			return 110 if info.weapon_id == preferred else 65
 		"support":
 			var slot: int = PRIORITIES[strategy].find(id)
 			return 90 - slot if slot >= 0 else 55
 		"augment":
-			return 95 if info.weapon == p.weapon_id else -10
+			return 95 if info.weapon == p.weapon_id or (dual and info.weapon in p.weapon_slots) else -10
 		"passive_augment":
 			var pos: int = PRIORITIES[strategy].find(info.support)
 			if pos >= 0:
 				return 90 - pos
 			return 75 if p.has_support(info.support) else 55
 		"stat":
-			if info.get("weapon_target", "") != p.weapon_id:
+			if info.get("weapon_target", "") != p.weapon_id and not (dual and info.get("weapon_target", "") in p.weapon_slots):
 				return 2
 			return 70 if info.stat_id in ["stat_damage", "stat_aspeed", "stat_reload"] else 44
 		"pstat":
@@ -97,6 +107,7 @@ func run():
 	preferred = args[1]
 	strategy = args[2]
 	style = args[3]
+	dual = args.size() > 5 and args[5] == "dual"
 	assert(strategy in PRIORITIES and style in ["careful", "basic", "random", "precise", "scout"])
 	if style == "random":
 		draft_rng = RandomNumberGenerator.new()
@@ -133,7 +144,7 @@ func run():
 	game.kills_changed.disconnect(hud._refresh_text)
 	game.wave_changed.disconnect(hud._refresh_text)
 	p.stats_changed.disconnect(hud._refresh_all)
-	p.weapon_switched.disconnect(hud.weapon_swap.play)
+	p.weapon_switched.disconnect(hud._show_swap)
 	p.passive_choice_offered.disconnect(hud._on_passive_choice_offered)
 	for connection in p.treasure_waiting.get_connections():
 		if connection.callable.get_object() == hud:
@@ -153,7 +164,13 @@ func run():
 	for frame in (FPS * 780):
 		if game.cleared or not p.alive:
 			break
-		if p.active_weapon_slot != 0:
+		if dual and p.weapons_picked_count >= 2:
+			if next_switch == 0:
+				next_switch = game.elapsed + 4
+			elif game.elapsed >= next_switch:
+				p._try_switch_weapon()
+				next_switch = game.elapsed + 4
+		elif not dual and p.active_weapon_slot != 0:
 			p._try_switch_weapon()
 		var t: float = game.elapsed
 		stalled = stalled + 1 if t == progress else 0
@@ -174,6 +191,7 @@ func run():
 		drive(frame, t, enemies)
 		await physics_frame
 	var result := {
+		"second": p.weapon_slot_id(1), "role": p.synergy.key(), "activations": p.synergy.activations,
 		"seed": trial_seed, "preferred": preferred, "strategy": strategy, "style": style,
 		"fresh": loadout.completed.is_empty(), "weapon": p.weapon_slot_id(0), "supports": p.passives.keys(),
 		"won": game.cleared, "alive": p.alive, "level": p.level, "kills": game.kills,

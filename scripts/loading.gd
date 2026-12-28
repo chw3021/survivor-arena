@@ -36,6 +36,12 @@ func _ready() -> void:
 	start_loading()
 
 
+func _exit_tree() -> void:
+	# 로딩 중 종료해도 백그라운드 작업이 엔진 정리 뒤에 텍스처를 읽지 않게 한다.
+	if _started and not _done:
+		ResourceLoader.load_threaded_get(MENU)
+
+
 func _apply_font() -> void:
 	UiTheme.apply_font($Center/VBox/Title, 42)
 	UiTheme.apply_font(tip, 16)

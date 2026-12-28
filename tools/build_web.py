@@ -1,5 +1,6 @@
 """Build the same versioned web site locally and on GitHub Pages."""
 from html import escape
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ def measure_balance(engine):
     output = ROOT / ".godot" / "balance-waves.json"
     output.unlink(missing_ok=True)
     run = subprocess.run(
-        [engine, "--headless", "--fixed-fps", "60", "--path", ".", "-s",
+        [engine, "--headless", "--fixed-fps", "60", "--quit-after", "120", "--path", ".", "-s",
          "res://tools/balance_waves.gd"], cwd=ROOT, timeout=240,
         env=dict(os.environ, APPDATA=str(home), XDG_DATA_HOME=str(home)),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace",
@@ -35,45 +36,53 @@ def measure_balance(engine):
 
 
 def publish_synergies(docs):
-    # The web table and the game read one catalog. Keep the complete list available without JS.
-    catalog = battle_report.read_json(ROOT / "data" / "synergies.json")
-    states, combos = catalog["states"], catalog["combos"]
-    expected = {f"{a}>{b}" for a in states for b in states if a != b}
-    if len(states) != 9 or set(combos) != expected or {r["id"] for r in combos.values()} != set(range(1, 73)):
-        raise ValueError("Invalid directional weapon combinations")
-    joints = catalog["joints"]
-    # Both directions share the joint attack of the lower-numbered entry.
-    joint_keys = {}
-    for key in combos:
-        a, b = key.split(">")
-        reverse = b + ">" + a
-        joint_keys[key] = key if combos[key]["id"] < combos[reverse]["id"] else reverse
-    if set(joints) != set(joint_keys.values()) or {row["pair"] for row in joints.values()} != set(range(1, 37)):
-        raise ValueError("Invalid joint attacks")
-    shutil.copy2(ASSETS / "vfx/joint_guide.png", docs)
-    audio = docs / "sfx"
-    audio.mkdir(exist_ok=True)
-    for i in range(1, 37):
-        shutil.copy2(ASSETS / "sfx" / f"joint_{i:02}.wav", audio)
-    rows = []
-    for key in combos:
-        a, b = key.split(">")
-        joint = joints[joint_keys[key]]
-        source, target = states[a], states[b]
-        row = source["link"]
-        kind = escape(source["type"])
-        rows.append(
-            f'<tr data-a="{escape(a)}" data-b="{escape(b)}">'
-            f'<th scope="row"><span>{escape(source["name"])} → {escape(target["name"])}</span></th>'
-            f'<td data-type="{kind}"><b>{kind}</b><small>{escape(source["trigger"])}</small></td>'
-            f'<td><b>{escape(row["name"])}</b><p>{escape(row["effect"])}</p></td>'
-            f'<td><details><summary>{escape(joint["name"])}</summary><p>{escape(joint["effect"])}</p>'
-            f'<small>{escape(joint["role"])} · {escape(joint["use"])}</small></details></td></tr>')
-    html = (SITE / "docs" / "synergies.html").read_text(encoding="utf-8")
-    embedded = json.dumps(catalog, ensure_ascii=False).replace("<", "\\u003c")
-    (docs / "synergies.html").write_text(
-        html.replace("<!--combos-->", "\n".join(rows)).replace('id="catalog"></script>', f'id="catalog">{embedded}</script>'),
-        encoding="utf-8")
+    # Keep the matrix, effects and all 28 pairs available without JavaScript.
+    catalog = battle_report.read_json(ROOT / "data/classes.json")
+    by_weapon, combos = catalog["families"], catalog["combos"]
+    families = list(dict.fromkeys(by_weapon.values()))
+    weapons = {w["id"]: w["name"] for w in battle_report.read_json(ROOT / "data/weapons.json")
+               if not w.get("starter") and not w["id"].startswith("aw_")}
+    if set(by_weapon) != set(weapons) or len(weapons) != 8 or len(families) != 3:
+        raise ValueError("Weapon families do not match the current roster")
+    index = {tuple(sorted(row["families"])): row for row in combos.values()}
+    expected = {tuple(sorted((a, b))) for a in families for b in families}
+    if set(index) != expected or len(combos) != 6:
+        raise ValueError("Expected one class for each family combination")
+    headings = "".join(f'<th scope="col" data-family="{escape(f)}">{escape(f)}</th>' for f in families)
+    matrix = [f'<thead><tr><td></td>{headings}</tr></thead><tbody>']
+    groups = []
+    for f in families:
+        cells = []
+        for other in families:
+            combo = index[tuple(sorted((f, other)))]
+            cells.append(f'<td><a href="#{escape(combo["key"])}">{escape(combo["name"])}'
+                         f'<small>{escape(combo["skill"])}</small></a></td>')
+        matrix.append(f'<tr><th scope="row" data-family="{escape(f)}">{escape(f)}</th>{"".join(cells)}</tr>')
+        items = "".join(f'<li><img alt="" src="icons/held/{escape(w)}.png">{escape(weapons[w])}</li>'
+                        for w in by_weapon if by_weapon[w] == f)
+        groups.append(f'<div><h3 data-family="{escape(f)}">{escape(f)}</h3><ul>{items}</ul></div>')
+    matrix.append("</tbody>")
+    options = "".join(f'<option value="{escape(w)}">{escape(weapons[w])} · {escape(by_weapon[w])}</option>'
+                      for w in by_weapon)
+    cards = []
+    for key, c in combos.items():
+        pairs = []
+        for a, b in combinations(by_weapon, 2):
+            if sorted((by_weapon[a], by_weapon[b])) == sorted(c["families"]):
+                pairs.append(f'<li data-a="{escape(a)}" data-b="{escape(b)}">'
+                             f'{escape(weapons[a])} + {escape(weapons[b])}</li>')
+        if not pairs or key != c["key"]:
+            raise ValueError(f"Invalid class {key}")
+        cards.append(
+            f'<article id="{escape(key)}"><small>{escape(" × ".join(c["families"]))}</small>'
+            f'<h3>{escape(c["name"])} <b>{escape(c["skill"])}</b></h3><p>{escape(c["effect"])}</p>'
+            f'<details><summary>무기 조합 {len(pairs)}종</summary><ul>{"".join(pairs)}</ul></details></article>')
+    html = (SITE / "docs/synergies.html").read_text(encoding="utf-8")
+    for marker, fragment in {"families": "".join(groups), "matrix": "".join(matrix),
+                             "options": options, "cards": "".join(cards)}.items():
+        html = html.replace(f"<!--{marker}-->", fragment)
+    (docs / "synergies.html").write_text(html, encoding="utf-8")
+
 
 
 def publish_balance(out, build):

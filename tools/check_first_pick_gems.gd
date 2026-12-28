@@ -20,27 +20,53 @@ func card_text(card) -> String:
 	return result
 
 
+func hover(label: Label, index: int) -> void:
+	var event := InputEventMouseMotion.new()
+	var local := label.get_character_bounds(index).get_center()
+	event.position = root.get_final_transform() * label.get_global_transform_with_canvas() * local
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	for i in 4: await process_frame
+
+
 func run():
+	root.size = Vector2i(1280,720)
 	var loadout = root.get_node("Loadout")
+	var tips = root.get_node("EffectTips")
 	loadout.completed.assign(loadout.TRIALS.keys())
 	loadout.options.large = true
 	loadout.options.motion = false
 	loadout.options.autosave = false
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
-	for i in 6: await process_frame
+	for i in 18: await process_frame
 	var p = current_scene.player
 	var hud = current_scene.hud
 	for id in p.peek_offer_options():
 		assert(id.begins_with("weapon:"))
 	var card = hud._card_roots[0]
+	var previews := 0
+	var seen := {}
+	assert(WeaponCatalog.pickable_ids().size() == 8)
 	for a in WeaponCatalog.pickable_ids():
 		hud._fill_card(0,"weapon:"+a)
 		var first_text := card_text(card)
-		assert(first_text.contains(Catalog.data.states[a].state))
-		assert(first_text.contains(Catalog.data.states[a].brief))
+		var family: String = Catalog.FAMILIES[a]+" 계열"
+		assert(first_text.contains(family))
+		assert(first_text.contains(WeaponCatalog.get_by_id(a).note))
 		assert(not first_text.contains("연계"))
 		assert(not card.find_child("GemRow",true,false).visible)
+		for i in 4: await process_frame
+		var desc: Label = card.find_child("DescLabel",true,false)
+		var start := desc.text.find(family)
+		assert(start >= 0)
+		await hover(desc,start)
+		assert(tips._panel.visible and tips._current == family)
+		assert(tips._body.text.contains(WeaponCatalog.get_by_id(a).name))
+		assert(root.get_visible_rect().encloses(tips._panel.get_global_rect()))
+		await hover(desc,start+family.length()+1)
+		assert(not tips._panel.visible)
 		p._equip_run_weapon(a)
 		assert(p.weapon_band_fills()==[0,0,0])
 		var choices := AugmentCatalog.chest_meta_pool(p._mixed_offer_ctx())
@@ -52,11 +78,17 @@ func run():
 			hud._fill_card(0,"weapon:"+b)
 			for i in 3: await process_frame
 			var text := card_text(card)
-			assert(text.contains(Catalog.data.states[b].state))
-			var summary := Catalog.card_link(a,b)
-			assert(text.contains(Catalog.data.states[a].name+" 연계"))
-			assert(not summary.contains("{") and text.contains(summary) and not text.contains(Catalog.card_link(b,a)),text)
-			assert(not text.contains("실버") and not text.contains("첫 연계 명중"))
+			var combo := Catalog.pair(a,b)
+			assert(combo == Catalog.pair(b,a))
+			seen[combo.key] = true
+			previews += 1
+			assert(text.contains(Catalog.FAMILIES[b]+" 계열"))
+			assert(text.contains(combo.name) and text.contains(combo.skill),text)
+			var summary := Catalog.description(combo.key,0)
+			assert(not summary.contains("{") and text.contains(summary),text)
+			assert(not text.contains("실버") and not text.contains("합동 공격"))
+			for item in card.find_child("Changes",true,false).find_children("*","Label",true,false):
+				assert(card.get_global_rect().encloses(item.get_global_rect()),str(item.text," ",card.get_global_rect()," ",item.get_global_rect()))
 			assert(root.get_visible_rect().encloses(card.get_global_rect()),str(card.get_global_rect()))
 			assert(root.get_visible_rect().encloses(hud._reroll_btn.get_global_rect()),str(hud._reroll_btn.get_global_rect()))
 		p.weapons_picked_count = 0
@@ -82,5 +114,6 @@ func run():
 	p._grant_offer_card("pp_precise_load")
 	assert(p.support_band_fills("auto_mine")==[1,0,0] and p.weapon_band_fills()==[1,0,0])
 	assert("pstat:auto_mine:dmg" in AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()))
-	print("Acquisitions and 72 directional previews PASS")
+	assert(previews == 56 and seen.size() == 6)
+	print("Acquisitions and all 56 previews for 6 classes PASS")
 	quit(0)

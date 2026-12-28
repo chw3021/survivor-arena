@@ -67,6 +67,8 @@ def stat_note(item_id: str) -> str:
         return f"발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 {seconds:.2f}초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어."
     if item_id in NO_COOLDOWN:
         return "항상 따라다니는 장비라 쿨타임 카드가 나오지 않아."
+    if item_id in passive_names():
+        return "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해."
     if item_id == "sniper":
         return "장탄수 카드는 나오지 않아. 공격속도를 높이면 조준 시간이 줄어들어."
     if item_id == "taser":

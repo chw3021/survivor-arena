@@ -109,6 +109,29 @@ func measure(sid: String, traits: Array) -> Dictionary:
 	return result
 
 
+func check_cooldown_overflow():
+	var p = load("res://scenes/player.tscn").instantiate()
+	root.add_child(p)
+	p.set_physics_process(false)
+	for id in ["bomb_support", "auto_turret", "tesla_coil", "emp_shockwave", "explosive_rounds"]:
+		p.passives[id] = 1
+		p.support_stat_bonus[id] = {"cd":0.6}
+		var base: float = p.support_power(id)
+		var preview: float = p.support_cd_overflow(id, 0.15)
+		p.support_stat_bonus[id].cd = 0.75
+		assert(is_equal_approx(preview, p.support_cd_overflow(id)))
+		if AugmentCatalog.support_uses_shot_interval(id):
+			assert(preview == 0.0 and is_equal_approx(p.support_power(id), base))
+		else:
+			var interval := sqrt(0.35) if id in ["auto_turret", "tesla_coil"] else 0.35
+			assert(is_equal_approx(p.support_cd_scale(id), interval))
+			assert(is_equal_approx(preview, 0.1))
+			assert(is_equal_approx(p.support_power(id), base * 1.1))
+	p.passive_augments["at_gatling"] = 1
+	assert(is_equal_approx(p.support_cd_overflow("auto_turret"), 0.35 - 0.25 * 0.85))
+	p.free()
+
+
 func check_shot_intervals():
 	var p = load("res://scenes/player.tscn").instantiate()
 	root.add_child(p)
@@ -119,7 +142,7 @@ func check_shot_intervals():
 	var expected := {
 		"sniper": [2, 3],
 		"shotgun": [4, 5], "grenade_launcher": [4, 5], "emp_launcher": [4, 5],
-		"pierce_pistol": [7, 9], "assault_rifle": [7, 9], "machine_gun": [7, 9],
+		"pierce_pistol": [7, 9], "assault_rifle": [7, 9],
 		"flamethrower": [7, 9], "taser": [7, 9], "pistol": [7, 9],
 	}
 	for wid in expected:
@@ -209,6 +232,7 @@ func run():
 	loadout.practice = "pierce_pistol"
 	root.get_node("Sfx").volume_master = 0.0
 	root.get_node("Game").reset()
+	check_cooldown_overflow()
 	check_shot_intervals()
 	check_triggers()
 	var failed := []
@@ -234,6 +258,9 @@ func run():
 			count += 1
 	var both := await measure("auto_mine", ["am_chain", "am_cluster"])
 	assert(both.hits == results.am_chain.hits + results.am_cluster.hits - results.auto_mine.hits)
+	assert(results.es_amp.hits == results.es_chain.hits + 1)
+	assert(results.ms_heavy.damage > results.mortar_support.damage)
+	assert(results.er_heat.hits > results.er_burst.hits)
 	assert(results.ss_focus.first[2] < results.ss_focus.first[0])
 	assert(results.ss_horizon.first[0] == -1 and results.ss_horizon.hits > 0)
 	assert(results.ss_cool.slow > 0 and results.ss_mark.marks > 0)

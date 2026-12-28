@@ -98,15 +98,15 @@ func check_range():
 	loadout.completed.clear()
 	var locked = loadout.locked_weapons()
 	var records = game.book.history.duplicate(true)
-	assert("machine_gun" in locked and "sniper" in locked)
+	assert("taser" in locked and "sniper" in locked)
 	current_scene._open_selection("armory")
-	current_scene._selection.find_child("machine_gun",true,false).pressed.emit()
+	current_scene._selection.find_child("taser",true,false).pressed.emit()
 	var trial = current_scene._selection.find_child("PracticeWeapon",true,false)
 	assert(trial.text == "사격장에서 체험" and not trial.disabled)
 	await screen("trial")
 	trial.pressed.emit()
 	await scene_changed
-	assert(current_scene.player.weapon_id == "machine_gun")
+	assert(current_scene.player.weapon_id == "taser")
 	assert(not game.book.suspend(current_scene))
 	current_scene.field.choose_weapon()
 	await screen("range-weapons")
@@ -117,7 +117,7 @@ func check_range():
 	panel.find_child("sniper",true,false).pressed.emit()
 	await scene_changed
 	assert(current_scene.player.weapon_id == "sniper")
-	current_scene.player._equip_run_weapon("machine_gun")
+	current_scene.player._equip_run_weapon("taser")
 	assert(current_scene.player.weapon_id == "sniper")
 	current_scene.hud._go_menu()
 	await scene_changed

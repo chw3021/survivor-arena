@@ -7,13 +7,20 @@ extends Object
 ## 무기메타/패시브메타: 밴드당 특성1 + 능력치3.
 ## 획득 카드는 장비만 지급한다. 실버 특성을 별도로 선택해야 첫 젬이 채워진다.
 
+# 통합 전 저장의 특성은 같은 등급의 자동화기 특성으로 옮긴다.
+const LEGACY_TRAITS := {
+	"ar_roulette":"mg_cool", "ar_light":"ar_adrenaline", "ar_lucky7":"mg_overheat",
+	"mg_belt":"mg_sun", "mg_suppress":"mg_gatling", "mg_ap":"mg_gatling",
+	"mg_incendiary":"mg_gatling", "mg_anchor":"ar_bullettime", "mg_lead":"ar_momentum",
+}
+
 const CHOICES := [
 	# 도전 보상으로 추가되는 무기별 실버 특성
 	{"id": "pp_sun", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "unlock": "last", "name": "일점 돌파", "desc": "관통 +2, 탄창 2발 감소"},
 	{"id": "sg_sun", "kind": "augment", "tier": "silver", "weapon": "shotgun", "unlock": "solo", "name": "좁은 길", "desc": "산탄 퍼짐 40% 감소, 피해 +15%"},
 	{"id": "ft_sun", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "unlock": "blood", "name": "붉은 숨결", "desc": "체력이 절반 이하면 피해 +45%"},
 	{"id": "ar_sun", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "unlock": "march", "name": "기동 사격", "desc": "이동 중 연사 속도 +25%"},
-	{"id": "mg_sun", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "unlock": "rise_4", "name": "예비 탄띠", "desc": "탄창 +35발, 재장전 시간 +10%"},
+	{"id": "mg_sun", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "unlock": "rise_4", "name": "예비 탄띠", "desc": "탄창 +35발, 재장전 시간 +10%"},
 	{"id": "sn_sun", "kind": "augment", "tier": "silver", "weapon": "sniper", "unlock": "rise_5", "name": "첫 빛", "desc": "탄창 첫 사격 피해 +35%"},
 	{"id": "lz_sun", "kind": "augment", "tier": "silver", "weapon": "taser", "unlock": "rise_8", "name": "섬광", "desc": "충전 시간 -25%, 피해 -10%. 리피터는 대신 3발마다 충전탄"},
 	{"id": "gl_sun", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "unlock": "silent", "name": "열풍", "desc": "폭발 범위 +30%, 탄창 1발 감소"},
@@ -66,7 +73,7 @@ const CHOICES := [
 	{"id": "er_pack", "kind": "passive_augment", "tier": "silver", "support": "explosive_rounds", "name": "연속 뇌관", "desc": "폭발이 전방으로 한 번 더 이어진다", "effect": "er_spread"},
 	{"id": "er_burst", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "연발 뇌관", "desc": "폭발탄이 짧은 2연폭", "effect": "er_double"},
 	{"id": "er_shock", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "충격 폭약", "desc": "폭발 시 강한 넉백", "effect": "er_knock"},
-	{"id": "er_heat", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "고열 탄두", "desc": "폭발 직후 같은 자리가 한 번 더 타오른다", "effect": "er_heat"},
+	{"id": "er_heat", "kind": "passive_augment", "tier": "gold", "support": "explosive_rounds", "mutex": "er_gold", "name": "고열 탄두", "desc": "폭발 자리가 1초간 불타며 24% 피해를 3회 준다", "effect": "er_heat"},
 	{"id": "er_cataclysm", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "대격변 탄", "desc": "폭발 반경과 화염이 대폭 강화", "effect": "er_big"},
 	{"id": "er_storm", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "폭염 폭풍", "desc": "폭발 주변에 불길이 세 갈래로 남는다", "effect": "er_storm"},
 	{"id": "er_core", "kind": "passive_augment", "tier": "prism", "support": "explosive_rounds", "mutex": "er_prism", "name": "공명 코어", "desc": "폭발과 함께 전격이 퍼진다", "effect": "er_core"},
@@ -126,7 +133,7 @@ const CHOICES := [
 	{"id": "es_cool", "kind": "passive_augment", "tier": "silver", "support": "emp_shockwave", "name": "속박 파동", "desc": "파동에 맞은 적을 잠시 둔화시킨다", "effect": "emp_bind"},
 	{"id": "es_after", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "잔류 방전", "desc": "EMP 후 짧은 2차 파동", "effect": "emp_after"},
 	{"id": "es_nova", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "EMP 노바", "desc": "EMP 반경 +35%. 잠시 후 더 넓은 2차 파동", "effect": "emp_nova"},
-	{"id": "es_amp", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "과부하 전이", "desc": "전이가 한 대상 더 이어진다", "effect": "emp_amp"},
+	{"id": "es_amp", "kind": "passive_augment", "tier": "gold", "support": "emp_shockwave", "mutex": "es_gold", "name": "과부하 전이", "desc": "주변 적 2명에게 전이한다. 연쇄 EMP와 함께 쓰면 3명", "effect": "emp_amp"},
 	{"id": "es_blackout", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "블랙아웃", "desc": "EMP 반경 +35%. EMP 노바와 함께 쓰면 총 +70%", "effect": "emp_blackout"},
 	{"id": "es_pulse", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "이중 파동", "desc": "잠시 뒤 작은 파동이 한 번 더 인다", "effect": "emp_pulse"},
 	{"id": "es_core", "kind": "passive_augment", "tier": "prism", "support": "emp_shockwave", "mutex": "es_prism", "name": "코어 붕괴", "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다", "effect": "emp_core"},
@@ -136,22 +143,22 @@ const CHOICES := [
 	{"id": "ms_cool", "kind": "passive_augment", "tier": "silver", "support": "mortar_support", "name": "연막 포탄", "desc": "탄착지가 적을 잠시 둔화시킨다", "effect": "mortar_smoke"},
 	{"id": "ms_quake", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "지진 탄착", "desc": "탄착 시 넓은 충격파", "effect": "mortar_quake"},
 	{"id": "ms_cluster", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "집속 포탄", "desc": "탄착 후 소형 자탄 폭발", "effect": "mortar_cluster"},
-	{"id": "ms_heavy", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "철갑 포탄", "desc": "탄착이 적을 강하게 밀어낸다", "effect": "mortar_heavy"},
+	{"id": "ms_heavy", "kind": "passive_augment", "tier": "gold", "support": "mortar_support", "mutex": "ms_gold", "name": "철갑 포탄", "desc": "포탄 피해 +25%, 넉백 강화", "effect": "mortar_heavy"},
 	{"id": "ms_siege", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "공성 포격", "desc": "포탄 반경 +25%, 피해 +15%", "effect": "mortar_siege"},
 	{"id": "ms_barrage", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "연장 포격", "desc": "외곽 포격 후 가까운 적을 향해 2발 추가 포격", "effect": "mortar_line"},
 	{"id": "ms_apex", "kind": "passive_augment", "tier": "prism", "support": "mortar_support", "mutex": "ms_prism", "name": "정점 포탄", "desc": "가장 가까운 적 위로 정밀 포탄 1발 추가", "effect": "mortar_apex"},
 
-	# ========== 관통 권총 ==========
+	# ========== 권총 ==========
 	{"id": "pp_ricochet", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "도비탄", "desc": "명중 시 다른 적으로 튕김 (피해 감소)"},
 	{"id": "pp_precise_load", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "정밀장전", "desc": "장전 후 첫 공격 치명타"},
 	{"id": "pp_focus_fire", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "집중 사격", "desc": "동일 적 연속 명중 시 피해 증가"},
-	{"id": "pp_tactical_reload", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "전술 재장전", "desc": "구르기 쿨 감소, 구르기 시 장전"},
+	{"id": "pp_tactical_reload", "kind": "augment", "tier": "silver", "weapon": "pierce_pistol", "name": "전술 재장전", "desc": "대시 쿨 감소, 대시 시 장전"},
 	{"id": "pp_dual", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "쌍권총", "desc": "명중 지점에 35% 추가 폭발. 작열 탄환과 별도로 발동"},
 	{"id": "pp_magnum", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "대구경탄환 권총", "desc": "장탄 -6, 한 발 피해 대폭 상승"},
-	{"id": "pp_revolver", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "속사 리볼버", "desc": "탄창 빌 때까지 연사, 공격속도 상승"},
-	{"id": "pp_golden", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "황금총", "desc": "집은 적을 사거리 없이 끝까지 추적"},
-	{"id": "pp_dodge_shot", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "회피 사격", "desc": "구르기 시 전방 사격"},
-	{"id": "pp_style", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "본질보다는 스타일", "desc": "구르기 후 다음 공격 확정 치명타"},
+	{"id": "pp_revolver", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "속사 리볼버", "desc": "연사 +70%"},
+	{"id": "pp_golden", "kind": "augment", "tier": "gold", "weapon": "pierce_pistol", "mutex": "gold_form", "name": "황금총", "desc": "피해 +20%, 관통할 때마다 다음 적 추적"},
+	{"id": "pp_dodge_shot", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "회피 사격", "desc": "대시하면 전방에 3발 발사"},
+	{"id": "pp_style", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "회피의 달인", "desc": "대시 후 3발 확정 치명타"},
 	{"id": "pp_last_round", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "비장의 한발", "desc": "마지막 탄이 치명타 폭발"},
 	{"id": "pp_incendiary", "kind": "augment", "tier": "prism", "weapon": "pierce_pistol", "name": "작열 탄환", "desc": "명중 지점 주변에 35% 화염 피해"},
 
@@ -159,9 +166,9 @@ const CHOICES := [
 	{"id": "sg_explosive", "kind": "augment", "tier": "silver", "weapon": "shotgun", "name": "폭발 산탄", "desc": "명중 시 소폭발"},
 	{"id": "sg_auto_reload", "kind": "augment", "tier": "silver", "weapon": "shotgun", "name": "습관성 장전", "desc": "미공격 중 자동 장전"},
 	{"id": "sg_frag", "kind": "augment", "tier": "silver", "weapon": "shotgun", "name": "파편탄", "desc": "피격 적에게 취약 표식"},
-	{"id": "sg_heavy", "kind": "augment", "tier": "silver", "weapon": "shotgun", "name": "중탄두", "desc": "탄 크기/피해 상승, 탄수/속도 감소"},
-	{"id": "sg_double", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "더블배럴", "desc": "탄창 2발, 좁게 모인 산탄 2개를 각각 3.6배 피해로 발사"},
-	{"id": "sg_slug", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "슬러그 샷건", "desc": "단일 관통탄, 피해 3배, 사거리 +35%"},
+	{"id": "sg_heavy", "kind": "augment", "tier": "silver", "weapon": "shotgun", "name": "중탄두", "desc": "탄 크기 증가, 피해 +85%, 산탄 -2, 탄속 -25%"},
+	{"id": "sg_double", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "더블배럴", "desc": "탄창 2발, 산탄 2개가 각각 3.6배 피해. 장전 시간 -40%"},
+	{"id": "sg_slug", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "슬러그 샷건", "desc": "4.3배 피해의 관통탄 1발, 사거리 +35%"},
 	{"id": "sg_auto", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "자동 샷건", "desc": "연사 + 장탄 +10"},
 	{"id": "sg_riot", "kind": "augment", "tier": "gold", "weapon": "shotgun", "mutex": "gold_form", "name": "진압용 샷건", "desc": "산탄 +4, 확산 증가, 피해 +5%, 근접 직격 피해 추가 +25%, 사거리 -30%"},
 	{"id": "sg_recoil", "kind": "augment", "tier": "prism", "weapon": "shotgun", "name": "과도한 반동", "desc": "피해 대폭 상승, 발사 시 뒤로 밀림"},
@@ -170,31 +177,34 @@ const CHOICES := [
 	{"id": "sg_lifesteal", "kind": "augment", "tier": "prism", "weapon": "shotgun", "name": "피의 갈증", "desc": "입힌 피해의 1% 회복"},
 
 	# ========== 자동화기 ==========
-	{"id": "ar_roulette", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "러시안 룰렛", "desc": "장전마다 탄창 수 무작위"},
-	{"id": "ar_light", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "경량화", "desc": "잔탄이 적을수록 이동속도 증가"},
-	{"id": "ar_opening", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "기선제압", "desc": "꺼낸 직후 2초 공/이속 증가"},
-	{"id": "ar_adrenaline", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "아드레날린 러쉬", "desc": "구르기 후 공/이속 상승"},
-	{"id": "ar_ak", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "AK 모잠비크 드릴", "desc": "3점사, 동일 적 3히트 시 폭발"},
+	{"id": "ar_opening", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "기선제압", "desc": "꺼낸 뒤 2초간 연사 +30%, 이동 속도 +25%"},
+	{"id": "mg_cool", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "냉각 재킷", "desc": "재장전 시간 -25%"},
+	{"id": "mg_brace", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "견착 자세", "desc": "정지 시 퍼짐 절반, 피해 +25%"},
+	{"id": "mg_tracer", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "예광탄", "desc": "4발마다 확정 치명타", "unlock": "rise_1"},
+	{"id": "ar_adrenaline", "kind": "augment", "tier": "silver", "weapon": "assault_rifle", "name": "아드레날린 러쉬", "desc": "대시 후 2초간 연사 +35%, 이동 속도 +25%"},
+	{"id": "ar_ak", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "AK 모잠비크 드릴", "desc": "3점사. 같은 적 3회 명중마다 직격 +75%, 20% 범위 폭발"},
 	{"id": "ar_mp5", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "MP5 정밀 제압형", "desc": "피해 +15%. 처치당 피해 +2% (최대 50중첩), 빗나가면 초기화"},
-	{"id": "ar_p90", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "P90 과열탄창", "desc": "연사 지속 시 과열, 최대시 화상"},
-	{"id": "ar_mac10", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "MAC10 납탄 분무기", "desc": "연사 강화, 재장전 시간 -15%, 구르기 시 재장전"},
-	{"id": "ar_lucky7", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "럭키7", "desc": "7번째 탄창의 첫 7발은 직격 피해 7배"},
-	{"id": "ar_bullettime", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "불릿타임", "desc": "구르기 시 확률로 적 정지 + 무탄 치명타"},
-	{"id": "ar_momentum", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "폭주 기관차", "desc": "이동 지속 시 관성 스택(공/장전)"},
+	{"id": "ar_p90", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "P90 과열탄창", "desc": "사격 시 과열 중첩, 15중첩부터 명중 시 추가 폭발"},
+	{"id": "mg_gatling", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "기관총", "desc": "탄창 +36발, 연사 최대 +90%. 사격 중 이동 속도 -15%"},
+	{"id": "ar_mac10", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "MAC10 납탄 분무기", "desc": "연사 +45%, 재장전 시간 -15%, 대시 시 즉시 장전"},
+	{"id": "ar_bullettime", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "불릿타임", "desc": "대시 시 35% 확률로 1.4초간 적 정지, 무한 탄약과 확정 치명타"},
+	{"id": "mg_storm", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "탄막 폭풍", "desc": "주 탄환 양옆으로 각각 35% 피해의 탄환을 추가 발사"},
+	{"id": "mg_overheat", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "과열 방출", "desc": "12발마다 전방에 320% 화염 피해. 마지막 탄은 대신 사방에 640% 폭발 피해"},
+	{"id": "ar_momentum", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "폭주 기관차", "desc": "이동 중 피해 최대 +30%, 재장전 시간 최대 -30%. 멈추면 감소"},
 
 	# ========== 화염방사기 ==========
 	{"id": "ft_vacuum", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "name": "진공 흡기노즐", "desc": "화염에 적을 끌어당김"},
 	{"id": "ft_blast", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "name": "압축공기분사", "desc": "화염에 적 넉백"},
-	{"id": "ft_reserve", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "name": "전술연료탱크", "desc": "미사용 시 연료 서서히 충전"},
+	{"id": "ft_reserve", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "name": "전술연료탱크", "desc": "사격 중단 시 0.08초마다 연료 1 회복"},
 	{"id": "ft_efficient", "kind": "augment", "tier": "silver", "weapon": "flamethrower", "name": "고효율 분사노즐", "desc": "35% 확률로 연료를 쓰지 않는다. 슈퍼차저에도 적용"},
 	{"id": "ft_jet", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "과압 사출", "desc": "좁고 긴 화염줄기, 피해 상승"},
 	{"id": "ft_heart", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "지옥의 심장", "desc": "발밑 원형 화염 추가"},
 	{"id": "ft_super", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "슈퍼차저", "desc": "연료 2 소모, 피해 +70%"},
 	{"id": "ft_chain", "kind": "augment", "tier": "gold", "weapon": "flamethrower", "mutex": "gold_form", "name": "연쇄 연소", "desc": "화염 처치 시 폭발"},
 	{"id": "ft_melt", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "고열 용해 장치", "desc": "같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩. 무기 교체 시 초기화"},
-	{"id": "ft_protocol", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "멸화 프로토콜", "desc": "장착 8초 후 피해 2배"},
-	{"id": "ft_overload", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "임계 과부화", "desc": "연료 소진 시 대폭발"},
-	{"id": "ft_armageddon", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "아마겟돈", "desc": "화염 범위에 불장판 생성"},
+	{"id": "ft_protocol", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "청염 분출", "desc": "6번 분사할 때마다 전방으로 450% 피해의 긴 푸른 불꽃 발사"},
+	{"id": "ft_overload", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "임계 과부하", "desc": "연료 소진 시 전방에 800% 피해의 대폭발"},
+	{"id": "ft_armageddon", "kind": "augment", "tier": "prism", "weapon": "flamethrower", "name": "아마겟돈", "desc": "전방에 1초간 지속되는 불길을 남긴다"},
 
 	# ========== 레이저 소총(taser) ==========
 	{"id": "lz_cool", "kind": "augment", "tier": "silver", "weapon": "taser", "name": "급속냉각 파츠", "desc": "충전 시간 -30%. 리피터는 3발마다 충전탄"},
@@ -205,26 +215,26 @@ const CHOICES := [
 	{"id": "lz_focus", "kind": "augment", "tier": "gold", "weapon": "taser", "mutex": "gold_form", "name": "집광 렌즈", "desc": "빔 폭 감소, 피해 증가"},
 	{"id": "lz_high", "kind": "augment", "tier": "gold", "weapon": "taser", "mutex": "gold_form", "name": "고출력 레이저", "desc": "충전 증가, 충전 피해 대폭 상승"},
 	{"id": "lz_push", "kind": "augment", "tier": "gold", "weapon": "taser", "mutex": "gold_form", "name": "반발 레이저", "desc": "충전 공격이 적을 강하게 밀어냄"},
-	{"id": "lz_afterimage", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "이온 잔류", "desc": "발사 경로에 잔상 추가 피해"},
+	{"id": "lz_afterimage", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "이온 잔류", "desc": "발사 경로에 45% 피해의 잔상 레이저를 한 번 더 발사"},
 	{"id": "lz_plasma", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "플라즈마 폭발", "desc": "충전 공격 끝에서 대폭발"},
-	{"id": "lz_trail", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "작열 궤적", "desc": "충전 레이저 경로에 장판"},
+	{"id": "lz_trail", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "작열 궤적", "desc": "충전 레이저 경로에 20% 피해를 3회 주는 불길 생성"},
 	{"id": "lz_split", "kind": "augment", "tier": "prism", "weapon": "taser", "name": "분광 렌즈", "desc": "명중 시 주변에 35% 피해의 레이저. 한 발에 적마다 한 번씩 피해"},
 
 	# ========== 유탄발사기 ==========
 	{"id": "gl_impact", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "충격 신관", "desc": "즉시 폭발, 투사체 속도 대폭 상승"},
-	{"id": "gl_delay", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "지연 신관", "desc": "커서 지점에 늦게 착탄하고 피해가 오른다"},
+	{"id": "gl_delay", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "지연 신관", "desc": "피해 +35%, 커서 위치에 지연 폭발. 철갑 직사탄은 즉시 폭발"},
 	{"id": "gl_belt", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "예비 탄띠", "desc": "자동 탄약 충전"},
 	{"id": "gl_fast", "kind": "augment", "tier": "silver", "weapon": "grenade_launcher", "name": "고속급탄 시스템", "desc": "발사/재장전 속도 상승"},
-	{"id": "gl_napalm", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "네이팜 유탄", "desc": "폭발 범위에 화염 지속 피해"},
+	{"id": "gl_napalm", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "네이팜 유탄", "desc": "착탄 지점이 1초간 불타며 3회 추가 피해"},
 	{"id": "gl_gravity", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "중력장 유탄", "desc": "폭발 전 적을 중심으로 끌기"},
 	{"id": "gl_thermobaric", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "열압력 유탄", "desc": "폭발 넉백 강화, 피해 상승"},
-	{"id": "gl_cluster_small", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "고밀도 소형탄", "desc": "장탄 +20, 폭발범위 축소"},
+	{"id": "gl_cluster_small", "kind": "augment", "tier": "gold", "weapon": "grenade_launcher", "mutex": "gold_form", "name": "고밀도 소형탄", "desc": "장탄 +20, 연사 +35%, 폭발 반경 -30%"},
 	{"id": "gl_ap", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "철갑 직사탄", "desc": "직선 즉시폭발, 반경 -20%, 피해 +45%"},
 	{"id": "gl_spread", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "확산 집속탄", "desc": "발사 시 추가 자탄"},
-	{"id": "gl_barrage", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "융단 폭격 프로토콜", "desc": "탄약 소진까지 무차별 연사"},
+	{"id": "gl_barrage", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "융단 폭격 프로토콜", "desc": "연사 속도 2배"},
 	{"id": "gl_chain", "kind": "augment", "tier": "prism", "weapon": "grenade_launcher", "name": "연쇄 기폭", "desc": "유탄으로 적을 처치하면 그 자리에서 80% 피해로 한 번 더 폭발"},
 
-	# ========== 저격총 (임의) ==========
+	# ========== 저격총 ==========
 	{"id": "sn_steady", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "안정 개머리판", "desc": "충전 시간 감소"},
 	{"id": "sn_spotter", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "스팟터", "desc": "조준 중 가까운 적 표식/감속"},
 	{"id": "sn_ap", "kind": "augment", "tier": "silver", "weapon": "sniper", "name": "철갑탄", "desc": "관통 +2"},
@@ -238,32 +248,18 @@ const CHOICES := [
 	{"id": "sn_overwatch", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "오버워치", "desc": "장전 중이거나 사격을 멈추면 자동 저격"},
 	{"id": "sn_pierce_all", "kind": "augment", "tier": "prism", "weapon": "sniper", "name": "관통 궤도", "desc": "관통 무한. 멀수록 피해 증가, 가까울수록 치명타율 증가"},
 
-	# ========== 기관총 (임의) ==========
-	{"id": "mg_belt", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "name": "연장 탄띠", "desc": "장탄 +20"},
-	{"id": "mg_cool", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "name": "냉각 재킷", "desc": "재장전 속도 상승"},
-	{"id": "mg_brace", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "name": "견착 자세", "desc": "정지 시 명중/피해 상승"},
-	{"id": "mg_tracer", "kind": "augment", "tier": "silver", "weapon": "machine_gun", "name": "예광탄", "desc": "연속 명중 시 치명타 확률 증가"},
-	{"id": "mg_gatling", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "개틀링 전환", "desc": "연사 가속, 이동속도 감소"},
-	{"id": "mg_suppress", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "제압 사격", "desc": "피격 적 감속"},
-	{"id": "mg_ap", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "철갑 기관총", "desc": "관통 +2, 연사 소폭 감소"},
-	{"id": "mg_incendiary", "kind": "augment", "tier": "gold", "weapon": "machine_gun", "mutex": "gold_form", "name": "소이 기관총", "desc": "명중 시 화상 도트"},
-	{"id": "mg_storm", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "탄막 폭풍", "desc": "주 탄환 양옆으로 각각 35% 피해의 탄환을 추가 발사"},
-	{"id": "mg_overheat", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "과열 방출", "desc": "12발마다 전방에 450% 화염 피해. 마지막 탄은 대신 사방에 900% 폭발 피해"},
-	{"id": "mg_anchor", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "고정포대", "desc": "구르기 후 3초간 연사 속도 +65%, 이동 속도 +25%"},
-	{"id": "mg_lead", "kind": "augment", "tier": "prism", "weapon": "machine_gun", "name": "납비 세례", "desc": "처치 시 탄약 +3"},
-
-	# ========== EMP발사기 (임의) ==========
+	# ========== 바주카 ==========
 	{"id": "em_fast", "kind": "augment", "tier": "silver", "weapon": "emp_launcher", "name": "고속 커패시터", "desc": "발사속도 상승"},
 	{"id": "em_wide", "kind": "augment", "tier": "silver", "weapon": "emp_launcher", "name": "광역 코일", "desc": "폭발 범위 증가"},
 	{"id": "em_stun", "kind": "augment", "tier": "silver", "weapon": "emp_launcher", "name": "마비 펄스", "desc": "폭발 범위 내 적을 0.7초 경직. 블랙아웃과 함께 쓰면 1.85초"},
 	{"id": "em_cell", "kind": "augment", "tier": "silver", "weapon": "emp_launcher", "name": "여분 전지", "desc": "장탄 +3"},
-	{"id": "em_chain", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "연쇄 EMP", "desc": "폭발이 근처 적으로 한번 더 전이"},
+	{"id": "em_chain", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "연쇄 EMP", "desc": "주변 적 최대 3명에게 55% 피해의 추가 폭발"},
 	{"id": "em_orb_slow", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "지연 구체", "desc": "첫 충돌 지점에서 0.45초 후 폭발. 피해 +35%, 반경 +45%"},
-	{"id": "em_mine", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "EMP 지뢰", "desc": "궤도에 잔류 지뢰 생성"},
+	{"id": "em_mine", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "EMP 지뢰", "desc": "착탄 지점에 0.75초 후 폭발하는 지뢰 생성"},
 	{"id": "em_focus", "kind": "augment", "tier": "gold", "weapon": "emp_launcher", "mutex": "gold_form", "name": "집속 EMP", "desc": "범위 감소, 피해 증가"},
 	{"id": "em_blackout", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "블랙아웃", "desc": "폭발 반경의 135% 범위에 1.15초 경직. 마비 펄스와 함께 쓰면 1.85초"},
-	{"id": "em_feedback", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "피드백 루프", "desc": "처치 시 EMP 재장전 단축"},
-	{"id": "em_storm", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "이온 폭풍", "desc": "폭발 후 추가 전격 장판"},
+	{"id": "em_feedback", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "탄두 회수", "desc": "바주카로 처치 시 탄약 1발 회복. 장전 중이면 0.5초 단축"},
+	{"id": "em_storm", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "이온 폭풍", "desc": "착탄 지점에서 3회 연속 전격 방출"},
 	{"id": "em_overcharge", "kind": "augment", "tier": "prism", "weapon": "emp_launcher", "name": "과충전", "desc": "마지막 탄 EMP 피해 3배"},
 ]
 
@@ -275,6 +271,7 @@ const BANDS := ["silver", "gold", "prism"]
 
 
 const WEAPON_STAT_IDS := ["stat_damage", "stat_aspeed", "stat_ammo", "stat_reload", "stat_range", "stat_crit_dmg"]
+const SUPPORT_CD_CAP := 0.65
 const SUPPORT_STAT_KEYS := ["dmg", "cd", "area"]
 # 발동에 필요한 공격 횟수만 강화로 줄이고 최소 간격은 유지한다.
 const SHOT_INTERVAL_SUPPORTS := ["explosive_rounds", "emp_shockwave"]
@@ -342,11 +339,10 @@ const CARD_DESCRIPTIONS := {
 	"sg_slug": "강력한 관통탄 1발, 사거리 +35%",
 	"sg_riot": "산탄 +4, 퍼짐·근접 피해 증가, 사거리 -30%",
 	"ar_mp5": "처치 시 피해 증가 (최대 50중첩), 빗나가면 초기화",
-	"ar_mac10": "연사 강화, 재장전 시간 -15%, 구르기 시 장전",
-	"ar_lucky7": "7번째 탄창 첫 7발의 직격 피해 7배",
+	"ar_mac10": "연사 +45%, 재장전 시간 -15%, 대시 시 장전",
 	"ft_efficient": "35% 확률로 연료 미소모 (슈퍼차저 포함)",
 	"ft_super": "연료 2 소모, 피해 대폭 증가",
-	"ft_protocol": "장착 8초 후 피해 대폭 증가",
+	"ft_protocol": "6회 분사마다 450% 피해의 푸른 불꽃",
 	"lz_mark": "재명중 시 폭발 (한 발에 적마다 1회)",
 	"lz_repeater": "연사 중 4발마다 충전탄 (급속냉각·섬광 시 3발)",
 	"lz_split": "명중 시 레이저 분기 (한 발에 적마다 1회)",
@@ -358,7 +354,6 @@ const CARD_DESCRIPTIONS := {
 	"sn_pierce_all": "무한 관통, 원거리 피해·근접 치명타율 증가",
 	"mg_storm": "주 탄환 양옆에 1발씩 추가 발사",
 	"mg_overheat": "12발마다 전방에 화염 방출, 마지막 탄은 사방 폭발",
-	"mg_anchor": "구르기 후 3초간 연사 +65%, 이동 속도 +25%",
 	"em_stun": "0.7초 경직 (블랙아웃 장착 시 1.85초)",
 	"em_orb_slow": "충돌 0.45초 후 폭발, 반경 +45%, 피해 증가",
 	"em_blackout": "경직 반경 +35%, 1.15초 경직 (마비 펄스 시 1.85초)",
@@ -436,7 +431,7 @@ static func get_by_id(id: String) -> Dictionary:
 						key_desc = "사격 간격 감소"
 					else:
 						key_name = "쿨타임"
-						key_desc = "쿨다운 감소"
+						key_desc = "쿨다운 감소, 65% 초과분은 피해로 전환"
 				"area":
 					key_name = "범위"
 					key_desc = "범위 증가"
@@ -570,7 +565,7 @@ static func _card_weapon_id(id: String) -> String:
 static func icon_path(id: String) -> String:
 	if BLESSINGS.has(id):
 		return icon_path(BLESSINGS[id].icon)
-	var portrait := _weapon_portrait(_card_weapon_id(id))
+	var portrait := _weapon_portrait("machine_gun" if id == "mg_gatling" else _card_weapon_id(id))
 	if portrait != "":
 		return portrait
 	if id == "heal_pack":

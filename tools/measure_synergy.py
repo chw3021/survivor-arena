@@ -1,125 +1,109 @@
-"""Matched single-weapon, plain swap and synergy trials using real Godot shots."""
+"""Matched Godot class trials. Example: python tools/measure_synergy.py .godot/classes.jsonl
+
+Every unordered weapon pair is tested with and without the class, at the
+same level, with identical weapon traits, controls, target mix and initial seed.
+The boss case deliberately starts without any charge from previous encounters.
+"""
 import argparse
+from collections import defaultdict
 import concurrent.futures
 import itertools
 import json
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".godot/ui-preview"
-CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
-for key, entry in CAT["combos"].items():
-    entry.update(CAT["states"][key.split(">")[0]]["link"])
-RULESET = "unified-joint-v6"
-
-
-def read_trials(path, *, reuse=False):
-    """Unversioned rows use the old shot thresholds and different effects."""
-    for n, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
-        row = json.loads(line)
-        if row.get("ruleset") == RULESET and row.get("timing") == "tick-first":
-            yield row
-        elif not reuse:
-            raise ValueError(f"{path}:{n}: expected {RULESET} tick-first trials, rerun measure_synergy.py")
+CLASSES = json.loads((ROOT / "data/classes.json").read_text(encoding="utf8"))
+FAMILIES = CLASSES["families"]
+PHASES = {0: (9, 2), 4: (23, 9), 8: (42, 18)}
+RULESET = "classes-v1"
 
 
 def worker(jobs):
-    with tempfile.TemporaryDirectory(dir=BASE, prefix="links-") as tmp:
+    with tempfile.TemporaryDirectory(dir=BASE, prefix="classes-") as tmp:
         batch = Path(tmp) / "jobs.json"
         out = Path(tmp) / "results.jsonl"
-        batch.write_text(json.dumps([dict(job, ruleset=RULESET) for job in jobs]), encoding="utf8")
+        batch.write_text(json.dumps(jobs), encoding="utf8")
         proc = subprocess.run([shutil.which("godot"), "--headless", "--fixed-fps", "60",
+                               "--quit-after", str(60 * sum(j["seconds"] + 1 for j in jobs) + 600),
                                "--path", ".", "-s", "res://tools/measure_synergy.gd", "--", str(batch), str(out)],
                               cwd=ROOT, env=dict(os.environ, APPDATA=tmp, XDG_DATA_HOME=tmp, HOME=tmp),
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace", timeout=600)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace", timeout=240)
         if proc.returncode or "ERROR:" in proc.stdout or not out.is_file():
-            raise RuntimeError(proc.stdout[:1600] + proc.stdout[-400:])
-        rows = list(read_trials(out))
+            raise RuntimeError(proc.stdout[:2000] + proc.stdout[-500:])
+        rows = [json.loads(line) for line in out.read_text(encoding="utf8").splitlines()]
         assert len(rows) == len(jobs)
         return rows
 
 
+def trials(args):
+    roles = {tuple(sorted(v["families"])): k for k, v in CLASSES["combos"].items()}
+    for a, b in itertools.combinations(FAMILIES, 2):
+        role = roles[tuple(sorted((FAMILIES[a], FAMILIES[b])))]
+        if args.roles and role not in args.roles:
+            continue
+        for seed, picks, targets in itertools.product(args.seeds, args.picks, args.targets):
+            level, block = PHASES[picks]
+            for control in (True, False):
+                yield dict(ruleset=RULESET, role=role, a=a, b=b, seed=seed, targets=targets, picks=picks,
+                           level=level, block=block, control=control, seconds=args.seconds, swap=args.swap)
+
+
+def summarize(rows):
+    pairs = defaultdict(dict)
+    for r in rows:
+        key = tuple(r[k] for k in ("a", "b", "seed", "targets", "picks", "swap", "seconds"))
+        assert r["control"] not in pairs[key]
+        pairs[key][r["control"]] = r
+    groups = defaultdict(list)
+    for pair in pairs.values():
+        base, real = pair[True], pair[False]
+        assert base["swaps"] == real["swaps"] and base["dashes"] == real["dashes"]
+        gain = (real["dps"] / base["dps"] - 1) * 100
+        groups[(real["role"], real["targets"], real["level"])].append((gain, real))
+    print("class targets level pairs median_gain min_gain max_gain total_procs max_stack median_uptime")
+    for key, trials in sorted(groups.items()):
+        gains, active = zip(*trials)
+        print(*key, len(active), *(f"{f(gains):+.1f}%" for f in (median, min, max)),
+              sum(r["activations"] for r in active), max(r["max_stacks"] for r in active),
+              f'{median(r["uptime"] for r in active):.1%}')
+
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("output", type=Path)
-    ap.add_argument("--seconds", type=int, default=30)
-    ap.add_argument("--hp-cycles", type=int, default=1, help="Health cycles per run, 12 resets health at each growth step")
-    ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--batch-size", type=int, help="Trials per isolated Godot process (default 8 for growth, 32 otherwise)")
+    ap.add_argument("--seconds", type=int, default=24)
+    ap.add_argument("--swap", type=int, default=4, help="Seconds per weapon, 0 disables switching")
+    ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seeds", type=int, nargs="+", default=[1701, 4591])
-    ap.add_argument("--picks", type=int, nargs="+", default=[0, 4, 8])
-    ap.add_argument("--modes", nargs="+", choices=("both", "off", "forward"), default=["both", "off", "forward"])
-    ap.add_argument("--priority", action="store_true", help="11 cards: bare setup and 9 upgrades on finisher vs 10 upgrades solo")
-    ap.add_argument("--growth", nargs="+", choices=("growth", "plain", "joint"), help="2–13 paid primary cards with or without link XP")
-    ap.add_argument("--follow", choices=CAT["states"])
-    ap.add_argument("--rotation", choices=("setup", "equal", "equal-1s"), default="setup",
-                    help="setup primes hits with the first weapon, equal swaps every 2s, equal-1s every 1s")
-    ap.add_argument("--reuse", type=Path, help=f"Reuse matching {RULESET} rows except --follow")
-    options = ap.parse_args()
-    if options.rotation != "setup" and options.growth != ["joint"]:
-        ap.error("Use --growth joint for the equal-time comparison")
-    BASE.mkdir(parents=True,exist_ok=True)
-    jobs = []
-    for seed, n in itertools.product(options.seeds, [1,5]):
-        if options.growth:
-            if options.seconds <= 0 or options.seconds % 12 != 0:
-                ap.error("Use a positive multiple of 12 seconds for card progression")
-            for wid in CAT["states"]:
-                jobs.append(dict(a=wid, b="", seed=seed, targets=n, picks=0, mode="solo", seconds=options.seconds))
-            for pair, mode in itertools.product(CAT["combos"],options.growth):
-                a,b = pair.split(">")
-                jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=0, mode=mode, seconds=options.seconds))
-            continue
-        if options.priority:
-            for wid in CAT["states"]:
-                jobs.append(dict(a=wid, b="", seed=seed, targets=n, picks=10, mode="single", seconds=options.seconds))
-            for pair in CAT["combos"]:
-                a,b = pair.split(">")
-                jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=0, mode="priority", seconds=options.seconds))
-            continue
-        for level in sorted(set(options.picks + [min(12, x*2+1) for x in options.picks])):
-            for wid in CAT["states"]:
-                jobs.append(dict(a=wid, b="", seed=seed, targets=n, picks=level, mode="single", seconds=options.seconds))
-        for level, pair, mode in itertools.product(options.picks, CAT["combos"], options.modes):
-            a,b = pair.split(">")
-            jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=level, mode=mode, seconds=options.seconds))
-    if options.batch_size is not None and options.batch_size < 1:
-        ap.error("--batch-size must be positive")
-    if options.hp_cycles < 1:
-        ap.error("--hp-cycles must be positive")
-    for job in jobs:
-        job["hp_cycles"] = options.hp_cycles
-        job["rotation"] = options.rotation
-
-    def key(row):
-        return (*(row[field] for field in ("a", "b", "seed", "targets", "picks", "mode", "seconds")),
-                row.get("hp_cycles", 1), row.get("rotation", "setup"))
-
-    previous = {}
-    if options.reuse:
-        previous = {key(r): r for r in read_trials(options.reuse, reuse=True)
-                    if "dps" in r and r["b"] != options.follow}
-    reuse = [previous[key(r)] for r in jobs if key(r) in previous]
-    jobs = [r for r in jobs if key(r) not in previous]
+    ap.add_argument("--picks", type=int, choices=PHASES, nargs="+", default=list(PHASES))
+    ap.add_argument("--targets", type=int, choices=(1, 8), nargs="+", default=[1, 8])
+    ap.add_argument("--roles", nargs="+", choices=CLASSES["combos"])
+    args = ap.parse_args()
+    if not shutil.which("godot"):
+        ap.error("Godot not found on PATH")
+    if min(args.seconds, args.workers) < 1 or args.swap < 0:
+        ap.error("Invalid seconds, workers or swap")
+    BASE.mkdir(parents=True, exist_ok=True)
+    jobs = list(trials(args))
     start = time.monotonic()
-    print(len(jobs), "trials",flush=True)
-    with concurrent.futures.ThreadPoolExecutor(options.workers) as pool, options.output.open("w", encoding="utf8") as stream:
-        for row in reuse:
-            print(json.dumps(row), file=stream)
-        size = options.batch_size or (8 if options.growth else 32)
-        futures = [pool.submit(worker, jobs[i:i+size]) for i in range(0,len(jobs),size)]
-        done = 0
-        for future in concurrent.futures.as_completed(futures):
-            for row in future.result():
+    print(len(jobs), "trials", flush=True)
+    rows = []
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool, args.output.open("w", encoding="utf8") as stream:
+        batches = [jobs[i:i+12] for i in range(0, len(jobs), 12)]
+        for batch in pool.map(worker, batches):
+            for row in batch:
                 print(json.dumps(row), file=stream)
-                done += 1
+            rows.extend(batch)
             stream.flush()
-            print(done, "/", len(jobs), round(time.monotonic()-start), "s",flush=True)
+            print(len(rows), "/", len(jobs), round(time.monotonic() - start), "s", flush=True)
+    summarize(rows)
 
 
 if __name__ == "__main__":

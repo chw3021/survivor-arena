@@ -86,15 +86,15 @@ func compare() -> void:
 	var body := page("무기 성능 비교",920,menu._open_selection.bind("armory"))
 	UI.label(body,"기본 수치  ·  장탄과 재장전은 특성 적용 전 기준입니다.",16,UiTheme.C_ACCENT)
 	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation",24)
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation",20)
 	grid.add_theme_constant_override("v_separation",14)
 	body.add_child(grid)
-	for title in ["무기","피해 × 탄수","발사 간격","사거리","장탄","재장전"]:
+	for title in ["무기","계열","피해 × 탄수","발사 간격","사거리","장탄","재장전"]:
 		UI.label(grid,title,17,UiTheme.C_ACCENT)
 	for id in WeaponCatalog.pickable_ids():
 		var w := WeaponCatalog.get_by_id(id)
-		for text in [tr(w.name) + ("  ·  "+tr("잠김") if id in Loadout.locked_weapons() else ""),"%s × %d"%[w.damage,w.pellets],"%.3fs"%w.cooldown,str(w.range),str(w.ammo),"%.2fs"%(1.4*w.reload)]:
+		for text in [tr(w.name) + ("  ·  "+tr("잠김") if id in Loadout.locked_weapons() else ""),UI.Catalog.FAMILIES[id],"%s × %d"%[w.damage,w.pellets],"%.3fs"%w.cooldown,str(w.range),str(w.ammo),"%.2fs"%(1.4*w.reload)]:
 			UI.label(grid,text,16)
 
 

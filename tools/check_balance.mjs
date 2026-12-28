@@ -17,68 +17,41 @@ function inlineModule(html) {
   return source;
 }
 
-test('published synergy guide lists every ordered pair and embeds the game catalog', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../data/synergies.json', import.meta.url)));
+test('class guide covers the complete 3×3 matrix and 28 unordered weapon pairs', () => {
+  const {families, combos} = JSON.parse(readFileSync(new URL('../data/classes.json', import.meta.url)));
   const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
-  const mains = weapons.filter(w => w.kind === 'main').map(w => w.id);
-  const expected = mains.flatMap(a => mains.filter(b => a !== b).map(b => a + '>' + b));
-  const rows = [...html.matchAll(/<tr data-a="([^"]+)" data-b="([^"]+)">/g)];
-  assert.equal(expected.length, 72);
-  assert.equal(Object.keys(catalog.joints).length,36);
-  const canonical = expected.filter(k=>catalog.combos[k].id<catalog.combos[k.split('>').reverse().join('>')].id);
-  assert.deepEqual(Object.keys(catalog.joints).sort(),canonical.sort());
-  assert.equal(new Set(Object.values(catalog.joints).map(j=>j.name)).size,36);
-  for (const j of Object.values(catalog.joints)) {
-    assert.ok(html.split('<script')[0].includes(j.effect));
-    const cue = String(j.pair).padStart(2,'0');
-    assert.ok(readFileSync(new URL('../build/web/docs/sfx/joint_'+cue+'.wav', import.meta.url)).length>10000);
+  inlineModule(html);
+  const mains = weapons.filter(w => w.kind === 'main');
+  assert.deepEqual(mains.map(w => w.id).sort(), Object.keys(families).sort());
+  assert.equal(mains.length, 8);
+  assert.equal(Object.keys(combos).length, 6);
+  assert.doesNotMatch(html, /합동 공격|machine_gun|<!--(?:matrix|options|cards|families)-->/);
+  for (const {id, name} of mains) {
+    assert.equal(html.split(`<option value="${id}">${name} · ${families[id]}</option>`).length, 3);
   }
-  assert.deepEqual(rows.map(([, a, b]) => a + '>' + b).sort(), expected.sort());
-  assert.deepEqual(JSON.parse(html.match(/id="catalog">([^<]+)<\/script>/)[1]), catalog);
-});
-
-test('the 9×9 matrix shows each weapon effect and its joint attack', async () => {
-  const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
-  assert.match(html, /<table\b[^>]*\bid="weapon-matrix"/);
-  const embedded = html.match(/id="catalog">([^<]+)<\/script>/)[1];
-  const {states,joints} = JSON.parse(embedded);
-  // Run the published initialization through the first matrix render without a browser.
-  const setup = inlineModule(html).replace(/\bdrawMatchups\(\);/,'$& return;');
-  const table = {};
-  const stub = () => ({append(){}, insertAdjacentHTML(){}, tBodies:[{}]});
-  const document = {
-    createElement:stub,
-    getElementById:id => id==='weapon-matrix' ? table : id==='catalog' ? {textContent:embedded} : stub()
-  };
-  await new Function('document','Option','return (async () => {"use strict";' + setup + '})()')(document,class {});
-
-  const ids = Object.keys(states);
-  const columns = [...table.innerHTML.matchAll(/<th scope="col">([\s\S]*?)<\/th>/g)];
-  const rows = [...table.innerHTML.matchAll(/<tr[^>]*><th scope="row">([\s\S]*?)<\/th>([\s\S]*?)<\/tr>/g)];
-  assert.equal(ids.length,9);
-  assert.equal(columns.length,9);
-  assert.equal(rows.length,9);
-  for (const [i,a] of ids.entries()) {
-    const {name,link} = states[a];
-    assert.ok(columns[i][1].includes(name),a);
-    assert.ok(rows[i][1].includes(name),a);
-    const cells = [...rows[i][2].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
-    assert.equal(cells.length,9,a);
-    for (const [j,b] of ids.entries()) {
-      const cell = cells[j][1], key = a+'>'+b;
-      if (a===b) {
-        assert.doesNotMatch(cell,/<button\b/,key);
-        continue;
-      }
-      const button = cell.match(/<button\b([^>]*)>([\s\S]*?)<\/button>/);
-      assert.ok(button,key);
-      const [,attrs,content] = button;
-      assert.ok(attrs.includes(`data-a="${a}"`) && attrs.includes(`data-b="${b}"`),key);
-      const label = attrs.match(/aria-label="([^"]+)"/)[1];
-      assert.ok([name,states[b].name,link.effect].every(s=>label.includes(s)),key);
-      assert.ok(content.includes((joints[key]??joints[b+'>'+a]).name),key);
-      assert.deepEqual(content.match(/\d+(?:\.\d+)?%p?/g),link.effect.match(/\d+(?:\.\d+)?%p?/g),key);
+  const seen = new Set();
+  for (const [key, combo] of Object.entries(combos)) {
+    const article = html.split(`<article id="${key}">`)[1].split('</article>')[0];
+    for (const field of ['name', 'skill', 'effect']) assert.ok(article.includes(combo[field]), key);
+    const pairs = [...article.matchAll(/data-a="([^"]+)" data-b="([^"]+)"/g)];
+    assert.ok(pairs.length);
+    for (const [, a, b] of pairs) {
+      assert.notEqual(a, b);
+      assert.deepEqual([families[a], families[b]].sort(), [...combo.families].sort());
+      const pair = [a, b].sort().join('+');
+      assert.ok(!seen.has(pair), pair);
+      seen.add(pair);
     }
+  }
+  assert.equal(seen.size, 28);
+  const axes = [...new Set(Object.values(families))];
+  const cells = [...html.matchAll(/<td><a href="#([^"]+)">([^<]+)<small>([^<]+)<\/small>/g)];
+  assert.equal(cells.length, 9);
+  for (const [i, [, key, name, skill]] of cells.entries()) {
+    const row = axes[Math.floor(i/3)], col = axes[i%3], entry = combos[key];
+    assert.deepEqual([row, col].sort(), [...entry.families].sort());
+    assert.equal(name, entry.name);
+    assert.equal(skill, entry.skill);
   }
 });
 
@@ -131,7 +104,7 @@ test('battle comparison uses matched runs from every main and covers all support
     for (const w of weapons) {
       const count = list.filter(r=>w.kind==='main'?r.weapon===w.id:r.supports.includes(w.id)).length;
       assert.ok(count>=8, w.id);
-      if (w.kind==='main') assert.equal(count*weapons.filter(item=>item.kind==='main').length,list.length);
+      if (w.kind==='main') assert.equal(count*new Set(list.map(run => run.weapon)).size,list.length);
     }
     for (const r of list) {
       assert.ok(r.won || !r.alive || r.end>=770);
@@ -275,12 +248,11 @@ test('the archived experiments keep their original three data sets', () => {
   }
 });
 
-test('unified joint attacks compare every pair in both orders with matched solo controls', () => {
+test('archived unified joint attacks compare every pair in both orders with matched solo controls', () => {
   const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
   const catalog = JSON.parse(read('../data/synergies.json'));
   const report = JSON.parse(read('../site/docs/synergy-balance.json'));
   const page = read('../build/web/docs/synergy-balance.html');
-  const guide = read('../build/web/docs/synergies.html');
   assert.deepEqual(JSON.parse(page.match(/id="trial-data">([^<]+)<\/script>/)[1]),report);
   inlineModule(page);
   assert.deepEqual(report.train,[1701,4591,7639,9151]);
@@ -293,7 +265,6 @@ test('unified joint attacks compare every pair in both orders with matched solo 
   assert.ok(page.includes('./synergy-balance-archive.html'));
   for (const state of Object.values(catalog.states)){
     assert.ok(!('group' in state));
-    assert.ok(guide.split('<script')[0].includes(state.link.effect));
   }
   const controls=new Map();
   for (const phase of ['before','after']) {

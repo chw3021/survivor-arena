@@ -112,7 +112,7 @@ func _check_pacing() -> bool:
 
 func _check_chest() -> bool:
 	var ok := true
-	var locked := ["sniper", "machine_gun"]
+	var locked := ["sniper", "taser"]
 	var ctx := {"locked_weapons": locked}
 	var cards := AugmentCatalog.roll_mixed_offer(ctx, 20)
 	if cards.size() != WeaponCatalog.pickable_ids().size() - locked.size():

@@ -45,7 +45,7 @@ var indoor_structures: bool = true
 const ASCENSIONS := ["rise_1", "rise_2", "rise_3", "rise_4", "rise_5", "rise_6", "rise_7", "rise_8", "rise_9", "rise_10"]
 const CHALLENGES := ["grounded", "fragile", "last", "solo", "silent", "blood", "march", "fortune"]
 const TRIALS := {
-	"rise_1": {"title": "심연 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "weapon": "machine_gun"},
+	"rise_1": {"title": "심연 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "reward": "자동화기 특성 · 예광탄", "effect": "4발마다 확정 치명타"},
 	"rise_2": {"title": "심연 2", "rule": "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.", "weapon": "sniper"},
 	"rise_3": {"title": "심연 3", "rule": "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.", "weapon": "taser"},
 	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
@@ -120,6 +120,8 @@ func can_enter(id: String) -> bool:
 
 
 func extra_reward(id: String) -> String:
+	if id == "rise_1": # 예광탄은 이 단계의 기본 보상이다.
+		return ""
 	for d in AugmentCatalog.CHOICES:
 		if d.get("unlock") == id:
 			return WeaponCatalog.get_by_id(d.weapon).name + " 특성 · " + d.name

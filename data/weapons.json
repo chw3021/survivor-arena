@@ -20,7 +20,7 @@
   },
   {
     "id": "pierce_pistol",
-    "name": "관통 권총",
+    "name": "권총",
     "damage": 17.0,
     "cooldown": 0.22,
     "range": 280.0,
@@ -35,7 +35,7 @@
     "crit_chance": 0.1,
     "sfx_shot": "pistol_fire",
     "sfx_reload": "reload_pistol",
-    "note": "관통 권총. 장전 2.1초 / 장탄 12 / 치명타 10%"
+    "note": "단발 사격 / 치명타 확률 10%"
   },
   {
     "id": "flamethrower",
@@ -59,7 +59,7 @@
     "id": "shotgun",
     "name": "샷건",
     "damage": 10.0,
-    "cooldown": 0.50,
+    "cooldown": 0.5,
     "range": 200.0,
     "kind": "projectile",
     "fx_style": 2,
@@ -71,26 +71,25 @@
     "speed": 460.0,
     "sfx_shot": "shot_shotgun",
     "sfx_reload": "reload_shotgun",
-    "note": "관통 산탄"
+    "note": "근거리 산탄 사격"
   },
   {
     "id": "assault_rifle",
     "name": "자동화기",
-    "damage": 10.0,
-    "cooldown": 0.14,
+    "damage": 10.5,
+    "cooldown": 0.12,
     "range": 300.0,
     "kind": "projectile",
     "fx_style": 2,
-    "spread": 0.08,
+    "spread": 0.055,
     "pellets": 1,
     "pierce": 2,
     "ammo": 24,
     "reload": 1.35,
     "speed": 600.0,
-    "burst": 2,
     "sfx_shot": "shot_assault",
     "sfx_reload": "reload_rifle",
-    "note": "2점사 자동화기"
+    "note": "연속 사격 · 기관총 전환 특성"
   },
   {
     "id": "sniper",
@@ -108,25 +107,7 @@
     "speed": 900.0,
     "sfx_shot": "shot_sniper",
     "sfx_reload": "reload_heavy",
-    "note": "관통 고화력, 조준 수축 후 단발"
-  },
-  {
-    "id": "machine_gun",
-    "name": "기관총",
-    "damage": 5.934,
-    "cooldown": 0.07,
-    "range": 320.0,
-    "kind": "projectile",
-    "fx_style": 2,
-    "spread": 0.12,
-    "pellets": 1,
-    "pierce": 1,
-    "ammo": 50,
-    "reload": 2.7,
-    "speed": 580.0,
-    "sfx_shot": "shot_mg",
-    "sfx_reload": "reload_heavy",
-    "note": "관통 지속사격"
+    "note": "조준 후 강력한 단발 사격"
   },
   {
     "id": "taser",
@@ -150,7 +131,7 @@
   },
   {
     "id": "emp_launcher",
-    "name": "EMP발사기",
+    "name": "바주카",
     "damage": 32.0,
     "cooldown": 0.64,
     "range": 260.0,
@@ -166,7 +147,7 @@
     "is_emp": true,
     "sfx_shot": "emp_shot",
     "sfx_reload": "reload_energy",
-    "note": "넓은 범위에 EMP 충격파 방출"
+    "note": "직선으로 날아가 폭발하는 EMP 탄두"
   },
   {
     "id": "grenade_launcher",
@@ -204,7 +185,7 @@
     "crit_chance": 0.2,
     "sfx_shot": "pistol_fire",
     "sfx_reload": "reload_pistol",
-    "note": "각성 관통 권총"
+    "note": "각성 권총"
   },
   {
     "id": "aw_shotgun",
@@ -319,24 +300,6 @@
     "note": "각성 저격총"
   },
   {
-    "id": "aw_machine_gun",
-    "name": "철혈 성가대",
-    "damage": 10.0,
-    "cooldown": 0.045,
-    "range": 360.0,
-    "kind": "projectile",
-    "fx_style": 2,
-    "spread": 0.16,
-    "pellets": 2,
-    "pierce": 2,
-    "ammo": 90,
-    "reload": 1.89,
-    "speed": 650.0,
-    "sfx_shot": "shot_mg",
-    "sfx_reload": "reload_heavy",
-    "note": "각성 기관총"
-  },
-  {
     "id": "aw_emp_launcher",
     "name": "단죄 회로",
     "damage": 35.0,
@@ -354,6 +317,6 @@
     "is_emp": true,
     "sfx_shot": "emp_shot",
     "sfx_reload": "reload_energy",
-    "note": "각성 EMP발사기"
+    "note": "각성 바주카"
   }
 ]

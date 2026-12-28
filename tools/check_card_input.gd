@@ -17,7 +17,30 @@ func mouse(pos: Vector2, down: bool):
 	Input.flush_buffered_events()
 
 
+func hover_word(label: Label, term: String) -> Vector2:
+	var event := InputEventMouseMotion.new()
+	var pos := label.get_character_bounds(label.text.find(term)).get_center()
+	event.position = root.get_final_transform() * label.get_global_transform_with_canvas() * pos
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	for i in 4: await process_frame
+	var tips = root.get_node("EffectTips")
+	assert(tips._panel.visible and tips._current == term)
+	return event.position
+
+
+func press_one():
+	for down in [true,false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_1
+		key.pressed = down
+		Input.parse_input_event(key)
+		Input.flush_buffered_events()
+
+
 func run():
+	root.get_node("Loadout").options.motion = true
 	root.get_node("Loadout").practice = "pierce_pistol"
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
@@ -32,31 +55,44 @@ func run():
 		await process_frame
 	assert(hud.passive_select.visible and p.choosing_passive)
 	var pos: Vector2 = root.get_final_transform() * hud._card_buttons[1].get_global_rect().get_center()
-	# Expire the time guard while still firing. Even a repeated down must be ignored.
-	hud._card_mouse_unlock_at = 0
-	await process_frame
-	await process_frame
+	assert(hud._card_roots[0].get_node("CardBack").visible and hud._card_buttons[0].disabled)
+	assert(hud._reroll_btn.disabled)
+	hud._on_reroll_pressed()
+	assert(not p.offer_rerolled)
+	press_one()
+	assert(p.choosing_passive)
+	for i in 15: await process_frame
+	assert(not hud._card_roots[0].get_node("CardBack").visible)
+	assert(hud._card_roots[2].get_node("CardBack").visible and hud._card_roots[2].scale.x<0.95)
+	for i in 22: await process_frame
+	# 사격을 누른 채 UI가 열려도 클릭을 놓은 다음 새로 눌러야 한다.
+	assert(hud._deal_elapsed < 0 and hud._card_buttons[1].disabled)
 	mouse(pos, true)
 	mouse(pos, false)
-	await process_frame
-	await process_frame
-	assert(hud.passive_select.visible and p.choosing_passive)
+	for i in 2: await process_frame
+	assert(hud.passive_select.visible and p.choosing_passive and not hud._card_buttons[1].disabled)
 	mouse(pos, true)
 	mouse(pos, false)
 	await process_frame
 	assert(not hud.passive_select.visible and not p.choosing_passive)
 	p.add_xp(p.xp_to_next)
-	for i in 4:
-		await process_frame
+	for i in 4: await process_frame
 	assert(hud.passive_select.visible)
 	mouse(pos, true)
 	mouse(pos, false)
 	assert(hud.passive_select.visible and p.choosing_passive)
-	var key := InputEventKey.new()
-	key.keycode = KEY_1
-	key.pressed = true
-	Input.parse_input_event(key)
-	Input.flush_buffered_events()
+	for i in 36: await process_frame
+	assert(not hud._reroll_btn.disabled)
+	hud._reroll_btn.pressed.emit()
+	assert(p.offer_rerolled and hud._card_buttons[0].disabled)
+	for i in 5: await process_frame
+	mouse(pos, true)
+	press_one()
+	for i in 36: await process_frame
+	mouse(pos, false)
+	for i in 2: await process_frame
+	assert(hud.passive_select.visible and p.choosing_passive)
+	press_one()
 	await process_frame
 	assert(not hud.passive_select.visible and not p.choosing_passive)
 	await check_pause_menu()
@@ -95,6 +131,26 @@ func check_pause_menu():
 	for i in 6:
 		await process_frame
 	assert(current_scene.scene_file_path == "res://scenes/main_menu.tscn")
+	current_scene._open_synergies()
+	var guide = current_scene.find_child("SynergyGuide",true,false)
+	assert(guide.buttons.size() == 9)
+	var seen := {}
+	for choice in guide.buttons:
+		choice.pressed.emit()
+		for i in 4: await process_frame
+		var key: String = choice.get_meta("key")
+		seen[key] = true
+		var combo: Dictionary = guide.Catalog.data.combos[key]
+		assert(root.get_visible_rect().encloses(guide.get_global_rect()))
+		var found := false
+		for label in guide.detail.find_children("*","Label",true,false):
+			assert(not label.text.contains("합동 공격"))
+			if label.text.contains(combo.name) and label.text.contains(combo.skill):
+				await hover_word(label,combo.skill)
+				assert(root.get_node("EffectTips")._foot.text.contains("실버"))
+				found = true
+		assert(found)
+	assert(seen.size() == 6)
 
 
 func hover_gems(row: Control) -> String:
@@ -139,20 +195,33 @@ func check_gem_summary():
 	var hud = current_scene.hud
 	var p = current_scene.player
 	hud._on_passive_choice_offered(["weapon:pierce_pistol"])
-	hud._select_card(0)
+	assert(not hud._card_roots[0].get_node("CardBack").visible)
+	assert(hud._card_buttons[0].disabled)
+	for i in 16: await process_frame
+	assert(not hud._card_buttons[0].disabled)
+	var word := await hover_word(hud._card_roots[0].find_child("DescLabel",true,false),"냉정 계열")
+	mouse(word,true)
+	mouse(word,false)
+	await process_frame
+	assert(not hud.passive_select.visible and not root.get_node("EffectTips")._panel.visible)
+	assert(p.weapon_id == "pierce_pistol")
 	p._grant_offer_card("pp_precise_load")
 	for item in ["stat_damage", "stat_damage", "stat_reload"]:
 		p._grant_offer_card(AugmentCatalog.wstat_id("pierce_pistol", item))
 	# Empty gems after promotion still show the previous tier. Clicking one
 	# selects the card and must never add the unchosen trait to the tooltip.
 	hud._on_passive_choice_offered(["pp_dual"])
-	hud._card_mouse_unlock_at = 0
-	for i in 5:
-		await process_frame
+	for i in 16: await process_frame
 	var gems = hud._card_roots[0].find_child("GemRow", true, false)
 	var summary := await hover_gems(gems)
 	assert(summary.contains("정밀장전") and not summary.contains("쌍권총"), summary)
 	assert(summary.count("피해량") == 1 and summary.contains("+10%"), summary)
+	var checked := false
+	for label in hud._gem_balloon.find_children("*","Label",true,false):
+		if label.text.contains("치명타"):
+			await hover_word(label,"치명타")
+			checked = true
+	assert(checked and hud._gem_balloon.visible)
 	var pos = root.get_final_transform() * gems.get_child(3).get_global_rect().get_center()
 	mouse(pos, true)
 	mouse(pos, false)
@@ -174,9 +243,24 @@ func check_gem_summary():
 	hud._toggle_pause_modal()
 	for i in 6:
 		await process_frame
+	var slot: Control = hud._pause_weapon_row.get_child(0)
+	var center := root.get_final_transform() * slot.get_global_rect().get_center()
+	mouse(center,true)
+	mouse(center,false)
+	for i in 6: await process_frame
+	assert(hud._pause_tip_layer.visible)
+	assert(hud._pause_help.text.contains("처형인") and hud._pause_help.text.contains("사형 선고"))
+	assert(not hud.root.has_node("JointStatus"))
+	var seen := false
+	for label in hud._pause_tip_list.find_children("*","Label",true,false):
+		if label.text.contains("냉정"):
+			await hover_word(label,"냉정 계열")
+			seen = true
+	assert(seen)
+	hud._hide_pause_tip()
 	summary = await hover_gems(hud._pause_weapon_row.get_child(0).find_child("GemRow", true, false))
 	assert(not summary.contains("정밀장전") and not summary.contains("파편탄"))
-	for part in ["도비탄", "쌍권총", "본질보다는 스타일", "피해량 +25%", "공격 속도 +25%", "장탄수 +10발",
+	for part in ["도비탄", "쌍권총", AugmentCatalog.get_by_id("pp_style").name, "피해량 +25%", "공격 속도 +25%", "장탄수 +10발",
 			"재장전 시간 -5%", "사거리·범위 +10%", "치명타 배율 ×2.50"]:
 		assert(summary.count(part) == 1, summary)
 	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow", true, false))
@@ -184,4 +268,12 @@ func check_gem_summary():
 		assert(summary.count(part) == 1, summary)
 	hud._toggle_pause_modal()
 	assert(not hud._gem_balloon.visible)
+	var restored = current_scene.player
+	restored.support_stat_bonus.auto_mine.cd = 0.60
+	hud._fill_card(0,"pstat:auto_mine:cd")
+	var preview: Label = hud._card_roots[0].find_child("DescLabel",true,false)
+	assert(preview.text.contains("-65%") and preview.text.contains("10%"),preview.text)
+	restored.support_stat_bonus.auto_mine.cd = 0.75
+	var capped := str(hud._stat_value("cd","auto_mine",0.75))
+	assert(capped.contains("-65%") and capped.contains("10%"),capped)
 	print("Gem hover and save/restore passed")

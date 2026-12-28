@@ -1,0 +1,15 @@
+{
+  "families": {
+    "pierce_pistol":"냉정", "sniper":"냉정", "taser":"냉정",
+    "flamethrower":"광폭", "assault_rifle":"광폭", "shotgun":"광폭",
+    "grenade_launcher":"폭발", "emp_launcher":"폭발"
+  },
+  "combos": {
+    "assassin":{"key":"assassin","families":["냉정","냉정"],"name":"암살자","skill":"연막술","effect":"무기 교체 시 연막을 생성합니다. 연막 안에서 발사한 주무기 공격은 모두 치명타로 적중합니다."},
+    "berserker":{"key":"berserker","families":["광폭","광폭"],"name":"광전사","skill":"광란","effect":"일정 수의 적을 처치할 때마다 공격 속도가 증가하고 탄약을 소모하지 않습니다."},
+    "maniac":{"key":"maniac","families":["폭발","폭발"],"name":"폭파광","skill":"핵폭발","effect":"일정 수의 적을 처치할 때마다 자신의 주변에 초대형 폭발을 일으킵니다. 핵폭발 처치는 충전에 포함되지 않습니다."},
+    "executioner":{"key":"executioner","families":["냉정","광폭"],"name":"처형인","skill":"사형 선고","effect":"주무기로 공격해 남은 체력이 20% 이하인 적을 즉시 처형합니다. 처형된 적은 폭발하여 주변에 피해를 줍니다."},
+    "executor":{"key":"executor","families":["냉정","폭발"],"name":"집행자","skill":"살의","effect":"주무기 명중 시 살의가 1 쌓이고 빗나가면 10 감소합니다. 살의에 비례해 주무기 피해가 증가합니다."},
+    "bulldozer":{"key":"bulldozer","families":["광폭","폭발"],"name":"파괴자","skill":"불도저","effect":"대시 경로를 따라 연쇄 폭발을 일으킵니다. 적마다 대시 한 번에 한 번씩 피해를 줍니다."}
+  }
+}

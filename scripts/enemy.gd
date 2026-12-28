@@ -560,6 +560,10 @@ func apply_slow(seconds: float, mul: float) -> void:
 
 # 연계 표식은 적마다 한 개만 쓰고, 그림은 모든 적이 공유한다.
 const LINK_ICONS := {
+	"sentence": [
+		Color("ff435c"), Color("fff2be"),
+		["..11111..", ".1222221.", "122333221", "121121121", "122222221", ".1121211.", "..11111.."]
+	],
 	"assault_rifle": [
 		Color("ff394e"), Color("ffd1bd"),
 		["....1....", "...121...", "...121...", "..12221..", ".1322221.",
@@ -696,6 +700,8 @@ func take_damage(
 		global_position += knock
 		if WorldWrap.layout == "oval" and not Game.boss_phase:
 			global_position = WorldWrap.clamp_box(global_position, WorldWrap.box_pad())
+	if not dummy and hp > 0 and hp <= max_hp*0.2 and is_instance_valid(target) and target.get("synergy") != null and target.synergy.key() == "executioner":
+		set_link_mark("sentence")
 	if _hit_vfx_cd <= 0.0:
 		_hit_vfx_cd = 0.07
 		SpriteBank.cue(self,"hurt")

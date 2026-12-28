@@ -91,6 +91,31 @@ func _paint(j: Dictionary) -> void:
 				Ink.line(self,p,p+v*minf(12,r*0.36)*k,light if i%3==0 else col,3)
 				if j.kind=="shatter":
 					Ink.line(self,p,p+v.orthogonal()*8,col,3)
+		"nuke":
+			# 충격파의 바깥 경계가 실제 피해 반경에 닿는다.
+			var front := r*minf(1.0,u*1.25) if motion else r
+			col.a *= k
+			light.a *= k
+			Ink.arc(self,a,front,col,10)
+			Ink.arc(self,a,front*0.94,light,5)
+			if Loadout.options.flash:
+				Ink.fill(self,a,front,Color(col,0.12*col.a),8)
+			for i in (8 if Loadout.options.low else 18):
+				var axis := Vector2.from_angle(i*2.4)
+				var pos := a+axis*front*(0.43+0.17*(i%3))
+				Ink.line(self,pos,pos+axis*26*k,light,6)
+				Ink.dot(self,pos,col,18*k)
+			# 충격파 안쪽에 위로 끓어오르는 화염 기둥과 두 번째 불고리.
+			Ink.arc(self,a,front*0.76,col,6,0,TAU,true)
+			for i in (6 if Loadout.options.low else 14):
+				var axis := Vector2.from_angle(i*2.4+seed)
+				var pos := a+axis*front*(0.35+0.12*(i%4))
+				var size := (24+i%5*4)*k
+				pos.y -= 24*u if motion else 0
+				Ink.dot(self,pos,Color("c53a29",0.58*col.a),size)
+				Ink.dot(self,pos+Vector2.UP*size*0.4,col,size*0.77)
+				Ink.dot(self,pos+Vector2.UP*size*0.6,light,size*0.4)
+			Ink.arc(self,a,r*0.25*k,light,8)
 		"ring","halo","laser":
 			var rad := r*(0.42+0.58*u) if motion and j.kind=="ring" else r
 			col.a *= 1.0-t*0.68

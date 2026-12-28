@@ -192,6 +192,8 @@ func _sun(at: Vector2, radius: float, color: Color) -> void:
 func _draw() -> void:
 	var p := (size*0.5).round()
 	match kind:
+		"card_back":
+			_card_back(p)
 		"wind":
 			for i in 40:
 				var at := Vector2(fposmod(i*131.9+clock*(11+i%9*4),size.x),size.y*(0.28+fmod(i*0.347,0.65))+sin(i+clock)*7)
@@ -219,6 +221,35 @@ func _draw() -> void:
 				var c := tint.lerp(Color("80eef5"),0.5+0.5*sin(clock+i)) if kind=="prism" else tint
 				var offset := Vector2(48 if i%2 else -48,25 if i<2 else -25)
 				_spark(p+offset,3 if sin(clock*3+i*2)>0 else 2,c)
+
+
+func _card_back(center: Vector2) -> void:
+	# 앞면의 크기를 그대로 유지한 채 내용과 등급 테두리를 가린다.
+	var bounds := Rect2(-position,get_parent_control().size)
+	var bronze := Color("a56142")
+	draw_rect(bounds,INK)
+	draw_rect(bounds.grow(-2),bronze,false,3)
+	draw_rect(bounds.grow(-8),Color("32213e"))
+	draw_rect(bounds.grow(-14),bronze,false,2)
+	for x in [-1,1]:
+		for y in [-1,1]:
+			var side := Vector2(x,y)
+			var corner := center+side*(bounds.size*0.5-Vector2(16,16))
+			_spark(corner,3,GOLD)
+			for r in [78,86]:
+				draw_line(center+Vector2(x*r,0),center+Vector2(0,y*r),bronze,2)
+			_spark(center+side*Vector2(78,78),2,bronze)
+	for i in 16:
+		var ray := Vector2.RIGHT.rotated(i*PI/8)
+		var reach := 62 if i%4==0 else (46 if i%2==0 else 38)
+		draw_line(center+ray*28,center+ray*reach,GOLD if i%2==0 else bronze,4)
+	for side in [-1,1]:
+		_spark(center+Vector2(side*86,0),2,GOLD)
+		_spark(center+Vector2(0,side*86),2,GOLD)
+		_spark(center+Vector2(0,side*115),3,bronze)
+	_sun(center,21,GOLD)
+	_sun(center,15,Color("b53b32"))
+	_spark(center,3,LIGHT)
 
 
 func _landscape(won: bool) -> void:

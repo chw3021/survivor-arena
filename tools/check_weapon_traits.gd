@@ -43,7 +43,7 @@ func _initialize():
 	call_deferred("run")
 
 
-func measure(wid: String, ids: Array) -> Dictionary:
+func measure(wid: String, ids: Array, sustained := false) -> Dictionary:
 	var scene := Node2D.new()
 	root.add_child(scene)
 	current_scene = scene
@@ -108,8 +108,8 @@ func measure(wid: String, ids: Array) -> Dictionary:
 	fire.pressed = true
 	Input.parse_input_event(fire)
 	Input.flush_buffered_events()
-	for frame in 180:
-		if frame == 100:
+	for frame in (1800 if sustained else 180):
+		if frame == 100 and not sustained:
 			p.ammo_left = 1
 			p.reload_left = 0
 			p.attack_cooldown_left = 0
@@ -187,6 +187,24 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		check_beam_stacking(p, targets)
 	if p.has_aug("mg_overheat"):
 		check_heat(p, targets)
+	if wid == "pierce_pistol" and (ids.is_empty() or p.has_aug("pp_precise_load") or p.has_aug("pp_style")):
+		# 대시 직후, 재장전한 후 첫 탄을 포함한 4발의 실제 보장 여부를 확인한다.
+		p._reset_ammo()
+		var forced := []
+		for shot in 4:
+			var bullet: Dictionary = p._current_weapon()
+			p._on_attack_fired(bullet)
+			forced.append(bullet.forced_crit)
+		result.forced = forced
+	if p.has_aug("mg_gatling"):
+		assert(p._weapon_display_id() == "machine_gun" and p._current_weapon().sfx_shot == "shot_mg")
+	if p.has_aug("mg_tracer"):
+		for shot in 8:
+			if shot == 1:
+				p._reset_ammo()
+			var bullet: Dictionary = p._current_weapon()
+			p._on_attack_fired(bullet)
+			assert(bullet.forced_crit == (p._trait_shots % 4 == 0))
 	if wid=="flamethrower":
 		# 위 시간제 검사는 100프레임에 연료를 강제로 한 발로 바꾸므로 절약 효과는 별도로 확인한다.
 		seed(7117)
@@ -284,6 +302,36 @@ func check_beam_stacking(p, targets):
 			assert(targets[i].hits == expected)
 
 
+func check_switch_effects():
+	var scene := Node2D.new()
+	root.add_child(scene)
+	current_scene = scene
+	var p = load("res://scenes/player.tscn").instantiate()
+	scene.add_child(p)
+	p.set_physics_process(false)
+	p._equip_run_weapon("assault_rifle")
+	p._equip_run_weapon("pierce_pistol")
+	p._grant_offer_card("mg_gatling")
+	p._grant_offer_card("pp_precise_load")
+	p._grant_offer_card("pp_incendiary")
+	assert(p.ammo_left == 12)
+	var packet: Dictionary = p._current_weapon()
+	p._on_attack_fired(packet)
+	p._try_switch_weapon()
+	assert(p.ammo_left == 60 and p._weapon_display_id() == "machine_gun")
+	var e := Target.new()
+	scene.add_child(e)
+	e.add_to_group("enemies")
+	var hit: float = p._deal_weapon_hit(e, 10.0, 0, false, 0.0, packet)
+	assert(is_equal_approx(hit,17.5) and e.hits == 2)
+	p._try_switch_weapon()
+	e.hits = 0
+	var support := {"id":"combat_drone", "crit_chance":0.0}
+	assert(is_equal_approx(p._deal_weapon_hit(e, 10.0, 0, false, 0.0, support),10.0))
+	assert(e.hits == 1)
+	scene.free()
+
+
 func run():
 	var loadout = root.get_node("Loadout")
 	loadout.completed.assign(loadout.TRIALS.keys())
@@ -291,6 +339,7 @@ func run():
 	loadout.options.motion = false
 	root.get_node("Sfx").volume_master = 0.0
 	root.get_node("Game").reset()
+	check_switch_effects()
 	var results := {}
 	var missing := []
 	var file := FileAccess.open("res://.godot/weapon-audit.jsonl", FileAccess.WRITE)
@@ -313,7 +362,7 @@ func run():
 			var base = results[ids[0] if ids.size() == 2 else wid]
 			var changed := []
 			for field in row:
-				if row[field] != base[field]:
+				if not base.has(field) or row[field] != base[field]:
 					changed.append(field)
 			file.store_line(JSON.stringify({"id":key, "observed":row, "changed":changed}))
 			file.flush()
@@ -332,8 +381,23 @@ func run():
 	assert(results["lz_repeater+lz_gravity"].control > results.lz_repeater.control)
 	for id in ["lz_plasma", "lz_trail", "lz_cool", "lz_sun"]:
 		assert(results["lz_repeater+" + id].damage > results.lz_repeater.damage, id)
-	assert(results.mg_anchor.dash[2] == 3.0 and results.mg_anchor.dash[3] > 1.0)
+	assert(results.ar_adrenaline.dash[2] == 2.0 and results.ar_adrenaline.dash[3] > 1.0)
+	assert(results.mg_gatling.initial == 60 and results.mg_gatling.shots > results.assault_rifle.shots)
+	assert(results.ft_protocol.damage > results.flamethrower.damage)
+	assert(results.pp_precise_load.forced == [true,false,false,false])
+	assert(results.pp_style.forced == [true,true,true,false])
+	assert(results.pierce_pistol.forced == [false,false,false,false])
+	assert(results.pp_golden.hits[1] == results.pp_golden.shots)
+	assert(results.sg_double.damage > results.shotgun.damage)
+	assert(results.lz_afterimage.hits[0] > results.taser.hits[0])
+	assert(results.lz_trail.hits[0] > results.taser.hits[0])
+	assert(results.em_feedback.kill[2] < results.emp_launcher.kill[2])
 	assert(results.em_orb_slow.hits[0] > 0 and results.em_orb_slow.first[0] > 25)
 	assert(results.sg_double.hits[0] == results.sg_double.shots * 2)
+	# 고밀도 소형탄은 강제 장전 없이 여러 탄창을 소진한 후에도 비교한다.
+	var regular := await measure("grenade_launcher", [], true)
+	var compact := await measure("grenade_launcher", ["gl_cluster_small"], true)
+	print("30s launcher shots and damage: ",regular.shots," / ",regular.damage," -> ",compact.shots," / ",compact.damage)
+	assert(compact.shots > regular.shots)
 	print("Weapon audit finished: ", results.size(), " cases. No difference: ", missing)
-	quit(0 if missing.is_empty() and results.size() == 133 else 1)
+	quit(0 if missing.is_empty() and results.size() == 123 else 1)

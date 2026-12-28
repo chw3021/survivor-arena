@@ -1,65 +1,61 @@
 extends RefCounted
-## 무기 순서로 도감 기록을 구분하고 고정 번호로 합동 공격을 연결한다.
+## 직업 ID는 슬롯 순서, 무기 이름과 독립적이며 도감·저장 데이터에서도 그대로 쓴다.
 const TIERS := ["실버", "골드", "프리즘"]
-const POWER := [0.7, 1.0, 1.3]
-const REWARD := 0.20
-# 전투 중 누적 연계 경험치. 실버·골드·프리즘 효과 등급과 별개다.
-const GROWTH_XP := [5,11,17,23,29,35,41,47,53,59,65,71,77]
-const LINK_XP := {"normal":2,"elite":2,"boss":3}
-const HOW_TO := "교체는 무기를 바꾸면 바로 발동합니다. 버프는 한 번 맞히고 교체하면 다음 무기가 강해집니다. 디버프는 상태를 남긴 적을 다른 무기로 맞히면 터집니다."
-const GROWTH_HELP := "교체 후 첫 연계에 일반 적과 엘리트는 2점, 보스는 3점을 얻습니다. 직전 성공과 반대 방향이면 1점을 더 얻습니다. 연계 레벨이 오르면 젬이 적은 주무기를 무료로 강화합니다. 젬 수가 같으면 교체 전 무기를 강화합니다."
-const GROWTH_LIMIT := "첫 강화에 5점, 이후 매번 6점이 필요합니다. 주무기 획득·일반 강화 1장당 무료 강화 1회, 전투당 최대 13회입니다. 한도에 도달하면 다음 단계까지 경험치를 모아 둘 수 있습니다."
-const JOINT_HELP := "두 무기로 한 번씩 연계하면 다음 연계에서 합동 공격이 나갑니다. 무기 순서와 상관없이 두 동작이 이어집니다. 재사용 대기 중에도 충전되며 12초 뒤 다시 쓸 수 있습니다."
 const TITLE := "연계의 달인"
-static var data := _load_catalog()
-
-
-static func _load_catalog() -> Dictionary:
-	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/synergies.json"))
-	# 72개 번호는 도감과 합동 공격용이다. 일반 효과 수치는 선행 무기별로 한 번만 정의한다.
-	for key in raw.combos:
-		raw.combos[key].merge(raw.states[key.get_slice(">",0)].link)
-	# 조합마다 공격은 하나이며, 어느 방향에서 조회해도 같은 두 동작을 실행한다.
-	for key in raw.joints.keys():
-		var reverse: String = key.get_slice(">",1)+">"+key.get_slice(">",0)
-		var spec: Dictionary = raw.joints[key]
-		spec.key = key
-		spec.phases = [int(raw.combos[key].id), int(raw.combos[reverse].id)]
-		raw.joints[reverse] = spec
-	return raw
+const HOW_TO := "서로 다른 주무기 두 개를 소지하면 계열 조합에 따라 직업이 정해집니다. 등급은 두 무기 중 낮은 쪽을 따릅니다."
+const SMOKE_TIME := [4.0, 5.0, 6.0]
+const SMOKE_CD := 8.0
+const SMOKE_RADIUS := 112.0
+const RAGE_KILLS := 32
+const RAGE_TIME := 2.0
+const RAGE_SPEED := [55, 70, 85]
+const NUKE_KILLS := 20
+const NUKE_RADIUS := 310.0
+const EXECUTE_RADIUS := 48.0
+const DASH_RADIUS := 52.0
+const STACK_PCT := [1.5, 2.0, 2.5]
+const MAX_STACKS := 50
+const MISS := 10
+# 기본 피해와 레벨당 증가량. 등급 보정은 두 항 모두에 적용한다.
+const DAMAGE := {"maniac":[95.0,8.0], "executioner":[6.0,0.55], "bulldozer":[12.0,1.1]}
+const POWER := [1.0, 1.25, 1.5]
+static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/classes.json"))
+static var FAMILIES: Dictionary = data.families
 
 
 static func pair(first: String, second: String) -> Dictionary:
-	return data.combos.get(first + ">" + second, {})
+	if first == second or first not in FAMILIES or second not in FAMILIES:
+		return {}
+	var a: String = FAMILIES[first]
+	var b: String = FAMILIES[second]
+	for combo in data.combos.values():
+		var f: Array = combo.families
+		if (a == f[0] and b == f[1]) or (a == f[1] and b == f[0]):
+			return combo
+	return {}
 
 
-static func damage_percent(combo: Dictionary, grade: int) -> float:
-	return float(combo.get("damage",0.0)) * POWER[grade]
+static func damage(id: String, grade: int, level: int) -> float:
+	var base: Array = DAMAGE[id]
+	return (base[0] + base[1] * level) * POWER[grade]
+
+
+static func description(id: String, grade: int) -> String:
+	match id:
+		"assassin": return "교체 시 %d초간 연막 생성. 안에서 발사한 주무기 치명타 확률 100%%. 재사용 %d초." % [SMOKE_TIME[grade], SMOKE_CD]
+		"berserker": return "%d명 처치마다 %d초간 공격 속도 +%d%%, 탄약 무제한." % [RAGE_KILLS, RAGE_TIME, RAGE_SPEED[grade]]
+		"executor": return "명중 +1, 빗나감 −%d. 살의당 주무기 피해 +%s%% (최대 %d중첩)." % [MISS, str(STACK_PCT[grade]), MAX_STACKS]
+	if not DAMAGE.has(id):
+		return ""
+	var formula := "피해 %s + 레벨 × %s" % [String.num(damage(id,grade,0),2), String.num(DAMAGE[id][1]*POWER[grade],4)]
+	match id:
+		"maniac": return "%d명 처치마다 자신 주변 핵폭발. 핵폭발 처치 제외. %s." % [NUKE_KILLS,formula]
+		"executioner": return "주무기 적중 시 체력 20%% 이하인 적을 처형. 주변 폭발 %s." % formula
+		_: return "대시 경로에 연쇄 폭발. 적마다 1회 %s." % formula
 
 
 static func effect(first: String, second: String, grade: int) -> String:
-	var combo := pair(first,second)
-	if not combo.has("damage"):
-		return combo.effect
-	var number := String.num(damage_percent(combo,grade),1).trim_suffix(".0")
-	return combo.effect.replace("%d%%" % combo.damage,number+"%")
-
-
-static func card_link(first: String, second: String) -> String:
-	# 두 번째 무기를 획득하는 순간의 시너지는 항상 실버다.
-	var combo := pair(first,second)
-	return str(data.states[first].card_link).format({
-		"value": int(combo.value),
-		"damage": String.num(damage_percent(combo,0),1).trim_suffix(".0"),
-	})
-
-
-static func how(first: String) -> String:
-	var state: Dictionary = data.states[first]
-	match state.type:
-		"교체": return "교체 즉시 발동"
-		"버프": return "한 번 맞히고 교체"
-		_: return "%s 상태인 적을 다시 공격" % state.state
+	return description(pair(first,second).get("key",""), grade)
 
 
 static func tier(player, first: String, second: String) -> int:
@@ -68,11 +64,25 @@ static func tier(player, first: String, second: String) -> int:
 	return maxi(0, mini(a, b))
 
 
+static func record_key(raw: String) -> String:
+	if raw in data.combos:
+		return raw
+	var ids := raw.replace("machine_gun","assault_rifle").split(">")
+	if ids.size() != 2:
+		return ""
+	if ids[0] == ids[1]:
+		return "berserker" if raw in ["machine_gun>assault_rifle","assault_rifle>machine_gun"] else ""
+	return pair(ids[0],ids[1]).get("key","")
+
+
 static func merge_records(dest: Dictionary, incoming) -> void:
 	if not incoming is Dictionary:
 		return
-	for key in data.combos:
-		var record = incoming.get(key)
+	for raw in incoming:
+		var key := record_key(str(raw))
+		if key.is_empty():
+			continue
+		var record = incoming.get(raw)
 		if not record is Dictionary:
 			continue
 		var grade = record.get("grade")

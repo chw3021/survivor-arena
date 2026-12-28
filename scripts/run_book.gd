@@ -49,19 +49,14 @@ func reset() -> void:
 	active_slot = false
 
 
-func discover(key: String, grade: int, joint := false) -> void:
+func discover(key: String, grade: int) -> void:
 	if Loadout.developer or not Loadout.practice.is_empty() or key not in Catalog.data.combos:
 		return
 	var seen: Dictionary = stats.get_or_add("links",{})
-	seen[key] = seen.get(key,0)+1
+	seen[key] = true
 	var entry: Dictionary = synergies.get(key,{"grade":-1,"wins":0,"peak":0.0,"joint":false})
-	if joint:
-		var attacks: Dictionary = stats.get_or_add("joints",{})
-		var pair_key: String = Catalog.data.joints[key].key
-		attacks[pair_key] = attacks.get(pair_key,0)+1
-	if entry.grade < grade or (joint and not entry.get("joint",false)):
-		entry.grade = maxi(grade,entry.grade)
-		entry.joint = joint or entry.get("joint",false)
+	if entry.grade < grade:
+		entry.grade = grade
 		synergies[key] = entry
 		if not save_history():
 			stats.save_failed = true
@@ -118,8 +113,8 @@ func finish(p, won: bool) -> Dictionary:
 		build.append(AugmentCatalog.get_by_id(id).name + "   /   " + " · ".join(traits))
 	for pair in stats.get("links",{}):
 		if pair in Catalog.data.combos:
-			var ids := str(pair).split(">")
-			build.append("%s → %s   /   %s × %d" % [Catalog.data.states[ids[0]].name,Catalog.data.states[ids[1]].name,Catalog.data.combos[pair].name,stats.links[pair]])
+			var combo: Dictionary = Catalog.data.combos[pair]
+			build.append("%s   /   %s" % [combo.name,combo.skill])
 			if won and pair in synergies and not Loadout.developer and Loadout.practice.is_empty():
 				synergies[pair].wins += 1
 	sample(p,true)
@@ -185,6 +180,7 @@ func read_data(path: String) -> Dictionary:
 			if path == HISTORY:
 				migrate_history(data)
 			else:
+				migrate_weapons(data)
 				_migrate_field(data)
 				_migrate_schedule(data)
 			return data
@@ -194,6 +190,12 @@ func read_data(path: String) -> Dictionary:
 ## 기기 내 전투 기록과 다른 기기에서 가져온 저장 코드에 같은 변환을 적용한다.
 func migrate_history(data: Dictionary) -> void:
 	const OLD_NAME := "승" + "천 "
+	var scores_by_weapon: Dictionary = data.get("best",{})
+	var old_best = scores_by_weapon.get("machine_gun")
+	var rifle_best = scores_by_weapon.get("assault_rifle",0)
+	if typeof(old_best) in [TYPE_INT,TYPE_FLOAT] and typeof(rifle_best) in [TYPE_INT,TYPE_FLOAT] and is_finite(old_best):
+		scores_by_weapon.assault_rifle = maxf(old_best,rifle_best)
+		scores_by_weapon.erase("machine_gun")
 	for record in data.get("history", []) + data.get("favorites", []):
 		record.erase("gold")
 		record.mode = str(record.mode).replace(OLD_NAME, "심연 ")
@@ -215,6 +217,48 @@ func migrate_history(data: Dictionary) -> void:
 				continue
 			if value > 0 and (current <= 0 or (value < current if stat == "clear_time" else value > current)):
 				scores[key][stat] = value
+
+
+func migrate_weapons(data: Dictionary) -> void:
+	var player: Dictionary = data.player
+	var bags: Dictionary = player.weapon_bags
+	var stats_in_run: Dictionary = data.stats
+	# 예전 두 자동화기를 모두 장착한 경우에도 슬롯, 계열과 강화 단계를 보존한다.
+	var both: bool = "machine_gun" in player.weapon_slots and "assault_rifle" in player.weapon_slots
+	var replacement := "shotgun" if both else "assault_rifle"
+	if "machine_gun" in player.weapon_slots:
+		player.weapon_slots[player.weapon_slots.find("machine_gun")] = replacement
+		if player.weapon_id == "machine_gun":
+			player.weapon_id = replacement
+		var bag: Dictionary = bags.get("machine_gun",{})
+		if both:
+			var shotgun := {"silver":"sg_frag","gold":"sg_auto","prism":"sg_split"}
+			var converted := {}
+			for old in bag.get("augments",{}):
+				var card := AugmentCatalog.get_by_id(AugmentCatalog.LEGACY_TRAITS.get(old,old))
+				if card.get("tier","") in shotgun:
+					converted[shotgun[card.tier]] = true
+			bag.augments = converted
+		bags[replacement] = bag
+	bags.erase("machine_gun")
+	for bag in bags.values():
+		var traits: Dictionary = bag.get("augments",{})
+		for old in traits.keys():
+			if old in AugmentCatalog.LEGACY_TRAITS:
+				traits[AugmentCatalog.LEGACY_TRAITS[old]] = traits[old]
+				traits.erase(old)
+	var damage: Dictionary = stats_in_run.damage
+	if damage.has("machine_gun"):
+		damage[replacement] = damage.get(replacement,0.0) + damage.machine_gun
+		damage.erase("machine_gun")
+	if stats_in_run.get("links") is Dictionary:
+		var links := {}
+		for raw in stats_in_run.links:
+			var id := Catalog.record_key(str(raw))
+			if not id.is_empty():
+				links[id] = true
+		stats_in_run.links = links
+	stats_in_run.erase("joints")
 
 
 func _migrate_field(data: Dictionary) -> void:

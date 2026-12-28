@@ -12,8 +12,9 @@ var player: Node
 var _offer_ids: Array[String] = []
 var _card_roots: Array[Control] = []
 var _card_buttons: Array[Button] = []
-var _card_mouse_unlock_at := -1
-const CARD_MOUSE_GUARD_MS := 200
+var _deal_elapsed := -1.0
+var _deal_length := 0.0
+var _wait_for_release := false
 var _pause_layer: ColorRect
 var _pause_panel: PanelContainer
 var _pause_stats: VBoxContainer
@@ -75,14 +76,8 @@ var _gem_tex_cache: Dictionary = {}
 
 
 const SynergyCatalog := preload("res://scripts/synergy_catalog.gd")
-const SynergyGuide := preload("res://scripts/synergy_guide.gd")
 var _link_label: Label
-var _joint_bar: HBoxContainer
-var _joint_caption: Label
-var _joint_icons: Array[TextureRect] = []
-var _joint_rule: StyleBoxFlat
-var _link_growth: ProgressBar
-var _link_caption: Label
+var _synergy_meter := ProgressBar.new()
 var _link_refresh := 0.0
 
 
@@ -90,7 +85,7 @@ func setup(p: Node) -> void:
 	player = p
 	if player.has_signal("stats_changed"):
 		player.stats_changed.connect(_refresh_all)
-	player.weapon_switched.connect(weapon_swap.play)
+	player.weapon_switched.connect(_show_swap)
 	if player.has_signal("died"):
 		player.died.connect(_on_player_died)
 	if player.has_signal("passive_choice_offered"):
@@ -126,15 +121,37 @@ func _ready() -> void:
 	_build_boss_bar()
 	_link_label = UI.label(root,"",16,Art.GOLD)
 	_link_label.name = "SynergyStatus"
-	_link_label.add_theme_constant_override("outline_size",5)
+	# 화면 하단의 시설 표식과 겹쳐도 발동 조건을 읽을 수 있도록 배경을 둔다.
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("21172ce0")
+	plate.set_corner_radius_all(4)
+	plate.expand_margin_top = 3
+	plate.expand_margin_bottom = 5
+	_link_label.add_theme_stylebox_override("normal",plate)
+	_link_label.add_theme_constant_override("outline_size",3)
 	_link_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_link_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_link_label.offset_left = -245
-	_link_label.offset_right = 245
-	_link_label.offset_top = -86
-	_link_label.offset_bottom = -57
-	_build_link_growth()
-	_build_joint()
+	_link_label.offset_left = -172
+	_link_label.offset_right = 172
+	_link_label.offset_top = -58
+	_link_label.offset_bottom = -29
+	_link_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_link_label.add_child(_synergy_meter)
+	_synergy_meter.name = "SynergyMeter"
+	_synergy_meter.max_value = 1.0
+	_synergy_meter.step = 0.001
+	_synergy_meter.show_percentage = false
+	_synergy_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_synergy_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_synergy_meter.offset_left = -115
+	_synergy_meter.offset_right = 115
+	_synergy_meter.offset_top = -3
+	_synergy_meter.offset_bottom = 2
+	for style in ["background","fill"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("21172ce6") if style == "background" else Art.GOLD
+		_synergy_meter.add_theme_stylebox_override(style,box)
+	_link_label.hide()
 	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
@@ -163,125 +180,20 @@ var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
 
 
-func _build_joint() -> void:
-	_joint_bar = HBoxContainer.new()
-	_joint_bar.name = "JointStatus"
-	_joint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_joint_bar)
-	_joint_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_joint_bar.offset_left = -175
-	_joint_bar.offset_right = 175
-	_joint_bar.offset_top = -120
-	_joint_bar.offset_bottom = -90
-	_joint_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	_joint_bar.add_theme_constant_override("separation",0)
-	for i in 2:
-		var tile := PanelContainer.new()
-		var box := StyleBoxFlat.new()
-		box.set_border_width_all(2)
-		box.bg_color = Color("191526ed")
-		tile.add_theme_stylebox_override("panel",box)
-		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_joint_bar.add_child(tile)
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(36,24)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tile.add_child(icon)
-		_joint_icons.append(icon)
-		if i == 0:
-			_joint_caption = UI.label(_joint_bar,"",15,Art.GOOD)
-			_joint_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_joint_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			_joint_caption.custom_minimum_size.x = 210
-			_joint_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_joint_caption.add_theme_constant_override("outline_size",4)
-			_joint_rule = StyleBoxFlat.new()
-			_joint_rule.bg_color = Color("191526d0")
-			_joint_rule.border_width_bottom = 2
-			_joint_caption.add_theme_stylebox_override("normal",_joint_rule)
-	_joint_bar.hide()
-
-
-func _refresh_joint() -> void:
-	_joint_bar.visible = _link_growth.visible
-	weapon_swap.bottom_margin = 120.0 if _joint_bar.visible else 0.0
-	if not _joint_bar.visible:
+func _refresh_synergy() -> void:
+	var synergy = player.synergy
+	_link_label.visible = Game.running and not player.choosing_passive and synergy.equipped()
+	weapon_swap.bottom_margin = 60.0 if _link_label.visible else 0.0
+	if not _link_label.visible:
 		return
-	var attack = player.synergy.joint
-	var active: bool = attack.show_left>0
-	var lit: Color = Art.GOLD if active or attack.ready() else Art.GOOD
-	for i in 2:
-		var id: String = player.weapon_slot_id(i)
-		var icon := _joint_icons[i]
-		var charged: bool = active or attack.charged.has(id)
-		if icon.get_meta("wid","")!=id:
-			icon.set_meta("wid",id)
-			icon.texture = AugmentCatalog.icon_texture("weapon:"+id)
-		icon.modulate = Color.WHITE if charged else Color("857b8c")
-		var box: StyleBoxFlat = icon.get_parent().get_theme_stylebox("panel")
-		box.border_color = lit if charged else UiTheme.C_BORDER
-	_joint_rule.border_color = lit if active or attack.charged.size()==2 else UiTheme.C_BORDER
-	_joint_caption.add_theme_color_override("font_color",lit)
-	if active:
-		_joint_caption.text = attack.banner
-	elif attack.ready():
-		_joint_caption.text = "다음 연계에 합동 공격"
-	else:
-		var timer := "   ·   %d초" % ceili(attack.cooldown) if attack.cooldown>0 else ""
-		_joint_caption.text = "합동 공격   %d / 2%s" % [attack.charged.size(),timer]
-
-
-func _build_link_growth() -> void:
-	_link_growth = ProgressBar.new()
-	_link_growth.name = "SynergyProgress"
-	_link_growth.show_percentage = false
-	_link_growth.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_link_growth)
-	_link_growth.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_link_growth.offset_left = -128
-	_link_growth.offset_right = 128
-	_link_growth.offset_top = -55
-	_link_growth.offset_bottom = -31
-	var base := StyleBoxFlat.new()
-	base.bg_color = Color("160f28da")
-	base.set_border_width_all(2)
-	base.border_color = UiTheme.C_BORDER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("256957")
-	fill.border_color = Art.GOOD
-	fill.border_width_bottom = 2
-	_link_growth.add_theme_stylebox_override("background",base)
-	_link_growth.add_theme_stylebox_override("fill",fill)
-	_link_caption = UI.label(_link_growth,"",14,UiTheme.C_TEXT)
-	_link_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_link_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_link_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_link_caption.add_theme_constant_override("outline_size",3)
-	_link_growth.hide()
-
-
-func _refresh_link_growth() -> void:
-	var link = player.synergy
-	_link_growth.visible = Game.running and not player.choosing_passive and link.equipped() and Loadout.practice.is_empty()
-	if not _link_growth.visible:
-		return
-	var lv: int = link.growth_level
-	if link.growth_complete():
-		_link_caption.text = "연계 Lv.%d   ·   강화 완료" % lv
-		_link_growth.value = _link_growth.max_value
-		return
-	var start: int = SynergyCatalog.GROWTH_XP[lv-1] if lv else 0
-	var cost: int = SynergyCatalog.GROWTH_XP[lv]-start
-	_link_growth.max_value = cost
-	_link_growth.value = link.link_xp-start
-	if link.link_xp >= SynergyCatalog.GROWTH_XP[lv]:
-		var next := "연계 성공 시 강화" if lv < link.growth_limit() else "주무기 강화 필요"
-		_link_caption.text = "연계 Lv.%d   ·   %s" % [lv,next]
-	else:
-		_link_caption.text = "연계 Lv.%d   ·   %d / %d" % [lv,link.link_xp-start,cost]
+	var key: String = synergy.key()
+	var combo: Dictionary = SynergyCatalog.data.combos[key]
+	var status: String = synergy.status_text()
+	var caption := "%s   ·   %s" % [combo.name,combo.skill]
+	_link_label.text = caption if status.is_empty() else caption+"    "+status
+	_synergy_meter.visible = key not in ["executioner","bulldozer"]
+	if _synergy_meter.visible:
+		_synergy_meter.value = synergy.progress()
 
 
 func _process(delta: float) -> void:
@@ -290,16 +202,10 @@ func _process(delta: float) -> void:
 	_link_refresh -= delta
 	if _link_label != null and is_instance_valid(player) and _link_refresh <= 0:
 		_link_refresh = 0.1
-		_link_label.text = player.synergy.hint() if Game.running and not player.choosing_passive else ""
-		_refresh_link_growth()
-		_refresh_joint()
+		_refresh_synergy()
 	if _gem_balloon.visible:
 		_place_gem_balloon()
-	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
-		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			for button in _card_buttons:
-				button.button_mask = MOUSE_BUTTON_MASK_LEFT
-			_card_mouse_unlock_at = -1
+	_advance_deal(delta)
 	_sync_admin_bar()
 	_sync_boss_bar(delta)
 
@@ -740,6 +646,8 @@ func _play_chest_rays(count: int) -> void:
 
 
 func _on_chest_skip_pressed() -> void:
+	if _chest_skip_btn.disabled or not _chest_pick_mode:
+		return
 	passive_select.visible = false
 	if _chest_skip_btn:
 		_chest_skip_btn.visible = false
@@ -899,7 +807,7 @@ func _build_reroll_button() -> void:
 
 
 func _on_reroll_pressed() -> void:
-	if player == null or not player.has_method("reroll_offer"):
+	if _reroll_btn.disabled or player == null or not player.has_method("reroll_offer"):
 		return
 	if player.reroll_offer():
 		Sfx.play("pickup", 1.2, -4.0)
@@ -911,7 +819,7 @@ func _refresh_reroll_btn() -> void:
 		return
 	var can: bool = player.can_reroll_offer()
 	_reroll_btn.visible = player.choosing_passive and (can or player.offer_rerolled)
-	_reroll_btn.disabled = not can
+	_reroll_btn.disabled = _wait_for_release or not can
 	_reroll_btn.text = "무료 다시 뽑기  ·  1회" if can else "다시 뽑기 사용 완료"
 
 
@@ -993,19 +901,6 @@ const CARD_WIDTH := 300
 const CARD_PADDING := 15
 
 
-func _draw_new_highlight(bar: Control) -> void:
-	var w := bar.size.x
-	var h := bar.size.y
-	bar.draw_rect(Rect2(3, 0, w - 6, h), Color("c78138"))
-	bar.draw_rect(Rect2(0, 3, w, h - 6), Color("ffca71"))
-	bar.draw_rect(Rect2(3, 0, w - 6, 3), Color("ffebaf"))
-	for x in [16, w - 16]:
-		var center := Vector2(x, floorf(h / 2))
-		bar.draw_rect(Rect2(center - Vector2(2, 6), Vector2(4, 12)), Color("985026"))
-		bar.draw_rect(Rect2(center - Vector2(5, 2), Vector2(10, 4)), Color("985026"))
-		bar.draw_rect(Rect2(center - Vector2(2, 2), Vector2(4, 4)), Color("fff3c6"))
-
-
 func _make_augment_card(index: int) -> Control:
 	var wrap := PanelContainer.new()
 	wrap.custom_minimum_size = Vector2(CARD_WIDTH, 330)
@@ -1015,6 +910,7 @@ func _make_augment_card(index: int) -> Control:
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	btn.pressed.connect(_on_card_pressed.bind(index))
+	btn.set_meta(&"card_button",true)
 	_card_buttons.append(btn)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -1027,21 +923,14 @@ func _make_augment_card(index: int) -> Control:
 	header.name = "CardHeader"
 	header.add_theme_constant_override("separation", 4)
 	v.add_child(header)
-	var bar := Control.new()
-	bar.name = "NewHighlight"
-	bar.custom_minimum_size = Vector2(94, 26)
-	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.draw.connect(_draw_new_highlight.bind(bar))
-	header.add_child(bar)
 	var badge := Label.new()
+	badge.name = "NewHighlight"
 	badge.text = "NEW"
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiTheme.apply_font(badge, 16, Art.INK, "semibold")
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.apply_font(badge, 18, Art.GOLD, "semibold")
 	badge.add_theme_constant_override("outline_size", 0)
-	bar.add_child(badge)
-	badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	header.add_child(badge)
 	var meta := Label.new()
 	meta.name = "MetaLabel"
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1073,7 +962,6 @@ func _make_augment_card(index: int) -> Control:
 	icon_col.add_child(gems)
 	# The full-card button receives pointer events, even over its gems.
 	btn.gui_input.connect(_card_gem_input.bind(btn, gems))
-	btn.mouse_exited.connect(_hide_gem_balloon)
 
 	var details := VBoxContainer.new()
 	details.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1082,6 +970,7 @@ func _make_augment_card(index: int) -> Control:
 	v.add_child(details)
 	var title_l := Label.new()
 	title_l.name = "TitleLabel"
+	EffectTips.watch(title_l)
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.apply_font(title_l, 20, UiTheme.C_TEXT, "semibold")
@@ -1100,6 +989,10 @@ func _make_augment_card(index: int) -> Control:
 	change.add_theme_constant_override("separation",2)
 	details.add_child(change)
 
+	var back := Art.place(wrap,"card_back")
+	back.name = "CardBack"
+	back.hide()
+
 	# Keep the whole card clickable, including the icon and labels.
 	var hover := StyleBoxFlat.new()
 	hover.bg_color = Color("ffc57612")
@@ -1113,7 +1006,7 @@ func _make_augment_card(index: int) -> Control:
 
 
 func _lift_card(card: Control,btn: Button) -> void:
-	if not card.is_visible_in_tree():
+	if btn.disabled or not card.is_visible_in_tree():
 		return
 	var raised := btn.has_focus() or btn.is_hovered()
 	card.pivot_offset = Vector2(card.size.x/2,card.size.y)
@@ -1144,6 +1037,19 @@ func _wrap_card_text(label: Label, text: String, width := CARD_WIDTH - 2 * CARD_
 		if longest < shortest:
 			shortest = longest
 			best = left + "\n" + right
+	if best == text:
+		# 세 줄 이상인 시너지 설명은 숫자와 어절을 보존해 나눈다.
+		var lines := PackedStringArray()
+		var line := ""
+		for word in text.split(" "):
+			var joined := word if line.is_empty() else line+" "+word
+			if not line.is_empty() and font.get_string_size(joined,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x > width:
+				lines.append(line)
+				line = word
+			else:
+				line = joined
+		lines.append(line)
+		return "\n".join(lines)
 	return best
 
 
@@ -1156,18 +1062,58 @@ func _card_changes(card: Control, values: String, color: Color) -> void:
 	_weapon_card_line(box,values,17,color)
 
 
-func _deal(card: Control,index: int) -> void:
-	var old: Tween = card.get_meta("deal") if card.has_meta("deal") else null
-	if old:
-		old.kill()
-	card.scale = Vector2.ONE
-	card.modulate = Color.WHITE
-	if not Loadout.options.motion:
+# 뒷면에서 앞면으로 한 번 회전한다. 모든 카드가 열린 뒤에만 입력을 받는다.
+const FLIP_TIME := 0.38
+const FLIP_GAP := 0.06
+const FLIP_LEAD := 0.06
+const REDUCED_MOTION_GUARD := 0.20
+
+
+func _start_deal() -> void:
+	_deal_elapsed = 0.0
+	_deal_length = FLIP_LEAD + FLIP_TIME + FLIP_GAP * (_offer_ids.size()-1) if Loadout.options.motion else REDUCED_MOTION_GUARD
+	_wait_for_release = true
+	_chest_skip_btn.disabled = true
+	for i in _card_roots.size():
+		var card := _card_roots[i]
+		var lift: Tween = card.get_meta("lift") if card.has_meta("lift") else null
+		if lift:
+			lift.kill()
+		_card_buttons[i].disabled = true
+		card.scale = Vector2.ONE
+		card.modulate = Color.WHITE
+		card.get_node("CardBack").visible = Loadout.options.motion and card.visible
+	_refresh_reroll_btn()
+
+
+func _advance_deal(delta: float) -> void:
+	if not passive_select.visible:
 		return
-	card.modulate.a = 0.25
-	var tween := card.create_tween()
-	card.set_meta("deal",tween)
-	tween.tween_property(card,"modulate:a",1.0,0.16).set_delay(index*0.045)
+	if _deal_elapsed >= 0.0:
+		_deal_elapsed += delta
+		if Loadout.options.motion:
+			for i in _offer_ids.size():
+				var card := _card_roots[i]
+				var t := clampf((_deal_elapsed-FLIP_LEAD-i*FLIP_GAP)/FLIP_TIME,0.0,1.0)
+				var width := absf(cos(PI*t))
+				card.pivot_offset = card.size*0.5
+				card.scale = Vector2(maxf(width,0.018),1.0+0.04*(1.0-width))
+				card.get_node("CardBack").visible = t < 0.5
+				var shade := 0.63+0.37*width
+				card.modulate = Color(shade,shade,shade)
+		if _deal_elapsed < _deal_length:
+			return
+		_deal_elapsed = -1.0
+	# 회전 중 누른 클릭이나 직전에 쏘던 사격의 버튼 해제는 선택으로 처리하지 않는다.
+	if _wait_for_release and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_action_pressed("ui_accept"):
+		_wait_for_release = false
+		_chest_skip_btn.disabled = false
+		_refresh_reroll_btn()
+		for i in _card_buttons.size():
+			var button := _card_buttons[i]
+			button.disabled = false
+			if button.is_hovered() or button.has_focus():
+				_lift_card(_card_roots[i],button)
 
 
 func _release_glow(card: Control) -> void:
@@ -1378,7 +1324,7 @@ func _build_gem_balloon() -> void:
 	_gem_balloon = PanelContainer.new()
 	_gem_balloon.visible = false
 	_gem_balloon.z_index = 60
-	_gem_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gem_balloon.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gem_balloon.custom_minimum_size.x = 370
 	_gem_balloon.add_theme_stylebox_override(
 		"panel",
@@ -1400,12 +1346,10 @@ func _hide_gem_balloon() -> void:
 
 
 func _card_gem_input(event: InputEvent, button: Button, gems: Control) -> void:
-	if not event is InputEventMouseMotion:
+	if button.disabled or not event is InputEventMouseMotion:
 		return
 	if gems.is_visible_in_tree() and gems.get_global_rect().has_point(button.get_global_transform() * event.position):
 		_show_gem_balloon(gems)
-	elif _gem_anchor == gems:
-		_hide_gem_balloon()
 
 
 func _show_gem_balloon(gems: Control) -> void:
@@ -1445,6 +1389,7 @@ func _show_gem_balloon(gems: Control) -> void:
 			stat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			UI.label(stat, item.label, 16).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			UI.label(stat, item.value, 16, Art.GOOD)
+	_gem_balloon.move_to_front()
 	_gem_balloon.visible = true
 	_place_gem_balloon()
 
@@ -1466,6 +1411,13 @@ func _place_gem_balloon() -> void:
 		x = rect.position.x - extent.x - 18.0
 	var y := rect.get_center().y - extent.y * 0.5
 	_gem_balloon.position = Vector2(x, y).round().clamp(Vector2(8, 8), root.size - extent - Vector2(8, 8))
+	# 젬에서 설명으로 건너가는 동안 두 영역 사이의 간격도 유지한다.
+	var bubble := _gem_balloon.get_global_rect()
+	var anchor := _gem_anchor.get_global_rect()
+	var pointer := root.get_global_mouse_position()
+	var bridge := anchor.grow_individual(20,0,20,0)
+	if not bridge.has_point(pointer) and not bubble.has_point(pointer):
+		_hide_gem_balloon()
 
 
 func _build_pause_tip_layer() -> void:
@@ -1566,9 +1518,9 @@ func _refresh_pause_modal() -> void:
 	var t: int = int(Game.elapsed)
 	_pause_help.text = _pause_shortcuts()
 	if player.synergy.equipped():
-		var a: String = player.weapon_id
-		var b: String = player.weapon_slot_id(1-player.active_weapon_slot)
-		_pause_help.text = "%s 시너지    %s  /  %s    ·    무기 상세에서 효과 확인" % [SynergyCatalog.TIERS[player.synergy.grade()],SynergyCatalog.pair(a,b).name,SynergyCatalog.pair(b,a).name]
+		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
+		EffectTips.watch(_pause_help,player.synergy.grade())
+		_pause_help.text = "%s 시너지    %s  ·  %s    /    무기 상세에서 효과 확인" % [SynergyCatalog.TIERS[player.synergy.grade()],combo.name,combo.skill]
 	var band: String = "silver"
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
@@ -1630,11 +1582,11 @@ func _refresh_pause_modal() -> void:
 				wfills = player.call("weapon_band_fills") as Array
 			var wtitle := _weapon_meta_title_for(wid, wband)
 			var slot := _make_bundle_slot(
-				"weapon:%s" % wid,
+				"weapon:%s" % _weapon_icon_id(wid),
 				wband,
 				wfills,
 				wtitle,
-				Callable(),
+				_show_weapon_detail.bind(wid),
 				118.0,
 				{"kind": "weapon", "id": wid}
 			)
@@ -1664,7 +1616,7 @@ func _refresh_pause_modal() -> void:
 						sband,
 						sfills,
 						stitle,
-						Callable(),
+						_show_support_detail.bind(sid),
 						118.0,
 						{"kind": "support", "id": sid}
 					)
@@ -1715,7 +1667,19 @@ func _weapon_meta_title(band: String) -> String:
 	return _weapon_meta_title_for(str(player.weapon_id), band)
 
 
+func _weapon_icon_id(wid: String) -> String:
+	if wid == "assault_rifle" and player.weapon_augments_for(wid).has("mg_gatling"):
+		return "machine_gun"
+	return wid
+
+
+func _show_swap(previous: String,current: String) -> void:
+	weapon_swap.play(_weapon_icon_id(previous),_weapon_icon_id(current))
+
+
 func _weapon_meta_title_for(wid: String, _band: String) -> String:
+	if _weapon_icon_id(wid) == "machine_gun":
+		return AugmentCatalog.get_by_id("mg_gatling").name
 	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
 	return str(wdef.get("name", wid))
 
@@ -1787,6 +1751,25 @@ func _interval_owned_text(support_id: String, cd_bonus: float) -> String:
 	return "%d발 · 초과 피해 +%d%%" % [state.every, dmg]
 
 
+func _stat_value(key: String, id: String, bonus: float) -> String:
+	match key:
+		"stat_ammo":
+			return "+%d발" % roundi(bonus * 100)
+		"stat_crit_dmg":
+			return "×%.2f" % (1.75 + bonus * 5.0)
+		"stat_reload":
+			return "-%d%%" % roundi(bonus * 100)
+		"cd":
+			if AugmentCatalog.support_uses_shot_interval(id):
+				return _interval_owned_text(id,bonus)
+			var extra: float = player.support_cd_overflow(id)
+			if extra > 0.00001:
+				return "-%d%% · 초과 피해 +%s%%" % [roundi(AugmentCatalog.SUPPORT_CD_CAP*100),String.num(extra * 100,2).trim_suffix(".0")]
+			return "-%d%%" % roundi(bonus * 100)
+		_:
+			return "+%d%%" % roundi(bonus * 100)
+
+
 func _gem_rows_for(owner: Dictionary) -> Array:
 	if not is_instance_valid(player) or owner.get("id", "") == "":
 		return []
@@ -1807,16 +1790,7 @@ func _gem_rows_for(owner: Dictionary) -> Array:
 		var bonus := float(bonuses.get(key, 0.0))
 		if bonus <= 0:
 			continue
-		var value := "+%d%%" % roundi(bonus * 100)
-		match key:
-			"stat_ammo":
-				value = "+%d발" % roundi(bonus * 100)
-			"stat_crit_dmg":
-				value = "×%.2f" % (1.75 + bonus * 5.0)
-			"stat_reload", "cd":
-				value = "-%d%%" % roundi(bonus * 100)
-				if key == "cd" and AugmentCatalog.support_uses_shot_interval(id):
-					value = _interval_owned_text(id, bonus)
+		var value := _stat_value(key,id,bonus)
 		rows.append({"label": _stat_label_for(key, id), "value": value})
 	return rows
 
@@ -1831,7 +1805,6 @@ func _make_band_gem_row(filled: int, band: String, owner: Dictionary = {}) -> HB
 	if not owner.is_empty():
 		row.set_meta("gem_owner", owner)
 		row.mouse_entered.connect(_show_gem_balloon.bind(row))
-		row.mouse_exited.connect(_hide_gem_balloon)
 	for i in range(4):
 		var icon := _make_gem_icon(26.0)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1916,6 +1889,7 @@ func _make_bundle_slot(
 	var gems := _make_band_gem_row(n, band, gem_owner)
 	col.add_child(gems)
 	if on_click.is_valid():
+		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		panel.gui_input.connect(func(ev: InputEvent) -> void:
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 				on_click.call()
@@ -1929,6 +1903,7 @@ func _hide_pause_tip() -> void:
 
 
 func _show_pause_tip(title_text: String, entries: Array) -> void:
+	_hide_gem_balloon()
 	if _pause_tip_layer == null or _pause_tip_title == null or _pause_tip_list == null:
 		return
 	_pause_tip_title.text = title_text
@@ -1946,11 +1921,11 @@ func _show_pause_tip(title_text: String, entries: Array) -> void:
 			)
 			var desc := str(e.get("desc", ""))
 			if desc != "":
-				_add_tip_entry(desc, "", UiTheme.C_MUTED, false)
+				_add_tip_entry(desc, "", UiTheme.C_MUTED, false, e.get("grade",-1))
 	_pause_tip_layer.visible = true
 
 
-func _add_tip_entry(text: String, icon_id: String, color: Color, bold: bool) -> void:
+func _add_tip_entry(text: String, icon_id: String, color: Color, bold: bool, grade := -1) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1967,6 +1942,8 @@ func _add_tip_entry(text: String, icon_id: String, color: Color, bold: bool) -> 
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.apply_font(lab, 15 if bold else 13, color, "semibold" if bold else "medium")
+	if not bold:
+		EffectTips.watch(lab,grade)
 	row.add_child(lab)
 	_pause_tip_list.add_child(row)
 
@@ -1974,12 +1951,12 @@ func _add_tip_entry(text: String, icon_id: String, color: Color, bold: bool) -> 
 func _show_weapon_detail(wid: String) -> void:
 	if player == null or wid == "":
 		return
-	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
-	var title := str(wdef.get("name", wid))
+	var title := _weapon_meta_title_for(wid,"")
 	var entries: Array = []
-	var note := str(wdef.get("note", ""))
+	var note := UI.weapon_summary(wid)
 	if note != "":
-		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % wid})
+		var grade: int = player.synergy.grade() if player.synergy.equipped() else 0
+		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % _weapon_icon_id(wid), "grade": grade})
 	var band := "silver"
 	if player.has_method("weapon_meta_band_for"):
 		band = str(player.call("weapon_meta_band_for", wid))
@@ -1987,7 +1964,7 @@ func _show_weapon_detail(wid: String) -> void:
 		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
 		"desc": "이 슬롯의 메타 진행 상태입니다.",
 		"tier": band,
-		"icon": "weapon:%s" % wid,
+		"icon": "weapon:%s" % _weapon_icon_id(wid),
 	})
 	var augs: Dictionary = {}
 	if player.has_method("weapon_augments_for"):
@@ -2008,9 +1985,9 @@ func _show_weapon_detail(wid: String) -> void:
 	var bonus: Dictionary = stats.get("bonus", {})
 	for sid in ranks.keys():
 		var sdef: Dictionary = AugmentCatalog.get_by_id(str(sid))
-		var pct := int(round(float(bonus.get(sid, 0.0)) * 100.0))
+		var value := _stat_value(sid,wid,float(bonus.get(sid,0.0)))
 		entries.append({
-			"title": "능력치 - %s +%d%%" % [str(sdef.get("name", sid)), pct],
+			"title": "능력치 - %s %s" % [_stat_label_for(sid),value],
 			"desc": str(sdef.get("desc", "")),
 			"tier": "silver",
 			"icon": str(sid),
@@ -2063,14 +2040,12 @@ func _show_support_detail(sid: String) -> void:
 		var icon_key := "stat_damage"
 		match key:
 			"cd":
-				label = "발동 간격" if AugmentCatalog.support_uses_shot_interval(sid) else "쿨다운 감소"
+				label = _stat_label_for(key,sid)
 				icon_key = "stat_aspeed"
 			"area":
 				label = "범위"
 				icon_key = "stat_range"
-		var value_text := "+%d%%" % int(round(v * 100.0))
-		if key == "cd" and AugmentCatalog.support_uses_shot_interval(sid):
-			value_text = _interval_owned_text(sid, v)
+		var value_text := _stat_value(key,sid,v)
 		entries.append({
 			"title": "능력치 - %s %s" % [label, value_text],
 			"desc": "",
@@ -2128,6 +2103,7 @@ func _make_pause_slot(kind_text: String, id: String, caption: String, tier: Stri
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.text = caption if caption != "" else str(def.get("desc", ""))
+	EffectTips.watch(desc)
 	UiTheme.apply_font(desc, 11, UiTheme.C_MUTED, "medium")
 	col.add_child(desc)
 	return panel
@@ -2194,11 +2170,6 @@ func _present_chest_cards(ids: Array[String]) -> void:
 func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 	_hide_gem_balloon()
 	_ensure_card_buttons()
-	# Ignore the whole firing click, including a release over a newly dealt card.
-	# Leave keyboard and controller activation available during the deal.
-	_card_mouse_unlock_at = Time.get_ticks_msec() + CARD_MOUSE_GUARD_MS
-	for button in _card_buttons:
-		button.button_mask = 0
 	var chest := _chest_pick_mode or title == "보물 상자"
 	_offer_ids.clear()
 	for opt in options:
@@ -2213,12 +2184,11 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 		if i < _offer_ids.size():
 			card.visible = true
 			_fill_card(i, _offer_ids[i])
-			_deal(card,i)
 		else:
 			card.visible = false
-	_refresh_reroll_btn()
 	_chest_pick_mode = chest
 	_chest_skip_btn.visible = chest
+	_start_deal()
 	passive_select.visible = true
 
 
@@ -2272,6 +2242,7 @@ func _fill_card(index: int, id: String) -> void:
 	var title: Label = card.find_child("TitleLabel", true, false)
 	title.text = str(def.get("name", id))
 	var desc: Label = card.find_child("DescLabel", true, false)
+	EffectTips.watch(desc,0 if kind == "weapon" else -1)
 	desc.text = AugmentCatalog.card_description(def)
 	var values := ""
 	var value_color := Art.GOOD
@@ -2285,6 +2256,10 @@ func _fill_card(index: int, id: String) -> void:
 			var interval := _interval_card(support_id, bonus)
 			desc.text = interval.desc
 			title.text = interval.title
+		elif stat == "cd" and player.support_cd_overflow(support_id,bonus) > 0.00001:
+			var overflow: float = player.support_cd_overflow(support_id,bonus)
+			title.text = "쿨타임 한도 도달"
+			desc.text = "쿨타임 -%d%% · 초과 피해 합계 +%s%%" % [roundi(AugmentCatalog.SUPPORT_CD_CAP*100),String.num(overflow*100,2).trim_suffix(".0")]
 		else:
 			title.text = _stat_label_for(stat,support_id)
 			var unit := "발" if stat == "stat_ammo" else "%"
@@ -2314,34 +2289,33 @@ func _fill_card(index: int, id: String) -> void:
 
 
 func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
-	var state: Dictionary = SynergyCatalog.data.states[wid]
 	desc.visible = true
-	desc.text = _wrap_card_text(desc,tr(state.weapon))
-	var box: VBoxContainer = card.find_child("Changes",true,false)
-	box.show()
-	_weapon_card_line(box,state.state,17,UiTheme.C_ACCENT)
-	_weapon_card_line(box,tr(state.brief),16,UiTheme.C_TEXT)
+	desc.text = _wrap_card_text(desc,UI.weapon_summary(wid))
 	if player.weapons_picked_count != 1:
 		return
 	var source: String = player.weapon_slot_id(0)
-	if SynergyCatalog.pair(source,wid).is_empty():
+	var combo := SynergyCatalog.pair(source,wid)
+	if combo.is_empty():
 		return
-	var from: Dictionary = SynergyCatalog.data.states[source]
+	var box: VBoxContainer = card.find_child("Changes",true,false)
+	box.show()
 	box.add_child(HSeparator.new())
-	_weapon_card_line(box,"%s 연계" % from.name,17,Art.GOOD)
-	_weapon_card_line(box,SynergyCatalog.card_link(source,wid),16,UiTheme.C_TEXT)
+	var role := _weapon_card_line(box,"%s  ·  %s" % [combo.name,combo.skill],17,Art.GOOD)
+	EffectTips.watch(role,0)
+	_weapon_card_line(box,SynergyCatalog.description(combo.key,0),16,UiTheme.C_TEXT)
 
 
 func _weapon_card_line(box: VBoxContainer, caption: String, size: int, color: Color) -> Label:
-	var line := UI.label(box,caption,size,color,true)
+	# 최초 너비가 1px일 때의 자동 줄바꿈 높이가 남지 않도록 카드 폭으로 직접 줄을 나눈다.
+	var line := UI.label(box,"",size,color)
 	line.text = _wrap_card_text(line,caption)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return line
 
 
 func _on_card_pressed(index: int) -> void:
-	Sfx.ensure_web_unlocked()
-	_select_card(index)
+	if _deal_elapsed < 0.0:
+		_select_card(index)
 
 
 func _select_card(index: int) -> void:
@@ -2558,13 +2532,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if passive_select.visible and event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1, KEY_KP_1:
-				_select_card(0)
+				_on_card_pressed(0)
 				get_viewport().set_input_as_handled()
 			KEY_2, KEY_KP_2:
-				_select_card(1)
+				_on_card_pressed(1)
 				get_viewport().set_input_as_handled()
 			KEY_3, KEY_KP_3:
-				_select_card(2)
+				_on_card_pressed(2)
 				get_viewport().set_input_as_handled()
 		return
 
@@ -2597,32 +2571,97 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _weapon_sheet() -> void:
 	_free_children(_record_layer)
-	var content := UI.modal(_record_layer,WeaponCatalog.get_by_id(player.weapon_id).name,680,_record_layer.hide)
+	var content := UI.modal(_record_layer,_weapon_meta_title_for(player.weapon_id,""),680,_record_layer.hide)
 	var body := UI.scroll(content,455)
+	UI.label(body,UI.weapon_summary(player.weapon_id),17,UiTheme.C_TEXT,true,0)
+	if player.synergy.equipped():
+		var grade: int = player.synergy.grade()
+		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
+		UI.label(body,"%s 시너지   ·   %s   /   %s" % [SynergyCatalog.TIERS[grade],combo.name,combo.skill],18,Art.GOLD,true,grade)
+		UI.label(body,SynergyCatalog.description(combo.key,grade),16,UiTheme.C_TEXT,true,grade)
+		UI.label(body,SynergyCatalog.HOW_TO,15,UiTheme.C_MUTED,true)
+		body.add_child(HSeparator.new())
 	var info: Dictionary = player.sheet()
 	for key in info:
 		var line := UI.row(body)
 		UI.label(line,key,17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UI.label(line,str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else ""),17,UiTheme.C_ACCENT)
-	if player.synergy.equipped():
-		var grade: int = player.synergy.grade()
-		UI.label(body,"시너지   ·   %s   ·   추가 피해 배율 %d%%" % [SynergyCatalog.TIERS[grade],roundi(100*SynergyCatalog.POWER[grade])],18,Art.GOLD)
-		if Loadout.practice.is_empty():
-			UI.label(body,"연계 Lv.%d   ·   누적 경험치 %d" % [player.synergy.growth_level,player.synergy.link_xp],17,Art.GOOD)
-			UI.label(body,SynergyCatalog.GROWTH_HELP,15,UiTheme.C_TEXT,true)
-			var attack = player.synergy.joint
-			UI.label(body,"합동 공격   ·   %d / 2   ·   대기 %d초" % [attack.charged.size(),ceili(attack.cooldown)],17,Art.GOLD)
-			UI.label(body,SynergyCatalog.JOINT_HELP,15,UiTheme.C_TEXT,true)
-			UI.label(body,SynergyCatalog.GROWTH_LIMIT,15,UiTheme.C_MUTED,true)
-		SynergyGuide.add_link_rules(body)
-		for i in 2:
-			var first: String = player.weapon_slot_id(i)
-			var other: String = player.weapon_slot_id(1-i)
-			body.add_child(HSeparator.new())
-			SynergyGuide.add_direction(body,first,other,grade)
-		if Loadout.practice.is_empty():
-			var spec: Dictionary = SynergyCatalog.data.joints[player.weapon_slot_id(0)+">"+player.weapon_slot_id(1)]
-			body.add_child(HSeparator.new())
-			UI.label(body,"합동 공격   ·   "+spec.name,16,Art.GOLD)
-			UI.label(body,spec.effect,15,UiTheme.C_TEXT,true)
 	_record_layer.show()
+
+
+# 합동 공격 재활성화 시 _ready와 _process에서 아래 두 함수를 호출한다.
+# var _joint_bar: HBoxContainer
+# var _joint_caption: Label
+# var _joint_icons: Array[TextureRect] = []
+# var _joint_rule: StyleBoxFlat
+#
+#
+# func _build_joint() -> void:
+# 	_joint_bar = HBoxContainer.new()
+# 	_joint_bar.name = "JointStatus"
+# 	_joint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+# 	root.add_child(_joint_bar)
+# 	_joint_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+# 	_joint_bar.offset_left = -175
+# 	_joint_bar.offset_right = 175
+# 	_joint_bar.offset_top = -92
+# 	_joint_bar.offset_bottom = -62
+# 	_joint_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+# 	_joint_bar.add_theme_constant_override("separation",0)
+# 	for i in 2:
+# 		var tile := PanelContainer.new()
+# 		var box := StyleBoxFlat.new()
+# 		box.set_border_width_all(2)
+# 		box.bg_color = Color("191526ed")
+# 		tile.add_theme_stylebox_override("panel",box)
+# 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+# 		_joint_bar.add_child(tile)
+# 		var icon := TextureRect.new()
+# 		icon.custom_minimum_size = Vector2(36,24)
+# 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+# 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+# 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+# 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+# 		tile.add_child(icon)
+# 		_joint_icons.append(icon)
+# 		if i == 0:
+# 			_joint_caption = UI.label(_joint_bar,"",15,Art.GOOD)
+# 			_joint_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+# 			_joint_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+# 			_joint_caption.custom_minimum_size.x = 210
+# 			_joint_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+# 			_joint_caption.add_theme_constant_override("outline_size",4)
+# 			_joint_rule = StyleBoxFlat.new()
+# 			_joint_rule.bg_color = Color("191526d0")
+# 			_joint_rule.border_width_bottom = 2
+# 			_joint_caption.add_theme_stylebox_override("normal",_joint_rule)
+# 	_joint_bar.hide()
+#
+#
+# func _refresh_joint() -> void:
+# 	_joint_bar.visible = Game.running and not player.choosing_passive and player.synergy.equipped() and Loadout.practice.is_empty()
+# 	weapon_swap.bottom_margin = 92.0 if _joint_bar.visible else 0.0
+# 	if not _joint_bar.visible:
+# 		return
+# 	var attack = player.synergy.joint
+# 	var active: bool = attack.show_left>0
+# 	var lit: Color = Art.GOLD if active or attack.ready() else Art.GOOD
+# 	for i in 2:
+# 		var id: String = player.weapon_slot_id(i)
+# 		var icon := _joint_icons[i]
+# 		var charged: bool = active or attack.charged.has(id)
+# 		if icon.get_meta("wid","")!=id:
+# 			icon.set_meta("wid",id)
+# 			icon.texture = AugmentCatalog.icon_texture("weapon:"+id)
+# 		icon.modulate = Color.WHITE if charged else Color("857b8c")
+# 		var box: StyleBoxFlat = icon.get_parent().get_theme_stylebox("panel")
+# 		box.border_color = lit if charged else UiTheme.C_BORDER
+# 	_joint_rule.border_color = lit if active or attack.charged.size()==2 else UiTheme.C_BORDER
+# 	_joint_caption.add_theme_color_override("font_color",lit)
+# 	if active:
+# 		_joint_caption.text = attack.banner
+# 	elif attack.ready():
+# 		_joint_caption.text = "다음 연계에 합동 공격"
+# 	else:
+# 		var timer := "   ·   %d초" % ceili(attack.cooldown) if attack.cooldown>0 else ""
+# 		_joint_caption.text = "합동 공격   %d / 2%s" % [attack.charged.size(),timer]

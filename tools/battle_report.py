@@ -93,6 +93,10 @@ def catalog():
         for row in read_json(built)["weapons"]:
             weapons[row["id"]] = row["name"]
             icons[row["id"]] = png(ROOT / "assets/icons" / row["icon"])
+    # The pre-class archive still includes the retired standalone machine gun.
+    weapons.setdefault("machine_gun", "기관총")
+    icons.setdefault("machine_gun", png(ROOT / "assets/icons/held/machine_gun.png"))
+    weapons.setdefault("synergy", "직업 시너지")
     return {"cards": cards, "weapons": weapons, "icons": icons}
 
 

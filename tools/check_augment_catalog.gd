@@ -4,6 +4,20 @@ extends SceneTree
 
 func _init() -> void:
 	var ok := true
+	var ids := WeaponCatalog.pickable_ids()
+	assert(ids.size() == 8 and "machine_gun" not in ids and "assault_rifle" in ids)
+	assert(AugmentCatalog.get_by_id("weapon:machine_gun").is_empty())
+	assert(AugmentCatalog.icon_path("mg_gatling").contains("machine_gun"))
+	var unlocked := AugmentCatalog._filter_augments("assault_rifle", "silver", {}, ["rise_1"])
+	assert("mg_tracer" in unlocked and "mg_sun" not in unlocked)
+	assert("mg_tracer" not in AugmentCatalog._filter_augments("assault_rifle", "silver", {}))
+	for legacy in AugmentCatalog.LEGACY_TRAITS:
+		assert(AugmentCatalog.get_by_id(legacy).is_empty())
+		assert(AugmentCatalog.get_by_id(AugmentCatalog.LEGACY_TRAITS[legacy]).weapon == "assault_rifle")
+	for card in AugmentCatalog.CHOICES:
+		if card.kind == "augment":
+			assert(card.weapon in ids)
+			assert(card.id in AugmentCatalog._filter_augments(card.weapon, card.tier, {}, [card.get("unlock", "")]))
 	for wid in WeaponCatalog.pickable_ids():
 		for tier in ["silver", "gold", "prism"]:
 			var n := 0
@@ -109,6 +123,8 @@ func check_saved_promotion() -> void:
 	var game = root.get_node("Game")
 	var loadout = root.get_node("Loadout")
 	loadout.options.autosave = false
+	loadout.completed.assign(loadout.TRIALS.keys())
+	check_stat_effects()
 	loadout.completed.assign(["silent"])
 	loadout.perk = "silent"
 	change_scene_to_file("res://scenes/main.tscn")
@@ -184,3 +200,63 @@ func check_saved_promotion() -> void:
 	await process_frame
 	print("check_augment_catalog: OK including saved promotion, level and chest rerolls")
 	quit(0)
+
+func check_stat_effects() -> void:
+	var unit = load("res://scenes/player.tscn")
+	var total := 0
+	for wid in WeaponCatalog.pickable_ids():
+		for stat in AugmentCatalog.weapon_stat_pool(wid):
+			var p = unit.instantiate()
+			root.add_child(p)
+			p._equip_run_weapon(wid)
+			p.meta_band_trait_taken = true
+			var before: Dictionary = p.sheet()
+			p._grant_offer_card("wstat:"+wid+":"+stat)
+			var after: Dictionary = p.sheet()
+			match stat:
+				"stat_damage": assert(after["피해"] > before["피해"])
+				"stat_aspeed": assert(after["발사 간격"] < before["발사 간격"])
+				"stat_ammo": assert(after["장탄"] == before["장탄"]+5)
+				"stat_reload": assert(after["재장전"] < before["재장전"])
+				"stat_range": assert(after["사거리"] > before["사거리"])
+				"stat_crit_dmg":
+					var w: Dictionary = p._current_weapon()
+					p._on_attack_fired(w)
+					assert(is_equal_approx(w.crit_bonus,0.05))
+			p.free()
+			total += 1
+	assert(total == 47)
+	for support in PassiveCatalog.PASSIVES:
+		var sid: String = support.id
+		for stat in AugmentCatalog.support_stat_keys(sid):
+			var p = unit.instantiate()
+			root.add_child(p)
+			p._grant_offer_card(sid)
+			p._ensure_support_meta(sid).trait_taken = true
+			var interval: int = p.shot_interval_state(sid).every
+			var power: float = p.support_power(sid)
+			p._grant_offer_card("pstat:"+sid+":"+stat)
+			match stat:
+				"dmg": assert(p.support_power(sid) > power)
+				"area": assert(p.support_area_scale(sid) > 1.0)
+				"cd":
+					if AugmentCatalog.support_uses_shot_interval(sid):
+						assert(p.shot_interval_state(sid).every < interval)
+					else:
+						assert(p.support_cd_scale(sid) < 1.0)
+			p.free()
+			total += 1
+	assert(total == 76)
+	var p = unit.instantiate()
+	root.add_child(p)
+	var before: Dictionary = p.sheet()
+	var speed: float = p.move_speed
+	var hp: float = p.max_hp
+	p.hp -= 25
+	for id in AugmentCatalog.BLESSINGS:
+		p._grant_offer_card(id)
+	var after: Dictionary = p.sheet()
+	assert(after["피해"] > before["피해"] and after["재장전"] < before["재장전"] and after["사거리"] > before["사거리"])
+	assert(p.move_speed > speed and is_equal_approx(p.max_hp,hp+15) and is_equal_approx(p.hp,hp-10))
+	p.free()
+	print("Stat effects OK: 47 weapon, 29 support, 5 blessings")

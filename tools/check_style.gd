@@ -18,7 +18,7 @@ func screen(id):
 	await process_frame
 	await process_frame
 	if DisplayServer.get_name() != "headless":
-		for i in (65 if id in ["loss","win"] else 19):
+		for i in (65 if id in ["loss","win"] else 40):
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/style-"+id+".png")
@@ -40,7 +40,7 @@ func choose():
 func check_card(card, acquisition: bool):
 	var badge = card.find_child("NewHighlight", true, false)
 	assert(badge.is_visible_in_tree() == acquisition)
-	assert(badge.get_child(0).text == "NEW")
+	assert(badge is Label and badge.text == "NEW" and badge.get_theme_constant("outline_size") == 0)
 	var name_label = card.find_child("MetaLabel", true, false)
 	assert(name_label.get_theme_constant("outline_size") == 0)
 	assert(card.find_child("TitleLabel", true, false).get_theme_constant("outline_size") == 0)
@@ -136,6 +136,8 @@ func test():
 		for view in ["modes","settings","compare"]:
 			desk.call(view)
 			await check_bounds(lang+"/"+view)
+		current_scene._open_synergies()
+		await check_bounds(lang+"/synergies")
 		for mode in ["normal","armory","challenge"]:
 			current_scene._open_selection(mode)
 			if mode=="normal":
@@ -150,6 +152,8 @@ func test():
 	current_scene._reset_panel()
 	current_scene._close_selection()
 	await screen("title")
+	current_scene._open_synergies()
+	await screen("synergies")
 	desk.modes()
 	await screen("modes")
 	desk.settings()
@@ -161,8 +165,8 @@ func test():
 	grid.get_node("shotgun").pressed.emit()
 	await screen("gun")
 	current_scene._selection.find_child("PinWeapon",true,false).pressed.emit()
-	grid.get_node("machine_gun").pressed.emit()
-	assert(current_scene._pin=="shotgun" and current_scene._armory_id=="machine_gun")
+	grid.get_node("taser").pressed.emit()
+	assert(current_scene._pin=="shotgun" and current_scene._armory_id=="taser")
 	await screen("pin")
 	current_scene._open_selection("normal")
 	current_scene._selection.find_child("rise_10",true,false).pressed.emit()

@@ -1,6 +1,6 @@
 extends "res://scripts/synergy_effects.gd"
 ## 충전은 슬롯이 아니라 성공한 순서로 구별한다. 모든 타격은 하나의 한도를 나누어 쓴다.
-const Catalog := preload("res://scripts/synergy_catalog.gd")
+const Catalog := preload("res://scripts/joint_catalog.gd")
 const COLORS := {"pierce_pistol":"ffd583","flamethrower":"ff682f","shotgun":"ff9b5b","assault_rifle":"ffde5d",
 	"sniper":"9acaff","machine_gun":"ff844e","taser":"71ffcf","emp_launcher":"70caff","grenade_launcher":"ffc43a"}
 const CD := 12.0
@@ -40,7 +40,7 @@ const STEPS := [
 	[2,0.17],[3,0.63],[2,0.17],[3,0.16],[2,0.24],[3,0.17],[8,0.09],[6,0.095],
 	[2,0.18],[7,0.115],[2,0.21],[5,0.16],[2,0.15],[6,0.12],[12,0.085],[6,0.085]
 ]
-var enabled := true
+var enabled := false
 var charged := {}
 var cooldown := 0.0
 var state := {}
