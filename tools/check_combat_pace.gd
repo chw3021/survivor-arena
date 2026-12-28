@@ -84,7 +84,11 @@ func prepare(level: int, practice: bool):
 	p.xp_to_next = 100000000 # Keep equipment and drop tiers fixed for this window.
 	for i in KIT.size():
 		var id: String = KIT[i]
-		var cards := clampi(ceili(float(level - i) / KIT.size()), 0, 12)
+		var count := clampi(ceili(float(level - i) / KIT.size()), 0, 13)
+		if count == 0:
+			continue
+		p._grant_offer_card("weapon:"+id if i==0 else id)
+		var cards := count - 1
 		for card in paths[i].slice(0, cards):
 			p._grant_offer_card(card)
 		var fills: Array = p.weapon_band_fills() if i == 0 else p.support_band_fills(id)

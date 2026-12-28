@@ -49,6 +49,8 @@ func check_card(card, acquisition: bool):
 	assert(not card.find_child("RankLabel",true,false))
 	assert(not card.find_child("TypeBadge",true,false))
 	for label in card.find_children("*","Label",true,false):
+		if acquisition and card.find_child("Changes",true,false).is_ancestor_of(label):
+			continue
 		for word in ["신규","보유","실버","골드","프리즘","피해 +","피해 -"]:
 			assert(not label.text.contains(word),label.text)
 		if card.find_child("Changes",true,false).is_ancestor_of(label):
@@ -187,7 +189,7 @@ func test():
 	for label in [hud._top_timer,hud._top_kills]:
 		assert(label.get_theme_stylebox("normal") is StyleBoxEmpty)
 	await check_weapon_swap(hud, p)
-	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_damage","am_decoy","sun_flare"])
+	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_damage","auto_mine","sun_flare"])
 	await screen("mixed")
 	var cards = hud._card_roots
 	check_card(cards[0],false)
@@ -206,8 +208,8 @@ func test():
 	p.passives.erase("auto_mine")
 	hud._on_passive_choice_offered(["sg_slug","sg_recoil","sun_flare"])
 	await screen("tiers")
-	check_card(cards[0],not p._owns_weapon("shotgun"))
-	check_card(cards[1],not p._owns_weapon("shotgun"))
+	check_card(cards[0],false)
+	check_card(cards[1],false)
 	assert(cards[0].find_child("Aura",true,false).kind == "gold")
 	assert(cards[1].find_child("Aura",true,false).kind == "prism")
 	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_ammo","sg_sun","sg_heavy"])

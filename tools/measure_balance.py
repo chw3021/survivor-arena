@@ -50,7 +50,8 @@ def main():
             raise FileNotFoundError(row["icon"])
         for mode in ("single", "multi"):
             dps = row[mode]
-            if len(dps) != n or not all(math.isfinite(v) and v > 0 for v in dps):
+            values = dps if n == 1 else [row["base"][mode], *dps]
+            if len(dps) != n or not all(math.isfinite(v) and v > 0 for v in values):
                 raise ValueError(f"Invalid {mode} DPS {row}")
         rows.append(row)
     data = {"seconds": SECONDS, "fps": FPS, "starter": rows[0], "weapons": rows[1:]}

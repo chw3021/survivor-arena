@@ -171,10 +171,9 @@ func _checkpoint():
 	await scene_changed
 	for i in 5: await process_frame
 	var p = current_scene.player
-	if p.choosing_passive:
-		current_scene.hud._select_card(0)
-	p._equip_run_weapon("assault_rifle")
-	p._equip_run_weapon("shotgun")
+	assert(p.choosing_passive)
+	p.apply_passive("weapon:assault_rifle")
+	p._grant_offer_card("weapon:shotgun")
 	var target = current_scene.spawner._spawn_formed(Vector2(-220,0),"walker")
 	p.synergy._mark(target,"shotgun",p.synergy.turn,3.0)
 	p.ammo_left = 1

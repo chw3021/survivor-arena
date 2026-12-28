@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
-import {allocate, groupRows, timeline, reference} from '../site/balance/model.mjs';
+import {allocate, groupRows, timeline, reference, power} from '../site/balance/model.mjs';
 
 const data = name => JSON.parse(readFileSync(new URL('../build/web/balance/' + name + '.json', import.meta.url)));
 const waves = data('waves');
@@ -54,8 +54,8 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   const onPace = timeline(waves, reference, ref);
   const behind = timeline(waves, {...reference, efficiency:30}, ref);
   const final = onPace.at(-1);
-  // Fewer interruptions than the previous 60+ levels, with prism choices still reachable.
-  assert.ok(final.level >= 41 && final.level <= 45);
+  // Acquisition costs one card per slot. The first prism trait now needs 46 picks.
+  assert.ok(final.level >= 46 && final.level <= 50);
   assert.ok(onPace.find(r=>r.end===300).level <= 24);
   // Avoid a single spike when the eighth boss arrives or in the final half-minute.
   const at = sec => onPace.find(r => r.start === sec).required;
@@ -63,7 +63,7 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   for (const row of onPace.slice(-2)) {
     assert.ok(row.dps / row.required > 0.9 && row.dps / row.required < 1.15);
   }
-  // At Lv. 41 the first evenly upgraded item gets its prism trait.
+  // At Lv. 46 the first evenly upgraded item gets its prism trait.
   assert.ok(at(570) >= at(540) && at(570) / at(540) < 1.15);
   assert.ok(behind.at(-1).level < 41 && behind.at(-1).dps < final.required);
   for (const [i,row] of onPace.entries()) {
@@ -73,15 +73,27 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   }
 });
 
+test('acquisition has base damage and leaves all twelve upgrades available', () => {
+  for (const w of weapons) {
+    const rules = {...settings, efficiency:100};
+    assert.ok(w.base.single>0 && w.base.multi>0);
+    for (const mode of ['single','multi']) {
+      near(power([w],1,rules,mode), w.base[mode]);
+      near(power([w],2,rules,mode), w[mode][0]);
+      near(power([w],13,rules,mode), w[mode][11]);
+    }
+  }
+});
+
 test('card allocation respects individual caps and never double counts', () => {
   assert.deepEqual(allocate(1,5,'even'),[1,0,0,0,0]);
-  assert.deepEqual(allocate(15,5,'primary'),[12,1,1,1,0]);
+  assert.deepEqual(allocate(15,5,'primary'),[13,1,1,0,0]);
   for (const priority of ['even','primary']) {
     for (let slots=1;slots<=5;slots++) {
       for (let lv=1;lv<=90;lv++) {
         const ranks = allocate(lv,slots,priority);
-        assert.ok(ranks.every(n => n>=0 && n<=12));
-        assert.equal(ranks.reduce((a,b) => a+b),Math.min(lv,slots*12));
+        assert.ok(ranks.every(n => n>=0 && n<=13));
+        assert.equal(ranks.reduce((a,b) => a+b),Math.min(lv,slots*13));
       }
     }
   }

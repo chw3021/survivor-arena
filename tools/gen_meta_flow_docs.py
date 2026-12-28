@@ -43,7 +43,7 @@ STAT_NAMES = {
 WSTAT = [(k, STAT_NAMES[k]) for k in catalog_value("WEAPON_STAT_IDS")]
 PSTAT = catalog_value("SUPPORT_STAT_KEYS")
 RULES = [
-    ("장비 획득", "실버 특성 카드를 고르면 장비와 첫 특성을 함께 획득"),
+    ("장비 획득", "장비 카드는 장비만 지급 · 이후 실버 특성을 따로 선택하면 첫 젬이 채워짐"),
     ("등급 진행", "실버 → 골드 → 프리즘 · 등급마다 특성 1개와 능력치 3개로 젬 4칸 완성"),
     ("능력치 후보", "등급마다 장비별 전체 후보에서 다시 추첨 · 같은 능력치도 여러 번 선택 가능"),
     ("누적 효과", "승급 후에도 기존 특성과 능력치 유지 · 같은 능력치의 보너스는 합산"),
@@ -155,7 +155,7 @@ def mermaid_item(prefix: str, title: str, traits: dict[str, list], stats_label: 
         meta_id = f"{band}_meta_{sid}" if band != "silver" else f"silver_meta_{sid}"
         stats_id = f"{band}_stats_{sid}"
         after_stats = f"{BANDS[BANDS.index(band) + 1]}_meta_{sid}" if band != "prism" else f"done_{sid}"
-        note = "장비와 특성 동시 획득" if band == "silver" else "특성 1개 선택"
+        note = "장비 획득 후 특성 1개 선택" if band == "silver" else "특성 1개 선택"
         lines.append(f"  {meta_id}{mmd_label(f'{bko} · {note}<br/>{names}')} --> {stats_id}")
         lines.append(
             f"  {stats_id}{mmd_label(f'{bko} 능력치 3회 · {STAT_PCT[band]} · 중복 선택 가능<br/>{stats_label}')}"

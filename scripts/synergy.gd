@@ -219,7 +219,7 @@ func begin(w: Dictionary, dir: Vector2) -> Dictionary:
 		41:
 			w.cooldown *= 0.65
 		42:
-			s.free = int(loaded.count)%2 == 1
+			s.free = int(loaded.count)%3 == 2
 		43:
 			if loaded.count == 0:
 				w.cooldown *= 0.5
@@ -242,7 +242,7 @@ func spread_multiplier(fx: int, pellets: int) -> float:
 		26: return 0.5
 		27: return 0.4 if pellets > 1 else 1.0
 		29: return 0.3
-		42: return 1.5
+		42: return 1.30
 	return 1.0
 
 
@@ -388,6 +388,9 @@ func blast(s: Dictionary, at: Vector2, radius: float, damage: float) -> float:
 	s.neighbors = affected.size()
 	var biggest := -1.0
 	for e in affected:
+		if s.bonus == 31 and e.hp > biggest:
+			biggest = e.hp
+			s.strongest = e.get_instance_id()
 		if not _eligible(e,s):
 			continue
 		if last_source == "pierce_pistol" and s.wid == EMP and e.hp > biggest:
@@ -398,7 +401,7 @@ func blast(s: Dictionary, at: Vector2, radius: float, damage: float) -> float:
 			radius = s.radius
 			break
 	if s.bonus == 47:
-		_later(0.5,"shock",at,damage*0.4*s.k,EMP,0,radius)
+		_later(0.5,"shock",at,damage*(0.25 if affected.size()==1 else 0.4)*s.k,EMP,0,radius)
 	return radius
 
 # 발사 시점과 피격 시점을 분리한다. 한 발이 여러 적을 관통해도 횟수는 한 번이다.
@@ -422,6 +425,8 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 				windows[id] = win
 				if fx == 68:
 					win.damage = dmg*k
+					win.limits = s.limits
+					win.limits.max = 1
 					_queue_fuse(id,win)
 		elif windows.has(id) and now < windows[id].until:
 			win = windows[id]
@@ -439,7 +444,15 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 	var n := int(win.get("n",1))
 	var ratio := float(e.hp)/maxf(float(e.max_hp),1.0)
 	match fx:
-		2: ctx.chance += 0.35
+		2:
+			ctx.chance += 0.35
+			ctx.d *= 1.0+0.30*k
+			ctx.pierce = 1
+		3:
+			if n <= 3:
+				ctx.d *= 1.0+0.35*k
+			if n == 1:
+				ctx.chance = 1.0
 		5: ctx.pierce = 2
 		7:
 			if id == s.get("strongest",0):
@@ -454,6 +467,9 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 		19: ctx.d *= 1.0+k*minf(0.40,0.15+0.05*(n-1))
 		20: ctx.d *= 1.0+k*(0.7 if m.get("pushed",0.0)>now else 0.45)
 		25: ctx.chance += 0.25
+		31:
+			if id == s.get("strongest",0):
+				ctx.d *= 1.0+0.50*k
 		33:
 			if n <= 4:
 				ctx.d *= 1.0+0.5*(1.0-ratio)*k
@@ -465,7 +481,7 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 			for other in _near(s.origin,pos.distance_to(s.origin),id):
 				if Geometry2D.get_closest_point_to_segment(other.global_position,s.origin,pos).distance_to(other.global_position) <= 16:
 					count += 1
-			ctx.d *= 1.0+k*minf(0.60,0.15*count)
+			ctx.d *= 1.0+k*minf(0.85,0.25+0.15*count)
 		39: ctx.d *= 1.0+k*(0.25+0.15*clampi(s.neighbors-1,0,4))
 		43:
 			if s.volley == 1:
@@ -508,16 +524,20 @@ func _finish_batch(b: Dictionary) -> void:
 				if (other.global_position-at).normalized().dot(b.dir) > 0.55:
 					_hit(other,d*(0.4 if b.fx==10 else 0.5),SG,at,48 if b.fx==67 else 0)
 		51:
-			_area(at,82,d*0.4,SG,ARC,0,b.limits)
+			_area(at,82,d*0.60,SG,ARC,0,b.limits)
 		59:
 			Vfx.ring(at,ARC,110,0.35)
 			for other in _near(at,110):
 				_slow(other,1.0,0.5)
+				var id: int = other.get_instance_id()
+				if id != b.id and not b.limits.hits.has(id):
+					b.limits.hits[id] = 1
+					_hit(other,d*0.30,SG)
 			_hit(e,d*0.25,SG)
 		57:
 			if b.single: _hit(e,d*0.30,"pierce_pistol")
 		68:
-			_area(e.global_position if _live(e) else at,75,d*mini(b.win.n+1,6),AR)
+			_area(e.global_position if _live(e) else at,75,d*mini(b.win.n+1,5),AR,FIRE,0,b.win.get("limits",{}))
 
 
 func _scatter(at: Vector2, damage: float, dir: Vector2) -> void:
@@ -557,7 +577,8 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		1:
 			_ignite(e,dmg*0.25,_duration(FT),"double",k)
 		3:
-			if crit and win.get("refund",0)<3:
+			if crit and win.get("refund",0)<3 and not s.has("refunded"):
+				s.refunded = true
 				win.refund = win.get("refund",0)+1
 				stock(wid,1)
 		6:
@@ -580,7 +601,8 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 				_hit(e,burn.d*ticks+d*minf(0.40,left*0.1),wid)
 		13:
 			if n%4 == 0 and n<=12 and _zone(s):
-				_area(at,63,d*2,wid)
+				s.limits.max = 1
+				_area(at,63,d*1.5,wid,FIRE,0,s.limits)
 		14:
 			if _zone(s): _field("wire",s.origin,14,d*0.4,wid,2.0,at)
 		15:
@@ -598,7 +620,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		23:
 			if _zone(s): _area(at,104,d*0.35,wid,ARC,55,s.limits)
 		24:
-			if _zone(s): _scatter(at,d*0.20,s.dir)
+			if _zone(s): _scatter(at,d*0.40,s.dir)
 		29:
 			var targets: Dictionary = s.loaded.targets
 			targets[id] = targets.get(id,0)+1
@@ -613,6 +635,9 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 			if n%3 == 0 and n<=12:
 				_hit(e,win.sum*0.35,wid)
 				win.sum = 0.0
+		39:
+			for unit in _near(at,s.radius,id).slice(0,3):
+				_arc(at,unit,d*0.50,wid)
 		40:
 			_later(0.6,"follow",at,d*0.6,wid,id,s.radius)
 		41:
@@ -627,7 +652,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 				if killed:
 					stock(wid,1)
 				elif p.reload_left > 0:
-					p._advance_reload(p.reload_total*0.6)
+					p._advance_reload(p.reload_total*0.4)
 				else:
 					p.fast_sniper_reload = true
 		49:
@@ -644,17 +669,19 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 				_mark(unit,FT,s.turn,_duration(FT))
 				_ignite(unit,d*0.25,_duration(FT))
 		52:
-			if n%3 == 0 and n<=9 and _zone(s): _area(at,64,d*1.5,wid,ARC)
+			if n%3 == 0 and n<=9 and _zone(s,1): _area(at,64,d*1.5,wid,ARC)
 		53:
-			_later(0.4,"echo",at,d*0.50,wid,id)
+			_later(0.4,"echo",at,d*0.5,wid,id)
+			if _zone(s,1):
+				_later(0.4,"echo_splash",at,d*0.4,wid,id)
 		54:
-			if _zone(s,1): _field("copy",at,72,0.35*k,wid,2.0)
+			if _zone(s,1): _field("copy",at,85,0.50*k,wid,2.0)
 		55:
 			if _zone(s): _field("pull",at,114,d*0.60,wid,0.5)
 		56:
 			if _zone(s):
 				for delay in [0.5,1.0]:
-					_later(delay,"blast",at,d*0.35,wid)
+					_later(delay,"blast",at,d*0.35,wid,0,75,Vector2.ZERO,s.limits)
 		57:
 			if s.has("wire_start"):
 				_line(s.wire_start,at,14,d*0.6,wid,ARC,s.get_or_add("wired",{}))
@@ -667,38 +694,44 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 			_ignite(e,dmg*0.25,_duration(FT),"spark",k)
 		60:
 			if n%3==0 and n<=9:
-				for unit in _others(at,id,EMP).slice(0,2):
+				var arcs := _others(at,id,EMP).slice(0,2)
+				if arcs.is_empty():
+					_hit(e,d*0.8,wid)
+				for unit in arcs:
 					_arc(at,unit,d,wid)
 		61,63:
 			if _zone(s,1):
 				var neighbors := _others(at,id,EMP)
 				if neighbors.is_empty():
-					_hit(e,d*(0.4 if fx==61 else 0.45),wid)
-				for unit in neighbors.slice(0,2 if fx==61 else 3):
-					_arc(at,unit,d*(0.35 if fx==61 else 0.4),wid)
+					_hit(e,d*(0.25 if fx==61 else 0.45),wid)
+				for unit in neighbors.slice(0,3):
+					_arc(at,unit,d*0.4,wid)
 		62:
 			if n%5==0 and n<=15:
 				var highest := 0.0
-				for unit in _near(at,230):
+				var nearby := _near(at,230)
+				for unit in nearby:
 					if unit.hp > highest:
 						highest = unit.hp
 						other = unit
 				if other != null:
-					_arc(other.global_position-Vector2(0,145),other,d*4,wid)
+					_arc(other.global_position-Vector2(0,145),other,d*(2 if nearby.size()==1 else 4),wid)
 		64:
 			if _zone(s,1): _field("mine",s.center,s.radius,d*0.65,wid,3.0)
 		65:
-			if _zone(s): _later((s.zones-1)*0.1,"blast",at,d*(1.0+0.25*(s.zones-1)),wid)
+			if _zone(s): _later((s.zones-1)*0.1,"blast",at,d*(0.8+0.2*(s.zones-1)),wid,0,75,Vector2.ZERO,s.limits)
 		66:
 			if _zone(s,1):
 				for unit in _others(at,id,GL,160).slice(0,2):
 					marks.erase(unit.get_instance_id())
-					_area(unit.global_position,68,d*2,wid,FIRE,0,s.limits)
-				_area(at,78,d*4,wid,FIRE,0,s.limits)
+					_area(unit.global_position,68,d*1.5,wid,FIRE,0,s.limits)
+				_area(at,78,d*3,wid,FIRE,0,s.limits)
 		69:
-			_later(0.5,"blast",at,d*0.5,wid,0,150 if killed else 75)
+			if _zone(s):
+				s.limits.max = 1
+				_later(0.5,"blast",at,d*0.35,wid,0,150 if killed else 75,Vector2.ZERO,s.limits)
 		70:
-			if n%2==0 and n<=6 and _zone(s): _area(at,64,d*2,wid)
+			if n%2==0 and n<=6 and _zone(s,1): _area(at,64,d*1.5,wid)
 		71:
 			s.get_or_add("fuses",[]).append(at)
 		72:

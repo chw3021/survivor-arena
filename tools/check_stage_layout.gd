@@ -119,7 +119,7 @@ func _check_chest() -> bool:
 		push_error("wrong number of unlocked weapons")
 		ok = false
 	for card in cards + AugmentCatalog.chest_meta_pool(ctx):
-		if AugmentCatalog.get_by_id(card).get("weapon", "") in locked:
+		if AugmentCatalog.get_by_id(card).get("weapon_id", "") in locked:
 			push_error("locked weapon offered")
 			ok = false
 	var meta_ctx := {
@@ -143,7 +143,7 @@ func _check_chest() -> bool:
 		ok = false
 	for id in metas:
 		var kind := str(AugmentCatalog.get_by_id(id).get("kind", ""))
-		if kind != "augment":
+		if kind not in ["weapon", "augment"] or (kind=="augment" and AugmentCatalog.get_by_id(id).weapon!="pierce_pistol"):
 			push_error("chest meta leaked %s %s" % [id, kind])
 			ok = false
 	var stat_ctx := {
@@ -205,8 +205,8 @@ func _check_xp() -> bool:
 		if need <= prev or short <= prev_short or (lv > 1 and short <= need):
 			push_error("XP progression at level %d: long %d, ten-minute %d" % [lv, need, short])
 			return false
-		# The ten-minute multiplier ramps up to 2.6 at level 14, then stays capped.
-		if lv >= 14 and short != roundi(need * 2.6):
+		# The 13-level transition must preserve an increasing cost and the opening pace.
+		if lv >= 26 and short != roundi(need * 1.9):
 			push_error("ten-minute XP cap at level %d" % lv)
 			return false
 		prev = need

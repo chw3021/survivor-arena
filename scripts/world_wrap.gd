@@ -74,9 +74,11 @@ static func xp_required(current_level: int, ten_minute: bool = false) -> int:
 	var n := float(lv - 1)
 	# 선형에 거듭제곱을 얹어서 고레벨일수록 다음 레벨이 멀어진다.
 	var base := roundi(12.0 + n * 3.8 + pow(n, 1.62) * 1.05)
-	# 첫 장비는 바로 얻고, 14레벨부터는 짧은 전투의 레벨업 간격을 넓힌다.
+	# 장비 획득과 실버 특성 분리로 늘어난 선택 비용을 10분 전투 중후반에 보완한다.
 	if ten_minute:
-		return roundi(base * (1.0 + 1.6 * minf(1.0, (n + 4.0) / 17.0)))
+		var scale := 1.0 + 1.6 * minf(1.0, (n + 4.0) / 17.0)
+		scale -= 0.7 * clampf((lv - 13.0) / 13.0, 0.0, 1.0)
+		return roundi(base * scale)
 	return base
 
 

@@ -5,7 +5,7 @@ extends Object
 ## kind: weapon | stat | pstat | support | augment | passive_augment
 ## tier: weapon | basic | support | silver | gold | prism
 ## 무기메타/패시브메타: 밴드당 특성1 + 능력치3.
-## 첫 무기 픽 / 첫 지원 장비 픽이 실버 특성1(젬1)을 채움. 이후 능력치3 → 다음 밴드.
+## 획득 카드는 장비만 지급한다. 실버 특성을 별도로 선택해야 첫 젬이 채워진다.
 
 const CHOICES := [
 	# 도전 보상으로 추가되는 무기별 실버 특성
@@ -29,16 +29,16 @@ const CHOICES := [
 	# --- 패시브 능력치는 런타임 id: pstat:{support}:{dmg|cd|area} (장비별, 중복 가능) ---
 
 	# --- 공통 지원 (슬롯 최대 4). 메타 특성은 support 필드 참조 ---
-	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "가까운 시선에 넓고 느린 한 방"},
-	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑 자동 지뢰"},
-	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "일정 발수마다 명중 지점 폭발 (최소 간격 0.65초)"},
-	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "특성마다 저격 대상 +1. 첫 대상 이후 피해 55%"},
-	{"id": "auto_turret", "kind": "support", "tier": "support", "name": "자동포탑", "desc": "주변 포탑 자동공격"},
-	{"id": "orbit_laser", "kind": "support", "tier": "support", "name": "궤도 레이저", "desc": "하늘에서 직선 레이저"},
-	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "따라다니며 자동공격"},
-	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
-	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전"},
-	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "첫 포탄은 근처 적을 조준하고 나머지는 주변에 떨어진다. 강화 시 3발에서 8발로 증가"},
+	{"id": "bomb_support", "kind": "support", "tier": "support", "name": "폭격 지원", "desc": "조준 방향에 시차를 두고 폭탄을 떨어뜨려 넓은 범위를 공격합니다."},
+	{"id": "auto_mine", "kind": "support", "tier": "support", "name": "자동 지뢰", "desc": "발밑에 지뢰를 자동으로 설치합니다. 적이 접근하면 주변을 폭파합니다."},
+	{"id": "explosive_rounds", "kind": "support", "tier": "support", "name": "폭발탄약 보급", "desc": "주무기를 일정 발수만큼 쏘면 명중 지점에서 추가 폭발이 일어납니다."},
+	{"id": "sniper_support", "kind": "support", "tier": "support", "name": "저격 지원", "desc": "주기적으로 가까운 적을 저격합니다. 특성을 얻을 때마다 저격 대상이 늘어납니다."},
+	{"id": "auto_turret", "kind": "support", "tier": "support", "name": "자동포탑", "desc": "주변의 적을 자동으로 조준하고 사격하는 포탑을 설치합니다."},
+	{"id": "orbit_laser", "kind": "support", "tier": "support", "name": "궤도 레이저", "desc": "하늘에서 내려오는 레이저로 직선 경로 위의 적을 공격합니다."},
+	{"id": "combat_drone", "kind": "support", "tier": "support", "name": "전투드론", "desc": "플레이어를 따라다니며 주변의 적에게 자동으로 사격합니다."},
+	{"id": "tesla_coil", "kind": "support", "tier": "support", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 주변의 적에게 전격을 가합니다."},
+	{"id": "emp_shockwave", "kind": "support", "tier": "support", "name": "EMP충격파", "desc": "주무기를 일정 발수만큼 쏘면 주변의 적에게 EMP 충격파를 방출합니다."},
+	{"id": "mortar_support", "kind": "support", "tier": "support", "name": "박격포 지원", "desc": "가까운 적을 향한 첫 포탄에 이어 주변에 포탄을 흩뿌립니다."},
 
 	# ========== 지원 메타 (고유 효과). 티어당 선택지 3개 ==========
 	{"id": "am_chain", "kind": "passive_augment", "tier": "silver", "support": "auto_mine", "name": "연쇄 기폭", "desc": "지뢰 폭발 시 주변에 2차 파편 폭발", "effect": "mine_chain"},
@@ -301,12 +301,6 @@ const CARD_DESCRIPTIONS := {
 	"lz_sun": "충전 시간 -25%, 피해 감소. 리피터는 3발마다 충전",
 	"em_sun": "탄속 +45%, 피해 증가",
 
-	"bomb_support": "조준 방향에 광역 폭격",
-	"explosive_rounds": "일정 발수마다 명중 지점 폭발 (최소 0.65초)",
-	"sniper_support": "특성마다 저격 대상 +1, 추가 대상은 피해 감소",
-	"tesla_coil": "조준 방향에 방전 코일 설치",
-	"emp_shockwave": "일정 발수마다 EMP 방출 (최소 0.6초)",
-	"mortar_support": "특성에 따라 주변에 3~8발 포격",
 	"am_seek": "폭발 직전 주변 적을 끌어당김",
 	"am_wide": "설치 시 가까운 적 쪽으로 도약",
 	"bs_mark": "가까운 적 추적. 핀포인트가 빗나가도 유도",
@@ -945,10 +939,9 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 	var owned_weapon_ids: Array = ctx.get("owned_weapon_ids", [])
 
-	# 미보유 무기 획득: weapon: 카드가 아니라 무기별 실버 메타 중 랜덤 1장.
-	# 그 카드를 고르면 무기 장착 + 실버 메타가 동시에 적용된다.
+	# 첫 선택에는 잠금 해제된 주무기만 제시한다.
 	if weapons_picked_count <= 0:
-		var wout: Array[String] = _silver_acquire_weapon_cards([], ctx.get("locked_weapons", []), ctx.get("completed", []))
+		var wout: Array[String] = weapon_acquisitions([], ctx.get("locked_weapons", []))
 		var clipped: Array[String] = []
 		for id in wout:
 			if clipped.size() >= count:
@@ -959,9 +952,9 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 	var guaranteed: Array[String] = []
 	var fillers: Array[String] = []
 
-	# --- 두 번째 무기 슬롯: 미보유 무기의 실버 메타 1장씩 ---
+	# --- 두 번째 무기 슬롯: 미보유 무기 중 1장 보장 ---
 	if weapons_picked_count < 2:
-		var seconds: Array[String] = _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []), ctx.get("completed", []))
+		var seconds: Array[String] = weapon_acquisitions(owned_weapon_ids, ctx.get("locked_weapons", []))
 		if not seconds.is_empty():
 			guaranteed.append(str(seconds[0]))
 			for i in range(1, seconds.size()):
@@ -1012,9 +1005,9 @@ static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
 			for i in range(1, smetas.size()):
 				fillers.append(str(smetas[i]))
 
-	# 신규 지원: bare support 대신 지원별 실버 메타 중 랜덤 1장.
+	# 지원 장비의 실버 특성은 다음 선택부터 제시한다.
 	if not passive_slot_full:
-		var acquire_supports: Array[String] = _silver_acquire_support_cards(owned_passives, owned_passive_augs)
+		var acquire_supports: Array[String] = support_acquisitions(owned_passives)
 		for sid_card in acquire_supports:
 			fillers.append(sid_card)
 
@@ -1062,7 +1055,7 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
 	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
 	if weapons_picked_count < 2:
-		for id in _silver_acquire_weapon_cards(owned_weapon_ids, ctx.get("locked_weapons", []), ctx.get("completed", [])):
+		for id in weapon_acquisitions(owned_weapon_ids, ctx.get("locked_weapons", [])):
 			out.append(str(id))
 	for tr_v in weapon_tracks:
 		var tr: Dictionary = tr_v
@@ -1087,7 +1080,7 @@ static func chest_meta_pool(ctx: Dictionary) -> Array[String]:
 		for id3 in _filter_passive_augments_for(sid, sband, owned_passive_augs):
 			out.append(str(id3))
 	if not passive_slot_full:
-		for id4 in _silver_acquire_support_cards(owned_passives, owned_passive_augs):
+		for id4 in support_acquisitions(owned_passives):
 			out.append(str(id4))
 	return out
 
@@ -1135,40 +1128,20 @@ static func stat_offer_pool(ctx: Dictionary) -> Array[String]:
 	return out
 
 
-## 미보유 무기마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
-static func _silver_acquire_weapon_cards(owned_weapon_ids: Array, locked: Array = [], completed: Array = []) -> Array[String]:
+static func weapon_acquisitions(owned: Array, locked: Array = []) -> Array[String]:
 	var out: Array[String] = []
 	for wid in WeaponCatalog.pickable_ids():
-		if wid in locked:
-			continue
-		var already := false
-		for owned in owned_weapon_ids:
-			if str(owned) == wid:
-				already = true
-				break
-		if already:
-			continue
-		var metas := _filter_augments(wid, "silver", {}, completed)
-		if metas.is_empty():
-			continue
-		out.append(str(metas[0]))
+		if wid not in owned and wid not in locked:
+			out.append("weapon:" + wid)
 	out.shuffle()
 	return out
 
 
-## 미보유 지원마다 실버 메타 후보 중 1장을 뽑아 획득 카드로 쓴다.
-static func _silver_acquire_support_cards(owned_passives: Dictionary, owned_traits: Dictionary) -> Array[String]:
+static func support_acquisitions(owned: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	for c in CHOICES:
-		if str(c.get("kind", "")) != "support":
-			continue
-		var sid := str(c["id"])
-		if owned_passives.has(sid):
-			continue
-		var metas := _filter_passive_augments_for(sid, "silver", owned_traits)
-		if metas.is_empty():
-			continue
-		out.append(str(metas[0]))
+	for item in PassiveCatalog.PASSIVES:
+		if not owned.has(item.id):
+			out.append(item.id)
 	out.shuffle()
 	return out
 

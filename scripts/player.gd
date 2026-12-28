@@ -1094,32 +1094,13 @@ func _can_gain_new_slot_item(id: String) -> bool:
 		if weapons_picked_count >= WEAPON_SLOT_COUNT:
 			return false
 		var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
-		for owned in equipped_weapon_ids():
-			if str(owned) == wid:
-				return false
-		return true
+		return wid in WeaponCatalog.pickable_ids() and wid not in Loadout.locked_weapons() and not _owns_weapon(wid)
 	if kind == "support":
-		if passives.has(id):
-			return false
-		return not _passive_slot_full()
+		return not passives.has(id) and not _passive_slot_full()
 	if kind == "augment":
-		if _has_weapon_aug(id):
-			return false
-		var awid := str(def.get("weapon", ""))
-		if awid == "":
-			return false
-		if _owns_weapon(awid):
-			return true
-		return weapons_picked_count < WEAPON_SLOT_COUNT
+		return _owns_weapon(def.weapon) and not _has_weapon_aug(id)
 	if kind == "passive_augment":
-		if passive_augments.has(id):
-			return false
-		var psid := str(def.get("support", ""))
-		if psid == "":
-			return false
-		if passives.has(psid):
-			return true
-		return not _passive_slot_full()
+		return passives.has(def.support) and not passive_augments.has(id)
 	return true
 
 
@@ -3365,7 +3346,7 @@ func _mixed_offer_ctx() -> Dictionary:
 func _hard_fallback_options() -> Array[String]:
 	var out: Array[String] = []
 	if weapons_picked_count < (1 if Loadout.trial == "solo" else WEAPON_SLOT_COUNT):
-		var acquire := AugmentCatalog._silver_acquire_weapon_cards(equipped_weapon_ids(), Loadout.locked_weapons(), Loadout.completed)
+		var acquire := AugmentCatalog.weapon_acquisitions(equipped_weapon_ids(), Loadout.locked_weapons())
 		for aid in acquire:
 			if out.size() >= 3:
 				break
@@ -3379,7 +3360,7 @@ func _hard_fallback_options() -> Array[String]:
 			break
 		out.append(card)
 	if out.size() < 3 and not _passive_slot_full():
-		var support_cards := AugmentCatalog._silver_acquire_support_cards(passives, passive_augments)
+		var support_cards := AugmentCatalog.support_acquisitions(passives)
 		for sid_card in support_cards:
 			if out.size() >= 3:
 				break
@@ -3495,11 +3476,6 @@ func _offer_title_for(options: Array) -> String:
 			var k0 := str(d0.get("kind", ""))
 			if k0 == "weapon":
 				continue
-			# 미보유 무기 실버 메타 카드도 무기 획득으로 취급
-			if k0 == "augment" and str(d0.get("tier", "")) == "silver":
-				var w0 := str(d0.get("weapon", ""))
-				if w0 != "" and not _owns_weapon(w0):
-					continue
 			only_weapons = false
 			break
 		if only_weapons:
@@ -3572,13 +3548,8 @@ func reroll_offer() -> bool:
 
 func _apply_weapon_augment_pick(id: String, def: Dictionary) -> void:
 	var wid := str(def.get("weapon", ""))
-	if wid == "" or wid in Loadout.locked_weapons():
-		return
 	if not _owns_weapon(wid):
-		if weapons_picked_count >= WEAPON_SLOT_COUNT or (Loadout.trial == "solo" and weapons_picked_count > 0):
-			return
-		_equip_run_weapon(wid)
-		weapon_picked = weapons_picked_count >= 1
+		return
 	if wid == weapon_id:
 		augments[id] = 1
 		_on_augment_gained(id)
@@ -3599,14 +3570,8 @@ func _apply_weapon_augment_pick(id: String, def: Dictionary) -> void:
 
 func _apply_support_augment_pick(id: String, def: Dictionary) -> void:
 	var psid := str(def.get("support", ""))
-	if psid == "":
-		return
 	if not passives.has(psid):
-		if _passive_slot_full():
-			return
-		passives[psid] = 1
-		passive_tiers[psid] = "silver"
-		_ensure_support_meta(psid)
+		return
 	passive_augments[id] = 1
 	var pst := _ensure_support_meta(psid)
 	if not bool(pst.get("trait_taken", false)):
@@ -3634,7 +3599,6 @@ func _grant_offer_card(id: String) -> void:
 			elif id == "sun_quick":
 				apply_run_tuning()
 		"weapon":
-			# bare weapon 픽은 장착만. 실버 메타는 augment 카드로 같이 고른다.
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
 			_equip_run_weapon(wid)
 			weapon_picked = weapons_picked_count >= 1
@@ -3670,14 +3634,9 @@ func _grant_offer_card(id: String) -> void:
 		"passive_augment":
 			_apply_support_augment_pick(id, def)
 		"support":
-			# bare support는 장착만. 실버 메타는 passive_augment로 같이 고른다.
-			if _passive_slot_full() or passives.has(id):
-				pass
-			else:
-				passives[id] = 1
-				var sst := _ensure_support_meta(id)
-				passive_tiers[id] = "silver"
-				passive_meta[id] = sst
+			passives[id] = 1
+			passive_tiers[id] = "silver"
+			_ensure_support_meta(id)
 		_:
 			pass
 	Sfx.play("heal" if kind == "heal" else "pickup", 1.0, -4.0)
@@ -3774,7 +3733,7 @@ func _start_reload(duration: float) -> void:
 	# 기본 재장전을 늘려, 사격 공백 동안 지원 무기가 잡몹을 정리하게 한다.
 	reload_total = _reload_duration(duration)
 	if weapon_id == "sniper" and fast_sniper_reload:
-		reload_total *= 0.4
+		reload_total *= 0.6
 		fast_sniper_reload = false
 	reload_left = reload_total
 	ammo_left = 0

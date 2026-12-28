@@ -2107,16 +2107,14 @@ func _fill_card(index: int, id: String) -> void:
 	var kind := str(def.get("kind", ""))
 	var wid := str(def.get("weapon", def.get("weapon_target", def.get("weapon_id", ""))))
 	var support_id := id if kind == "support" else str(def.get("support", ""))
-	var is_acquire := false
+	var is_acquire := kind in ["weapon","support"]
 	var tier := str(def.get("tier", ""))
 	if kind in ["weapon", "support"]:
 		tier = "silver"
 	if not wid.is_empty():
-		is_acquire = kind in ["weapon", "augment"] and not player._owns_weapon(wid)
 		if kind == "stat":
 			tier = player.weapon_meta_band_for(wid)
 	elif not support_id.is_empty():
-		is_acquire = kind in ["support", "passive_augment"] and not player.passives.has(support_id)
 		if kind == "pstat":
 			tier = player._support_band_for(support_id)
 
@@ -2181,23 +2179,50 @@ func _fill_card(index: int, id: String) -> void:
 	if desc.visible:
 		desc.text = _wrap_card_text(desc, tr(desc.text))
 	_card_changes(card, values)
-	if is_acquire and player.weapons_picked_count == 1 and not wid.is_empty() and not SynergyCatalog.pair(player.weapon_id,wid).is_empty():
-		var changes: VBoxContainer = card.find_child("Changes",true,false)
-		changes.show()
-		var link := SynergyCatalog.pair(player.weapon_id,wid)
-		var reverse := SynergyCatalog.pair(wid,player.weapon_id)
-		var note := UI.label(changes,"연계   %s  /  %s" % [link.name,reverse.name],14,Art.GOOD,true)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if kind == "weapon":
+		_weapon_acquisition(card,wid,desc)
 	var gems: HBoxContainer = card.find_child("GemRow", true, false)
 	var band_index := AugmentCatalog.BANDS.find(tier)
-	gems.visible = band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
+	gems.visible = not is_acquire and band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
 	if gems.visible:
 		gems.set_meta("gem_owner", {"kind": "weapon", "id": wid} if support_id.is_empty() else {"kind": "support", "id": support_id})
 		var fills: Array = player.support_band_fills(support_id) if not support_id.is_empty() else player.weapon_band_fills_for(wid)
 		var filled := int(fills[band_index])
-		if kind in ["weapon", "augment", "support"] or (kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def)):
+		if kind == "augment" or (kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def)):
 			filled = maxi(filled, 1)
 		_fill_gems(gems, filled, tier)
+
+
+func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
+	var state: Dictionary = SynergyCatalog.data.states[wid]
+	desc.visible = true
+	desc.text = _wrap_card_text(desc,tr(state.weapon))
+	var box: VBoxContainer = card.find_child("Changes",true,false)
+	box.show()
+	var title := "%s  ·  %s  %d초" % [state.type,state.state,state.seconds]
+	var status := UI.label(box,title,16,UiTheme.C_ACCENT)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var effect := UI.label(box,state.brief,15,UiTheme.C_TEXT,true)
+	effect.text = _wrap_card_text(effect,tr(state.brief))
+	effect.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if player.weapons_picked_count == 0:
+		var hint := UI.label(box,"두 번째 주무기 획득 시 활성화",13,UiTheme.C_MUTED,true)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+	if player.weapons_picked_count != 1:
+		return
+	var source: String = player.weapon_slot_id(0)
+	var link := SynergyCatalog.pair(source,wid)
+	if link.is_empty():
+		return
+	var from: Dictionary = SynergyCatalog.data.states[source]
+	box.add_child(HSeparator.new())
+	var trigger := UI.label(box,"%s · %s → %s" % [from.name,from.state,link.name],15,Art.GOOD,true)
+	trigger.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bonus := UI.label(box,link.effect,14,UiTheme.C_TEXT,true)
+	bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var grade := UI.label(box,"골드 기준  ·  실버 추가 피해 배율 70%",13,UiTheme.C_MUTED,true)
+	grade.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _on_card_pressed(index: int) -> void:

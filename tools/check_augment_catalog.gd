@@ -116,8 +116,8 @@ func check_saved_promotion() -> void:
 	await process_frame
 	var p = current_scene.player
 	assert(p.xp == 7 and p.can_reroll_offer())
-	p.apply_passive("pp_precise_load")
-	for id in ["sg_explosive", "am_chain", "cd_twin", "bs_dual", "ss_mark"]:
+	p.apply_passive("weapon:pierce_pistol")
+	for id in ["pp_precise_load", "weapon:shotgun", "sg_explosive", "auto_mine", "am_chain", "combat_drone", "cd_twin", "bomb_support", "bs_dual", "sniper_support", "ss_mark"]:
 		p._grant_offer_card(id)
 	for i in 3:
 		p._grant_offer_card("wstat:pierce_pistol:stat_damage")

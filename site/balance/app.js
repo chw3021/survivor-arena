@@ -235,7 +235,7 @@ function readout() {
       <p>수량 유지 시 평균 체력 <strong>${dps(r.avgHp)} → ${dps(r.targetHp)} HP</strong>
       <span>또는</span> 체력 유지 시 일반·엘리트 <strong>${dps(r.count - r.boss)} → ${dps(r.targetCount)}마리</strong></p>
       <p class="muted">${r.dps * (r.end-r.start) < r.bossHp ? '중간 보스만 남겨도 화력이 부족해. ' : ''}현재 화력에서 한 항목만 바꾼 추정치야. 수량 조절 시 중간 보스는 유지해.</p>
-      <div class="build-list">${build.map((w,i) => `<span>${img(w)}${escape(w.name)} Lv.${ranks[i]}</span>`).join('')}</div>
+      <div class="build-list">${build.map((w,i) => `<span>${img(w)}${escape(w.name)} ${ranks[i] ? 'Lv.' + (ranks[i] - 1) : '미획득'}</span>`).join('')}</div>
     </div>` : ''}`;
   document.querySelectorAll('tr[data-row]').forEach(tr => tr.classList.toggle('active', +tr.dataset.row === state.index));
 }
@@ -278,7 +278,7 @@ function inspect(w) {
     `<div class="legend"><span style="--color:${palette[0]}">단일 표적</span><span style="--color:${palette[1]}">4표적 합산</span></div>
     <div id="weaponPlot" class="chart"></div>
     <table class="detail-table"><thead><tr><th>Lv.</th><th>강화 카드</th><th>단일 DPS</th><th>4표적 DPS</th></tr></thead>
-    <tbody>${w.picks.map((name,i) => `<tr><th class="t${Math.floor(i/4)}">${i+1}</th><td>${escape(name)}</td><td>${dps(w.single[i])}</td><td>${dps(w.multi[i])}</td></tr>`).join('')}</tbody></table>
+    <tbody><tr><th>0</th><td>장비 획득</td><td>${dps(w.base.single)}</td><td>${dps(w.base.multi)}</td></tr>${w.picks.map((name,i) => `<tr><th class="t${Math.floor(i/4)}">${i+1}</th><td>${escape(name)}</td><td>${dps(w.single[i])}</td><td>${dps(w.multi[i])}</td></tr>`).join('')}</tbody></table>
     <p class="muted">${kindName(w.kind)} 기준 빌드 · 단계마다 위에서부터 카드 한 장씩 추가해 측정했어. 각 특성의 발동 조건과 표적 배치에 따라 DPS가 낮아질 수도 있어.</p>`);
   levelChart($('weaponPlot'),series);
   $('detail').append($('tooltip'));
@@ -286,7 +286,7 @@ function inspect(w) {
 function help() {
   modal('계산 기준', `<div class="guide">
     <h3>장비 레벨과 DPS</h3>
-    <p>장비에 투자한 카드 수를 레벨로 표시해. 등급마다 특성 1장과 능력치 3장을 더해 실버 1~4, 골드 5~8, 프리즘 9~12단계가 돼. 게임에선 등급마다 장비별 전체 후보에서 능력치를 다시 뽑고 이전 보너스는 유지해.</p>
+    <p>첫 카드는 장비만 획득해. 이후 사용한 강화 카드 수가 장비 레벨이야. 등급마다 특성 1장과 능력치 3장을 더해 실버 1~4, 골드 5~8, 프리즘 9~12단계가 돼. 게임에선 등급마다 장비별 전체 후보에서 능력치를 다시 뽑고 이전 보너스는 유지해.</p>
     <p>화력을 비교할 수 있게 사격장에선 각 등급마다 별도 해금이 필요 없는 첫 특성과 정해진 순서의 능력치 카드를 사용했어. 장비 이름을 누르면 측정에 쓴 카드 순서가 보여.</p>
     <p>Godot 사격장에서 초당 ${arsenal.fps}프레임으로 ${arsenal.seconds}초간 계속 사격한 피해를 시간으로 나눈 값이야. 재장전과 발동 대기 시간을 포함해. 85px 앞의 고정 표적 1개 또는 밀집한 4개가 받은 피해를 합산해. 체력 조건은 표적 HP를 100%에서 0%까지 순환시켜 반영했어.</p>
     <p>지원무기는 무강화 관통 권총으로 사격하면서 해당 장비에 기록된 피해만 집계해. 실전에서 폭발탄약 보급과 EMP충격파는 저격총 1발을 4발, 샷건·유탄발사기·EMP발사기 1발을 2발로 계산해. 최소 발동 간격은 각각 0.65초와 0.60초야. 실제 조합별 차이는 <a href="battles.html?v=__BUILD__#gear">딜 지분</a>에서 확인할 수 있어.</p>
@@ -296,7 +296,7 @@ function help() {
     <p>경험치 탭은 등장한 적을 전부 처치한다고 가정해. ${waves.seconds}초 동안 균등하게 처치하고 즉시 회수하며 레벨이 오르는 순간부터 새 드롭량을 적용해. 엘리트 추가 XP는 평균값을 사용해. 회수율은 드롭한 XP 중 획득한 비율이야.</p>
     <p>상자·신전·구조물과 보스 소환수, 생존 수 제한으로 생기는 출현 지연, 중간 보스 처치 지연은 제외해. 실제 이용자의 플레이 통계와는 차이가 있어.</p>
     <h3>전투 시뮬레이션</h3>
-    <p>레벨당 카드 1장을 주무기부터 순환 배분해. 주무기 우선은 주무기에 12장을 쓴 뒤 지원무기에 순환 배분해. 무기 교체, 상자, 축복, 무작위 선택지와 장비 간 시너지는 제외해.</p>
+    <p>레벨당 카드 1장을 주무기부터 순환 배분해. 주무기 우선은 주무기에 획득 1장과 강화 12장을 쓴 뒤 지원무기에 순환 배분해. 무기 교체, 상자, 축복, 무작위 선택지와 장비 간 시너지는 제외해.</p>
     <p>캐릭터 DPS는 선택한 장비의 측정값 합계에 화력 효율을 곱한 값이야. 빗나감과 초과 피해 등을 반영할 수 있게 기본 효율을 예시로 ${defaults.efficiency}%로 뒀어. 물량 조절은 일반 적과 엘리트의 출현 기댓값에 곱하고 체력 조절은 보스까지 적용해.</p>
     <p>필요 DPS는 출현한 적의 총 체력을 구간 초로 나눈 값이야. 충족률은 캐릭터 DPS를 필요 DPS로 나눈 비율이야. ${waves.seconds}초마다 처리 가능한 체력 비율만큼 경험치를 얻고, 남은 적과 초과 화력은 다음 구간으로 넘기지 않아. 100%는 구간 내 전멸 기준이야. 회피나 생존, 지나가는 적에 따라 실제 클리어 여부가 달라져.</p>
   </div>`);
@@ -314,6 +314,7 @@ function exportCsv() {
   if (tab === 'weapons') {
     lines.push(['분류','장비','장비 Lv.','강화 카드','단일 DPS','4표적 합산 DPS','측정 시간(초)']);
     for (const w of sorted()) {
+      lines.push([kindName(w.kind),w.name,0,"장비 획득",w.base.single,w.base.multi,arsenal.seconds]);
       for (const i of range) lines.push([kindName(w.kind),w.name,i,w.picks[i-1],w.single[i-1],w.multi[i-1],arsenal.seconds]);
     }
     const w = arsenal.starter;

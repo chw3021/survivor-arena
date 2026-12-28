@@ -138,8 +138,9 @@ func check_gem_summary():
 		await process_frame
 	var hud = current_scene.hud
 	var p = current_scene.player
-	hud._on_passive_choice_offered(["pp_precise_load"])
+	hud._on_passive_choice_offered(["weapon:pierce_pistol"])
 	hud._select_card(0)
+	p._grant_offer_card("pp_precise_load")
 	for item in ["stat_damage", "stat_damage", "stat_reload"]:
 		p._grant_offer_card(AugmentCatalog.wstat_id("pierce_pistol", item))
 	# Empty gems after promotion still show the previous tier. Clicking one
@@ -160,8 +161,10 @@ func check_gem_summary():
 			"stat_crit_dmg", "stat_damage", "stat_aspeed"]:
 		p._grant_offer_card(AugmentCatalog.wstat_id("pierce_pistol", item) if item.begins_with("stat_") else item)
 	current_scene.field.replace_trait("pp_ricochet", "pp_precise_load")
+	p._grant_offer_card("auto_mine")
 	for item in ["am_chain", "dmg", "dmg", "dmg", "am_cluster", "area", "cd", "cd", "am_nuke"]:
 		p._grant_offer_card(AugmentCatalog.pstat_id("auto_mine", item) if item in ["dmg", "cd", "area"] else item)
+	p._grant_offer_card("weapon:shotgun")
 	p._grant_offer_card("sg_frag")
 	assert(game.book.suspend(current_scene))
 	assert(game.book.prepare())

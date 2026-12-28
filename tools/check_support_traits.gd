@@ -45,6 +45,7 @@ func measure(sid: String, traits: Array) -> Dictionary:
 	p.set_physics_process(false)
 	p.position = Vector2(240, 200)
 	p.facing = Vector2.RIGHT
+	p._grant_offer_card(sid)
 	var bonus := 0.0
 	for id in traits:
 		p._grant_offer_card(id)

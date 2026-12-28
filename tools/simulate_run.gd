@@ -39,9 +39,14 @@ func score(id: String) -> int:
 		"blessing":
 			var order := BLESSINGS.find(id)
 			return 120 - order if order >= 0 else 70
+		"weapon":
+			if p.weapons_picked_count:
+				return -10
+			return 110 if info.weapon_id == preferred else 65
+		"support":
+			var slot: int = PRIORITIES[strategy].find(id)
+			return 90 - slot if slot >= 0 else 55
 		"augment":
-			if not p.weapons_picked_count:
-				return 110 if info.weapon == preferred else 65
 			return 95 if info.weapon == p.weapon_id else -10
 		"passive_augment":
 			var pos: int = PRIORITIES[strategy].find(info.support)
@@ -118,7 +123,7 @@ func run():
 	p = current_scene.player
 	assert(loadout.is_normal_run() and not p.god_mode and p.level == 1)
 	assert(p.choosing_passive)
-	print("OFFER ", JSON.stringify(p.peek_offer_options().map(func(id): return AugmentCatalog.get_by_id(id).weapon)))
+	print("OFFER ", JSON.stringify(p.peek_offer_options().map(func(id): return AugmentCatalog.get_by_id(id).weapon_id)))
 	if style == "scout":
 		quit()
 		return

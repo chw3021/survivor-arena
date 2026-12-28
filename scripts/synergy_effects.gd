@@ -87,8 +87,8 @@ func _line(a: Vector2, b: Vector2, width: float, damage: float, source: String, 
 			_hit(e, damage, source)
 
 
-func _later(delay: float, kind: String, at: Vector2, damage: float, wid: String, id := 0, radius := 75.0, end := Vector2.ZERO) -> void:
-	events.append({"due":now+delay, "kind":kind, "pos":at, "d":damage, "wid":wid, "id":id, "r":radius, "end":end})
+func _later(delay: float, kind: String, at: Vector2, damage: float, wid: String, id := 0, radius := 75.0, end := Vector2.ZERO, limits := {}) -> void:
+	events.append({"due":now+delay, "kind":kind, "pos":at, "d":damage, "wid":wid, "id":id, "r":radius, "end":end, "limits":limits})
 
 
 func _event(ev: Dictionary) -> void:
@@ -100,10 +100,13 @@ func _event(ev: Dictionary) -> void:
 			if _live(e):
 				Vfx.scope_shatter(e.global_position, STEEL)
 				_hit(e, ev.d, ev.wid)
+		"echo_splash":
+			for other in _near(e.global_position if _live(e) else ev.pos,85,ev.id):
+				_hit(other, ev.d, ev.wid)
 		"ray":
 			_line(ev.pos, ev.end, ev.r, ev.d, ev.wid, STEEL)
 		"blast":
-			_area(ev.pos, ev.r, ev.d, ev.wid)
+			_area(ev.pos, ev.r, ev.d, ev.wid, FIRE, 0, ev.limits)
 		"follow":
 			_area(e.global_position if _live(e) else ev.pos, ev.r, ev.d, ev.wid)
 		"shock":
@@ -208,4 +211,4 @@ func crossing(bolt: Area2D) -> void:
 		f.count += 1
 		var start := bolt.global_position
 		var dir: Vector2 = bolt.get_meta("move_dir")
-		_line(start, start + dir*250, 9, float(bolt.get_meta("damage"))*f.d, "machine_gun", STEEL)
+		_line(start, start + dir*250, 16, float(bolt.get_meta("damage"))*f.d, "machine_gun", STEEL)

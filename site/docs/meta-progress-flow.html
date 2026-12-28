@@ -341,7 +341,7 @@
           </div>
         </div>`;
       }).join("");
-      const note = band === "silver" ? "장비와 첫 특성 동시 획득" : "장비별 전체 후보에서 재추첨";
+      const note = band === "silver" ? "장비 획득 후 첫 특성 선택" : "장비별 전체 후보에서 재추첨";
       return `<div class="band">
         <p class="band-title ${esc(band)}">${bandLabel(band)} · 특성 1개 · 피해 ${esc(DATA.trait_pct[band])}</p>
         <p class="band-note">${note} · 능력치 3회 · 회당 ${esc(pct)}</p>

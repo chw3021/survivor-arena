@@ -8,21 +8,26 @@ export const reference = Object.freeze({
 export function allocate(level, slots, priority) {
   const result = Array(slots).fill(0);
   if (priority === 'primary') {
-    result[0] = Math.min(level, 12);
+    result[0] = Math.min(level, 13);
     level -= result[0];
     if (slots === 1) return result;
   }
   const offset = priority === 'primary' ? 1 : 0;
   for (let i = 0; i < level; i++) {
     const slot = offset + i % (slots - offset);
-    result[slot] = Math.min(12, result[slot] + 1);
+    result[slot] = Math.min(13, result[slot] + 1);
   }
   return result;
 }
 
 export function power(build, level, settings, target) {
   const ranks = allocate(level, build.length, settings.priority);
-  const dps = build.reduce((sum, item, i) => sum + (item[target][ranks[i] - 1] ?? 0), 0);
+  const dps = build.reduce((sum, item, i) => {
+    const cards = ranks[i];
+    if (cards === 0) return sum;
+    // Acquisition, then 12 separate gem choices.
+    return sum + (cards === 1 ? item.base[target] : item[target][cards - 2]);
+  }, 0);
   return dps * settings.efficiency / 100;
 }
 

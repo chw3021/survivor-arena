@@ -284,7 +284,7 @@ func test():
 	assert(not game.book.suspend(current_scene))
 	hud._select_card(0)
 	if player.weapon_id != "pierce_pistol":
-		player._grant_offer_card("pp_precise_load")
+		player._grant_offer_card("weapon:pierce_pistol")
 	assert(field.sites.size() == 3)
 	player.position = field.sites[0].pos
 	await process_frame
@@ -491,7 +491,7 @@ func test():
 			assert(player._current_weapon().ammo == 1)
 		if id=="solo":
 			if not player.weapon_picked:
-				player._grant_offer_card("pp_precise_load")
+				player._grant_offer_card("weapon:pierce_pistol")
 			assert(not player._can_gain_new_slot_item("weapon:shotgun"))
 		if id=="silent":
 			assert(not player._can_gain_new_slot_item("auto_turret"))

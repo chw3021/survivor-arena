@@ -75,6 +75,9 @@ func run() -> void:
 		for card in path:
 			var title: String = AugmentCatalog.get_by_id(card).name
 			row.picks.append(title.trim_prefix(item.name + (" " if support else " - ")))
+		if row.kind != "starter":
+			row.base = {"single":await measure(id,[],support,1,seconds),
+				"multi":await measure(id,[],support,OFFSETS.size(),seconds)}
 		for level in range(1, maxi(1, path.size()) + 1):
 			var cards := path.slice(0, level)
 			row.single.append(await measure(id, cards, support, 1, seconds))
@@ -103,6 +106,8 @@ func measure(id: String, cards: Array, support: bool, count: int, seconds: int) 
 	current_scene.set_process(false)
 	field.set_process(false)
 	assert(p.weapon_id == loadout.practice)
+	if support:
+		p._grant_offer_card(id)
 	for card in cards:
 		p._grant_offer_card(card)
 	var fills: Array = p.support_band_fills(id) if support else p.weapon_band_fills()

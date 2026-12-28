@@ -1,31 +1,80 @@
 extends SceneTree
-## godot --headless -s res://tools/check_first_pick_gems.gd
-## 첫 무기/지원 픽이 젬1을 채우는지 band_fills 규칙만 검증.
+## 획득 → 실버 특성 → 능력치의 순서와 신규 장비 카드의 내용을 검증한다.
+const Catalog := preload("res://scripts/synergy_catalog.gd")
 
 
-func _init() -> void:
-	var ok := true
-	# 무기: trait_taken only → silver filled=1
-	var w0: Array = AugmentCatalog.band_fills(0, false, 0)
-	var w1: Array = AugmentCatalog.band_fills(0, true, 0)
-	var w2: Array = AugmentCatalog.band_fills(0, true, 1)
-	if int(w0[0]) != 0 or int(w1[0]) != 1 or int(w2[0]) != 2:
-		push_error("weapon silver fills mismatch: %s / %s / %s" % [w0, w1, w2])
-		ok = false
-	# 지원도 동일 규칙 (첫 픽=trait)
-	var s1: Array = AugmentCatalog.band_fills(0, true, 0)
-	if int(s1[0]) != 1 or int(s1[1]) != 0:
-		push_error("support first-pick fill mismatch: %s" % [s1])
-		ok = false
-	# 밴드 완료 후 골드 진행
-	var g0: Array = AugmentCatalog.band_fills(1, false, 0)
-	var g1: Array = AugmentCatalog.band_fills(1, true, 0)
-	if int(g0[0]) != 4 or int(g0[1]) != 0 or int(g1[1]) != 1:
-		push_error("gold band fills mismatch: %s / %s" % [g0, g1])
-		ok = false
-	if ok:
-		print("check_first_pick_gems: OK")
-		quit(0)
-	else:
-		print("check_first_pick_gems: FAIL")
-		quit(1)
+func _initialize() -> void:
+	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
+		quit(2)
+		return
+	create_timer(45.0).timeout.connect(func(): quit(1))
+	call_deferred("run")
+
+
+func card_text(card) -> String:
+	var result := ""
+	for label in card.find_children("*","Label",true,false):
+		if label.is_visible_in_tree():
+			result += label.text + " "
+	return result
+
+
+func run():
+	var loadout = root.get_node("Loadout")
+	loadout.completed.assign(loadout.TRIALS.keys())
+	loadout.options.large = true
+	loadout.options.motion = false
+	loadout.options.autosave = false
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	for i in 6: await process_frame
+	var p = current_scene.player
+	var hud = current_scene.hud
+	for id in p.peek_offer_options():
+		assert(id.begins_with("weapon:"))
+	var card = hud._card_roots[0]
+	for a in WeaponCatalog.pickable_ids():
+		hud._fill_card(0,"weapon:"+a)
+		assert(card_text(card).contains(Catalog.data.states[a].state))
+		assert(card_text(card).contains("두 번째 주무기 획득 시 활성화"))
+		assert(not card.find_child("GemRow",true,false).visible)
+		p._equip_run_weapon(a)
+		assert(p.weapon_band_fills()==[0,0,0])
+		var choices := AugmentCatalog.chest_meta_pool(p._mixed_offer_ctx())
+		for id in choices:
+			var d := AugmentCatalog.get_by_id(id)
+			assert(d.kind in ["support","weapon"] or (d.kind=="augment" and d.weapon==a))
+		for b in WeaponCatalog.pickable_ids():
+			if b == a: continue
+			hud._fill_card(0,"weapon:"+b)
+			for i in 3: await process_frame
+			var text := card_text(card)
+			assert(text.contains(Catalog.data.states[b].state))
+			assert(not text.contains("두 번째 주무기 획득 시 활성화"))
+			assert(text.contains(Catalog.pair(a,b).effect) and not text.contains(Catalog.pair(b,a).effect))
+			assert(root.get_visible_rect().encloses(card.get_global_rect()),str(card.get_global_rect()))
+			assert(root.get_visible_rect().encloses(hud._reroll_btn.get_global_rect()),str(hud._reroll_btn.get_global_rect()))
+		p.weapons_picked_count = 0
+	p._grant_offer_card("weapon:pierce_pistol")
+	assert(p.weapon_band_fills()==[0,0,0] and p.augments.is_empty())
+	assert(not p._can_gain_new_slot_item("sg_frag") and not p._can_gain_new_slot_item("am_chain"))
+	p._grant_offer_card("sg_frag")
+	p._grant_offer_card("am_chain")
+	assert(p.weapons_picked_count==1 and p.passives.is_empty())
+	assert(AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()).is_empty())
+	for data in PassiveCatalog.PASSIVES:
+		hud._fill_card(0,data.id)
+		assert(card_text(card).contains(data.name) and not card.find_child("GemRow",true,false).visible)
+		assert(not card_text(card).contains("골드 기준"))
+		assert(AugmentCatalog.card_description(AugmentCatalog.get_by_id(data.id))==data.desc)
+	p._grant_offer_card("auto_mine")
+	assert(p.has_support("auto_mine") and p.support_band_fills("auto_mine")==[0,0,0])
+	assert(AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()).is_empty())
+	var pool := AugmentCatalog.chest_meta_pool(p._mixed_offer_ctx())
+	assert("am_chain" in pool and "pp_precise_load" in pool)
+	p._grant_offer_card("am_chain")
+	p._grant_offer_card("pp_precise_load")
+	assert(p.support_band_fills("auto_mine")==[1,0,0] and p.weapon_band_fills()==[1,0,0])
+	assert("pstat:auto_mine:dmg" in AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()))
+	print("Acquisitions and 72 directional previews PASS")
+	quit(0)

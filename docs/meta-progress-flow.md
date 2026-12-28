@@ -8,7 +8,7 @@
 
 | 구분 | 규칙 |
 |------|------|
-| 장비 획득 | 실버 특성 카드를 고르면 장비와 첫 특성을 함께 획득 |
+| 장비 획득 | 장비 카드는 장비만 지급 · 이후 실버 특성을 따로 선택하면 첫 젬이 채워짐 |
 | 등급 진행 | 실버 → 골드 → 프리즘 · 등급마다 특성 1개와 능력치 3개로 젬 4칸 완성 |
 | 능력치 후보 | 등급마다 장비별 전체 후보에서 다시 추첨 · 같은 능력치도 여러 번 선택 가능 |
 | 누적 효과 | 승급 후에도 기존 특성과 능력치 유지 · 같은 능력치의 보너스는 합산 |
@@ -53,7 +53,7 @@
 ```mermaid
 flowchart TD
   acq_w_pierce_pistol["관통 권총 획득"] --> silver_meta_w_pierce_pistol
-  silver_meta_w_pierce_pistol["실버 · 장비와 특성 동시 획득<br/>일점 돌파 / 도비탄 / 정밀장전 / 집중 사격 / 전술 재장전"] --> silver_stats_w_pierce_pistol
+  silver_meta_w_pierce_pistol["실버 · 장비 획득 후 특성 1개 선택<br/>일점 돌파 / 도비탄 / 정밀장전 / 집중 사격 / 전술 재장전"] --> silver_stats_w_pierce_pistol
   silver_stats_w_pierce_pistol["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_pierce_pistol
   gold_meta_w_pierce_pistol["골드 · 특성 1개 선택<br/>쌍권총 / 대구경탄환 권총 / 속사 리볼버 / 황금총"] --> gold_stats_w_pierce_pistol
   gold_stats_w_pierce_pistol["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_pierce_pistol
@@ -73,7 +73,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_flamethrower["화염방사기 획득"] --> silver_meta_w_flamethrower
-  silver_meta_w_flamethrower["실버 · 장비와 특성 동시 획득<br/>붉은 숨결 / 진공 흡기노즐 / 압축공기분사 / 전술연료탱크 / 고효율 분사노즐"] --> silver_stats_w_flamethrower
+  silver_meta_w_flamethrower["실버 · 장비 획득 후 특성 1개 선택<br/>붉은 숨결 / 진공 흡기노즐 / 압축공기분사 / 전술연료탱크 / 고효율 분사노즐"] --> silver_stats_w_flamethrower
   silver_stats_w_flamethrower["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_flamethrower
   gold_meta_w_flamethrower["골드 · 특성 1개 선택<br/>과압 사출 / 지옥의 심장 / 슈퍼차저 / 연쇄 연소"] --> gold_stats_w_flamethrower
   gold_stats_w_flamethrower["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_flamethrower
@@ -93,7 +93,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_shotgun["샷건 획득"] --> silver_meta_w_shotgun
-  silver_meta_w_shotgun["실버 · 장비와 특성 동시 획득<br/>좁은 길 / 폭발 산탄 / 습관성 장전 / 파편탄 / 중탄두"] --> silver_stats_w_shotgun
+  silver_meta_w_shotgun["실버 · 장비 획득 후 특성 1개 선택<br/>좁은 길 / 폭발 산탄 / 습관성 장전 / 파편탄 / 중탄두"] --> silver_stats_w_shotgun
   silver_stats_w_shotgun["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_shotgun
   gold_meta_w_shotgun["골드 · 특성 1개 선택<br/>더블배럴 / 슬러그 샷건 / 자동 샷건 / 진압용 샷건"] --> gold_stats_w_shotgun
   gold_stats_w_shotgun["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_shotgun
@@ -113,7 +113,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_assault_rifle["자동화기 획득"] --> silver_meta_w_assault_rifle
-  silver_meta_w_assault_rifle["실버 · 장비와 특성 동시 획득<br/>기동 사격 / 러시안 룰렛 / 경량화 / 기선제압 / 아드레날린 러쉬"] --> silver_stats_w_assault_rifle
+  silver_meta_w_assault_rifle["실버 · 장비 획득 후 특성 1개 선택<br/>기동 사격 / 러시안 룰렛 / 경량화 / 기선제압 / 아드레날린 러쉬"] --> silver_stats_w_assault_rifle
   silver_stats_w_assault_rifle["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_assault_rifle
   gold_meta_w_assault_rifle["골드 · 특성 1개 선택<br/>AK 모잠비크 드릴 / MP5 정밀 제압형 / P90 과열탄창 / MAC10 납탄 분무기"] --> gold_stats_w_assault_rifle
   gold_stats_w_assault_rifle["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_assault_rifle
@@ -133,7 +133,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_sniper["저격총 획득"] --> silver_meta_w_sniper
-  silver_meta_w_sniper["실버 · 장비와 특성 동시 획득<br/>첫 빛 / 안정 개머리판 / 스팟터 / 철갑탄 / 신속 볼트"] --> silver_stats_w_sniper
+  silver_meta_w_sniper["실버 · 장비 획득 후 특성 1개 선택<br/>첫 빛 / 안정 개머리판 / 스팟터 / 철갑탄 / 신속 볼트"] --> silver_stats_w_sniper
   silver_stats_w_sniper["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_sniper
   gold_meta_w_sniper["골드 · 특성 1개 선택<br/>대물 저격 / 반자동 저격 / 레일 저격 / 유령탄"] --> gold_stats_w_sniper
   gold_stats_w_sniper["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_sniper
@@ -153,7 +153,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_machine_gun["기관총 획득"] --> silver_meta_w_machine_gun
-  silver_meta_w_machine_gun["실버 · 장비와 특성 동시 획득<br/>예비 탄띠 / 연장 탄띠 / 냉각 재킷 / 견착 자세 / 예광탄"] --> silver_stats_w_machine_gun
+  silver_meta_w_machine_gun["실버 · 장비 획득 후 특성 1개 선택<br/>예비 탄띠 / 연장 탄띠 / 냉각 재킷 / 견착 자세 / 예광탄"] --> silver_stats_w_machine_gun
   silver_stats_w_machine_gun["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_machine_gun
   gold_meta_w_machine_gun["골드 · 특성 1개 선택<br/>개틀링 전환 / 제압 사격 / 철갑 기관총 / 소이 기관총"] --> gold_stats_w_machine_gun
   gold_stats_w_machine_gun["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_machine_gun
@@ -173,7 +173,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_taser["레이저 소총 획득"] --> silver_meta_w_taser
-  silver_meta_w_taser["실버 · 장비와 특성 동시 획득<br/>섬광 / 급속냉각 파츠 / 중력 광선 / 공명 표식 / 유도 분사"] --> silver_stats_w_taser
+  silver_meta_w_taser["실버 · 장비 획득 후 특성 1개 선택<br/>섬광 / 급속냉각 파츠 / 중력 광선 / 공명 표식 / 유도 분사"] --> silver_stats_w_taser
   silver_stats_w_taser["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_taser
   gold_meta_w_taser["골드 · 특성 1개 선택<br/>레이저 리피터 / 집광 렌즈 / 고출력 레이저 / 반발 레이저"] --> gold_stats_w_taser
   gold_stats_w_taser["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_taser
@@ -193,7 +193,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_emp_launcher["EMP발사기 획득"] --> silver_meta_w_emp_launcher
-  silver_meta_w_emp_launcher["실버 · 장비와 특성 동시 획득<br/>자기 가속 / 고속 커패시터 / 광역 코일 / 마비 펄스 / 여분 전지"] --> silver_stats_w_emp_launcher
+  silver_meta_w_emp_launcher["실버 · 장비 획득 후 특성 1개 선택<br/>자기 가속 / 고속 커패시터 / 광역 코일 / 마비 펄스 / 여분 전지"] --> silver_stats_w_emp_launcher
   silver_stats_w_emp_launcher["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_emp_launcher
   gold_meta_w_emp_launcher["골드 · 특성 1개 선택<br/>연쇄 EMP / 지연 구체 / EMP 지뢰 / 집속 EMP"] --> gold_stats_w_emp_launcher
   gold_stats_w_emp_launcher["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_emp_launcher
@@ -213,7 +213,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_w_grenade_launcher["유탄발사기 획득"] --> silver_meta_w_grenade_launcher
-  silver_meta_w_grenade_launcher["실버 · 장비와 특성 동시 획득<br/>열풍 / 충격 신관 / 지연 신관 / 예비 탄띠 / 고속급탄 시스템"] --> silver_stats_w_grenade_launcher
+  silver_meta_w_grenade_launcher["실버 · 장비 획득 후 특성 1개 선택<br/>열풍 / 충격 신관 / 지연 신관 / 예비 탄띠 / 고속급탄 시스템"] --> silver_stats_w_grenade_launcher
   silver_stats_w_grenade_launcher["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> gold_meta_w_grenade_launcher
   gold_meta_w_grenade_launcher["골드 · 특성 1개 선택<br/>네이팜 유탄 / 중력장 유탄 / 열압력 유탄 / 고밀도 소형탄"] --> gold_stats_w_grenade_launcher
   gold_stats_w_grenade_launcher["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격속도 · 장탄수 · 장전속도 · 공격범위 · 치명 피해"] --> prism_meta_w_grenade_launcher
@@ -236,7 +236,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_bomb_support["폭격 지원 획득"] --> silver_meta_s_bomb_support
-  silver_meta_s_bomb_support["실버 · 장비와 특성 동시 획득<br/>쌍투하 / 유도 표식 / 파편 폭격"] --> silver_stats_s_bomb_support
+  silver_meta_s_bomb_support["실버 · 장비 획득 후 특성 1개 선택<br/>쌍투하 / 유도 표식 / 파편 폭격"] --> silver_stats_s_bomb_support
   silver_stats_s_bomb_support["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_bomb_support
   gold_meta_s_bomb_support["골드 · 특성 1개 선택<br/>네이팜 / 융단 투하 / 충격 폭격"] --> gold_stats_s_bomb_support
   gold_stats_s_bomb_support["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_bomb_support
@@ -256,7 +256,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_auto_mine["자동 지뢰 획득"] --> silver_meta_s_auto_mine
-  silver_meta_s_auto_mine["실버 · 장비와 특성 동시 획득<br/>연쇄 기폭 / 미끼 매설 / 연막 매설"] --> silver_stats_s_auto_mine
+  silver_meta_s_auto_mine["실버 · 장비 획득 후 특성 1개 선택<br/>연쇄 기폭 / 미끼 매설 / 연막 매설"] --> silver_stats_s_auto_mine
   silver_stats_s_auto_mine["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_auto_mine
   gold_meta_s_auto_mine["골드 · 특성 1개 선택<br/>집속 지뢰 / 추적 지뢰 / 도약 지뢰"] --> gold_stats_s_auto_mine
   gold_stats_s_auto_mine["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_auto_mine
@@ -276,7 +276,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_explosive_rounds["폭발탄약 보급 획득"] --> silver_meta_s_explosive_rounds
-  silver_meta_s_explosive_rounds["실버 · 장비와 특성 동시 획득<br/>도비 폭약 / 작열 궤적 / 연속 뇌관"] --> silver_stats_s_explosive_rounds
+  silver_meta_s_explosive_rounds["실버 · 장비 획득 후 특성 1개 선택<br/>도비 폭약 / 작열 궤적 / 연속 뇌관"] --> silver_stats_s_explosive_rounds
   silver_stats_s_explosive_rounds["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 발동 간격 · 공격범위"] --> gold_meta_s_explosive_rounds
   gold_meta_s_explosive_rounds["골드 · 특성 1개 선택<br/>연발 뇌관 / 충격 폭약 / 고열 탄두"] --> gold_stats_s_explosive_rounds
   gold_stats_s_explosive_rounds["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 발동 간격 · 공격범위"] --> prism_meta_s_explosive_rounds
@@ -296,7 +296,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_sniper_support["저격 지원 획득"] --> silver_meta_s_sniper_support
-  silver_meta_s_sniper_support["실버 · 장비와 특성 동시 획득<br/>표적 마킹 / 관통 지원 / 예광 조준"] --> silver_stats_s_sniper_support
+  silver_meta_s_sniper_support["실버 · 장비 획득 후 특성 1개 선택<br/>표적 마킹 / 관통 지원 / 예광 조준"] --> silver_stats_s_sniper_support
   silver_stats_s_sniper_support["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_sniper_support
   gold_meta_s_sniper_support["골드 · 특성 1개 선택<br/>지원 연사 / 처형 조준 / 약점 조준"] --> gold_stats_s_sniper_support
   gold_stats_s_sniper_support["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_sniper_support
@@ -316,7 +316,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_auto_turret["자동포탑 획득"] --> silver_meta_s_auto_turret
-  silver_meta_s_auto_turret["실버 · 장비와 특성 동시 획득<br/>이중 총열 / 광역 스캔 / 제압 사격"] --> silver_stats_s_auto_turret
+  silver_meta_s_auto_turret["실버 · 장비 획득 후 특성 1개 선택<br/>이중 총열 / 광역 스캔 / 제압 사격"] --> silver_stats_s_auto_turret
   silver_stats_s_auto_turret["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_auto_turret
   gold_meta_s_auto_turret["골드 · 특성 1개 선택<br/>개틀링 / 장갑 파쇄 / 철갑탄"] --> gold_stats_s_auto_turret
   gold_stats_s_auto_turret["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_auto_turret
@@ -336,7 +336,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_orbit_laser["궤도 레이저 획득"] --> silver_meta_s_orbit_laser
-  silver_meta_s_orbit_laser["실버 · 장비와 특성 동시 획득<br/>분광 빔 / 잔광 / 역궤도"] --> silver_stats_s_orbit_laser
+  silver_meta_s_orbit_laser["실버 · 장비 획득 후 특성 1개 선택<br/>분광 빔 / 잔광 / 역궤도"] --> silver_stats_s_orbit_laser
   silver_stats_s_orbit_laser["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_orbit_laser
   gold_meta_s_orbit_laser["골드 · 특성 1개 선택<br/>소탕 스윕 / 궤도 랜스 / 작열 궤도"] --> gold_stats_s_orbit_laser
   gold_stats_s_orbit_laser["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_orbit_laser
@@ -356,7 +356,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_combat_drone["전투드론 획득"] --> silver_meta_s_combat_drone
-  silver_meta_s_combat_drone["실버 · 장비와 특성 동시 획득<br/>이중 사격 / 전격 탄두 / 표식 사격"] --> silver_stats_s_combat_drone
+  silver_meta_s_combat_drone["실버 · 장비 획득 후 특성 1개 선택<br/>이중 사격 / 전격 탄두 / 표식 사격"] --> silver_stats_s_combat_drone
   silver_stats_s_combat_drone["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 공격범위"] --> gold_meta_s_combat_drone
   gold_meta_s_combat_drone["골드 · 특성 1개 선택<br/>마이크로 미사일 / 호위 드론 / 관통 드론"] --> gold_stats_s_combat_drone
   gold_stats_s_combat_drone["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 공격범위"] --> prism_meta_s_combat_drone
@@ -376,7 +376,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_tesla_coil["테슬라코일 획득"] --> silver_meta_s_tesla_coil
-  silver_meta_s_tesla_coil["실버 · 장비와 특성 동시 획득<br/>분기 전격 / 잔류 전장 / 감전 둔화"] --> silver_stats_s_tesla_coil
+  silver_meta_s_tesla_coil["실버 · 장비 획득 후 특성 1개 선택<br/>분기 전격 / 잔류 전장 / 감전 둔화"] --> silver_stats_s_tesla_coil
   silver_stats_s_tesla_coil["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_tesla_coil
   gold_meta_s_tesla_coil["골드 · 특성 1개 선택<br/>뇌우 펄스 / 섬광 과전압 / 인력 코일"] --> gold_stats_s_tesla_coil
   gold_stats_s_tesla_coil["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_tesla_coil
@@ -396,7 +396,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_emp_shockwave["EMP충격파 획득"] --> silver_meta_s_emp_shockwave
-  silver_meta_s_emp_shockwave["실버 · 장비와 특성 동시 획득<br/>연쇄 EMP / 마비 파동 / 속박 파동"] --> silver_stats_s_emp_shockwave
+  silver_meta_s_emp_shockwave["실버 · 장비 획득 후 특성 1개 선택<br/>연쇄 EMP / 마비 파동 / 속박 파동"] --> silver_stats_s_emp_shockwave
   silver_stats_s_emp_shockwave["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 발동 간격 · 공격범위"] --> gold_meta_s_emp_shockwave
   gold_meta_s_emp_shockwave["골드 · 특성 1개 선택<br/>잔류 방전 / EMP 노바 / 과부하 전이"] --> gold_stats_s_emp_shockwave
   gold_stats_s_emp_shockwave["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 발동 간격 · 공격범위"] --> prism_meta_s_emp_shockwave
@@ -416,7 +416,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   acq_s_mortar_support["박격포 지원 획득"] --> silver_meta_s_mortar_support
-  silver_meta_s_mortar_support["실버 · 장비와 특성 동시 획득<br/>공중폭발 / 확산 포격 / 연막 포탄"] --> silver_stats_s_mortar_support
+  silver_meta_s_mortar_support["실버 · 장비 획득 후 특성 1개 선택<br/>공중폭발 / 확산 포격 / 연막 포탄"] --> silver_stats_s_mortar_support
   silver_stats_s_mortar_support["실버 능력치 3회 · +5% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> gold_meta_s_mortar_support
   gold_meta_s_mortar_support["골드 · 특성 1개 선택<br/>지진 탄착 / 집속 포탄 / 철갑 포탄"] --> gold_stats_s_mortar_support
   gold_stats_s_mortar_support["골드 능력치 3회 · +10% · 중복 선택 가능<br/>피해량 · 쿨타임 · 공격범위"] --> prism_meta_s_mortar_support

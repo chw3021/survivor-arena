@@ -4,16 +4,16 @@ extends Object
 ## 공통 지원 패시브. 비-5배수 레벨 선택 풀에 섞여 등장.
 
 const PASSIVES := [
-	{"id": "bomb_support", "name": "폭격 지원", "desc": "가까운 시선에 넓고 느린 한 방"},
-	{"id": "auto_mine", "name": "자동 지뢰", "desc": "발밑 자동 지뢰"},
-	{"id": "explosive_rounds", "name": "폭발탄약 보급", "desc": "일정 발수마다 명중 지점 폭발 (최소 간격 0.65초)"},
-	{"id": "sniper_support", "name": "저격 지원", "desc": "특성마다 저격 대상 +1. 첫 대상 이후 피해 55%"},
-	{"id": "auto_turret", "name": "자동포탑", "desc": "주변 포탑 자동공격"},
-	{"id": "orbit_laser", "name": "궤도 레이저", "desc": "하늘에서 직선 레이저"},
-	{"id": "combat_drone", "name": "전투드론", "desc": "따라다니며 자동공격"},
-	{"id": "tesla_coil", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 그 자리에서 방전"},
-	{"id": "emp_shockwave", "name": "EMP충격파", "desc": "최소 0.60초 간격으로 EMP 방출. 프리즘은 범위 안 적이 하나면 집중 방전"},
-	{"id": "mortar_support", "name": "박격포 지원", "desc": "첫 포탄은 근처 적을 조준하고 나머지는 주변에 떨어진다. 강화 시 3발에서 8발로 증가"},
+	{"id": "bomb_support", "name": "폭격 지원", "desc": "조준 방향에 시차를 두고 폭탄을 떨어뜨려 넓은 범위를 공격합니다."},
+	{"id": "auto_mine", "name": "자동 지뢰", "desc": "발밑에 지뢰를 자동으로 설치합니다. 적이 접근하면 주변을 폭파합니다."},
+	{"id": "explosive_rounds", "name": "폭발탄약 보급", "desc": "주무기를 일정 발수만큼 쏘면 명중 지점에서 추가 폭발이 일어납니다."},
+	{"id": "sniper_support", "name": "저격 지원", "desc": "주기적으로 가까운 적을 저격합니다. 특성을 얻을 때마다 저격 대상이 늘어납니다."},
+	{"id": "auto_turret", "name": "자동포탑", "desc": "주변의 적을 자동으로 조준하고 사격하는 포탑을 설치합니다."},
+	{"id": "orbit_laser", "name": "궤도 레이저", "desc": "하늘에서 내려오는 레이저로 직선 경로 위의 적을 공격합니다."},
+	{"id": "combat_drone", "name": "전투드론", "desc": "플레이어를 따라다니며 주변의 적에게 자동으로 사격합니다."},
+	{"id": "tesla_coil", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 주변의 적에게 전격을 가합니다."},
+	{"id": "emp_shockwave", "name": "EMP충격파", "desc": "주무기를 일정 발수만큼 쏘면 주변의 적에게 EMP 충격파를 방출합니다."},
+	{"id": "mortar_support", "name": "박격포 지원", "desc": "가까운 적을 향한 첫 포탄에 이어 주변에 포탄을 흩뿌립니다."},
 ]
 
 
