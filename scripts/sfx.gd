@@ -231,6 +231,11 @@ func finish_reload(weapon: String) -> void:
 	play(key, 1.0, -2.0, 0)
 
 
+func play_switch(wid: String) -> void:
+	var id := "switch_" + wid
+	play(id if _streams.has(id) else "weapon_switch", 1.0, -3.0, 0)
+
+
 func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms: int = 35) -> void:
 	if DisplayServer.get_name() == "headless" or not _streams.has(key) or _players.is_empty():
 		return
@@ -261,7 +266,7 @@ func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms:
 		if now - _last_shot < 90:
 			volume_db -= 3.0
 		_last_shot = now
-	elif key == "weapon_switch":
+	elif key == "weapon_switch" or key.begins_with("switch_"):
 		_reload.stop()
 	_last_ms[key] = now
 	_play_now(key, pitch_scale, volume_db)
@@ -371,7 +376,7 @@ func _ensure_bgm_playing() -> void:
 func _channel(id: String) -> String:
 	if id in BLASTS:
 		return "blasts"
-	if id.begins_with("reload") or id == "weapon_switch":
+	if id.begins_with("reload") or id == "weapon_switch" or id.begins_with("switch_"):
 		return "reloads"
 	if id == "ui_click":
 		return "ui"
@@ -407,7 +412,7 @@ func _play_now(id: String, pitch: float, volume_db: float, demo := false) -> voi
 
 
 func _next_voice(id: String) -> AudioStreamPlayer:
-	if id == "weapon_switch":
+	if id == "weapon_switch" or id.begins_with("switch_"):
 		return _weapon_swap
 	var cue := id in CUES
 	var start := POOL if cue else 0
@@ -463,7 +468,10 @@ func _finish_web_unlock() -> void:
 
 
 func _load_streams() -> void:
-	for id in SFX_IDS:
+	var ids := SFX_IDS.duplicate()
+	for wid in WeaponCatalog.pickable_ids():
+		ids.append("switch_" + wid)
+	for id in ids:
 		var path: String = SFX_DIR + id + ".wav"
 		if not ResourceLoader.exists(path):
 			_alog("missing sfx: %s" % path)

@@ -506,7 +506,88 @@ def electric_crackle(dur: float = 0.45) -> np.ndarray:
 	return out / peak * 0.92
 
 
+def switch_sounds():
+	"""Mechanical and energy cues for the incoming weapon. Independent seeds preserve other assets."""
+	for i, wid in enumerate(("pierce_pistol", "flamethrower", "shotgun", "assault_rifle",
+							 "sniper", "machine_gun", "taser", "emp_launcher", "grenade_launcher")):
+		rng = np.random.default_rng(7800 + i)
+		t = _time(.53)
+		x = .045 * _band(rng, t, 190, 1200) * np.exp(-((t - .107) / .073) ** 2)
+		# Timings, mass and material differ for every action.
+		def lock(at, pitch, gain, body=0):
+			nonlocal x
+			x = _place(x, gain * _latch(rng, pitch), at)
+			if body:
+				s = _time(.135)
+				x = _place(x, gain * .82 * _sweep(s, body * 1.6, body, .012) * np.exp(-s * 26), at)
+
+		def friction(at, length, low, high, level):
+			nonlocal x
+			s = _time(length)
+			x = _place(x, level * _band(rng, s, low, high) * np.sin(np.pi * s / length) ** 1.4, at)
+
+		if wid == "pierce_pistol":
+			lock(.031, 1.62, .34)
+			friction(.055, .065, 2300, 7700, .066)
+			lock(.125, 1.35, .65)
+			x = x[:int(.245 * SR)]
+		elif wid == "flamethrower":
+			lock(.02, .64, .48, 113)
+			friction(.043, .21, 2100, 7000, .068)
+			lock(.157, 1.74, .35)
+			s = _time(.42)
+			fire = .36 * _band(rng, s, 60, 510) + .07 * _band(rng, s, 800, 3200)
+			fire += .48 * _sweep(s, 173, 54, .04) * np.exp(-s * 22)
+			x = _place(x, fire * (1 - np.exp(-s * 175)) * np.exp(-s * 8), .173)
+		elif wid == "shotgun":
+			lock(.034, .69, .63, 104)
+			friction(.037, .153, 250, 2300, .135)
+			lock(.183, .83, .50)
+			friction(.201, .112, 390, 2800, .15)
+			lock(.304, .58, .93, 79)
+		elif wid == "assault_rifle":
+			lock(.04, .97, .57, 168)
+			lock(.092, 1.21, .29)
+			friction(.137, .078, 840, 5130, .1)
+			lock(.212, 1.07, .75, 146)
+		elif wid == "sniper":
+			lock(.019, .9, .47)
+			friction(.058, .2, 490, 4300, .078)
+			lock(.249, 1.28, .39)
+			lock(.333, .72, .68, 118)
+			lock(.373, 1.31, .24)
+		elif wid == "machine_gun":
+			for j in range(6):
+				lock(.018 + j * .048, .8 + j * .075, .29 + .035 * j)
+			friction(.08, .241, 110, 1350, .12)
+			lock(.347, .54, .83, 66)
+		elif wid == "taser":
+			lock(.013, 1.28, .4)
+			x += (.16 * _sweep(t, 240, 1490, .23) + .08 * _sweep(t, 290, 1524, .205)) * np.exp(-((t-.22)/.125)**2)
+			lock(.352, 1.67, .4)
+		elif wid == "emp_launcher":
+			lock(.021, .78, .47, 95)
+			x += .34 * _sweep(t, 48, 178, .125) * np.sin(2 * np.pi * 13 * t)**2 * np.exp(-t*4)
+			for at in (.111, .215, .26, .281, .305):
+				friction(at, .016, 1300, 8500, .145)
+			lock(.322, .68, .49, 87)
+		else:
+			lock(.018, .74, .46)
+			for j in range(4):
+				lock(.082 + j * .046, 1.33 - .11 * j, .28)
+			friction(.109, .177, 130, 990, .12)
+			lock(.314, .68, .85, 129)
+			lock(.352, .92, .36, 94)
+		yield wid, _finish(x, .78, .16)
+
+
+def write_switch_sounds():
+	for wid, sound in switch_sounds():
+		write_wav(ROOT / ("switch_" + wid + ".wav"), sound)
+
+
 def main() -> None:
+	write_switch_sounds()
 	np.random.seed(7)
 	for style in ("pistol", "shotgun", "rifle", "heavy", "energy", "flame"):
 		write_wav(ROOT / ("reload_" + style + ".wav"), mechanical_reload(style))

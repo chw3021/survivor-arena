@@ -74,6 +74,11 @@ const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
 
 
+const SynergyCatalog := preload("res://scripts/synergy_catalog.gd")
+var _link_label: Label
+var _link_refresh := 0.0
+
+
 func setup(p: Node) -> void:
 	player = p
 	if player.has_signal("stats_changed"):
@@ -112,6 +117,15 @@ func _ready() -> void:
 	_build_choice_layout()
 	_build_chest_layer()
 	_build_boss_bar()
+	_link_label = UI.label(root,"",16,Art.GOLD)
+	_link_label.name = "SynergyStatus"
+	_link_label.add_theme_constant_override("outline_size",5)
+	_link_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_link_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_link_label.offset_left = -245
+	_link_label.offset_right = 245
+	_link_label.offset_top = -86
+	_link_label.offset_bottom = -57
 	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
@@ -143,6 +157,10 @@ var _admin_btn_vis: bool = true
 func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
+	_link_refresh -= delta
+	if _link_label != null and is_instance_valid(player) and _link_refresh <= 0:
+		_link_refresh = 0.1
+		_link_label.text = player.synergy.hint() if Game.running and not player.choosing_passive else ""
 	if _gem_balloon.visible:
 		_place_gem_balloon()
 	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
@@ -1425,6 +1443,11 @@ func _refresh_pause_modal() -> void:
 		return
 	_hide_gem_balloon()
 	var t: int = int(Game.elapsed)
+	_pause_help.text = _pause_shortcuts()
+	if player.synergy.equipped():
+		var a: String = player.weapon_id
+		var b: String = player.weapon_slot_id(1-player.active_weapon_slot)
+		_pause_help.text = "%s 시너지    %s  /  %s    ·    무기 상세에서 효과 확인" % [SynergyCatalog.TIERS[player.synergy.grade()],SynergyCatalog.pair(a,b).name,SynergyCatalog.pair(b,a).name]
 	var band: String = "silver"
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
@@ -2158,7 +2181,13 @@ func _fill_card(index: int, id: String) -> void:
 	if desc.visible:
 		desc.text = _wrap_card_text(desc, tr(desc.text))
 	_card_changes(card, values)
-
+	if is_acquire and player.weapons_picked_count == 1 and not wid.is_empty() and not SynergyCatalog.pair(player.weapon_id,wid).is_empty():
+		var changes: VBoxContainer = card.find_child("Changes",true,false)
+		changes.show()
+		var link := SynergyCatalog.pair(player.weapon_id,wid)
+		var reverse := SynergyCatalog.pair(wid,player.weapon_id)
+		var note := UI.label(changes,"연계   %s  /  %s" % [link.name,reverse.name],14,Art.GOOD,true)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gems: HBoxContainer = card.find_child("GemRow", true, false)
 	var band_index := AugmentCatalog.BANDS.find(tier)
 	gems.visible = band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
@@ -2429,10 +2458,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _weapon_sheet() -> void:
 	_free_children(_record_layer)
-	var body := UI.modal(_record_layer,WeaponCatalog.get_by_id(player.weapon_id).name,520,_record_layer.hide)
+	var content := UI.modal(_record_layer,WeaponCatalog.get_by_id(player.weapon_id).name,680,_record_layer.hide)
+	var body := UI.scroll(content,455)
 	var info: Dictionary = player.sheet()
 	for key in info:
 		var line := UI.row(body)
 		UI.label(line,key,17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UI.label(line,str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else ""),17,UiTheme.C_ACCENT)
+	if player.synergy.equipped():
+		var grade: int = player.synergy.grade()
+		UI.label(body,"시너지   ·   %s   ·   추가 피해 배율 %d%%" % [SynergyCatalog.TIERS[grade],roundi(100*SynergyCatalog.POWER[grade])],18,Art.GOLD)
+		UI.label(body,"아래 효과 설명은 골드 기준입니다. 고유 상태 시간은 현재 등급으로 표시됩니다.",15,UiTheme.C_MUTED,true)
+		for i in 2:
+			var first: String = player.weapon_slot_id(i)
+			var other: String = player.weapon_slot_id(1-i)
+			var state: Dictionary = SynergyCatalog.data.states[first]
+			var link := SynergyCatalog.pair(first,other)
+			UI.label(body,"%s → %s   ·   %s" % [state.name,SynergyCatalog.data.states[other].name,link.name],17,Art.GOOD)
+			UI.label(body,"%s %d초   ·   %s" % [state.state,state.seconds+grade,state.trigger],15,UiTheme.C_ACCENT,true)
+			UI.label(body,link.effect,15,UiTheme.C_TEXT,true)
 	_record_layer.show()

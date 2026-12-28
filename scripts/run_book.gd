@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Catalog := preload("res://scripts/synergy_catalog.gd")
+var synergies := {}
 const HISTORY := "user://battles.dat"
 const AUTO := "user://autosave.dat"
 const SLOT := "user://expedition.dat"
@@ -32,6 +34,7 @@ var active_slot := false
 
 func _init() -> void:
 	var book := read_data(HISTORY)
+	Catalog.merge_records(synergies,book.get("synergies",{}))
 	records = book.get("records", {})
 	favorites = book.get("favorites", [])
 	history = book.get("history", [])
@@ -44,6 +47,23 @@ func reset() -> void:
 	stats = {"timeline": [], "hits": [], "damage": {}, "max": 0.0, "received": 0.0, "healed": 0.0, "cause": ""}
 	last = {}
 	active_slot = false
+
+
+func discover(key: String, grade: int) -> void:
+	if Loadout.developer or not Loadout.practice.is_empty() or key not in Catalog.data.combos:
+		return
+	var seen: Dictionary = stats.get_or_add("links",{})
+	seen[key] = seen.get(key,0)+1
+	if not synergies.has(key) or synergies[key].grade < grade:
+		synergies[key] = {"grade":grade, "wins":synergies.get(key,{}).get("wins",0), "peak":synergies.get(key,{}).get("peak",0.0)}
+		if not save_history():
+			stats.save_failed = true
+
+
+func synergy_hit(key: String, amount: float) -> void:
+	if Loadout.developer or not Loadout.practice.is_empty() or not synergies.has(key):
+		return
+	synergies[key].peak = maxf(synergies[key].get("peak",0.0), amount)
 
 
 func hit(source: String, amount: float) -> void:
@@ -89,6 +109,11 @@ func finish(p, won: bool) -> Dictionary:
 		for k in p.support_stat_bonus.get(id, {}):
 			traits.append("%s +%d%%" % [{"dmg":"화력","cd":"주기","area":"범위"}.get(k, k), roundi(p.support_stat_total_pct(id, k)*100)])
 		build.append(AugmentCatalog.get_by_id(id).name + "   /   " + " · ".join(traits))
+	for pair in stats.get("links",{}):
+		if pair in Catalog.data.combos:
+			build.append("연계   /   %s × %d" % [Catalog.data.combos[pair].name,stats.links[pair]])
+			if won and pair in synergies and not Loadout.developer and Loadout.practice.is_empty():
+				synergies[pair].wins += 1
 	sample(p,true)
 	last = stats.duplicate(true)
 	last.hits = recent_hits()
@@ -130,7 +155,7 @@ func hurt(cause: String, amount: float) -> void:
 
 
 func save_history() -> bool:
-	return write_data(HISTORY, {"history":history,"best":best,"favorites":favorites,"records":records})
+	return write_data(HISTORY, {"history":history,"best":best,"favorites":favorites,"records":records,"synergies":synergies})
 
 
 func discard(path: String) -> void:
@@ -374,6 +399,8 @@ func suspend(scene, automatic := false) -> bool:
 	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or p._pending_passive_picks > 0 or Loadout.developer or not Loadout.practice.is_empty():
 		return false
 	p._save_active_weapon_bag()
+	if stats.has("links"):
+		save_history()
 	var rules := fields(Loadout, RULES)
 	# 고정 전장도 메뉴의 슬라이더 값 대신 전투에 사용한 배율을 저장한다.
 	rules.map_scale = WorldWrap.map_scale

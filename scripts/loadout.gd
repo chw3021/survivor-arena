@@ -127,6 +127,8 @@ func extra_reward(id: String) -> String:
 
 
 func reward_name(id: String) -> String:
+	if id == "synergy_master":
+		return "칭호 · 연계의 달인"
 	if TRIALS[id].has("reward"):
 		return TRIALS[id].reward
 	return WeaponCatalog.get_by_id(TRIALS[id].weapon)["name"]

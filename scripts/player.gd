@@ -24,6 +24,8 @@ var still_time := 0.0
 var hp: float = 100.0
 var weapon_id: String = "pistol"
 const WEAPON_SLOT_COUNT := 2
+var synergy := preload("res://scripts/synergy.gd").new(self)
+var fast_sniper_reload := false
 var weapon_slots: Array[String] = ["pistol", ""]
 var active_weapon_slot: int = 0
 var weapons_picked_count: int = 0
@@ -272,6 +274,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_tick_timers(delta)
+	synergy.tick(delta)
 	_tick_passives(delta)
 	_handle_movement(delta)
 	_handle_actions(delta)
@@ -535,6 +538,7 @@ func _handle_actions(delta: float) -> void:
 			_sync_laser_charge_sfx()
 			return
 		if _is_charge_weapon():
+			synergy.charge()
 			var need := _charge_time()
 			laser_charge = minf(1.0, laser_charge + delta / need) if weapon_id == "taser" else laser_charge
 			sniper_charge = minf(1.0, sniper_charge + delta / need) if weapon_id == "sniper" else sniper_charge
@@ -744,6 +748,7 @@ func _save_active_weapon_bag() -> void:
 		return
 	var b := _ensure_weapon_bag(weapon_id)
 	b["ammo_left"] = ammo_left
+	b["capacity"] = int(_current_weapon().ammo)
 	b["reload_left"] = reload_left
 	b["reload_total"] = reload_total
 	b["sniper_charge"] = sniper_charge
@@ -816,13 +821,14 @@ func _try_switch_weapon() -> void:
 	_save_active_weapon_bag()
 	active_weapon_slot = other
 	_load_weapon_bag(other_id)
+	synergy.switched(previous)
 	_apply_opening_buff()
 	attack_cooldown_left = maxf(attack_cooldown_left, 0.08)
 	if weapon_visual:
 		weapon_visual.modulate.a = 0.15
 		create_tween().tween_property(weapon_visual, "modulate:a", 1.0, 0.18)
 	weapon_switched.emit(previous, weapon_id)
-	Sfx.play("weapon_switch", 1.0, -3.0)
+	Sfx.play_switch(weapon_id)
 	stats_changed.emit()
 
 
@@ -1290,6 +1296,8 @@ func _charge_time() -> float:
 	if has_aug("lz_sun"):
 		t *= 0.75
 	t /= maxf(0.25, aspd)
+	if weapon_id == "sniper" and synergy.active_buff() == 28:
+		t *= 0.5
 	return maxf(0.15, t)
 
 
@@ -1319,12 +1327,18 @@ func _attack_shape(weapon: Dictionary) -> Dictionary:
 	if has_awakened("awaken_bullet_hymn"):
 		pellets += 3
 		spread = maxf(spread, 0.22)
+	var fx := int(weapon.link_shot.bonus) if weapon.has("link_shot") else synergy.pending()
+	spread *= synergy.spread_multiplier(fx,pellets)
+	if fx == 26:
+		reach *= 1.5
 	if wid == "taser":
 		spread = lerpf(0.05, 0.45, clampf(laser_charge, 0.0, 1.0))
 		if has_aug("lz_repeater") and _repeater_ready():
 			spread = 0.45
 		if has_aug("lz_focus"):
 			spread *= 0.55
+		if fx == 30:
+			spread *= 2.0
 	elif wid == "sniper":
 		spread = lerpf(0.38, 0.05, clampf(sniper_charge, 0.0, 1.0))
 	if kind == "grenade":
@@ -1362,6 +1376,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		take_damage(0.8, true, "피의 계약")
 		if not alive:
 			return
+	var shot := synergy.begin(weapon,dir)
 	var burst_n := maxi(1, int(weapon.get("burst", 1)))
 	var rifle_burst := weapon_id == "assault_rifle" and burst_n > 1
 	var ammo_cost := 1
@@ -1372,6 +1387,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
 		ammo_cost = 0
 		next_shot_guaranteed_crit = true
+	if shot.get("free",false):
+		ammo_cost = 0
 	if Loadout.trial == "last":
 		ammo_cost = 1
 	if not rifle_burst:
@@ -1424,9 +1441,9 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 
 	match str(weapon["kind"]):
 		"cone":
-			_cone_attack(dir, damage, reach, spread, dtype)
+			_cone_attack(dir, damage, reach, spread, dtype, shot)
 		"beam":
-			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)), charged, spread)
+			_beam_attack(dir, damage, reach, dtype, float(weapon.get("stun", 0.0)), charged, spread, shot)
 		"emp_orb":
 			var emp_speed := float(weapon["speed"])
 			var emp_dmg := damage
@@ -1435,7 +1452,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 			if has_aug("em_orb_slow"):
 				emp_speed *= 0.55
 				emp_dmg *= 1.35
-			_emp_orb_attack(dir, emp_dmg, reach, emp_speed, aoe, dtype)
+			_emp_orb_attack(dir, emp_dmg, reach, emp_speed, aoe, dtype, shot)
 		"grenade":
 			_grenade_attack(dir, weapon, damage, aoe, reach)
 		_:
@@ -1445,8 +1462,13 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 				# await 중에 다음 점사가 겹치지 않게 먼저 막아 둔다.
 				attack_cooldown_left = gap * float(burst_n) + 0.25
 				for b in range(burst_n):
+					if weapon_id != weapon.id or shot.get("turn",synergy.turn) != synergy.turn:
+						return
 					if ammo_left <= 0 or reload_left > 0.0 or not alive or not Game.running:
 						break
+					if b > 0 and not shot.is_empty():
+						weapon = _current_weapon()
+						shot = synergy.begin(weapon,dir)
 					if Loadout.trial == "blood" and b > 0:
 						take_damage(0.8, true, "피의 계약")
 						if not alive:
@@ -1459,10 +1481,11 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 					_projectile_attack(dir, weapon, damage)
 					fired += 1
 					if b + 1 < burst_n and ammo_left > 0:
-						await get_tree().create_timer(gap).timeout
+						await get_tree().create_timer(gap * (0.8 if shot.get("bonus")==44 else 1.0)).timeout
 				# 점사 한 묶음이 끝난 뒤에 다음 묶음까지 쉰다.
 				if fired > 0 and reload_left <= 0.0:
-					attack_cooldown_left = maxf(cd, 0.135 if has_aug("ar_mac10") else 0.16)
+					var pause := 0.135 if has_aug("ar_mac10") else 0.16
+					attack_cooldown_left = maxf(cd, pause * (0.8 if shot.get("bonus")==44 else 1.0))
 			else:
 				var bursts := burst_n
 				for b in range(bursts):
@@ -1663,6 +1686,8 @@ func _projectile_attack(dir: Vector2, weapon: Dictionary, damage_override: float
 	if has_awakened("awaken_bullet_hymn"):
 		pellets += 3
 		spread = maxf(spread, 0.22)
+	if weapon.has("link_shot"):
+		spread *= synergy.spread_multiplier(int(weapon.link_shot.bonus),pellets)
 	for i in range(pellets):
 		var angle := 0.0
 		if pellets > 1:
@@ -1748,6 +1773,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.set_meta("damage", damage)
 	bolt.set_meta("dtype", dtype)
 	bolt.set_meta("pierce_left", pierce_left)
+	bolt.set_meta("link_extended", false)
 	bolt.set_meta("ricochet_left", ricochet_left)
 	bolt.set_meta("split_depth", split_depth)
 	bolt.set_meta("traveled", 0.0)
@@ -1783,6 +1809,8 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
 		bolt.global_position += move_dir * step
+		if weapon.get("id") == "machine_gun":
+			synergy.crossing(bolt)
 		_sweep_props(bolt)
 		if not bool(bolt.get_meta("alive", false)):
 			break
@@ -1857,7 +1885,7 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var weapon: Dictionary = bolt.get_meta("weapon")
 	if is_enemy and body.hp > 0 and not body.ward:
 		bolt.set_meta("mp5_miss", false)
-	_deal_weapon_hit(body, damage, dtype, false, 28.0 if is_enemy else 0.0, weapon)
+	_deal_weapon_hit(body, damage, dtype, false, 28.0 if is_enemy else 0.0, weapon, bolt)
 	if is_prop:
 		# Props block non-pierce shots; no split/ricochet branching.
 		var pierce_left_prop := int(bolt.get_meta("pierce_left"))
@@ -1971,7 +1999,7 @@ func _bullet_tint() -> Dictionary:
 	return {"color": color, "scale": scale, "styled": styled}
 
 
-func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int) -> void:
+func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtype: int, shot := {}) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		color = Color(0.35, 0.72, 1.0)
@@ -1987,6 +2015,9 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		Vfx.fire_patch(patch_at, 78.0, color, 1.25)
 		_explode_at(patch_at, 40.0, damage * 0.5, dtype, 10.0, false)
 	var weapon := _current_weapon()
+	if not shot.is_empty():
+		shot.reach = reach
+		weapon.link_shot = shot
 	var er_pos := Vector2.ZERO
 	var er_hit := false
 	for body in get_tree().get_nodes_in_group("enemies"):
@@ -2015,7 +2046,7 @@ func _cone_attack(dir: Vector2, damage: float, reach: float, spread: float, dtyp
 		_try_consume_er_at(er_pos)
 
 
-func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false, beam_spread: float = 0.08) -> void:
+func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: float, charged: bool = false, beam_spread: float = 0.08, shot := {}) -> void:
 	var color: Color = DamageTypes.TYPE_COLORS[dtype]
 	if has_aug("lz_focus"):
 		damage *= 1.4
@@ -2044,6 +2075,8 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 	var resonance_hits := {}
 	var split_hits := {}
 	var weapon := _current_weapon()
+	if not shot.is_empty():
+		weapon.link_shot = shot
 	var er_pos := Vector2.ZERO
 	var er_hit := false
 	for body in get_tree().get_nodes_in_group("enemies"):
@@ -2083,6 +2116,7 @@ func _beam_attack(dir: Vector2, damage: float, reach: float, dtype: int, stun: f
 					_deal_to(other, damage * 0.35, dtype, false, 6.0)
 		if e.has_method("apply_stun"):
 			e.apply_stun(stun)
+	synergy.finish_beam(shot,global_position,dir,reach,damage,beam_spread)
 	_damage_props_in_wedge(dir, reach, beam_spread, damage, dtype)
 	if er_hit:
 		_try_consume_er_at(er_pos)
@@ -2102,15 +2136,22 @@ func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float, aoe: float
 		damage *= 1.45
 	if has_aug("gl_thermobaric"):
 		damage *= 1.25
-	var to_cursor := has_aug("gl_delay")
+	var link: Dictionary = weapon.get("link_shot",{})
+	var to_cursor: bool = has_aug("gl_delay") or link.get("bonus") == 32
+	if link.get("bonus") == 48:
+		var mini_w := weapon.duplicate()
+		mini_w.erase("link_shot")
+		mini_w.side_hits = {}
+		for angle in [-0.31,0.31]:
+			_spawn_grenade(dir.rotated(angle),mini_w,damage*0.35*link.k,aoe*0.75,speed,reach,delay)
 	if has_aug("gl_spread"):
 		_spawn_grenade(dir.rotated(0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay, _grenade_dest(dir, reach * 0.85, 0.25), to_cursor)
 		_spawn_grenade(dir.rotated(-0.25), weapon, damage * 0.55, aoe * 0.7, speed, reach * 0.85, delay, _grenade_dest(dir, reach * 0.85, -0.25), to_cursor)
-	_spawn_grenade(dir, weapon, damage, aoe, speed, reach, delay, _grenade_dest(dir, reach, 0.0), to_cursor)
+	_spawn_grenade(dir, weapon, damage, aoe, speed, reach, delay, _grenade_dest(dir, reach, 0.0, to_cursor), to_cursor)
 
 
 func grenade_uses_cursor() -> bool:
-	return str(_current_weapon().get("kind", "")) == "grenade" and has_aug("gl_delay")
+	return weapon_id == "grenade_launcher" and (has_aug("gl_delay") or synergy.pending() == 32)
 
 
 func grenade_preview_local() -> Array:
@@ -2125,8 +2166,10 @@ func grenade_preview_local() -> Array:
 	return out
 
 
-func _grenade_dest(dir: Vector2, reach: float, angle_off: float) -> Vector2:
-	if has_aug("gl_delay"):
+func _grenade_dest(dir: Vector2, reach: float, angle_off: float, precise := false) -> Vector2:
+	if precise or grenade_uses_cursor():
+		if stick_aim() != Vector2.ZERO or _touch_controls() != null:
+			return _clamp_point_to_room(global_position + dir.rotated(angle_off)*reach,40.0)
 		var aim := get_global_mouse_position() - global_position
 		if aim.length_squared() < 36.0:
 			aim = dir * 72.0
@@ -2158,6 +2201,9 @@ func _spawn_grenade(dir: Vector2, weapon: Dictionary, damage: float, aoe: float,
 	circle.radius = 9.0
 	shape.shape = circle
 	orb.add_child(shape)
+	orb.set_meta("link_shot",weapon.get("link_shot",{}))
+	if weapon.has("side_hits"):
+		orb.set_meta("side_hits",weapon.side_hits)
 	var grenade_vis := Vfx.projectile_visual(dtype, "grenade")
 	if has_aug("gl_napalm"):
 		grenade_vis.modulate = Color(1.0, 0.32, 0.08, Vfx.FX_ALPHA)
@@ -2255,7 +2301,14 @@ func _detonate_grenade(
 	if has_aug("gl_thermobaric"):
 		knock = 70.0
 	var blast := {"grenade_chain": has_aug("gl_chain")}
+	var shot: Dictionary = orb.get_meta("link_shot",{})
+	aoe = synergy.blast(shot,pos,aoe,damage)
+	if orb.has_meta("side_hits"):
+		synergy._area(pos,aoe,damage,"grenade_launcher",synergy.FIRE,0,{"hits":orb.get_meta("side_hits"),"max":1})
+		return
+	blast.link_shot = shot
 	_explode_at(pos, aoe, damage, dtype, knock, false, "grenade_launcher", blast)
+	blast.erase("link_shot")
 	_try_consume_er_at(pos)
 	if has_aug("gl_napalm"):
 		_explode_at(pos, aoe * 0.8, damage * 0.35, dtype, 10.0, false, "grenade_launcher", blast)
@@ -2268,7 +2321,7 @@ func _detonate_grenade(
 	Sfx.play("explosion", randf_range(0.94, 1.06), -4.0, 95)
 
 
-func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int) -> void:
+func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, aoe: float, dtype: int, shot := {}) -> void:
 	var orb := Area2D.new()
 	orb.collision_layer = 0
 	orb.collision_mask = 2 | 16
@@ -2288,12 +2341,16 @@ func _emp_orb_attack(dir: Vector2, damage: float, reach: float, speed: float, ao
 
 	var traveled := 0.0
 	var delayed := has_aug("em_orb_slow")
+	orb.set_meta("link_shot",shot)
+	var lock = synergy.homing(global_position,dir) if shot.get("bonus")==31 else null
 	orb.set_meta("exploded", false)
 	orb.set_meta("landed", false)
 	orb.body_entered.connect(_on_emp_orb_body_entered.bind(orb, damage, aoe, dtype, delayed))
 
 	while is_instance_valid(orb) and traveled < reach and not orb.get_meta("landed") and not orb.get_meta("exploded"):
 		var step: float = speed / float(Engine.physics_ticks_per_second)
+		if is_instance_valid(lock):
+			dir = dir.lerp(orb.global_position.direction_to(lock.global_position),0.25).normalized()
 		orb.global_position += dir * step
 		traveled += step
 		if _prop_blocks(orb.global_position, 10.0):
@@ -2328,7 +2385,9 @@ func _detonate_emp_orb(orb: Area2D, damage: float, aoe: float, dtype: int) -> vo
 	orb.set_meta("exploded", true)
 	var pos := orb.global_position
 	_retire_area(orb)
-	_explode_at(pos, aoe, damage, dtype, 40.0, true, "emp_launcher")
+	var shot: Dictionary = orb.get_meta("link_shot",{})
+	synergy.blast(shot,pos,aoe,damage)
+	_explode_at(pos, aoe, damage, dtype, 40.0, true, "emp_launcher", {"link_shot":shot})
 	_try_consume_er_at(pos)
 	if has_aug("em_stun") or has_aug("em_blackout"):
 		var stun_r := aoe * (1.35 if has_aug("em_blackout") else 1.0)
@@ -3028,6 +3087,8 @@ func _explode_at(pos: Vector2, radius: float, dmg: float, dtype: int, knock: flo
 	Vfx.explosion(pos, DamageTypes.TYPE_COLORS[dtype], radius)
 	var hit_once = options.get("hit_once")
 	var hit := {"no_proc": true, "id": source, "grenade_chain": options.get("grenade_chain", false)}
+	if options.has("link_shot"):
+		hit.link_shot = options.link_shot
 	for body in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(body):
 			continue
@@ -3066,7 +3127,7 @@ func _damage_props_in_wedge(dir: Vector2, reach: float, spread: float, damage: f
 		_deal_weapon_hit(p, damage, dtype, false, 0.0, {"no_proc": true})
 
 
-func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary) -> float:
+func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock: float, weapon: Dictionary, bolt: Area2D = null) -> float:
 	if not body.has_method("take_damage") or not Game.running or (body.is_in_group("enemies") and (body.ward or body.hp <= 0)):
 		return 0.0
 	# get() 이 없으면 null 이다. bool(null) 은 런타임 에러라 적 피해도 같이 죽는다.
@@ -3113,7 +3174,17 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		var curve := AugmentCatalog.sniper_pierce_curve(global_position.distance_to((body as Node2D).global_position))
 		dmg *= curve.x
 		crit_chance += curve.y
-	var is_crit := next_shot_guaranteed_crit or randf() < crit_chance
+	var shot: Dictionary = weapon.get("link_shot",{})
+	var link := {}
+	if not shot.is_empty() and body.is_in_group("enemies") and (bolt == null or bolt.get_meta("split_depth",0)==0):
+		link = synergy.prepare(shot,body,dmg,crit_chance)
+		dmg = link.d
+		crit_chance = link.chance
+		if bolt != null and link.pierce > 0 and not bolt.get_meta("link_extended",false):
+			# 기본 관통 및 증강 관통을 유지하고 탄환 하나에 한 번만 추가한다.
+			bolt.set_meta("pierce_left",int(bolt.get_meta("pierce_left")) + int(link.pierce))
+			bolt.set_meta("link_extended",true)
+	var is_crit := next_shot_guaranteed_crit or float(shot.precise if link.get("fx")==25 else randf()) < crit_chance
 	if has_aug("pp_precise_load") and attack_count == 1:
 		is_crit = true
 	if bool(weapon.get("last_round", false)):
@@ -3121,6 +3192,10 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	if bullet_time_left > 0.0 and has_aug("ar_bullettime"):
 		is_crit = true
 	next_shot_guaranteed_crit = false
+	if link.get("fx")==4:
+		if is_crit:
+			dmg *= 1.0+0.2*shot.k
+		is_crit = true
 	if is_crit:
 		var crit_mul := 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
 		dmg *= crit_mul
@@ -3136,6 +3211,10 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	DmgNumbers.pending_crit = is_crit
 	if body.is_in_group("enemies"):
 		body.take_damage(dmg, global_position, dtype, is_emp, knock, str(weapon.get("id", weapon_id)))
+		if not link.is_empty() and is_instance_valid(body):
+			if link.fx != 0:
+				Game.book.synergy_hit(synergy.last_source+">"+str(shot.wid), maxf(0,before_hp-body.hp))
+			synergy.resolve(shot,link,body,dmg,is_crit,body.hp<=0)
 	elif body.is_in_group("world_props"):
 		body.take_damage(dmg, global_position, dtype, is_emp, knock)
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
@@ -3651,6 +3730,7 @@ func _equip_run_weapon(id: String, preview := false) -> void:
 	momentum_stacks = 0
 	magazine_count = 0
 	_load_weapon_bag(id)
+	synergy.switched("")
 	sniper_charge = 0.0
 	laser_charge = 0.0
 	_reset_ammo()
@@ -3693,6 +3773,9 @@ func _start_reload(duration: float) -> void:
 		return
 	# 기본 재장전을 늘려, 사격 공백 동안 지원 무기가 잡몹을 정리하게 한다.
 	reload_total = _reload_duration(duration)
+	if weapon_id == "sniper" and fast_sniper_reload:
+		reload_total *= 0.4
+		fast_sniper_reload = false
 	reload_left = reload_total
 	ammo_left = 0
 	sniper_charge = 0.0

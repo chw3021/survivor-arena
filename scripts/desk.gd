@@ -229,7 +229,7 @@ func transfer() -> void:
 	var box := TextEdit.new()
 	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	box.custom_minimum_size.y = 170
-	box.text = JSON.stringify({"format":"arena-1","completed":Loadout.completed,"best":Game.book.best,"records":Game.book.records,"history":Game.book.history,"favorites":Game.book.favorites})
+	box.text = JSON.stringify({"format":"arena-1","completed":Loadout.completed,"best":Game.book.best,"records":Game.book.records,"history":Game.book.history,"favorites":Game.book.favorites,"synergies":Game.book.synergies})
 	body.add_child(box)
 	var msg := UI.label(body,"다른 기기에서는 저장 코드를 붙여 넣으세요.",16,UiTheme.C_ACCENT)
 	var row := UI.row(body)
@@ -254,6 +254,7 @@ func import_progress(text: String) -> String:
 			if not valid_record(entry):
 				return "잘못된 저장 코드"
 	Game.book.migrate_history(data)
+	preload("res://scripts/synergy_catalog.gd").merge_records(Game.book.synergies,data.get("synergies",{}))
 	for id in Loadout.TRIALS:
 		if id in data.completed and id not in Loadout.completed:
 			Loadout.completed.append(id)

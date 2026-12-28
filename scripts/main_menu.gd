@@ -149,6 +149,7 @@ func _build_hero() -> void:
 	_menu_row = UI.row(center)
 	_menu_row.add_theme_constant_override("separation",12)
 	_menu_row.add_child(_menu_button(tr("무기고")+" " + Loadout.weapon_progress(), _open_selection.bind("armory")))
+	_menu_row.add_child(_menu_button("시너지 도감", _open_synergies))
 	_menu_row.add_child(_menu_button("몬스터 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
 	_menu_row.add_child(_menu_button("설정", desk.settings))
@@ -395,6 +396,8 @@ func _rewards() -> void:
 		var col := UI.column(cols)
 		UI.label(col,{"perk":"시작 / 무기 특성","costume":"외형","epithet":"칭호"}[key],19,UiTheme.C_ACCENT)
 		UI.button(col,"기본",_wear.bind(key,""),Loadout.get(key)=="")
+		if key == "epithet" and Game.book.synergies.size() == 72:
+			UI.button(col,"연계의 달인",_wear.bind(key,"synergy_master"),Loadout.epithet=="synergy_master")
 		for id in Loadout.TRIALS:
 			var d: Dictionary = Loadout.TRIALS[id]
 			if not d.has("reward"):
@@ -727,6 +730,12 @@ func _set_stage(id: String) -> void:
 	for key in _stage_btns.keys():
 		var b: Button = _stage_btns[key]
 		UiTheme.style_button(b, str(key) == id)
+
+
+func _open_synergies() -> void:
+	_reset_panel()
+	var body := UI.modal(_selection,"시너지 도감     %d / 72" % Game.book.synergies.size(),1090,_close_selection)
+	body.add_child(preload("res://scripts/synergy_guide.gd").new())
 
 
 func _open_codex() -> void:

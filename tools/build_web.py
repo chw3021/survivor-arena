@@ -1,4 +1,5 @@
 """Build the same versioned web site locally and on GitHub Pages."""
+from html import escape
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,26 @@ def measure_balance(engine):
     if run.returncode or "ERROR:" in run.stdout or not output.is_file():
         raise RuntimeError("Wave analysis failed\n" + run.stdout[-3000:])
     subprocess.run([sys.executable, "tools/measure_balance.py"], cwd=ROOT, check=True)
+
+
+def publish_synergies(docs):
+    # The web table and the game read one catalog. Keep the complete list available without JS.
+    catalog = battle_report.read_json(ROOT / "data" / "synergies.json")
+    states, combos = catalog["states"], catalog["combos"]
+    expected = {f"{a}>{b}" for a in states for b in states if a != b}
+    if len(states) != 9 or set(combos) != expected or {r["id"] for r in combos.values()} != set(range(1, 73)):
+        raise ValueError("Invalid directional weapon combinations")
+    rows = []
+    for key, row in combos.items():
+        a, b = key.split(">")
+        fields = [states[a]["name"], states[b]["name"], row["name"], row["role"], row["effect"]]
+        rows.append(f'<tr data-a="{escape(a)}" data-b="{escape(b)}">' +
+                    "".join(f"<td>{escape(value)}</td>" for value in fields) + "</tr>")
+    html = (SITE / "docs" / "synergies.html").read_text(encoding="utf-8")
+    embedded = json.dumps(catalog, ensure_ascii=False).replace("<", "\\u003c")
+    (docs / "synergies.html").write_text(
+        html.replace("<!--combos-->", "\n".join(rows)).replace('id="catalog"></script>', f'id="catalog">{embedded}</script>'),
+        encoding="utf-8")
 
 
 def publish_balance(out, build):
@@ -85,6 +106,7 @@ def assemble(out, build):
 
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
+    publish_synergies(docs)
     for name in ("monster_guide.json", "enemies.json"):
         shutil.copy2(ROOT / "data" / name, docs / name)
     pace = battle_report.read_json(ROOT / ".godot/balance-waves.json")["pace"]

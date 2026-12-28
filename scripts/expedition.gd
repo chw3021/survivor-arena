@@ -467,6 +467,7 @@ func snapshot() -> Dictionary:
 	for s in sites:
 		data.sites.append([s.used, s.known, s.pos])
 		data.cooldowns.append(s.remaining)
+	data.synergy = p.synergy.snapshot()
 	data.enemies = []
 	data.loot = []
 	# 타원 밖에서 진입 중인 행군병은 아직 enemies 그룹에 없다.
@@ -482,6 +483,7 @@ func snapshot() -> Dictionary:
 			"_march_exit","_march_dir","_march_origin","_march_gone","_march_weave","_march_freq",
 			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left"
 		]))
+		p.synergy.save_target(e,data.enemies.back())
 		if e.is_in_group("pattern_units"):
 			data.enemies.back()["pattern_unit"] = true
 	for item in get_tree().get_nodes_in_group("xp_gems"):
@@ -490,17 +492,20 @@ func snapshot() -> Dictionary:
 	if is_instance_valid(battle.boss):
 		data.step = battle.step
 		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position"])
+		p.synergy.save_target(battle.boss,data.boss)
 		data.index = battle.index
 	data.other_bosses = []
 	for encounter in battle.concurrent:
 		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position"])
 		record.index = encounter.index
 		record.step = encounter.step
+		p.synergy.save_target(encounter.boss,record)
 		data.other_bosses.append(record)
 	return data
 
 
 func restore(data: Dictionary) -> void:
+	p.synergy.restore(data.get("synergy",{}))
 	battle.next_index = data.next
 	if get_parent()._prop_field and data.get("bushes") is Dictionary:
 		get_parent()._prop_field.restore(data.bushes)
@@ -521,6 +526,7 @@ func restore(data: Dictionary) -> void:
 		if record.get("_march_exit", false):
 			e.begin_march(record._march_dir)
 		record.erase("armor") # 이전 저장본의 장갑 값은 더 이상 사용하지 않는다.
+		p.synergy.restore_target(e,record)
 		Game.book.apply_fields(e, record)
 		if pattern or e._march_exit or e._spiral_r > 0:
 			e.add_to_group("pattern_units")
@@ -536,10 +542,12 @@ func restore(data: Dictionary) -> void:
 		if not Game.boss_phase:
 			battle.begin(data.index, data.boss.global_position)
 		data.boss.erase("armor")
+		p.synergy.restore_target(battle.boss,data.boss)
 		Game.book.apply_fields(battle.boss, data.boss)
 		battle.step = data.get("step", 0)
 	for record in data.get("other_bosses", []):
 		var encounter = battle.begin_mid(record.index, record.global_position)
+		p.synergy.restore_target(encounter.boss,record)
 		encounter.boss.max_hp = record.max_hp
 		encounter.boss.hp = record.hp
 		encounter.step = record.step

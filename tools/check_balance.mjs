@@ -11,6 +11,17 @@ const build = [weapons.find(w => w.kind === 'main'), ...weapons.filter(w => w.ki
 const settings = {pickup:100, health:100, amount:100, efficiency:75, target:'multi', priority:'even', difficulty:'normal'};
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, a+' != '+b);
 
+test('published synergy guide lists every ordered pair and embeds the game catalog', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../data/synergies.json', import.meta.url)));
+  const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
+  const mains = weapons.filter(w => w.kind === 'main').map(w => w.id);
+  const expected = mains.flatMap(a => mains.filter(b => a !== b).map(b => a + '>' + b));
+  const rows = [...html.matchAll(/<tr data-a="([^"]+)" data-b="([^"]+)">/g)];
+  assert.equal(expected.length, 72);
+  assert.deepEqual(rows.map(([, a, b]) => a + '>' + b).sort(), expected.sort());
+  assert.deepEqual(JSON.parse(html.match(/id="catalog">([^<]+)<\/script>/)[1]), catalog);
+});
+
 test('battle comparison uses matched runs from every main and covers all supports', () => {
   const records = JSON.parse(readFileSync(new URL('../site/balance/battles.json', import.meta.url)));
   const runs = id => records.find(group => group.id === id).runs;

@@ -1,0 +1,102 @@
+extends VBoxContainer
+
+const UI := preload("res://scripts/ledger_ui.gd")
+const Catalog := preload("res://scripts/synergy_catalog.gd")
+const Art := preload("res://scripts/sun_art.gd")
+var sources: VBoxContainer
+var targets: VBoxContainer
+var detail: VBoxContainer
+var equip_button: Button
+var first := "shotgun"
+var second := "assault_rifle"
+
+
+func _ready() -> void:
+	name = "SynergyGuide"
+	var body := UI.row(self)
+	sources = _list(body,"먼저 사용할 무기")
+	targets = _list(body,"교체할 무기")
+	detail = UI.scroll(body,410)
+	detail.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.label(self,"일반 전투에서 두 무기로 연계를 성공시키면 도감에 기록됩니다. 개발자 모드와 사격장은 제외됩니다.",15,UiTheme.C_MUTED,true)
+	var total: int = Game.book.synergies.size()
+	var line := UI.row(self)
+	var caption := "모든 연계를 발견하면 칭호 ‘연계의 달인’을 획득합니다." if total < 72 else "72가지 연계 발견 완료   ·   연계의 달인"
+	UI.label(line,caption,16,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if total == 72:
+		equip_button = UI.button(line,"칭호 장착",_equip)
+		if Loadout.epithet == "synergy_master":
+			equip_button.text = "장착 중"
+			equip_button.disabled = true
+	UI.button(line,"순서 바꾸기",_swap)
+	_select(first,second)
+
+
+func _equip() -> void:
+	Loadout.epithet = "synergy_master"
+	Loadout.save_settings()
+	equip_button.text = "장착 완료"
+	equip_button.disabled = true
+
+
+func _list(parent, title: String) -> VBoxContainer:
+	var col := UI.column(parent,5)
+	col.custom_minimum_size.x = 187
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	UI.label(col,title,17,UiTheme.C_ACCENT)
+	return UI.column(col,4)
+
+
+func _clear(box: Control) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
+func _swap() -> void:
+	_select(second, first)
+
+
+func _select(a: String,b: String) -> void:
+	first = a
+	second = b
+	_clear(sources)
+	_clear(targets)
+	_clear(detail)
+	detail.get_parent().scroll_vertical = 0
+	for id in Catalog.data.states:
+		var title: String = Catalog.data.states[id].name
+		var btn := UI.button(sources,title,_select.bind(id,first if id==second else second),id==first)
+		_icon(btn,id)
+		if id != first:
+			var found: bool = Game.book.synergies.has(first+">"+id)
+			btn = UI.button(targets,title+("  ✓" if found else ""),_select.bind(first,id),id==second)
+			_icon(btn,id)
+	_info(first,second)
+	_info(second,first)
+	UI.label(detail,"시너지 성장   ·   효과 설명은 골드 기준",18,Art.GOLD)
+	UI.label(detail,"두 무기 중 낮은 등급을 따릅니다. 추가 피해는 실버 70%, 골드 100%, 프리즘 130%입니다. 등급마다 상태 지속 시간이 1초 늘어납니다.",16,UiTheme.C_TEXT,true)
+	UI.label(detail,"교체 후 첫 연계 명중 시 이전 무기의 탄창 20%를 채웁니다. 장전 중이면 전체 장전 시간의 20%만큼 단축됩니다.",16,UiTheme.C_MUTED,true)
+
+
+func _icon(btn: Button,id: String) -> void:
+	btn.icon = AugmentCatalog.icon_texture("weapon:"+id)
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.add_theme_constant_override("icon_max_width",32)
+	btn.custom_minimum_size = Vector2(180,37)
+
+
+func _info(a: String,b: String) -> void:
+	var state: Dictionary = Catalog.data.states[a]
+	var combo := Catalog.pair(a,b)
+	var record: Dictionary = Game.book.synergies.get(a+">"+b,{})
+	var line := UI.row(detail)
+	UI.label(line,"%s  →  %s" % [state.name,Catalog.data.states[b].name],18,Art.GOLD)
+	UI.label(line,combo.name,18,Art.GOOD)
+	UI.label(detail,"%s  ·  %s  ·  기본 %d초     %s" % [state.state,state.type,state.seconds,state.trigger],15,UiTheme.C_ACCENT,true)
+	UI.label(detail,combo.effect,16,UiTheme.C_TEXT,true)
+	var progress := "미발견   ·   %s" % combo.role
+	if not record.is_empty():
+		progress = "최고 %s   ·   승리 %d회   ·   직접 공격 최대 피해 %d" % [Catalog.TIERS[record.grade],record.wins,roundi(record.get("peak",0.0))]
+	UI.label(detail,progress,15,UiTheme.C_MUTED,true)
+	detail.add_child(HSeparator.new())
