@@ -46,7 +46,9 @@ func equip(p, wid: String, count: int):
 		else:
 			p._grant_offer_card(AugmentCatalog.wstat_id(wid,["stat_damage","stat_aspeed","stat_reload"][i%4-1]))
 	assert(p.weapon_band_fills().reduce(func(n,v): return n+v,0)==count,wid)
-	p._reset_ammo()
+	# 획득 시 이미 장전된 탄창의 번호를 임의로 진행시키지 않는다.
+	if count>0:
+		p._reset_ammo()
 	p._save_active_weapon_bag()
 
 

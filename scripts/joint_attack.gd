@@ -11,7 +11,10 @@ const POWER_BY_PAIR := {
 	7:4.0, 9:4.9, 10:4.6, 20:4.4, 25:4.5, 32:4.1,
 	5:2.2, 23:2.2, 31:2.2
 }
-const ISOLATED := {3:2.6, 24:2.7, 25:2.2, 26:3.2}
+const ISOLATED := {3:3.7, 24:3.6, 25:3.0, 26:4.0}
+# 한 명을 맞힐 때와 주변에 다른 적이 있을 때의 피해 예산을 따로 조정한다.
+const FOCUS_SCALE := {1:0.70,6:0.65,7:0.4,8:0.4,12:0.55,13:0.65,21:1.4,27:0.7,36:0.65}
+const CROWD_SCALE := {1:0.55,14:0.6,18:0.6,19:1.5,20:2.4,25:1.6,28:1.5,29:2.6,32:1.5,33:0.6}
 # 기존 연계 번호별 연출 단계 수와 간격. 순서는 도감과 동일하다.
 const STEPS := [
 	[0,0],
@@ -95,11 +98,16 @@ func success(key: String, fx: int, foe, shot: Dictionary) -> bool:
 		"적 모으기","포위 해제","근접 방어","후방 엄호","퇴로 확보": cap = 0.20
 	var pair := int(spec.pair)
 	cap *= float(POWER_BY_PAIR.get(pair,3.2))
-	if ISOLATED.has(pair) and _near(aim,175,foe.get_instance_id()).is_empty():
-		cap = maxf(cap,ISOLATED[pair])
+	var budget := TOTAL
+	if _near(aim,175,foe.get_instance_id()).is_empty():
+		cap = maxf(cap,ISOLATED.get(pair,0.0))*float(FOCUS_SCALE.get(pair,1.0))
+	else:
+		var scale := float(CROWD_SCALE.get(pair,1.0))
+		cap *= scale
+		budget *= scale
 	state = {"fx":fx,"source":wid,"a":origin,"b":aim,"dir":dir,"target":foe.get_instance_id(),
 		"c":Color(COLORS[first]),"d":Color(COLORS[wid]),"hits":{},"chosen":{},"age":0.0,"step":0,
-		"limit":dps*cap,"left":dps*TOTAL,"mines":7,"velocity":foe.velocity if foe is CharacterBody2D else Vector2.ZERO}
+		"limit":dps*cap,"left":dps*budget,"mines":7,"velocity":foe.velocity if foe is CharacterBody2D else Vector2.ZERO}
 	fired[key] = fired.get(key,0)+1
 	banner = "합동 공격  ·  "+str(spec.name)
 	show_left = 1.15

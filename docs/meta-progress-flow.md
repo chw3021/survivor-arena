@@ -86,7 +86,7 @@ flowchart TD
 |------|--------|
 | 실버 | **붉은 숨결** (`ft_sun`)<br/>체력이 절반 이하면 피해 +45%<br/><br/>**진공 흡기노즐** (`ft_vacuum`)<br/>화염에 적을 끌어당김<br/><br/>**압축공기분사** (`ft_blast`)<br/>화염에 적 넉백<br/><br/>**전술연료탱크** (`ft_reserve`)<br/>미사용 시 연료 서서히 충전<br/><br/>**고효율 분사노즐** (`ft_efficient`)<br/>35% 확률로 연료를 쓰지 않는다. 슈퍼차저에도 적용 |
 | 골드 | **과압 사출** (`ft_jet`) `[mutex:gold_form]`<br/>좁고 긴 화염줄기, 피해 상승<br/><br/>**지옥의 심장** (`ft_heart`) `[mutex:gold_form]`<br/>발밑 원형 화염 추가<br/><br/>**슈퍼차저** (`ft_super`) `[mutex:gold_form]`<br/>연료 2 소모, 피해 +70%<br/><br/>**연쇄 연소** (`ft_chain`) `[mutex:gold_form]`<br/>화염 처치 시 폭발 |
-| 프리즘 | **고열 용해 장치** (`ft_melt`)<br/>같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩<br/><br/>**멸화 프로토콜** (`ft_protocol`)<br/>장착 8초 후 피해 2배<br/><br/>**임계 과부화** (`ft_overload`)<br/>연료 소진 시 대폭발<br/><br/>**아마겟돈** (`ft_armageddon`)<br/>화염 범위에 불장판 생성 |
+| 프리즘 | **고열 용해 장치** (`ft_melt`)<br/>같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩. 무기 교체 시 초기화<br/><br/>**멸화 프로토콜** (`ft_protocol`)<br/>장착 8초 후 피해 2배<br/><br/>**임계 과부화** (`ft_overload`)<br/>연료 소진 시 대폭발<br/><br/>**아마겟돈** (`ft_armageddon`)<br/>화염 범위에 불장판 생성 |
 
 ### 샷건 (`shotgun`)
 

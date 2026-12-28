@@ -1,5 +1,5 @@
 extends "res://scripts/synergy_effects.gd"
-## 선행 무기는 연계 조건을, 후속 무기의 계열은 효과 수치를 결정한다.
+## 선행 무기는 고유 효과를, 후속 무기의 계열은 첫 연계 보상을 결정한다.
 const Catalog := preload("res://scripts/synergy_catalog.gd")
 const PISTOL := "pierce_pistol"
 const AR := "assault_rifle"
@@ -101,10 +101,11 @@ func switched(previous: String, previous_damage := 0.0) -> void:
 	var state: Dictionary = Catalog.data.states[previous]
 	if state.type == "디버프" or (state.type == "버프" and not primed):
 		return
-	if previous == GL and now < wave_ready_at:
-		return
 	active_until = now + state.seconds
 	if previous == GL:
+		# 충격파의 재사용 시간은 교체 후 첫 명중 보상과 따로 센다.
+		if now < wave_ready_at:
+			return
 		wave_ready_at = active_until
 		var wave: float = previous_damage * Catalog.damage_percent(Catalog.pair(previous,p.weapon_id),grade()) * 0.01
 		var origin: Vector2 = p.global_position
@@ -221,7 +222,9 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 			PISTOL: ctx.chance += scale
 			SG,LASER: ctx.d *= 1.0 + damage
 			SN: ctx.power = damage
-		_success(s,ctx.fx,e)
+		if not rewarded:
+			_success(s,ctx.fx,e)
+			ctx.group_hit = rewarded
 	var state: Dictionary = Catalog.data.states[s.wid]
 	if state.type=="버프":
 		buff_until = now + state.seconds
@@ -239,6 +242,8 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float) -> void:
 	var at: Vector2 = ctx.pos
 	var power: float = ctx.power
+	if ctx.get("group_hit",false):
+		_group_hit(s,e,at)
 	match ctx.source:
 		SN:
 			var other = _nearest(at,165,e.get_instance_id())
@@ -265,6 +270,35 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float) -> void:
 					count += 1
 					if count==2:
 						break
+
+
+# 직접 피해 계산을 끝낸 다음 한 번만 발동한다. 다른 적에게 적중해도 연계를 다시 충전하지 않는다.
+func _group_hit(shot: Dictionary, enemy, at: Vector2) -> void:
+	var wid: String = shot.wid
+	var reward := Catalog.group(wid)
+	var origin: Vector2 = p.global_position
+	match Catalog.data.states[wid].group:
+		"총기":
+			var dir := origin.direction_to(at)
+			if dir.is_zero_approx():
+				dir = shot.dir.normalized()
+			var end := at+dir*200.0
+			var amount: float = p.joint_dps(wid)*reward.power
+			Vfx.sky_beam(origin,end,GOLD,0.12)
+			_hit(enemy,amount,wid,origin)
+			for other in _near(at,202.0,enemy.get_instance_id()):
+				var offset: Vector2 = other.global_position-at
+				if offset.dot(dir)>=0 and offset.dot(dir)<=200 and absf(offset.cross(dir))<=20:
+					_hit(other,amount,wid,origin)
+		"분사·광선":
+			Vfx.ring(at,ARC,110.0,0.30)
+			for other in _near(at,110.0):
+				_slow(other,reward.seconds,1.0-reward.slow*0.01)
+		"폭발":
+			Vfx.explosion(at,FIRE,94.0)
+			var amount: float = p.joint_dps(wid)*reward.power
+			for other in _near(at,94.0):
+				_hit(other,amount,wid,at)
 
 
 func _detonate_once(shot: Dictionary, enemy, at: Vector2, power: float) -> bool:
@@ -336,9 +370,16 @@ func _reload_reward(wid: String) -> String:
 	if bag.reload_left > 0.0:
 		bag.reload_left = maxf(0.0,bag.reload_left-bag.reload_total*Catalog.REWARD)
 		if bag.reload_left <= 0.0:
-			bag.ammo_left = cap
+			bag.ammo_left = p.magazine_size(cap,bag.get("augments",{}))
 			bag.reload_total = 0.0
+			bag.magazine_count = int(bag.get("magazine_count",1))+1
+			bag.magazine_shots = 0
 		return "  ·  장전 +20%"
-	var extra := mini(cap-int(bag.ammo_left),maxi(1,floori(cap*Catalog.REWARD)))
+	# 소형 탄창도 같은 비율을 받도록 1발 미만은 다음 성공까지 보관한다.
+	var rounds := int(bag.get("reward_hundredths",0)) + (cap-int(bag.ammo_left))*roundi(100*Catalog.REWARD)
+	var extra := mini(cap-int(bag.ammo_left),floori(rounds*0.01))
+	bag.reward_hundredths = rounds%100
+	if extra==0:
+		return "  ·  탄약 적립 %d%%" % bag.reward_hundredths
 	bag.ammo_left += extra
 	return "  ·  +%d발" % extra

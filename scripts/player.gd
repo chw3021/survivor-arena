@@ -31,6 +31,7 @@ var weapons_picked_count: int = 0
 # 슬롯별 저장: ammo/meta/augments/stats (활성 무기는 아래 flat 필드와 동기화)
 var weapon_bags: Dictionary = {}
 var attack_cooldown_left: float = 0.0
+var _rifle_burst_turn := -1
 var dash_left: float = 0.0
 var dash_cd_left: float = 0.0
 var invincible_left: float = 0.0
@@ -50,6 +51,7 @@ var heat_shots := 0
 const SNIPER_CHARGE_TIME := 0.85
 var attack_count: int = 0
 var magazine_count: int = 0
+var magazine_shots := 0
 
 var xp: int = 0
 var level: int = 1
@@ -747,6 +749,8 @@ func _save_active_weapon_bag() -> void:
 	var b := _ensure_weapon_bag(weapon_id)
 	b["ammo_left"] = ammo_left
 	b["capacity"] = int(_current_weapon().ammo)
+	b.magazine_count = magazine_count
+	b.magazine_shots = magazine_shots
 	b["reload_left"] = reload_left
 	b["reload_total"] = reload_total
 	b["sniper_charge"] = sniper_charge
@@ -784,12 +788,16 @@ func _load_weapon_bag(wid: String) -> void:
 	repeater_shots = int(b.get("repeater_shots", 0))
 	heat_shots = int(b.get("heat_shots", 0))
 	auto_reload_idle = float(b.get("auto_reload_idle", 0.0))
+	magazine_count = int(b.get("magazine_count",0 if int(b.ammo_left)<0 else 1))
+	magazine_shots = int(b.get("magazine_shots",0))
 	var saved_ammo := int(b.get("ammo_left", -1))
 	_refresh_weapon_visual()
 	if saved_ammo < 0:
 		_reset_ammo()
 	else:
-		ammo_left = saved_ammo
+		# 룰렛 특성으로 장전된 초과탄은 유지하고, 비활성 중 줄어든 탄창은 새 상한에 맞춘다.
+		var cap := int(_current_weapon().ammo)
+		ammo_left = saved_ammo if has_aug("ar_roulette") and Loadout.trial!="last" else mini(saved_ammo,cap)
 		_refresh_ammo_label()
 
 
@@ -816,6 +824,12 @@ func _try_switch_weapon() -> void:
 	if other_id == "" or other_id == weapon_id:
 		return
 	var previous := weapon_id
+	if previous=="flamethrower":
+		melt_stacks.clear()
+	# 연사를 끊으면 임시 점사 잠금이나 개틀링 가속이 다음 무기로 이어지지 않는다.
+	if previous=="assault_rifle" and has_aug("ar_ak") and _rifle_burst_turn==synergy.turn:
+		attack_cooldown_left = minf(attack_cooldown_left,0.16)
+	overheat_stacks = 0
 	var previous_damage := float(_current_weapon().damage) if previous=="grenade_launcher" else 0.0
 	_save_active_weapon_bag()
 	active_weapon_slot = other
@@ -1399,7 +1413,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 			damage *= 2.2
 		elif weapon_id == "taser":
 			damage *= 1.55
-	if has_aug("ar_lucky7") and magazine_count > 0 and magazine_count % 7 == 0:
+	var lucky := has_aug("ar_lucky7") and magazine_count > 0 and magazine_count % 7 == 0
+	if lucky and not rifle_burst and magazine_shots <= int(weapon.ammo):
 		damage *= 7.0
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		damage *= 2.0
@@ -1432,6 +1447,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 				var gap := 0.075 if has_aug("ar_mac10") else 0.1
 				var fired := 0
 				# await 중에 다음 점사가 겹치지 않게 먼저 막아 둔다.
+				_rifle_burst_turn = synergy.turn
 				attack_cooldown_left = gap * float(burst_n) + 0.25
 				for b in range(burst_n):
 					if weapon_id != weapon.id or shot.get("turn",synergy.turn) != synergy.turn:
@@ -1450,7 +1466,9 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 					attack_count += 1
 					_on_attack_fired(weapon)
 					_kick_weapon_recoil()
-					_projectile_attack(dir, weapon, damage)
+					# 연계로 보충한 탄이 7번째 탄창의 원래 용량을 초과하면 보통 탄으로 발사한다.
+					var enhanced := lucky and magazine_shots <= int(weapon.ammo)
+					_projectile_attack(dir,weapon,damage*7.0 if enhanced else damage)
 					fired += 1
 					if b + 1 < burst_n and ammo_left > 0:
 						await get_tree().create_timer(gap / rate).timeout
@@ -1540,6 +1558,7 @@ func get_aim_dir() -> Vector2:
 
 
 func _on_attack_fired(weapon: Dictionary) -> void:
+	magazine_shots += 1
 	SpriteBank.cue(self,"attack")
 	if weapon.kind == "projectile":
 		var aim := get_aim_dir()
@@ -3703,12 +3722,9 @@ func _equip_run_weapon(id: String, preview := false) -> void:
 	overheat_stacks = 0
 	precision_stacks = 0
 	momentum_stacks = 0
-	magazine_count = 0
+	# 새 가방은 불러올 때 첫 탄창을 채운다.
 	_load_weapon_bag(id)
 	synergy.switched("")
-	sniper_charge = 0.0
-	laser_charge = 0.0
-	_reset_ammo()
 	_apply_opening_buff()
 	_save_active_weapon_bag()
 
@@ -3792,7 +3808,8 @@ func joint_dps(wid: String) -> float:
 		interval = (gap*(w.burst-1)+maxf(interval,0.16))/w.burst
 	var pellets: int = sample._attack_shape(w).pellets
 	var capacity: int = maxi(1,int(w.ammo)/(2 if wid=="flamethrower" and sample.has_aug("ft_super") else 1))
-	var per_shot: float = w.damage*pellets
+	# 탄막 폭풍의 양쪽 추가탄은 각각 본탄의 35%다.
+	var per_shot: float = w.damage*(pellets-1.30 if sample.has_aug("mg_storm") else pellets)
 	if wid=="taser" and sample._is_charge_weapon():
 		per_shot *= 2.2 if sample.has_aug("lz_high") else 1.55
 	var cycle: float = interval*capacity+sample._reload_duration(w.reload)
@@ -3826,17 +3843,21 @@ func preview_trait(wid: String, trait_id: String) -> String:
 	return ""
 
 
+func magazine_size(cap: int, traits: Dictionary) -> int:
+	if traits.has("ar_roulette") and Loadout.trial != "last":
+		return randi_range(maxi(4,cap/2),cap+8)
+	return cap
+
+
 func _reset_ammo() -> void:
 	var weapon := _current_weapon()
-	var ammo := int(weapon["ammo"])
-	if has_aug("ar_roulette") and Loadout.trial != "last":
-		ammo = randi_range(maxi(4, ammo / 2), ammo + 8)
-	ammo_left = ammo
+	ammo_left = magazine_size(int(weapon.ammo),augments)
 	reload_left = 0.0
 	reload_total = 0.0
 	sniper_charge = 0.0
 	laser_charge = 0.0
 	magazine_count += 1
+	magazine_shots = 0
 	if has_aug("pp_precise_load"):
 		attack_count = 0
 	_refresh_ammo_label()

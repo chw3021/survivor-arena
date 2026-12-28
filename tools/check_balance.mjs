@@ -188,9 +188,9 @@ test('shared navigation, correct active category and versioned styles on every g
   const root = new URL('../build/web/', import.meta.url);
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
-    'balance/index.html','balance/battles.html','docs/joint-report.html'];
+    'balance/index.html','balance/battles.html','docs/synergy-balance.html'];
   const reports = ['docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
-  const all = [...guide,...reports.slice(1)];
+  const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
     const html = readFileSync(file,'utf8');
@@ -205,5 +205,44 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.ok(!html.includes('<!--arena-'),page);
     if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
     if (reports.includes(page)) assert.ok(html.includes('report.css?v='+buildId),page);
+  }
+});
+
+test('single and dual builds have 12 matched card windows across both patches and all six seeds', () => {
+  const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
+  const catalog = JSON.parse(read('../data/synergies.json'));
+  const report = JSON.parse(read('../site/docs/synergy-balance.json'));
+  const page = read('../build/web/docs/synergy-balance.html');
+  const guide = read('../build/web/docs/synergies.html');
+  assert.deepEqual(JSON.parse(page.match(/id="trial-data">([^<]+)<\/script>/)[1]),report);
+  const source = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function('return (async () => {' + source + '})'));
+  assert.deepEqual(report.train,[1701,4591,7639,9151]);
+  assert.deepEqual(report.validation,[11311,15497]);
+  assert.equal(report.seconds,60);
+  const weapons=Object.keys(catalog.states);
+  assert.deepEqual(Object.keys(report.weapons),weapons);
+  assert.deepEqual(Object.values(catalog.groups).map(g=>g.name),['관통탄','둔화','여진']);
+  for (const [id,state] of Object.entries(catalog.states)){
+    assert.equal(report.effects[id].reward,catalog.groups[state.group].name);
+    assert.equal(report.effects[id].name,state.link.name);
+    assert.ok(guide.split('<script')[0].includes(state.link.effect));
+  }
+  for (const phase of ['before','after']) {
+    const rows=report[phase];
+    assert.equal(rows.length,972);
+    const byKey=new Map(rows.map(r=>[[r.seed,r.n,r.a,r.b].join('/'),r]));
+    for (const seed of [...report.train,...report.validation]) for(const n of [1,5]) {
+      for (const a of weapons) for(const b of ['',...weapons]) {
+        if(a===b)continue;
+        const r=byKey.get([seed,n,a,b].join('/'));
+        assert.equal(r.damage.length,12);
+        assert.equal(r.free.length,12);
+        assert.ok(r.damage.every(d=>Number.isFinite(d)&&d>=0));
+        assert.ok(r.free.every((f,i)=>Number.isInteger(f)&&f>=0&&f<=i+2&&(!i||r.free[i-1]<=f)));
+        if (!b) assert.ok(!r.forward&&!r.reverse&&!r.joint&&r.free.every(f=>!f));
+        else assert.ok(r.forward>0&&r.reverse>0&&r.joint>0&&r.joint<=5);
+      }
+    }
   }
 });

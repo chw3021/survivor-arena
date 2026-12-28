@@ -13,7 +13,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".godot/ui-preview"
 CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
-RULESET = "swap-hit-v2"
+for key, entry in CAT["combos"].items():
+    entry.update(CAT["states"][key.split(">")[0]]["link"])
+RULESET = "swap-group-v3"
 
 
 def read_trials(path, *, reuse=False):
@@ -48,6 +50,7 @@ def main():
     ap.add_argument("--seconds", type=int, default=30)
     ap.add_argument("--hp-cycles", type=int, default=1, help="Health cycles per run, 12 resets health at each growth step")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--batch-size", type=int, help="Trials per isolated Godot process (default 8 for growth, 32 otherwise)")
     ap.add_argument("--seeds", type=int, nargs="+", default=[1701, 4591])
     ap.add_argument("--picks", type=int, nargs="+", default=[0, 4, 8])
     ap.add_argument("--modes", nargs="+", choices=("both", "off", "forward"), default=["both", "off", "forward"])
@@ -81,6 +84,8 @@ def main():
         for level, pair, mode in itertools.product(options.picks, CAT["combos"], options.modes):
             a,b = pair.split(">")
             jobs.append(dict(a=a, b=b, seed=seed, targets=n, picks=level, mode=mode, seconds=options.seconds))
+    if options.batch_size is not None and options.batch_size < 1:
+        ap.error("--batch-size must be positive")
     if options.hp_cycles < 1:
         ap.error("--hp-cycles must be positive")
     for job in jobs:
@@ -101,7 +106,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(options.workers) as pool, options.output.open("w", encoding="utf8") as stream:
         for row in reuse:
             print(json.dumps(row), file=stream)
-        size = 8 if options.growth else 32
+        size = options.batch_size or (8 if options.growth else 32)
         futures = [pool.submit(worker, jobs[i:i+size]) for i in range(0,len(jobs),size)]
         done = 0
         for future in concurrent.futures.as_completed(futures):

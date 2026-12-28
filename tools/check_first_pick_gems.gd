@@ -35,8 +35,12 @@ func run():
 	var card = hud._card_roots[0]
 	for a in WeaponCatalog.pickable_ids():
 		hud._fill_card(0,"weapon:"+a)
-		assert(card_text(card).contains(Catalog.data.states[a].state))
-		assert(card_text(card).contains("두 번째 주무기 획득 시 활성화"))
+		var first_text := card_text(card)
+		var first_reward: Dictionary = Catalog.group(a)
+		assert(first_text.contains(Catalog.data.states[a].state))
+		assert(first_text.contains("두 번째 주무기 획득 시 활성화"))
+		assert(first_text.contains(Catalog.data.states[a].group) and first_text.contains(first_reward.name))
+		assert(not first_text.contains(first_reward.effect))
 		assert(not card.find_child("GemRow",true,false).visible)
 		p._equip_run_weapon(a)
 		assert(p.weapon_band_fills()==[0,0,0])
@@ -52,6 +56,11 @@ func run():
 			assert(text.contains(Catalog.data.states[b].state))
 			assert(not text.contains("두 번째 주무기 획득 시 활성화"))
 			assert(text.contains(Catalog.effect(a,b,0)) and not text.contains(Catalog.effect(b,a,0)))
+			var reward: Dictionary = Catalog.group(b)
+			assert(text.contains("첫 연계 명중") and text.contains(Catalog.data.states[b].group))
+			assert(text.contains(reward.name) and text.contains(reward.effect))
+			if reward.name != first_reward.name:
+				assert(not text.contains(first_reward.effect))
 			assert(root.get_visible_rect().encloses(card.get_global_rect()),str(card.get_global_rect()))
 			assert(root.get_visible_rect().encloses(hud._reroll_btn.get_global_rect()),str(hud._reroll_btn.get_global_rect()))
 		p.weapons_picked_count = 0

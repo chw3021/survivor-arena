@@ -464,6 +464,10 @@ func restore(scene) -> void:
 		bag.erase("locked_stat_ids")
 	for state in p.passive_meta.values():
 		state.erase("locked_stats")
+	# 무기별 탄창 번호를 기록하기 전의 저장에는 현재 무기의 번호만 남아 있다.
+	var active_bag: Dictionary = p._ensure_weapon_bag(p.weapon_id)
+	if not active_bag.has("magazine_count"):
+		active_bag.magazine_count = p.magazine_count
 	p._load_weapon_bag(p.weapon_id)
 	if pending.get("rules_version", 1) == 1 or (Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul):
 		# 이전 기본 이동 속도와 심연 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.
