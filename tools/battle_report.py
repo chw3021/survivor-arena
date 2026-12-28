@@ -123,6 +123,9 @@ def main():
             for group, key in zip(groups, ("baseline", "tuned")):
                 group.update(id=key, title=TITLES[key])
         page = render(groups)
+        # Keep the offline report self-contained without the Pages navigation.
+        theme = (ROOT / "site/guide.css").read_text(encoding="utf-8")
+        page = page.replace("<style>", "<style>" + theme, 1)
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

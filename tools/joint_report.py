@@ -5,18 +5,18 @@ python -B tools/joint_report.py .godot/joint_post.jsonl
 """
 import json
 from pathlib import Path
+import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+from measure_synergy import CAT, ROOT, read_trials
+
 REPORT = ROOT / "site/docs/joint-report.html"
-CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
 START = '<script type="application/json" id="data">'
 
 
 def build(source):
     results = {}
-    for line in source.read_text(encoding="utf8").splitlines():
-        row = json.loads(line)
+    for row in read_trials(source):
         key = row["a"], row["b"], row["mode"], row["targets"], row["seed"]
         assert key not in results and row["seconds"] == 120 and row.get("hp_cycles", 1) == 1
         assert len(row["timeline"]) == 12
@@ -44,6 +44,14 @@ def build(source):
     text = REPORT.read_text(encoding="utf8")
     head, sep, tail = text.partition(START)
     assert sep and "</script>" in tail
+    # The published page doubles as a template. Retire the archive notice only after a full rerun.
+    head = re.sub(r'<p id="archive">.*?</p>\n', '', head)
+    method = ('각 행의 화살표는 첫 교체 방향입니다. 교체형은 처음에 바로 교체하고, 버프와 디버프는 한 번 명중한 뒤 교체했습니다. '
+              '두 번째 순환부터는 반대 방향의 연계도 받기 위해 선행 무기로 한 번 명중했습니다. '
+              '후속 무기는 한 번 이상 맞히고 꺼낸 지 2초가 지나거나 재장전할 때 교체했습니다. 저격총은 첫 명중 직후 교체했습니다. '
+              '마지막 열은 120초 동안 표시 방향과 반대 방향으로 합동 공격이 발동한 횟수의 평균입니다.')
+    head, count = re.subn(r'<p id="method">.*?</p>', f'<p id="method">{method}</p>', head)
+    assert count == 1
     data = json.dumps(entries, ensure_ascii=False, separators=(",",":")).replace("<", "\\u003c")
     REPORT.write_text(head+START+data+"</script>"+tail.split("</script>",1)[1], encoding="utf8")
 

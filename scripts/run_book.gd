@@ -117,7 +117,8 @@ func finish(p, won: bool) -> Dictionary:
 		build.append(AugmentCatalog.get_by_id(id).name + "   /   " + " · ".join(traits))
 	for pair in stats.get("links",{}):
 		if pair in Catalog.data.combos:
-			build.append("연계   /   %s × %d" % [Catalog.data.combos[pair].name,stats.links[pair]])
+			var ids := str(pair).split(">")
+			build.append("%s → %s   /   %s × %d" % [Catalog.data.states[ids[0]].name,Catalog.data.states[ids[1]].name,Catalog.data.combos[pair].name,stats.links[pair]])
 			if won and pair in synergies and not Loadout.developer and Loadout.practice.is_empty():
 				synergies[pair].wins += 1
 	sample(p,true)

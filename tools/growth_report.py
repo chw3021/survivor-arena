@@ -1,8 +1,7 @@
 """Publish the equal-budget link comparison (the game never reads this snapshot).
 
-Run from the project root after Godot import. A fresh plain run uses the
-current combat formulas with XP disabled. For a historical patch comparison,
-use --reuse with the original solo and plain rows and rerun growth only.
+Run from the project root after Godot import. Plain runs disable XP.
+Only results from the current switch and hit rules can replace the archive.
 python tools/measure_synergy.py .godot/growth2.jsonl --growth growth plain --seconds 120 --workers 4
 python tools/growth_report.py .godot/growth2.jsonl
 """
@@ -13,8 +12,8 @@ import math
 from pathlib import Path
 from statistics import mean, median
 
-ROOT = Path(__file__).resolve().parents[1]
-CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
+from measure_synergy import CAT, ROOT, read_trials
+
 SEEDS = (1701, 4591)
 TARGETS = (1, 5)
 PERIOD = 10
@@ -23,7 +22,7 @@ STAGES = ((2, 5), (6, 9), (10, 13), (2, 13))
 
 def read_log(path):
     result = {}
-    for row in map(json.loads, path.read_text(encoding="utf8").splitlines()):
+    for row in read_trials(path):
         key = tuple(row[k] for k in ("a", "b", "mode", "targets", "seed"))
         if key in result or row["seconds"] != PERIOD*12 or len(row["timeline"]) != 12 or row.get("hp_cycles",1) != 1:
             raise ValueError(f"Invalid or duplicate test {key}")

@@ -919,129 +919,107 @@ static func mortar_shell_count(filled: int) -> int:
 	return 3 + steps
 
 
-## ctx: weapon_picked, weapons_picked_count, owned_weapon_ids,
-##      weapon_id, band, trait_taken, band_stat_ids, augments,
-##      passives, passive_augments, passive_meta (support -> {completed,trait_taken,stat_picks}),
-##      passive_slot_full
+## 일반 선택에서는 카드 수가 아니라 장비마다 한 번의 추첨 기회를 준다.
+## 같은 선택지에 이미 나온 장비는 다음 칸부터 가중치를 절반으로 낮춘다.
+const OFFER_WEIGHT := {"silver":1.0, "gold":0.65, "prism":0.40}
+const NEW_WEAPON := "new_weapon"
+const NEW_SUPPORT := "new_support"
+
+
+static func _draw_equipment(weights: Dictionary) -> String:
+	var total := 0.0
+	for weight in weights.values():
+		total += weight
+	var roll := randf()*total
+	for id in weights:
+		roll -= weights[id]
+		if roll <= 0.0:
+			return id
+	return weights.keys().back()
+
+
 static func roll_mixed_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
-	var weapons_picked_count := int(ctx.get("weapons_picked_count", 0))
-	if weapons_picked_count <= 0 and not bool(ctx.get("weapon_picked", false)):
-		weapons_picked_count = 0
-	elif weapons_picked_count <= 0 and bool(ctx.get("weapon_picked", false)):
-		weapons_picked_count = 1
-	var weapon_id := str(ctx.get("weapon_id", ""))
-	var band := str(ctx.get("band", "silver"))
-	var trait_taken := bool(ctx.get("trait_taken", false))
-	var owned_augments: Dictionary = ctx.get("augments", {})
-	var owned_passives: Dictionary = ctx.get("passives", {})
-	var owned_passive_augs: Dictionary = ctx.get("passive_augments", {})
-	var passive_meta: Dictionary = ctx.get("passive_meta", {})
-	var passive_slot_full := bool(ctx.get("passive_slot_full", false))
-	var owned_weapon_ids: Array = ctx.get("owned_weapon_ids", [])
+	var picked := int(ctx.get("weapons_picked_count", 0))
+	if picked <= 0 and ctx.get("weapon_picked", false):
+		picked = 1
+	if count <= 0:
+		return []
+	if picked <= 0:
+		var opening := weapon_acquisitions([], ctx.get("locked_weapons", []))
+		opening.resize(mini(count, opening.size()))
+		return opening
 
-	# 첫 선택에는 잠금 해제된 주무기만 제시한다.
-	if weapons_picked_count <= 0:
-		var wout: Array[String] = weapon_acquisitions([], ctx.get("locked_weapons", []))
-		var clipped: Array[String] = []
-		for id in wout:
-			if clipped.size() >= count:
-				break
-			clipped.append(id)
-		return clipped
+	# 기존 단일 무기 호출도 같은 특성·능력치 후보 규칙을 따른다.
+	var offer := ctx.duplicate()
+	offer.weapons_picked_count = picked
+	var tracks: Array = offer.get("weapon_tracks", [])
+	if tracks.is_empty():
+		tracks = [{"id":ctx.get("weapon_id", ""), "band":ctx.get("band", "silver"),
+			"trait_taken":ctx.get("trait_taken", false), "augments":ctx.get("augments", {}),
+			"band_stat_ids":ctx.get("band_stat_ids", [])}]
+		offer.weapon_tracks = tracks
+	var cards := chest_meta_pool(offer)
+	cards.append_array(stat_offer_pool(offer))
+	return _weighted_offer(offer, cards, count, true)
 
-	var guaranteed: Array[String] = []
-	var fillers: Array[String] = []
 
-	# --- 두 번째 무기 슬롯: 미보유 무기 중 1장 보장 ---
-	if weapons_picked_count < 2:
-		var seconds: Array[String] = weapon_acquisitions(owned_weapon_ids, ctx.get("locked_weapons", []))
-		if not seconds.is_empty():
-			guaranteed.append(str(seconds[0]))
-			for i in range(1, seconds.size()):
-				fillers.append(str(seconds[i]))
+## 상자는 획득·특성 후보를 먼저 추리고, 받을 수 있는 카드가 없을 때만 능력치를 뽑는다.
+static func roll_chest_offer(ctx: Dictionary, count: int = 3, eligible := Callable()) -> Array[String]:
+	var cards := chest_meta_pool(ctx)
+	if eligible.is_valid():
+		cards = cards.filter(eligible)
+	if cards.is_empty():
+		cards = chest_stat_pool(ctx)
+		if eligible.is_valid():
+			cards = cards.filter(eligible)
+	return _weighted_offer(ctx, cards, count, false)
 
-	# --- 무기 트랙: 장착 중인 무기마다 비어 있는 메타 특성을 넣는다. 활성 무기만 보면 다른 슬롯 특성이 안 나온다. ---
-	var weapon_tracks: Array = ctx.get("weapon_tracks", [])
-	if not weapon_tracks.is_empty():
-		for tr_meta_v in weapon_tracks:
-			var tr_meta: Dictionary = tr_meta_v
-			var mwid := str(tr_meta.get("id", ""))
-			if mwid == "" or mwid == "pistol":
-				continue
-			if bool(tr_meta.get("trait_taken", false)):
-				continue
-			var mband := str(tr_meta.get("band", "silver"))
-			var mowned: Dictionary = tr_meta.get("augments", {})
-			var wmetas := _filter_augments(mwid, mband, mowned, ctx.get("completed", []))
-			if wmetas.is_empty():
-				continue
-			guaranteed.append(str(wmetas[0]))
-			for i in range(1, wmetas.size()):
-				fillers.append(str(wmetas[i]))
-	elif weapon_id != "" and weapon_id != "pistol" and not trait_taken:
-		var wmetas_fallback := _filter_augments(weapon_id, band, owned_augments, ctx.get("completed", []))
-		if not wmetas_fallback.is_empty():
-			guaranteed.append(str(wmetas_fallback[0]))
-			for i in range(1, wmetas_fallback.size()):
-				fillers.append(str(wmetas_fallback[i]))
-	fillers.append_array(stat_offer_pool(ctx))
 
-	# --- 패시브 장비별 트랙 ---
-	var support_ids: Array = owned_passives.keys()
-	support_ids.shuffle()
-	for sid_v in support_ids:
-		var sid := str(sid_v)
-		var st: Dictionary = passive_meta.get(sid, {})
-		var completed := int(st.get("completed", 0))
-		if completed >= BANDS.size():
-			continue
-		var sband := meta_band(completed)
-		if not bool(st.get("trait_taken", false)):
-			var smetas := _filter_passive_augments_for(sid, sband, owned_passive_augs)
-			if smetas.is_empty():
-				continue
-			# 메타 필요 트랙은 guaranteed에 1장 우선
-			guaranteed.append(str(smetas[0]))
-			for i in range(1, smetas.size()):
-				fillers.append(str(smetas[i]))
+static func _weighted_offer(ctx: Dictionary, cards: Array[String], count: int, level_up: bool) -> Array[String]:
+	var bands := {}
+	for track in ctx.get("weapon_tracks", []):
+		bands[track.get("id", "")] = track.get("band", "silver")
+	for sid in ctx.get("passives", {}):
+		var progress: Dictionary = ctx.get("passive_meta", {}).get(sid, {})
+		bands[sid] = meta_band(int(progress.get("completed", 0)))
 
-	# 지원 장비의 실버 특성은 다음 선택부터 제시한다.
-	if not passive_slot_full:
-		var acquire_supports: Array[String] = support_acquisitions(owned_passives)
-		for sid_card in acquire_supports:
-			fillers.append(sid_card)
+	# 미보유 주무기와 지원무기는 종류가 많아도 각 한 묶음으로 추첨한다.
+	var pools := {}
+	var priority: Array[String] = []
+	for id in cards:
+		var owner: String
+		if id.begins_with("wstat:") or id.begins_with("pstat:"):
+			owner = id.get_slice(":", 1)
+		else:
+			var card := get_by_id(id)
+			match card.get("kind", ""):
+				"weapon": owner = NEW_WEAPON
+				"support": owner = NEW_SUPPORT
+				"augment", "passive_augment":
+					owner = card.weapon if card.kind == "augment" else card.support
+					if level_up and card.get("tier") == "silver" and not pools.has(owner):
+						priority.append(owner)
+				_: continue
+		pools.get_or_add(owner, []).append(id)
 
-	guaranteed.shuffle()
-	fillers.shuffle()
+	# 일반 선택에서 두 번째 무기 후보를 먼저 보장하고, 새 장비의 첫 실버 특성부터 제시한다.
+	priority.shuffle()
+	if level_up and pools.has(NEW_WEAPON):
+		priority.append(NEW_WEAPON)
+	var weights := {}
+	for owner in pools:
+		weights[owner] = OFFER_WEIGHT.get(bands.get(owner, "silver"), 1.0)
+		pools[owner].shuffle()
 	var out: Array[String] = []
-	for id in guaranteed:
-		if out.size() >= count:
-			break
-		if out.has(id):
-			continue
-		out.append(id)
-	for id in fillers:
-		if out.size() >= count:
-			break
-		if out.has(id):
-			continue
-		out.append(id)
-	return out
-
-
-## 보물: 지금 집을 수 있는 메타가 있으면 그것만, 없으면 능력치.
-static func roll_chest_offer(ctx: Dictionary, count: int = 3) -> Array[String]:
-	var pool: Array[String] = chest_meta_pool(ctx)
-	if pool.is_empty():
-		pool = chest_stat_pool(ctx)
-	pool.shuffle()
-	var out: Array[String] = []
-	for id in pool:
-		if out.size() >= count:
-			break
-		if out.has(id):
-			continue
-		out.append(id)
+	while out.size() < count and not weights.is_empty():
+		var owner: String = priority.pop_back() if not priority.is_empty() else _draw_equipment(weights)
+		var id: String = pools[owner].pop_back()
+		if id not in out:
+			out.append(id)
+		if pools[owner].is_empty():
+			weights.erase(owner)
+		else:
+			weights[owner] *= 0.5
 	return out
 
 

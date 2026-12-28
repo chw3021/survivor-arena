@@ -183,3 +183,27 @@ test('damage limited XP cannot exceed full clear XP, zero pickup stays at level 
     }
   }
 });
+
+test('shared navigation, correct active category and versioned styles on every guide', () => {
+  const root = new URL('../build/web/', import.meta.url);
+  const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
+  const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
+    'balance/index.html','balance/battles.html','docs/joint-report.html'];
+  const reports = ['docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+  const all = [...guide,...reports.slice(1)];
+  for (const page of ['index.html',...all]) {
+    const file = new URL(page,root);
+    const html = readFileSync(file,'utf8');
+    assert.ok(html.includes('guide.css?v='+buildId),page);
+    const nav = html.match(/<nav class="arena-links"[^>]*>(.*?)<\/nav>/s)[1];
+    const links = [...nav.matchAll(/<a href="([^"]+)"([^>]*)>/g)];
+    assert.deepEqual(links.map(m=>new URL(m[1],file).href),guide.map(path=>new URL(path,root).href),page);
+    const active = links.filter(m=>m[2].includes('aria-current="page"'));
+    const index = reports.includes(page) ? 6 : guide.indexOf(page);
+    assert.deepEqual(active,index===-1 ? [] : [links[index]],page);
+    assert.ok(html.includes('play.html?v='+buildId),page);
+    assert.ok(!html.includes('<!--arena-'),page);
+    if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
+    if (reports.includes(page)) assert.ok(html.includes('report.css?v='+buildId),page);
+  }
+});

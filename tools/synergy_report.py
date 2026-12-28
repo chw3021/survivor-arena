@@ -12,13 +12,12 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean, median
 
-ROOT = Path(__file__).resolve().parents[1]
-CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
+from measure_synergy import CAT, read_trials
 
 
 def read(file):
     d = {}
-    for row in map(json.loads, file.read_text(encoding="utf8").splitlines()):
+    for row in read_trials(file):
         key = tuple(row[k] for k in ("a", "b", "mode", "picks", "targets", "seed"))
         if key in d or row["seconds"] != 30 or not row["dps"] > 0:
             raise ValueError(f"Check result {key}")

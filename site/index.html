@@ -5,23 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Survivor Arena</title>
   <style>
-    @font-face {
-      font-family: Neo;
-      src: url("./NeoDunggeunmo.ttf") format("truetype");
-      font-display: swap;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
+    body { background: #21182e; }
+    .landing {
+      min-height: calc(100svh - 73px);
       display: grid;
       align-items: center;
       justify-items: end;
       padding: 3rem 6vw;
-      background: #21182e;
       color: #fff4da;
-      font: 1rem/1.6 Neo, monospace;
+      font: 1rem/1.6 ArenaPixel, monospace;
       word-break: keep-all;
     }
     .desert {
@@ -67,18 +59,18 @@
     .cta::before { content: "▶ "; color: #ffcd64; }
     .cta:hover, .cta:focus-visible { background: #d54b33; }
     .links { margin-top: 1.3rem; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
-    .links a { color: #ffc667; text-underline-offset: .3em; }
+    .links a { color: #ffc667; text-decoration: underline; text-underline-offset: .3em; }
     .links a:hover { color: #fff4da; }
     footer { margin-top: 1.5rem; font-size: .875rem; color: #cfabc1; }
     @media (orientation: portrait) {
-      body { display: block; padding: 0; }
+      .landing { display: block; min-height: 0; padding: 0; }
       .desert { display: block; position: static; width: 100%; height: auto; }
       main { position: relative; width: min(90%, 32rem); margin: -6vw auto 2rem; }
       .brand { font-size: clamp(2.3rem, 10vw, 3.75rem); }
       .lead { margin: 1.25rem 0; }
     }
     @media (max-height: 610px) and (orientation: landscape) {
-      body { padding: 1.1rem 4vw; }
+      .landing { padding: 1.1rem 4vw; }
       main { padding: 1rem; width: min(62vw, 27rem); font-size: .9375rem; line-height: 1.4; }
       .brand { font-size: min(6.5vw, 2.25rem); }
       .brand br { display: none; }
@@ -91,6 +83,8 @@
   </style>
 </head>
 <body>
+  <!--arena-header-->
+  <div class="landing">
   <img class="desert" src="./dawn.png" alt="">
   <main>
     <p class="eyebrow">CULT RITUAL SURVIVAL</p>
@@ -101,10 +95,11 @@
       <a href="./balance/">밸런스 분석</a>
       <a href="./docs/synergies.html">무기 시너지</a>
       <a href="./docs/monsters.html">몬스터 도감</a>
-      <a href="./docs/">설계 레퍼런스</a>
+      <a href="./docs/">게임 가이드</a>
       <a href="./docs/meta-progress-flow.html">증강 트리</a>
     </div>
     <footer>Godot 4.7 · GitHub Pages 테스트 빌드</footer>
   </main>
+  </div>
 </body>
 </html>

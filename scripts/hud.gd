@@ -2330,7 +2330,7 @@ func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	desc.text = _wrap_card_text(desc,tr(state.weapon))
 	var box: VBoxContainer = card.find_child("Changes",true,false)
 	box.show()
-	var title := "%s  ·  %s  %d초" % [state.type,state.state,state.seconds]
+	var title := "%s  ·  %s" % [state.type,state.state]
 	var status := UI.label(box,title,16,UiTheme.C_ACCENT)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var effect := UI.label(box,state.brief,15,UiTheme.C_TEXT,true)
@@ -2348,11 +2348,11 @@ func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 		return
 	var from: Dictionary = SynergyCatalog.data.states[source]
 	box.add_child(HSeparator.new())
-	var trigger := UI.label(box,"%s · %s → %s" % [from.name,from.state,link.name],15,Art.GOOD,true)
+	var trigger := UI.label(box,"%s → %s" % [from.name,link.name],15,Art.GOOD,true)
 	trigger.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var bonus := UI.label(box,link.effect,14,UiTheme.C_TEXT,true)
+	var bonus := UI.label(box,SynergyCatalog.effect(source,wid,0),14,UiTheme.C_TEXT,true)
 	bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var grade := UI.label(box,"골드 기준  ·  실버 추가 피해 배율 70%",13,UiTheme.C_MUTED,true)
+	var grade := UI.label(box,"실버  ·  "+SynergyCatalog.how(source),13,UiTheme.C_MUTED,true)
 	grade.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -2631,15 +2631,15 @@ func _weapon_sheet() -> void:
 			UI.label(body,"합동 공격   ·   %d / 2   ·   대기 %d초" % [attack.charged.size(),ceili(attack.cooldown)],17,Art.GOLD)
 			UI.label(body,SynergyCatalog.JOINT_HELP,15,UiTheme.C_TEXT,true)
 			UI.label(body,SynergyCatalog.GROWTH_LIMIT,15,UiTheme.C_MUTED,true)
-		UI.label(body,"아래 효과 설명은 골드 기준입니다. 고유 상태 시간은 현재 등급으로 표시됩니다.",15,UiTheme.C_MUTED,true)
+		UI.label(body,"현재 등급 기준입니다. 상태와 강화는 4초간 유지됩니다. 충격파는 4초마다 한 번 발동합니다.",15,UiTheme.C_MUTED,true)
 		for i in 2:
 			var first: String = player.weapon_slot_id(i)
 			var other: String = player.weapon_slot_id(1-i)
 			var state: Dictionary = SynergyCatalog.data.states[first]
 			var link := SynergyCatalog.pair(first,other)
 			UI.label(body,"%s → %s   ·   %s" % [state.name,SynergyCatalog.data.states[other].name,link.name],17,Art.GOOD)
-			UI.label(body,"%s %d초   ·   %s" % [state.state,state.seconds+grade,state.trigger],15,UiTheme.C_ACCENT,true)
-			UI.label(body,link.effect,15,UiTheme.C_TEXT,true)
+			UI.label(body,"%s  ·  %s     %s" % [state.type,state.state,SynergyCatalog.how(first)],15,UiTheme.C_ACCENT,true)
+			UI.label(body,SynergyCatalog.effect(first,other,grade),15,UiTheme.C_TEXT,true)
 			if Loadout.practice.is_empty():
 				var spec: Dictionary = SynergyCatalog.data.joints[first+">"+other]
 				UI.label(body,"%s   ·   %s" % [spec.name,spec.role],16,Art.GOLD)

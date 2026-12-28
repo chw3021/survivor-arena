@@ -13,20 +13,31 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".godot/ui-preview"
 CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
+RULESET = "swap-hit-v2"
+
+
+def read_trials(path, *, reuse=False):
+    """Unversioned rows use the old shot thresholds and different effects."""
+    for n, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
+        row = json.loads(line)
+        if row.get("ruleset") == RULESET:
+            yield row
+        elif not reuse:
+            raise ValueError(f"{path}:{n}: expected {RULESET} trials, rerun measure_synergy.py")
 
 
 def worker(jobs):
     with tempfile.TemporaryDirectory(dir=BASE, prefix="links-") as tmp:
         batch = Path(tmp) / "jobs.json"
         out = Path(tmp) / "results.jsonl"
-        batch.write_text(json.dumps(jobs), encoding="utf8")
+        batch.write_text(json.dumps([dict(job, ruleset=RULESET) for job in jobs]), encoding="utf8")
         proc = subprocess.run([shutil.which("godot"), "--headless", "--fixed-fps", "60",
                                "--path", ".", "-s", "res://tools/measure_synergy.gd", "--", str(batch), str(out)],
                               cwd=ROOT, env=dict(os.environ, APPDATA=tmp, XDG_DATA_HOME=tmp, HOME=tmp),
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace", timeout=600)
         if proc.returncode or "ERROR:" in proc.stdout or not out.is_file():
             raise RuntimeError(proc.stdout[:1600] + proc.stdout[-400:])
-        rows = [json.loads(s) for s in out.read_text().splitlines()]
+        rows = list(read_trials(out))
         assert len(rows) == len(jobs)
         return rows
 
@@ -43,7 +54,7 @@ def main():
     ap.add_argument("--priority", action="store_true", help="11 cards: bare setup and 9 upgrades on finisher vs 10 upgrades solo")
     ap.add_argument("--growth", nargs="+", choices=("growth", "plain", "joint"), help="2–13 paid primary cards with or without link XP")
     ap.add_argument("--follow", choices=CAT["states"])
-    ap.add_argument("--reuse", type=Path, help="Use existing matching rows except --follow, or fill in missing trials")
+    ap.add_argument("--reuse", type=Path, help=f"Reuse matching {RULESET} rows except --follow")
     options = ap.parse_args()
     BASE.mkdir(parents=True,exist_ok=True)
     jobs = []
@@ -81,7 +92,7 @@ def main():
 
     previous = {}
     if options.reuse:
-        previous = {key(r): r for r in map(json.loads, options.reuse.read_text().splitlines())
+        previous = {key(r): r for r in read_trials(options.reuse, reuse=True)
                     if "dps" in r and r["b"] != options.follow}
     reuse = [previous[key(r)] for r in jobs if key(r) in previous]
     jobs = [r for r in jobs if key(r) not in previous]

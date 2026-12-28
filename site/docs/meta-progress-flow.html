@@ -4,281 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>증강 트리 · Survivor Arena</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <meta name="description" content="주무기와 지원무기별 실버, 골드, 프리즘 특성과 능력치 후보를 비교하고 증강 카드의 선택 규칙을 확인하세요.">
   <style>
-    :root {
-      --bg: #0c0809;
-      --panel: #161012;
-      --panel-2: #1c1416;
-      --line: rgba(212, 137, 110, 0.28);
-      --text: #f3e9df;
-      --muted: #b79f93;
-      --accent: #d24545;
-      --gold: #e0b35a;
-      --silver: #c7ced8;
-      --prism: #c9a0ff;
+    .lead{color:var(--muted);margin-bottom:20px}
+    .lead strong{color:var(--ink)}
+    .tabs{display:flex;gap:8px;margin-bottom:14px}
+    .tab{font-weight:700}
+    .tab.active{color:#141825;background:var(--gold);border-color:var(--gold)}
+    .layout{display:grid;grid-template-columns:332px minmax(0,1fr);gap:16px;align-items:start}
+    .picker,.detail{min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:20px}
+    .picker-title{margin-bottom:14px;font-size:1.05rem}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .equip{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--lift);padding:8px 2px;border-color:var(--rule)}
+    .equip:hover,.equip.active{border-color:var(--gold)}
+    .equip.active{background:#302738;box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold);font-weight:700}
+    .equip .name{font-size:.875rem;line-height:1.35}
+    .layout img{object-fit:contain;image-rendering:pixelated}
+    .equip img,.detail-head img{background:repeating-conic-gradient(#374154 0 25%,#3d495f 0 50%) 0 0/16px 16px;border-radius:6px;filter:brightness(1.2)}
+    .detail-head{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+    .detail-head img{padding:4px}
+    .detail-head p,.band-note,.opt span,.rules,.stats-box,.loading,.detail-empty{color:var(--muted);font-size:.93rem}
+    .stats-box{padding:12px 16px;background:var(--lift);border-radius:8px}
+    .stats-box strong{color:var(--buff)}
+    .rules{margin-top:12px}
+    .rules summary{color:var(--gold);font-weight:700;cursor:pointer;padding-block:8px}
+    .rules ul{margin:4px 0 0;padding-left:1.3rem}
+    .rules li+li{margin-top:5px}
+    .band{margin-top:18px;padding-top:18px;border-top:1px solid var(--rule)}
+    .band-title{font-size:1.14rem;color:var(--change)}
+    .band-title.gold{color:var(--gold)}
+    .band-title.prism{color:#d6b1ff}
+    .band-note{margin:5px 0 12px}
+    .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+    .opt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;padding:12px;background:var(--lift);border-radius:8px}
+    .opt img{width:40px;height:40px}
+    .opt span{display:block;margin-top:3px;line-height:1.55}
+    .error{color:var(--debuff)}
+    @media(min-width:901px) and (min-height:650px){
+      .picker{position:sticky;top:20px}
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      color: var(--text);
-      font-family: "IBM Plex Sans KR", system-ui, sans-serif;
-      background:
-        radial-gradient(900px 520px at 12% -10%, #3a171b 0%, transparent 55%),
-        radial-gradient(700px 420px at 90% 10%, #241018 0%, transparent 50%),
-        linear-gradient(180deg, #140c0e, var(--bg));
+    @media(max-width:900px){
+      .layout{grid-template-columns:minmax(0,1fr)}
+      .grid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
     }
-    .wrap {
-      width: min(1120px, calc(100% - 2rem));
-      margin: 0 auto;
-      padding: 1.5rem 0 3rem;
+    @media(max-width:600px){
+      .detail,.picker{padding:14px}
+      .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+      .equip img{width:40px;height:40px}
+      .opts{grid-template-columns:minmax(0,1fr)}
     }
-    header.top {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem 1rem;
-      align-items: baseline;
-      justify-content: space-between;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--line);
-      margin-bottom: 1.25rem;
-    }
-    .brand {
-      font-family: Syne, sans-serif;
-      font-weight: 800;
-      font-size: 1.55rem;
-      letter-spacing: -0.02em;
-      margin: 0;
-    }
-    .brand span { color: var(--accent); }
-    .links a {
-      color: var(--muted);
-      text-decoration: none;
-      margin-left: 0.85rem;
-      font-size: 0.92rem;
-    }
-    .links a:hover { color: var(--text); }
-    .lead {
-      color: var(--muted);
-      margin: 0 0 1.1rem;
-      max-width: 42rem;
-      line-height: 1.6;
-    }
-    .tabs {
-      display: flex;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-    .tab {
-      border: 1px solid var(--line);
-      background: transparent;
-      color: var(--muted);
-      padding: 0.55rem 1rem;
-      border-radius: 4px;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab.active {
-      color: #fff;
-      background: linear-gradient(180deg, #d24b4b, #9e2d31);
-      border-color: #f0a0a0;
-    }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(240px, 320px) 1fr;
-      gap: 1rem;
-      align-items: start;
-    }
-    @media (max-width: 860px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-    .picker, .detail {
-      background: linear-gradient(180deg, var(--panel-2), var(--panel));
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 0.9rem;
-      min-height: 420px;
-    }
-    .picker-title, .detail-empty, .band-title {
-      margin: 0 0 0.75rem;
-      color: var(--muted);
-      font-size: 0.8rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-weight: 600;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-      gap: 0.55rem;
-    }
-    .equip {
-      appearance: none;
-      border: 1px solid var(--line);
-      background: #120d0e;
-      color: var(--text);
-      border-radius: 8px;
-      padding: 0.55rem 0.4rem 0.45rem;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.35rem;
-      transition: border-color 0.15s, transform 0.15s, background 0.15s;
-    }
-    .equip:hover { border-color: rgba(210, 75, 75, 0.7); transform: translateY(-1px); }
-    .equip.active {
-      border-color: #f0a0a0;
-      background: #2a1518;
-      box-shadow: 0 0 0 1px rgba(210, 75, 75, 0.25);
-    }
-    .equip img {
-      width: 48px;
-      height: 48px;
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
-    .equip .name {
-      font-size: 0.72rem;
-      text-align: center;
-      line-height: 1.25;
-      color: var(--muted);
-    }
-    .equip.active .name { color: var(--text); }
-    .detail-head {
-      display: flex;
-      gap: 0.85rem;
-      align-items: center;
-      margin-bottom: 1rem;
-    }
-    .detail-head img {
-      width: 64px;
-      height: 64px;
-      object-fit: contain;
-      image-rendering: pixelated;
-      background: #100c0d;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 6px;
-    }
-    .detail-head h2 {
-      margin: 0 0 0.25rem;
-      font-family: Syne, sans-serif;
-      font-size: 1.35rem;
-      letter-spacing: -0.02em;
-    }
-    .detail-head p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    .rules {
-      margin: 0 0 1rem;
-      color: var(--muted);
-      font-size: 0.86rem;
-      line-height: 1.65;
-    }
-    .rules summary {
-      cursor: pointer;
-      color: var(--gold);
-    }
-    .rules ul {
-      margin: 0.5rem 0;
-      padding-left: 1.3rem;
-    }
-    .band {
-      margin-bottom: 1rem;
-      border-top: 1px solid var(--line);
-      padding-top: 0.85rem;
-    }
-    .band-title.silver { color: var(--silver); }
-    .band-title.gold { color: var(--gold); }
-    .band-title.prism { color: var(--prism); }
-    .band-note {
-      margin: -0.35rem 0 0.65rem;
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-    .opts {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: 0.55rem;
-    }
-    .opt {
-      display: grid;
-      grid-template-columns: 40px 1fr;
-      gap: 0.55rem;
-      align-items: start;
-      background: #120d0e;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 0.55rem;
-    }
-    .opt img {
-      width: 40px;
-      height: 40px;
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
-    .opt strong {
-      display: block;
-      font-size: 0.9rem;
-      margin-bottom: 0.15rem;
-    }
-    .opt span {
-      display: block;
-      color: var(--muted);
-      font-size: 0.8rem;
-      line-height: 1.4;
-    }
-    .stats-box {
-      margin: 0 0 0.7rem;
-      padding: 0.7rem 0.8rem;
-      border: 1px dashed var(--line);
-      border-radius: 8px;
-      color: var(--muted);
-      font-size: 0.88rem;
-      line-height: 1.65;
-    }
-    .stats-box strong { color: var(--text); }
-    .hidden { display: none !important; }
-    .loading, .error {
-      color: var(--muted);
-      padding: 2rem 0.5rem;
-    }
-    .error { color: #ff8e8e; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <h1 class="brand">Survivor Arena <span>증강 트리</span></h1>
-      <div class="links">
-        <a href="../">홈</a>
-        <a href="../play.html">플레이</a>
-        <a href="../balance/">전투 밸런스</a>
-        <a href="./">설계 레퍼런스</a>
-      </div>
-    </header>
-    <p class="lead">등급마다 특성 1개와 능력치 3개로 젬 4칸을 채워. 다음 등급에선 장비별 전체 후보에서 능력치를 다시 뽑고, 이미 얻은 효과는 그대로 남아.</p>
-    <div class="tabs" role="tablist">
-      <button class="tab active" type="button" data-tab="weapons" id="tab-weapons">무기</button>
-      <button class="tab" type="button" data-tab="supports" id="tab-supports">지원</button>
+  <!--arena-header-->
+  <main class="wrap">
+    <h1>증강 트리</h1>
+    <p class="lead">장비를 얻은 뒤 등급마다 <strong>특성 1개와 능력치 3개</strong>로 젬 4칸을 채우세요. 승급해도 기존 효과는 유지되며, 등급이 높아진 장비의 카드는 덜 자주 등장합니다.</p>
+    <div class="tabs" role="group" aria-label="장비 종류">
+      <button class="tab active" type="button" data-tab="weapons" id="tab-weapons" aria-pressed="true" disabled>주무기</button>
+      <button class="tab" type="button" data-tab="supports" id="tab-supports" aria-pressed="false" disabled>지원무기</button>
     </div>
     <div class="layout">
       <aside class="picker">
-        <p class="picker-title" id="picker-title">무기 선택</p>
+        <h2 class="picker-title" id="picker-title">주무기 선택</h2>
         <div class="grid" id="equip-grid"><p class="loading">불러오는 중...</p></div>
       </aside>
-      <section class="detail" id="detail">
-        <p class="detail-empty">장비를 선택해 줘.</p>
+      <section class="detail" id="detail" aria-label="선택한 장비의 증강 정보">
+        <p class="detail-empty">장비를 선택하세요.</p>
       </section>
     </div>
-  </div>
+  </main>
+  <!--arena-footer-->
   <script>
     let DATA = null;
     let currentTab = "weapons";
@@ -297,7 +93,7 @@
     function iconTag(src, alt, size) {
       const px = size || 48;
       if (!src) {
-        return `<div style="width:${px}px;height:${px}px;border-radius:6px;background:#2a1a1c;border:1px solid var(--line)"></div>`;
+        return `<div style="width:${px}px;height:${px}px;border-radius:6px;background:var(--bg);border:1px solid var(--rule)"></div>`;
       }
       return `<img src="${esc(src)}" alt="${esc(alt)}" width="${px}" height="${px}" loading="lazy" onerror="this.style.opacity=0.15">`;
     }
@@ -308,19 +104,22 @@
 
     function renderGrid() {
       const list = listForTab();
-      pickerTitle.textContent = currentTab === "weapons" ? "무기 선택" : "지원 선택";
+      pickerTitle.textContent = currentTab === "weapons" ? "주무기 선택" : "지원무기 선택";
       grid.innerHTML = list.map((item) => {
         const key = `${item.kind}:${item.id}`;
         const active = selectedKey === key ? " active" : "";
-        return `<button type="button" class="equip${active}" data-key="${esc(key)}">
-          ${iconTag(item.icon, item.name)}
+        return `<button type="button" class="equip${active}" aria-controls="detail" aria-pressed="${selectedKey === key}" data-key="${esc(key)}">
+          ${iconTag(item.icon, "")}
           <span class="name">${esc(item.name)}</span>
         </button>`;
       }).join("");
       grid.querySelectorAll(".equip").forEach((btn) => {
         btn.addEventListener("click", () => {
           selectedKey = btn.getAttribute("data-key");
-          renderGrid();
+          grid.querySelectorAll(".equip").forEach((choice) => {
+            choice.classList.toggle("active", choice === btn);
+            choice.setAttribute("aria-pressed", choice === btn);
+          });
           renderDetail();
         });
       });
@@ -334,7 +133,7 @@
       const pct = DATA.stat_pct[band] || "";
       const opts = (item.bands[band] || []).map((o) => {
         return `<div class="opt">
-          ${iconTag(o.icon || item.icon, o.name)}
+          ${iconTag(o.icon || item.icon, "", 40)}
           <div>
             <strong>${esc(o.name)}</strong>
             <span>${esc(o.desc)}</span>
@@ -343,7 +142,7 @@
       }).join("");
       const note = band === "silver" ? "장비 획득 후 첫 특성 선택" : "장비별 전체 후보에서 재추첨";
       return `<div class="band">
-        <p class="band-title ${esc(band)}">${bandLabel(band)} · 특성 1개 · 피해 ${esc(DATA.trait_pct[band])}</p>
+        <h3 class="band-title ${esc(band)}">${bandLabel(band)} · 특성 1개 · 피해 ${esc(DATA.trait_pct[band])}</h3>
         <p class="band-note">${note} · 능력치 3회 · 회당 ${esc(pct)}</p>
         <div class="opts">${opts || "<p class='band-note'>후보 없음</p>"}</div>
       </div>`;
@@ -351,7 +150,7 @@
 
     function renderDetail() {
       if (!selectedKey) {
-        detail.innerHTML = `<p class="detail-empty">장비를 선택해 줘.</p>`;
+        detail.innerHTML = `<p class="detail-empty">장비를 선택하세요.</p>`;
         return;
       }
       const [kind, id] = selectedKey.split(":");
@@ -365,10 +164,10 @@
       const stats = (item.stats || []).map((s) => esc(s.name)).join(" / ");
       detail.innerHTML = `
         <div class="detail-head">
-          ${iconTag(item.icon, item.name, 64)}
+          ${iconTag(item.icon, "", 64)}
           <div>
             <h2>${esc(item.name)}</h2>
-            <p>${item.kind === "weapon" ? "주무기" : "지원 장비"} · 실버 → 골드 → 프리즘</p>
+            <p>${item.kind === "weapon" ? "주무기" : "지원무기"} · 실버 → 골드 → 프리즘</p>
           </div>
         </div>
         <div class="stats-box">
@@ -377,8 +176,11 @@
           ${item.stats_note ? "<br>" + esc(item.stats_note) : ""}
         </div>
         <details class="rules">
-          <summary>등급별 강화와 젬 툴팁 안내</summary>
-          <ul>${rules}</ul>
+          <summary>카드 등장 규칙과 젬 강화 방법</summary>
+          <ul>${rules}
+            <li>일반 선택지와 보물 상자에서 장비별 추첨 가중치는 실버 100, 골드 65, 프리즘 40입니다. 같은 장비가 나올 때마다 남은 칸에서 그 장비의 가중치가 절반으로 줄어듭니다.</li>
+            <li>레벨 상승 시 두 번째 주무기 후보와 새 장비의 첫 실버 특성을 우선 제시합니다.</li>
+          </ul>
         </details>
         ${renderBand(item, "silver")}
         ${renderBand(item, "gold")}
@@ -386,10 +188,14 @@
       `;
     }
 
-    document.querySelectorAll(".tab").forEach((tab) => {
+    const tabs = document.querySelectorAll(".tabs [data-tab]");
+    tabs.forEach((tab) => {
       tab.addEventListener("click", () => {
         currentTab = tab.getAttribute("data-tab");
-        document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+        tabs.forEach((t) => {
+          t.classList.toggle("active", t === tab);
+          t.setAttribute("aria-pressed", t === tab);
+        });
         const list = listForTab();
         selectedKey = list.length ? `${list[0].kind}:${list[0].id}` : null;
         renderGrid();
@@ -404,6 +210,7 @@
       })
       .then((data) => {
         DATA = data;
+        tabs.forEach((tab) => tab.disabled = false);
         selectedKey = data.weapons.length ? `weapon:${data.weapons[0].id}` : null;
         renderGrid();
         renderDetail();

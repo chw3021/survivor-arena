@@ -70,19 +70,26 @@ func pair_test(a: String,b: String):
 	mouse.position = p.get_canvas_transform()*Vector2(90,0)
 	Input.parse_input_event(mouse)
 	Input.flush_buffered_events()
-	var count: int = {"flamethrower":3,"assault_rifle":6,"machine_gun":15}.get(a,1)
-	for i in count:
+	var mode: String = Catalog.data.states[a].type
+	if mode!="교체":
 		p.sniper_charge = 1.0
 		p.laser_charge = 1.0
 		p._attack(Vector2.RIGHT,true)
-		p.synergy.tick(0.07)
-		await physics_frame
 	for i in 21:
 		p.synergy.tick(1.0/60)
 		await physics_frame
-	assert(not p.synergy.rewarded)
+	var syn = p.synergy
+	assert(not syn.rewarded and syn.last_source.is_empty())
+	if mode=="버프": assert(syn.buff_until>syn.now)
+	if mode=="디버프": assert(syn.marks.has(targets[0].get_instance_id()))
+	var hp_before: float = targets[0].hp
 	p._try_switch_weapon()
 	assert(p.weapon_id==b)
+	assert((syn.active_until>syn.now)==(mode!="디버프"))
+	var ratio := float(Catalog.pair(a,b).value)*0.01
+	if a=="machine_gun": assert(is_equal_approx(syn.attack_rate(),1.0+ratio))
+	if a=="taser": assert(is_equal_approx(syn.movement_rate(),1.0+ratio))
+	if a=="grenade_launcher": assert(targets[0].hp<hp_before and syn.wave_ready_at>syn.now)
 	var saved: Dictionary = p.weapon_bags[a].duplicate(true)
 	for i in 6:
 		p._tick_timers(0.05)
@@ -90,24 +97,27 @@ func pair_test(a: String,b: String):
 	assert(saved==p.weapon_bags[a])
 	for t in targets: t.ward = true
 	var false_shot: Dictionary = p._current_weapon()
+	syn.begin(false_shot,Vector2.RIGHT)
 	p._deal_weapon_hit(targets[0],30,0,false,0,false_shot)
 	assert(not p.synergy.rewarded)
 	for t in targets: t.ward = false
 	p._deal_to(targets[0],2,0,false,0,"auto_turret")
 	assert(not p.synergy.rewarded)
-	var rounds: int = {"flamethrower":4,"assault_rifle":8,"machine_gun":15,"shotgun":2,"pierce_pistol":4}.get(b,1)
-	for i in rounds:
-		p.sniper_charge = 1
-		p.laser_charge = 1
-		p._attack(Vector2.RIGHT,true)
-		p.synergy.tick(0.06)
-		await physics_frame
+	if mode=="디버프":
+		var clean := Target.new()
+		scene.add_child(clean)
+		assert(syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),clean,30.0,0.0).fx==0)
+		assert(not syn.rewarded)
+		clean.queue_free()
+	p.sniper_charge = 1
+	p.laser_charge = 1
+	p._attack(Vector2.RIGHT,true)
 	for i in 54:
 		p.synergy.tick(1.0/60)
 		await physics_frame
 	var key := a+">"+b
 	if not p.synergy.rewarded or game.book.stats.get("links",{}).get(key)!=1:
-		print("MISSING ",key," ",p.synergy.marks," ",p.synergy.buff)
+		print("MISSING ",key," ",p.synergy.marks," ",p.synergy.buff_until)
 		quit(1)
 		return false
 	assert(game.book.synergies[key].grade>=1)
@@ -115,31 +125,21 @@ func pair_test(a: String,b: String):
 	if saved.reload_left>0:
 		assert(is_equal_approx(p.weapon_bags[a].reload_left,saved.reload_left-saved.reload_total*0.2))
 	else:
-		var extra := 10 if key=="machine_gun>assault_rifle" else 0
-		assert(p.weapon_bags[a].ammo_left==mini(saved.capacity,saved.ammo_left+maxi(1,floori(saved.capacity*0.20))+extra))
-	if key == "taser>sniper":
-		_check_execute(p,targets[0],targets[1])
-	if key == "shotgun>pierce_pistol":
-		assert(targets[2].damage > 0)
-	if key == "shotgun>assault_rifle":
-		_check_pursuit(p,targets[0])
-	if key == "assault_rifle>shotgun":
-		var original: Dictionary = p._current_weapon()
-		var boosted: Dictionary = original.duplicate()
-		p.synergy._ready_buff(a)
-		p.synergy.begin(boosted,Vector2.RIGHT)
-		assert(is_equal_approx(boosted.damage,original.damage*1.25))
-		assert(is_equal_approx(p._attack_shape(boosted).spread,p._attack_shape(original).spread*0.4))
-		var normal: Dictionary = p._current_weapon()
-		assert(p.synergy.begin(normal,Vector2.RIGHT).bonus==0)
-		assert(is_equal_approx(normal.damage,original.damage))
-	p.synergy.tick(0.11)
-	for i in 39:
-		p.synergy.tick(0.1)
-	assert(p.synergy.fields.is_empty())
-	assert(p.synergy.events.is_empty())
-	assert(p.synergy.delayed.is_empty())
+		assert(p.weapon_bags[a].ammo_left==mini(saved.capacity,saved.ammo_left+maxi(1,floori(saved.capacity*0.20))))
+	if key=="taser>sniper": _check_execute(p,targets[0])
+	var ctx: Dictionary = syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),targets[0],100,0)
+	match a:
+		"shotgun": assert(is_equal_approx(ctx.d,100*(1+ratio)))
+		"pierce_pistol": assert(is_equal_approx(ctx.chance,ratio))
+		"sniper": assert(is_equal_approx(ctx.power,ratio))
+		"taser": assert(is_equal_approx(ctx.d,110.0))
+		"flamethrower","assault_rifle","emp_launcher": assert(ctx.fx==0)
+	assert(syn.link_xp==2)
+	syn.tick(4.01)
+	assert(syn.marks.is_empty() and syn.active_until<=syn.now and syn.buff_until<=syn.now)
+	assert(syn.attack_rate()==1.0 and syn.movement_rate()==1.0)
 	_check_joint(p,a,b,targets[0])
+	_check_rules(p,targets[0],a,b)
 	scene.queue_free()
 	await process_frame
 	return true
@@ -184,48 +184,54 @@ func _check_joint(p, a: String,b: String, target):
 	assert(joint.ready() and joint.fired.size()==1)
 
 
-func _check_pursuit(p, enemy):
-	# 첫 탄, 같은 대상 연속 적중, 상한, 효과 종료와 탄약 중복 지급을 확인한다.
+func _check_rules(p, enemy, a: String, b: String):
 	var syn = p.synergy
-	var ammo: int = p.weapon_bags.shotgun.ammo_left
-	for tier in 3:
-		p.meta_completed_bands = tier
-		p.weapon_bags.shotgun.meta_completed = tier
-		syn._mark(enemy,"shotgun",syn.turn-1,syn._duration("shotgun"))
-		assert(is_equal_approx(syn.marks[enemy.get_instance_id()].until-syn.now,4.0+tier))
-		for bonus in [15,20,25,30,35,40,40]:
-			var w: Dictionary = p._current_weapon()
-			w.crit_chance = 0
-			syn.begin(w,Vector2.RIGHT)
-			var before: float = enemy.hp
-			p._deal_weapon_hit(enemy,100,0,false,0,w)
-			assert(is_equal_approx(before-enemy.hp,100.0+bonus*Catalog.POWER[tier]))
-			syn.tick(0.1)
-		syn.tick(2.1)
-		assert(syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),enemy,100,0).fx==0)
-		assert(p.weapon_bags.shotgun.ammo_left==ammo)
-	syn._mark(enemy,"shotgun",syn.turn-1,0.1)
-	syn.tick(0.11)
-	assert(syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),enemy,100,0).fx==0)
+	if b!="pierce_pistol":
+		return
+	p._try_switch_weapon()
+	assert(p.weapon_id==a)
+	var w: Dictionary = p._current_weapon()
+	var shot: Dictionary = syn.begin(w,Vector2.RIGHT)
+	if a in ["assault_rifle","flamethrower"]:
+		syn.prepare(shot,enemy,1,0)
+		var before: float = enemy.hp
+		syn.tick(0.75)
+		syn.prepare(shot,enemy,1,0)
+		syn.tick(0.25)
+		assert(is_equal_approx(before-enemy.hp,w.damage*0.25))
+		syn.tick(3.76)
+		assert(syn.marks.is_empty())
+		assert(is_equal_approx(before-enemy.hp,w.damage))
+	elif a=="shotgun":
+		syn.prepare(shot,enemy,1,0)
+		syn.tick(4.01)
+	p._try_switch_weapon()
+	assert(syn.prepare(shot,enemy,1,0).fx==0)
+	if a=="grenade_launcher":
+		var before: float = enemy.hp
+		p._try_switch_weapon()
+		p._try_switch_weapon()
+		assert(is_equal_approx(enemy.hp,before))
+		assert(syn.wave_ready_at>syn.now)
+	if a in ["shotgun","assault_rifle","flamethrower","grenade_launcher"]:
+		assert(syn.prepare(syn.begin(p._current_weapon(),Vector2.RIGHT),enemy,1,0).fx==0)
+		assert(not syn.rewarded)
+	var old := {"growth_level":1,"link_xp":7,"active_until":100.0,"loaded":9,"buff_until":100.0}
+	syn.restore(old)
+	assert(syn.growth_level==1 and syn.link_xp==7)
+	assert(syn.active_until==0.0 and syn.buff_until==0.0 and syn.marks.is_empty())
 
 
-func _check_execute(p,enemy,neighbor):
+func _check_execute(p,enemy):
 	p.augments["sn_execute"] = 1
-	var syn = p.synergy
 	var w: Dictionary = p._current_weapon()
 	w.crit_chance = 0.0
 	p.next_shot_guaranteed_crit = false
 	enemy.hp = enemy.max_hp * 0.3
 	var before: float = enemy.hp
-	var other: float = neighbor.hp
-	syn.marks.clear()
-	syn._mark(enemy,"taser",syn.turn-1,3.0)
-	syn.begin(w,Vector2.RIGHT)
+	p.synergy.begin(w,Vector2.RIGHT)
 	p._deal_weapon_hit(enemy,100,0,false,0,w)
-	assert(is_equal_approx(before-enemy.hp,400.0))
-	syn.tick(0.5)
-	assert(is_equal_approx(before-enemy.hp,400.0+40.0*Catalog.POWER[syn.grade()]))
-	assert(is_equal_approx(other-neighbor.hp,25.0*Catalog.POWER[syn.grade()]))
+	assert(is_equal_approx(before-enemy.hp,410.0))
 
 
 func _checkpoint():
@@ -235,35 +241,39 @@ func _checkpoint():
 	for i in 5: await process_frame
 	var p = current_scene.player
 	assert(p.choosing_passive)
-	p.apply_passive("weapon:assault_rifle")
-	p._grant_offer_card("weapon:shotgun")
+	p.apply_passive("weapon:shotgun")
+	p._grant_offer_card("weapon:assault_rifle")
 	var target = current_scene.spawner._spawn_formed(Vector2(-220,0),"walker")
-	p.synergy._mark(target,"shotgun",p.synergy.turn,3.0)
 	p.ammo_left = 1
 	target.max_hp = 3000
 	target.hp = 3000
+	var ar: Dictionary = p._current_weapon()
+	p.synergy.begin(ar,Vector2.LEFT)
+	p._deal_weapon_hit(target,2,0,false,0,ar)
+	assert(p.synergy.marks.size()==1)
+	var expected_ammo := 1+maxi(1,floori(ar.ammo*0.2))
 	var special = p.synergy.joint
 	special.charged = {"shotgun":true,"assault_rifle":true}
 	assert(special.success("shotgun>assault_rifle",19,target,{"wid":"assault_rifle"}))
 	special.advance(0.05)
 	var paid: float = special.state.hits[target.get_instance_id()]
 	assert(paid>0 and special.state.step==1)
-	p.synergy.joint.charged = {"shotgun":true}
+	p.synergy.joint.charged = {"assault_rifle":true}
 	p.synergy.joint.cooldown = 5.0
 	p.synergy.link_xp = 7
 	p.synergy.growth_level = 1
-	p.synergy.previous_link = "assault_rifle>shotgun"
+	p.synergy.previous_link = "shotgun>assault_rifle"
 	p._try_switch_weapon()
-	assert(p.weapon_id=="assault_rifle")
+	assert(p.weapon_id=="shotgun")
 	assert(game.book.suspend(current_scene))
 	assert(game.book.prepare())
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	p = current_scene.player
 	var syn = p.synergy
-	assert(syn.marks.size()==1 and syn.last_source=="shotgun")
-	assert(syn.joint.charged.has("shotgun") and is_equal_approx(syn.joint.cooldown,5.0))
-	assert(syn.link_xp==7 and syn.growth_level==1 and syn.previous_link=="assault_rifle>shotgun")
+	assert(syn.marks.size()==1 and syn.last_source=="assault_rifle")
+	assert(syn.joint.charged.has("assault_rifle") and is_equal_approx(syn.joint.cooldown,5.0))
+	assert(syn.link_xp==7 and syn.growth_level==1 and syn.previous_link=="shotgun>assault_rifle")
 	var restored = instance_from_id(syn.marks.keys()[0])
 	assert(is_instance_valid(restored) and restored.is_in_group("enemies"))
 	assert(syn.joint.state.step==1 and syn.joint.state.target==restored.get_instance_id())
@@ -276,7 +286,7 @@ func _checkpoint():
 	var w: Dictionary = p._current_weapon()
 	syn.begin(w,Vector2.LEFT)
 	p._deal_weapon_hit(restored,2,0,false,0,w)
-	assert(syn.rewarded and p.weapon_bags.shotgun.ammo_left==2)
+	assert(syn.rewarded and p.weapon_bags.assault_rifle.ammo_left==expected_ammo)
 	assert(syn.link_xp==9 and syn.growth_level==1)
 	var hud = current_scene.hud
 	hud._refresh_link_growth()
@@ -286,13 +296,13 @@ func _checkpoint():
 	hud._toggle_pause_modal()
 	hud._weapon_sheet()
 	for i in 5: await process_frame
-	assert(hud._pause_help.text.contains("집요한 추격"))
+	assert(hud._pause_help.text.contains("피해 증가"))
 	assert(root.get_visible_rect().encloses(hud._record_layer.get_child(-1).get_global_rect()))
 	hud._record_layer.hide()
 	hud._toggle_pause_modal()
-	var wins: int = game.book.synergies["shotgun>assault_rifle"].wins
+	var wins: int = game.book.synergies["assault_rifle>shotgun"].wins
 	game.book.finish(p,true)
-	assert(game.book.synergies["shotgun>assault_rifle"].wins==wins+1)
+	assert(game.book.synergies["assault_rifle>shotgun"].wins==wins+1)
 	print("Synergy checkpoint, pause and victory PASS")
 
 
@@ -314,6 +324,8 @@ func run():
 		cues[checksum] = true
 	game.book.synergies.clear()
 	var seen := {}
+	var modes := {"교체":0,"버프":0,"디버프":0}
+	var names := {}
 	var count := 0
 	seed(764)
 	for a in WeaponCatalog.pickable_ids():
@@ -330,11 +342,18 @@ func run():
 			assert(spec.pair==opposite.pair and spec.pair>=1 and spec.pair<=36)
 			var combo := Catalog.pair(a,b)
 			assert(int(combo.id) not in seen and not combo.effect.is_empty())
+			assert(Catalog.effect(a,b,1)==combo.effect)
+			if combo.has("damage") and a!="taser": assert(combo.damage==combo.value)
+			if Catalog.data.states[a].group==Catalog.data.states[b].group:
+				assert(combo.name!=Catalog.pair(b,a).name)
 			seen[int(combo.id)] = true
+			modes[Catalog.data.states[a].type] += 1
+			names[combo.name] = true
 			if not await pair_test(a,b):
 				return
 			count += 1
 		print(a," PASS ",count)
+	assert(modes=={"교체":24,"버프":24,"디버프":24} and names.size()==9)
 	assert(count==72 and game.book.synergies.size()==72)
 	assert(game.book.save_history())
 	var book = load("res://scripts/run_book.gd").new()

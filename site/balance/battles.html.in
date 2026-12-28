@@ -3,100 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#100f19">
+<meta name="theme-color" content="#10121a">
 <title>자동전투 분석 · Survivor Arena</title>
+<meta name="description" content="자동전투 기록에서 장비별 클리어율과 딜 지분, 시간에 따른 생존율과 전투별 증강을 확인하세요.">
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:dark;--ink:#f4f3fb;--muted:#b8b9d0;--panel:#1c1c2b;--line:#38384b;--gold:#ffbd63;--mint:#66dbca;--pink:#ff9287}
-*{box-sizing:border-box}
-body{margin:0;background:#100f19;color:var(--ink);font:15px/1.55 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,38px);letter-spacing:-.05em}h2{font-size:21px}h3{font-size:16px}
-button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:var(--gold)}
-button,select{border:1px solid var(--line);border-radius:7px;background:#252537;padding:8px 12px}
-button:hover,select:hover,summary:hover{color:var(--gold);border-color:var(--gold)}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-button[aria-pressed=true]{color:#141322;background:var(--accent);font-weight:800;border-color:transparent}
-button[aria-pressed=true]:hover{color:#141322;filter:brightness(1.08)}
-.wrap{width:min(1200px,92%);margin:auto}
-.row,nav,.brand,.line,.gear{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+main,dialog{font-variant-numeric:tabular-nums;--mint:var(--buff)}
+main button[aria-pressed=true]{color:#141322;background:var(--accent);font-weight:800;border-color:transparent}
+main button[aria-pressed=true]:hover{filter:brightness(1.08)}
+.row,.line,.gear,.report-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .row{justify-content:space-between}
-header .row{min-height:62px}
-.brand{color:#ffebd2;font:bold 20px/1.2 monospace;letter-spacing:.02em}
-.brand b,summary,.gold{color:var(--gold)}
-nav{gap:20px}
-a{font-weight:700;color:inherit;text-decoration:none}
-a:hover{color:var(--gold)}
-.hero{background:linear-gradient(90deg,#1e182c 5%,#291b30ed 44%,#2e1c3530),url("__DAWN__") right 74% / cover no-repeat;box-shadow:inset 0 1px #ffffff14,inset 0 -1px #ffffff14}
-.snapshot{font-size:14px;color:#ffcc84;font-weight:700}
-.hero .wrap{padding-block:27px 30px}
-.hero p{color:#f0deec;max-width:640px;margin-top:5px}
-main{padding:26px 0 60px}
-section{margin-bottom:28px}
+main summary,.gold{color:var(--gold)}
+.report-nav{gap:12px 26px;margin:20px 0 28px;padding:13px 0;border-block:1px solid var(--rule);color:#dae0ed;font-weight:700}
+.report-nav a:hover{color:var(--gold)}
+#back{margin-left:auto}
+.snapshot{font-size:.94rem;color:var(--gold);font-weight:600;margin-bottom:4px}
+.method{padding-top:20px;border-top:1px solid var(--rule);color:var(--muted);font-size:.94rem}
+.method h2{font-size:1.05rem;color:var(--ink);margin-bottom:8px}
+section{margin-bottom:28px;scroll-margin-top:16px}
 section>.row{margin-bottom:14px}
-.muted,small,th,footer{color:var(--muted)}
-small,.small,th,footer{font-size:13px}
+.muted,small,th{color:var(--muted)}
+small,.small,th{font-size:.9rem}
 .cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(206px,100%),1fr));gap:12px}
-.panel,.card,.metrics>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.panel,.card,.metrics>div{background:var(--panel);border:1px solid var(--rule);border-radius:12px;min-width:0}
 .panel{padding:19px}
 .card{padding:16px 18px;border-top:3px solid var(--accent)}
 .card h3,.accent{color:var(--accent)}
 .big{font-size:32px;font-weight:800;letter-spacing:-.03em}
-.track{height:7px;background:#343449;border-radius:3px;overflow:hidden;margin:6px 0 14px}
+.track{height:7px;background:var(--rule);border-radius:3px;overflow:hidden;margin:6px 0 14px}
 .track i{display:block;background:var(--accent);height:100%}
-.pair{background:#252433;padding:12px 16px;border-left:3px solid var(--mint);margin-top:13px;border-radius:0 7px 7px 0}
+.pair{background:var(--lift);padding:12px 16px;border-left:3px solid var(--mint);margin-top:13px;border-radius:0 7px 7px 0}
 .pair strong,.win{color:var(--mint)}
-.loss{color:var(--pink)}
+.loss{color:var(--debuff)}
 .legend{gap:12px 22px;margin:14px 0 4px}
 .legend i{display:inline-block;height:10px;width:10px;background:var(--accent);border-radius:2px;margin-right:7px}
 #chart svg{display:block;overflow:visible}
 #chart{width:100%;touch-action:pan-y;cursor:crosshair}
 #clock{font-size:20px;color:var(--gold);font-weight:800}
-#time{display:block;width:100%;margin:4px 0 14px}
-.metrics>div{padding:10px 13px;background:#232335}
+#time{display:block;width:100%;margin:4px 0 14px;padding:0;min-height:32px;background:none;border:none;accent-color:var(--gold);cursor:pointer}
+.metrics>div{padding:10px 13px;background:var(--lift)}
 .metrics b{color:var(--accent)}
 .metrics small{display:block}
 #metric{--accent:var(--gold)}
 .metrics strong{font-size:19px}
 .desc{margin-top:12px;color:var(--muted);font-size:14px}
-details{margin-top:12px}
-summary{cursor:pointer;font-weight:700;padding:5px 0}
-.scroll{overflow:auto;max-height:460px;margin-top:10px}
+main details{margin-top:12px}
+main summary{font-weight:700;padding:5px 0}
+.scroll{overflow:auto;max-height:460px;margin-top:10px;scrollbar-color:#505a72 var(--panel);scrollbar-width:thin;overscroll-behavior-inline:contain}
 table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:14px}
-th,td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{background:#252537;white-space:nowrap;position:sticky;top:0;z-index:1}
+th,td{padding:11px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+th{background:var(--lift);white-space:nowrap;position:sticky;top:0;z-index:1}
 th:first-child{border-radius:7px 0 0 0}th:last-child{border-radius:0 7px 0 0}
 .num{text-align:right;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#ffffff05}
 .runs{margin-top:15px}
 .runs td:first-child{min-width:154px}
-.runs td:nth-child(2){max-width:312px;color:#dbdbef}
+.runs td:nth-child(2){max-width:312px;color:#dae0ed}
 .gear{flex-wrap:nowrap;font-weight:700;gap:8px}
 .gear img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated}
 .gear small{display:block;font-weight:400}
 .runs button{white-space:nowrap;color:var(--gold);font-weight:700}
 .filters{gap:8px}
 #summary{margin-top:13px}
-dialog{padding:0;width:min(900px,96%);max-height:92dvh;color:var(--ink);background:#181824;border:1px solid #515169;border-radius:13px;overscroll-behavior:contain}
+dialog{padding:0;width:min(900px,96%);max-height:92dvh;color:var(--ink);background:var(--panel);border:1px solid #505a72;border-radius:13px;overscroll-behavior:contain}
 dialog::backdrop{background:#090711c9}
 body:has(dialog[open]){overflow:hidden}
-.dialogtop{position:sticky;top:0;background:#242437;z-index:3;padding:14px 19px;flex-wrap:nowrap;border-bottom:1px solid #414158}
+.dialogtop{position:sticky;top:0;background:var(--lift);z-index:3;padding:14px 19px;flex-wrap:nowrap;border-bottom:1px solid var(--rule)}
 .dialogtop button{flex:none}
 #detail{padding:19px}
 #detail h3{margin-top:18px}
-.build{padding:12px 0;border-bottom:1px solid var(--line)}
+.build{padding:12px 0;border-bottom:1px solid var(--rule)}
 .build .line{margin:6px 0 0}
-.tag{border-radius:5px;background:#28293e;padding:4px 8px;font-size:14px}
+.tag{border-radius:5px;background:var(--lift);padding:4px 8px;font-size:14px}
 .silver{color:#d3ddff}.prism{color:#e7b2ff}.blessing{color:var(--mint)}
 .log td{white-space:nowrap}
-.log :is(th,td):first-child{position:sticky;left:0;background:#252537;z-index:1}
+.log :is(th,td):first-child{position:sticky;left:0;background:var(--lift);z-index:1}
 .log th:first-child{z-index:2}
-footer{border-top:1px solid var(--line);padding-top:16px}
 @media(max-width:930px){
 .runs,.runs tbody,.runs tr,.runs td{display:block}
 .runs thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 .runs tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
-.runs tr{background:#222235;border:1px solid var(--line);border-radius:9px;padding:13px}
+.runs tr{background:var(--lift);border:1px solid var(--rule);border-radius:9px;padding:13px}
 .runs td{padding:4px 1px;border:none}
 .runs td[data-title]{display:flex;justify-content:space-between;gap:12px;text-align:right}
 .runs td[data-title]::before{content:attr(data-title);color:var(--muted);white-space:nowrap}
@@ -105,12 +93,8 @@ footer{border-top:1px solid var(--line);padding-top:16px}
 .metrics{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
 }
 @media(max-width:600px){
-.hero{box-shadow:inset 0 0 0 250px #150c2090}
-header .row{padding:12px 0}
-.hero .wrap{padding-block:20px}
+.report-nav{gap:8px 15px;font-size:.91rem}
 .panel,#detail{padding:12px}
-.brand{font-size:16px;gap:6px}
-nav{gap:10px;font-size:13px}
 .cards,.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .card,.metrics>div{padding:10px}
 .card:only-child,.metrics>div:only-child{grid-column:1/-1}
@@ -118,19 +102,18 @@ nav{gap:10px;font-size:13px}
 .card h3,.metrics b{font-size:14px}
 .big{font-size:25px}
 .card small,.card .row{font-size:13px}
-h2{font-size:18px}
 th,td{padding:9px 8px}
 .dialogtop{padding:10px}
-button,select{padding:9px;font-size:14px}
+:where(main,dialog) :is(button,select){padding:8px;font-size:14px}
 }
-#gear{--accent:var(--gold);scroll-margin-top:16px}
+#gear{--accent:var(--gold)}
 #gear .filters{margin-block:12px}
 #gear .gear{min-width:130px;gap:6px}
 #gear .gear img{width:26px;height:26px}
 .compare{max-height:560px}
 .compare th,.compare td{white-space:nowrap;text-align:right;padding:10px}
-.compare :is(th,td):first-child{position:sticky;left:0;background:#1c1c2b;text-align:left;z-index:1}
-.compare th:first-child{z-index:2;background:#252537}
+.compare :is(th,td):first-child{position:sticky;left:0;background:var(--panel);text-align:left;z-index:1}
+.compare th:first-child{z-index:2;background:var(--lift)}
 .compare td button{background:none;border:none;padding:2px 0;color:#fff;text-align:left}
 .compare td button:hover{color:var(--gold);text-decoration:underline}
 .compare .meter{display:inline-block;vertical-align:middle;min-width:72px;width:6vw;height:7px;border-radius:6px;background:linear-gradient(90deg,var(--bar) var(--fill),#39374d var(--fill));margin-right:7px}
@@ -138,11 +121,15 @@ button,select{padding:9px;font-size:14px}
 .compare strong{display:inline-block;min-width:54px}
 .compare .faint{color:var(--muted)}
 .compare .kit{white-space:normal;font-size:13px;max-width:225px}
-#gear .help{font-size:13px;color:var(--muted);line-height:1.7}
+#gear .help{font-size:14px;color:var(--muted);line-height:1.7}
 @media(max-width:680px){
+  #scope{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%}
+  #scope button{grid-column:span 2}
+  #scope button:nth-last-child(-n+2){grid-column:span 3}
+  #gear .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .compare :is(td,th){padding:9px 4px;font-size:13px}
   .compare .meter{display:none}
-  .compare .before{font-size:11px}
+  .compare .before{font-size:12px}
   .compare :is(td,th):first-child{min-width:106px;max-width:106px;white-space:normal;word-break:keep-all}
   #gear .gear{min-width:98px;font-size:13px;gap:4px;white-space:normal;word-break:keep-all}
   #gear .gear img{width:21px;height:21px}
@@ -151,19 +138,24 @@ button,select{padding:9px;font-size:14px}
   #gear .line{gap:6px}
   #gear button,#gear select{font-size:13px;padding:6px}
 }
+@media(max-width:360px){
+  #scope button:nth-child(-n+2){grid-column:span 3}
+  #scope button:nth-child(3){grid-column:1/-1}
+}
 </style>
 </head>
 <body>
-<header class="wrap"><div class="row">
-<div class="brand"><svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
-<path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
-<path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/><path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/>
-</svg><span>SURVIVOR <b>ARENA</b></span></div>
-<nav><a href="./#sim" id="back" class="gold" hidden>← 밸런스 분석</a><a href="#gear">딜 지분</a><a href="#survival">생존 추이</a><a href="#results">전투 기록</a></nav>
-</div></header>
-<div class="hero"><div class="wrap"><div class="snapshot">10분 전투 · 레벨업 간격 및 장비 밸런스 패치</div><h1>자동전투 분석</h1>
-<p>일반 전투에서 자동 조작으로 얻은 결과야. 실제 플레이어의 승률과는 차이가 있어.</p></div></div>
+<!--arena-header-->
 <main class="wrap">
+<h1>자동전투 분석</h1>
+<p class="snapshot">10분 전투 · 레벨업 간격 및 장비 밸런스 패치 당시 기록</p>
+<p class="muted">자동 조작으로 진행한 일반 전투 결과야. 현재 버전의 밸런스나 실제 플레이어의 승률과는 차이가 있어.</p>
+<nav class="report-nav" aria-label="자동전투 분석 메뉴">
+  <a href="#gear">딜 지분</a>
+  <a href="#survival">생존 추이</a>
+  <a href="#results">전투 기록</a>
+  <a href="./#sim" id="back" class="gold" hidden>← 밸런스 분석</a>
+</nav>
 <section><div class="row"><h2>조건별 클리어율</h2><span class="muted" id="total"></span></div>
 <div class="cards" id="cards"></div><div id="paired"></div></section>
 <section class="panel" id="gear">
@@ -219,7 +211,7 @@ button,select{padding:9px;font-size:14px}
 <p id="summary" class="muted" aria-live="polite"></p>
 <table class="runs"><thead><tr><th>주무기 · 시드</th><th>지원무기</th><th class="num">종료 시점</th><th class="num">레벨</th><th class="num">처치 수</th><th>결과</th><th>사망 원인</th><th>상세</th></tr></thead><tbody id="rows"></tbody></table>
 </div></section>
-<footer>타원형 맵에서 초당 60프레임으로 실행했어. 자동 조작은 실제 제시된 카드 중에서 선택하고, 보스전도 직접 진행해. 시드마다 우선하는 무기와 지원 조합이 달라. 클리어와 사망, 시간 초과를 모두 포함하며 판 수가 적을수록 결과 차이가 커질 수 있어.</footer>
+<aside class="method"><h2>실험 방법과 해석</h2><p>타원형 맵에서 초당 60프레임으로 실행했어. 자동 조작은 실제 제시된 카드 중에서 선택하고, 보스전도 직접 진행해. 시드마다 우선하는 무기와 지원 조합이 달라. 클리어와 사망, 시간 초과를 모두 포함하며 판 수가 적을수록 결과 차이가 커질 수 있어.</p></aside>
 </main>
 <dialog id="modal" aria-labelledby="caption"><div class="row dialogtop"><h2 id="caption"></h2><button id="close">닫기 ✕</button></div><div id="detail"></div></dialog>
 <script>
@@ -527,5 +519,6 @@ $('rows').onclick=e=>{
 }
 $('close').onclick=()=>$('modal').close()
 </script>
+<!--arena-footer-->
 </body>
 </html>

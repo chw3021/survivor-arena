@@ -3,128 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#100f19">
+<meta name="theme-color" content="#10121a">
 <title>몬스터 도감 · Survivor Arena</title>
 <link rel="icon" href="../balance/gem_gold.png">
+<meta name="description" content="생존 시간에 따른 적의 체력과 속도를 비교하세요. 보스별 공격 패턴과 회피 방법, 특수 진형과 심연 단계별 추가 규칙을 확인할 수 있습니다.">
 <style>
-@font-face{font-family:Neo;src:url(../NeoDunggeunmo.ttf) format("truetype");font-display:swap}
-:root{color-scheme:dark;--panel:#1c1c2b;--muted:#bebdd2;--line:#3a394e;--gold:#ffbd63;--mint:#66dbca;--ink:#f4f3fb;--red:#ff998c}
-*{box-sizing:border-box}
-html{scroll-padding-top:76px}
-body{margin:0;background:#100f19;color:var(--ink);font:15px/1.65 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-a,button{color:inherit;text-decoration:none}
-button,input{cursor:pointer;font:inherit;accent-color:var(--gold)}
-button{background:#242437;border:1px solid var(--line);padding:7px 12px;border-radius:7px}
-a:hover,button:hover,summary:hover{color:var(--gold)}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-h1,h2,h3,p,ul{margin:0}
-h1,h2,h3{line-height:1.35;letter-spacing:-.04em}
-h1{font-size:clamp(30px,4vw,40px)}
-h2{font-size:23px}
-h3{font-size:18px}
-.wrap{width:min(1176px,92%);margin:auto}
-.line,.top,.brand,.links,.bar,.controls,.route,.numbers,.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.top,.head,.controls{justify-content:space-between}
-.top{min-height:64px}
-.brand{font:24px/1 Neo,monospace;letter-spacing:.01em;color:#ffebcd;gap:9px}
-.brand b{font-weight:400;color:var(--gold)}
-.links{font-weight:600;gap:23px}
-.play{color:#241826;background:var(--gold);padding:6px 14px;border-radius:6px;box-shadow:0 2px #ac682a}
-.play:hover{color:#241826;background:#ffd282}
-.hero{background:radial-gradient(ellipse at right bottom,#823b35 0%,transparent 55%),linear-gradient(90deg,#21182b,#362038)}
-.hero .wrap{position:relative;padding-block:30px 34px;isolation:isolate}
-.hero svg{position:absolute;right:4%;bottom:0;width:min(36%,340px);z-index:-1;max-height:100%}
-.hero p{margin-top:8px;color:#f3dfea;width:65%}
-nav{position:sticky;top:0;background:#151421f7;border-block:1px solid var(--line);z-index:2}
-.bar{gap:30px;flex-wrap:nowrap;overflow-x:auto}
-.bar a{display:block;padding:13px 1px 10px;border-bottom:3px solid transparent;font-weight:700;white-space:nowrap}
-.bar a[aria-current=true]{color:var(--gold);border-color:var(--gold)}
-main{padding-block:28px 48px}
-section+section{margin-top:40px}
+main.wrap{position:relative;font-variant-numeric:tabular-nums}
+main section,main article,#encounter,main details{scroll-margin-top:76px}
+main section+section{margin-top:40px}
+.sunset{position:absolute;right:0;top:24px;width:clamp(150px,20%,250px);height:auto}
+.intro{width:75%;color:var(--muted)}
+.bar,.line,.head,.controls,.numbers,.sequence,.move{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);gap:clamp(14px,3vw,32px);margin:18px 0 26px;border-bottom:1px solid var(--rule);flex-wrap:nowrap}
+.bar a{display:block;padding:12px 0 10px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700}
+.bar a:hover,.bar a[aria-current=true]{color:var(--gold)}
+.bar a[aria-current=true]{border-color:var(--gold)}
+.head,.controls{justify-content:space-between}
 .head{margin-bottom:10px}
-.hint,small,footer{color:var(--muted);font-size:14px}
-.hint{margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
-article,.panel,details,.controls{background:var(--panel);padding:18px 20px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.hint,main small,.sources{color:var(--muted);font-size:.93rem}
+.hint{margin:8px 0 16px}
+.grid,.phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+main article,.panel,main details,.controls{background:var(--panel);padding:20px;border:1px solid var(--rule);border-radius:12px;min-width:0}
 .grid article p,.panel p{margin-top:10px}
-article h3,.gold,summary{color:var(--gold)}
-.hint strong,.accent,.numbers b{color:var(--mint)}
-.badge{font-size:13px;font-weight:700;color:var(--mint);background:#213039;padding:3px 8px;border-radius:5px}
-.badge.warn{background:#402833;color:var(--red)}
-.controls{margin:16px 0;padding:14px 18px;gap:18px}
-.controls output{font-size:22px;color:var(--gold);font-weight:800}
-input[type=range]{flex:1;min-width:150px;width:100%;height:25px}
-.numbers{gap:10px 20px;border-bottom:1px solid var(--line);padding-block:12px;font-size:14px;color:var(--muted)}
-.numbers b{font-size:16px;margin-left:4px}
-.crest{flex:none;background:#372736;color:#ffd18f;display:grid;place-items:center;width:44px;height:44px;border-radius:9px}
+main article h3,.gold,main summary:hover,.sources a{color:var(--gold)}
+.numbers b,.badge{color:var(--buff)}
+.badge{font-size:.875rem;font-weight:700;background:var(--lift);padding:3px 9px;border-radius:6px}
+.controls{margin:16px 0;padding:12px 18px;gap:18px}
+.controls output{font-size:1.35rem;color:var(--gold);font-weight:800}
+#time{flex:1;min-width:150px;width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:var(--gold);cursor:pointer}
+#block{color:var(--change);font-size:.94rem}
+.numbers{gap:10px 20px;border-bottom:1px solid var(--rule);padding-block:12px;font-size:.9rem;color:var(--muted)}
+.numbers b{font-size:1rem;margin-left:4px}
+.crest{flex:none;background:var(--lift);color:var(--gold);display:grid;place-items:center;width:48px;height:48px;border-radius:8px}
 .crest svg{width:30px;height:30px}
-.line strong{font-size:15px}
-.tip{color:#dcdaf0;border-left:2px solid var(--mint);padding-left:11px}
+.tip{color:#dae0ed;border-left:3px solid var(--buff);padding-left:11px}
 .route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:15px}
 .route button{display:flex;flex-direction:column;text-align:left;gap:1px;padding:10px 12px}
 .route b{color:var(--gold)}
-.route button[aria-pressed=true]{background:#442d35;border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
-.route small{font-size:13px}
-.sequence{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:15px 0 6px}
-.sequence a{background:#392c3b;color:#ffcf8c;border-radius:6px;padding:4px 8px;font-weight:600}
-.sequence a:hover{text-decoration:underline}
+.route button[aria-pressed=true]{background:#302738;border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.route small{font-size:.86rem}
+.sequence{gap:6px 10px;margin:15px 0 6px}
+.sequence a{background:var(--lift);color:var(--change);border-radius:6px;padding:5px 10px;font-weight:600}
+.sequence a:hover,.sources a:hover,main a.gold:hover{text-decoration:underline;text-underline-offset:4px}
 .sequence span{color:var(--muted)}
-.phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-top:18px}
-.phases div{border-top:1px solid var(--line);padding-top:11px}
+.phases{margin-top:18px}
+.phases div{border-top:1px solid var(--rule);padding-top:11px}
 .phases p{margin-top:4px}
-.moves{margin-top:15px}
-.moves svg{width:112px;max-width:33%;background:#131322;border-radius:7px}
-.move{display:flex;gap:16px;align-items:center}
-.move b{display:block;color:var(--red);margin-top:5px}
-details{margin-top:10px;padding:13px 18px}
-summary{font-weight:700;cursor:pointer}
-details p{margin-top:9px}
-.scroll{overflow:auto}
-table{width:100%;text-align:right;border-spacing:0;font-size:14px}
-td,th{white-space:nowrap;padding:9px;border-bottom:1px solid var(--line)}
-th{color:var(--mint)}
-th:first-child,td:first-child{position:sticky;left:0;background:var(--panel);text-align:left}
-footer{padding:23px 0 35px;border-top:1px solid var(--line)}
-footer a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
-footer p+p{margin-top:10px}
-[hidden]{display:none}
+.moves{margin-top:16px}
+.moves svg{flex:none;width:112px;max-width:33%;height:auto;background:var(--bg);border-radius:8px}
+.move{gap:16px;flex-wrap:nowrap}
+.move b{display:block;color:var(--debuff);margin-top:5px}
+main details{margin-top:10px;padding:0 18px}
+main summary{font-weight:700;padding:14px 0;list-style:none;display:flex;align-items:center;gap:12px}
+main summary::-webkit-details-marker{display:none}
+main summary::after{content:"+";margin-left:auto;color:var(--gold);font-size:1.3rem;line-height:1}
+main details[open]>summary::after{content:"−"}
+main details[open]{padding-bottom:18px}
+main details .hint{margin-top:0}
+.scroll{overflow:auto;border-radius:8px}
+#pace{width:100%;text-align:right;border-spacing:0;font-size:.91rem}
+#pace td,#pace th{white-space:nowrap;padding:9px 14px;border-bottom:1px solid var(--rule)}
+#pace td:first-child,#pace th:first-child{position:sticky;left:0;text-align:left;background:var(--panel)}
+#pace thead th{background:#2a3042;color:#d5dcee}
+#pace tbody tr:hover td{background:var(--lift)}
+.sources{margin-top:32px;border-top:1px solid var(--rule);padding-top:18px}
+#sources{margin-top:6px}
 @media(max-width:850px){
- .grid,.phases{grid-template-columns:1fr}
+ .grid,.phases{grid-template-columns:minmax(0,1fr)}
  .route{grid-template-columns:repeat(3,minmax(0,1fr))}
- .controls{gap:9px 15px}
- .controls input{flex-basis:100%;order:1}
+ .controls{gap:4px 14px}
+ #time{flex-basis:100%;order:1}
 }
-@media(max-width:610px){
- .top{padding-block:12px}
- .brand{font-size:19px}
- .links{font-size:14px;gap:12px}
- .hero .wrap{padding-block:24px}
- .hero svg{opacity:.22;width:60%;right:0}
- .hero p{width:100%}
- .bar{gap:19px}
- .bar a{font-size:14px}
+@media(max-width:680px){
+ .sunset{width:98px;top:18px}
+ .intro{width:auto}
+ .bar{gap:4px;justify-content:space-between;margin:12px 0 20px;font-size:.92rem}
+ .bar a{padding-inline:4px;min-width:44px;text-align:center}
+ .bar span{display:none}
  .route{grid-template-columns:repeat(2,minmax(0,1fr))}
- .route button{font-size:14px}
- article,.panel,.controls,details{padding:14px}
- .controls output{font-size:19px}
+ .route button{font-size:.91rem;padding:9px}
+ main article,.panel,.controls{padding:14px}
+ main details{padding-inline:14px}
+ .controls{padding-block:9px}
+ .controls output{font-size:1.15rem}
  .numbers{gap:6px 12px}
  .head{gap:4px}
- .line{gap:7px}
- .move{gap:12px}
- .grid{gap:11px}
+ .line{gap:9px}
+ .move,.grid{gap:12px}
 }
 </style>
 </head>
 <body>
-<header class="top wrap">
-  <a class="brand" href="../"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
-  <path fill="#ffac47" d="M11 0h2v4h-2zM2 4h3v2H2zm3 2h2v2H5zm14-2h3v2h-3zm-2 2h2v2h-2zM0 12h4v2H0zm20 0h4v2h-4zM8 7h8v2h2v2h1v5H5v-5h1V9h2z"/>
-  <path fill="#fff0ae" d="M9 9h5v2H9zm-2 2h2v3H7z"/><path fill="#ff784e" d="M2 17h20v2H2zm4 4h12v2H6z"/></svg>
-  <span>SURVIVOR <b>ARENA</b></span></a>
-  <div class="links"><a href="./synergies.html">무기 시너지</a><a href="../balance/">밸런스 분석</a><a href="./meta-progress-flow.html">증강 트리</a><a class="play" href="../play.html">게임 시작</a></div>
-</header>
-<div class="hero"><div class="wrap">
-  <svg viewBox="0 0 160 66" shape-rendering="crispEdges" aria-hidden="true">
+<!--arena-header-->
+<main class="wrap">
+  <h1>몬스터 도감</h1>
+  <svg class="sunset" viewBox="0 0 160 66" shape-rendering="crispEdges" aria-hidden="true">
     <path fill="#ffad59" d="M65 6h30v4h8v5h6v7h4v22H47V22h4v-7h6v-5h8z"/>
     <path fill="#ffda79" d="M68 9h22v3H68zm-9 5h8v3h-8zm-5 5h5v4h-5z"/>
     <path fill="#cc6245" d="M4 39h20v-3h17v-3h25v4h45v-4h14v-3h22v22H4z"/>
@@ -132,18 +105,19 @@ footer p+p{margin-top:10px}
     <path fill="#221427" d="M32 37h17v12H32zm36-7h24v15H68zm43 7h17v12h-17zM2 66v-3h15v-4h32v3h16v-8h30v8h16v-3h32v4h15v3z"/>
     <path fill="#ffc373" d="M35 39h4v3h-4zm7 0h4v3h-4zm29-5h6v4h-6zm12 0h6v4h-6zm31 5h4v3h-4zm7 0h4v3h-4zM76 47h8v5h-8z"/>
   </svg>
-  <h1>몬스터 도감</h1>
-  <p>신도들의 움직임부터 태양의 사도 최종 각성까지, 적이 나타나는 시각과 공격을 피하는 방법을 확인해 봐.</p>
-</div></div>
-<nav><div class="bar wrap" aria-label="도감 목차">
-  <a href="#units">신도와 소환물</a><a href="#bosses">보스 패턴</a><a href="#formations">진형과 사건</a><a href="#abyss">심연 1~10</a><a href="#rules">전투 규칙</a>
-</div></nav>
-<main class="wrap">
-  <p id="loading" role="status">전투 정보를 불러오는 중이야.</p>
+  <p class="intro">신도들의 움직임부터 태양의 사도 최종 각성까지, 적의 등장 시각과 공격을 피하는 방법을 확인하세요.</p>
+  <nav class="bar" aria-label="도감 목차">
+    <a href="#units">신도<span>와 소환물</span></a>
+    <a href="#bosses">보스<span> 패턴</span></a>
+    <a href="#formations">진형<span>과 사건</span></a>
+    <a href="#abyss">심연<span> 1~10</span></a>
+    <a href="#rules"><span>전투 </span>규칙</a>
+  </nav>
+  <p id="loading" role="status">전투 정보를 불러오는 중입니다.</p>
   <div id="contents" hidden>
     <section id="units">
       <div class="head"><h2>신도와 소환물</h2><span class="badge">일반 전투 · 기본 설정</span></div>
-      <p class="hint">등장한 시각에 따라 적의 체력과 속도가 정해져. 아직 등장하지 않는 종류도 비교할 수 있도록 같은 시각의 계산값을 보여 줘.</p>
+      <p class="hint">슬라이더를 움직이면 해당 시각에 등장하는 적의 체력과 속도를 볼 수 있습니다. 비교를 위해 아직 등장하지 않는 적도 같은 시각을 기준으로 표시합니다.</p>
       <div class="controls">
         <label for="time">등장 시각</label><output for="time" id="clock"></output>
         <input type="range" min="0" value="0" id="time" step="1">
@@ -151,26 +125,27 @@ footer p+p{margin-top:10px}
       </div>
       <div class="grid" id="roster"></div>
       <details><summary>구간별 기본 출현 목표와 종류별 체력</summary>
-        <p class="hint">기본 출현 목표는 일반 편성의 수야. 동시 출현 상한과 특수 진형에 따라 실제 수는 달라져. <a class="gold" href="../balance/#sim">시간대별 전투 분석 →</a></p>
-        <div class="scroll"><table id="pace"></table></div>
+        <p class="hint">기본 목표는 일반 편성 기준입니다. 실제 출현 수는 동시 출현 상한과 특수 진형에 따라 달라집니다. <a class="gold" href="../balance/#sim">시간대별 전투 분석 →</a></p>
+        <div class="scroll" tabindex="0" role="region" aria-label="구간별 기본 출현 목표와 종류별 체력"><table id="pace"></table></div>
       </details>
     </section>
     <section id="bosses"><h2>보스 패턴</h2>
-      <p class="hint">시간표를 눌러 공격 순서와 회피법을 확인해. 이전 보스를 쓰러뜨리지 못해도 다음 보스가 나와. 10분부터는 일반 적이 사라지고 최종전이 시작돼.</p>
+      <p class="hint">시간표에서 보스를 선택하면 공격 순서와 회피법을 볼 수 있습니다. 이전 보스가 살아 있어도 다음 보스가 등장합니다. 10분부터는 일반 적이 사라지고 최종전이 시작됩니다.</p>
       <div class="route" id="route" role="group" aria-label="보스 출현 시간표"></div>
       <div id="encounter" aria-live="polite"></div>
-      <p class="hint" style="margin-top:12px">그림은 방향과 배치 예시야. 장판과 탄막의 판정 반경은 설명에 적힌 기본 반경보다 7만큼 넓어.</p>
+      <p class="hint" style="margin-top:12px">그림은 공격 방향과 배치를 보여 줍니다. 장판과 탄막의 실제 판정 반경은 기본 반경보다 7픽셀 넓습니다.</p>
     </section>
     <section id="formations"><h2>진형과 사건</h2><div id="events"></div><div id="forms" class="grid" style="margin-top:16px"></div></section>
     <section id="abyss"><h2>심연 1~10</h2>
-      <p class="hint">선택한 단계까지의 모든 규칙이 쌓여. 심연 10에서는 최종전에 보스가 한 명 더 등장해.</p><div id="levels" class="grid"></div>
+      <p class="hint">선택한 단계까지의 규칙이 모두 적용됩니다. 심연 10에서는 최종전에 보스가 한 명 더 등장합니다.</p><div id="levels" class="grid"></div>
     </section>
     <section id="rules"><h2>전투 규칙과 계산식</h2>
-      <p class="hint">체력·속도는 소수 둘째 자리와 첫째 자리로 각각 반올림해. 거리와 반경은 게임 내 픽셀 단위야.</p><div id="formulas"></div>
+      <p class="hint">체력은 소수 둘째 자리까지, 속도는 첫째 자리까지 표시합니다. 거리와 반경은 게임 내 픽셀 단위입니다.</p><div id="formulas"></div>
     </section>
   </div>
+  <aside class="sources"><p>수치와 패턴은 게임의 전투 데이터와 계산식을 기준으로 정리했습니다.</p><p id="sources"></p></aside>
 </main>
-<footer class="wrap"><p>수치와 패턴은 게임에 쓰인 데이터와 계산식을 기준으로 정리했어.</p><p id="sources"></p></footer>
+<!--arena-footer-->
 <script>
 const $=id=>document.getElementById(id)
 const get=async file=>{
@@ -287,7 +262,8 @@ function render([guide,profiles,pace]){
   $('contents').hidden=false
   const anchors=[...document.querySelectorAll('.bar a')]
   function highlight(){
-    const active=anchors.filter(a=>$(a.hash.slice(1)).getBoundingClientRect().top<125).pop()||anchors[0]
+    const atEnd=scrollY+innerHeight>=document.documentElement.scrollHeight-1
+    const active=atEnd?anchors.at(-1):anchors.filter(a=>$(a.hash.slice(1)).getBoundingClientRect().top<125).pop()||anchors[0]
     anchors.forEach(a=>a.setAttribute('aria-current',a===active))
   }
   addEventListener('scroll',highlight,{passive:true})
@@ -295,7 +271,7 @@ function render([guide,profiles,pace]){
   if(location.hash)$(location.hash.slice(1))?.scrollIntoView()
 }
 Promise.all(['monster_guide','enemies','pace'].map(get)).then(render).catch(e=>{
-  $('loading').textContent='도감 데이터를 불러오지 못했어. 잠시 후 새로고침해 줘.'
+  $('loading').textContent='도감 데이터를 불러오지 못했습니다. 잠시 후 새로고침하세요.'
   console.error(e)
 })
 </script>

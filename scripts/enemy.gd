@@ -19,6 +19,7 @@ var slow_left: float = 0.0
 var slow_mul: float = 1.0
 var _mark_left: float = 0.0
 var _mark_node: Node2D
+var _link_mark: Sprite2D
 var _hit_vfx_cd: float = 0.0
 var _flash_left: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
@@ -555,6 +556,58 @@ func apply_vuln(seconds: float) -> void:
 func apply_slow(seconds: float, mul: float) -> void:
 	slow_left = maxf(slow_left, seconds)
 	slow_mul = clampf(mul, 0.2, 1.0)
+
+
+# 연계 표식은 적마다 한 개만 쓰고, 그림은 모든 적이 공유한다.
+const LINK_ICONS := {
+	"assault_rifle": [
+		Color("ff394e"), Color("ffd1bd"),
+		["....1....", "...121...", "...121...", "..12221..", ".1322221.",
+		"132222221", "132222221", ".1322221.", "..12221..", "...111..."]
+	],
+	"flamethrower": [
+		Color("ff7626"), Color("fff488"),
+		["...1.....", "...11....", "..1221.1.", ".11221121", "122222221",
+		"122232221", "122333221", ".1233321.", "..12321..", "...111..."]
+	],
+	"emp_launcher": [
+		Color("ffdd32"), Color("fffad0"),
+		["...11111.", "..13321..", "..1321...", ".1321111.", "13322221.",
+		".111321..", "...131...", "..131....", "..11.....", ".1......."]
+	],
+}
+static var _link_textures := {}
+
+
+func set_link_mark(wid: String) -> void:
+	if wid not in LINK_ICONS:
+		if _link_mark:
+			_link_mark.hide()
+		return
+	if not _link_textures.has(wid):
+		var icon: Array = LINK_ICONS[wid]
+		var palette := [Color.TRANSPARENT, Color("221526"), icon[0], icon[1]]
+		var rows: Array = icon[2]
+		var image := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+		for y in rows.size():
+			for x in rows[y].length():
+				if rows[y][x] != ".":
+					image.set_pixel(x, y, palette[int(rows[y][x])])
+		_link_textures[wid] = ImageTexture.create_from_image(image)
+	if not _link_mark:
+		_link_mark = Sprite2D.new()
+		_link_mark.name = "LinkMark"
+		_link_mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_link_mark.scale = Vector2(2, 2)
+		_link_mark.z_index = 12
+		# 일반 적의 회전 표식 옆, 정예와 보스의 머리 장식 위에 배치한다.
+		match rank:
+			"boss": _link_mark.position = Vector2(0, -72)
+			"elite": _link_mark.position = Vector2(0, -51)
+			_: _link_mark.position = Vector2(20, -28)
+		add_child(_link_mark)
+	_link_mark.texture = _link_textures[wid]
+	_link_mark.show()
 
 
 func show_mark(kind: String, seconds: float) -> void:

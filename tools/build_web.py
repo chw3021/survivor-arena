@@ -10,6 +10,7 @@ import sys
 import time
 
 import battle_report
+import guide
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
@@ -55,10 +56,16 @@ def publish_synergies(docs):
         reverse = joints[b + ">" + a]
         if joint["pair"] != reverse["pair"] or joint["name"] != reverse["name"] or joint["effect"] == reverse["effect"]:
             raise ValueError(f"Inconsistent joint attack for {key}")
-        fields = [states[a]["name"], states[b]["name"], row["name"], row["role"], row["effect"],
-                  joint["name"], joint["role"] + " · " + joint["use"], joint["effect"]]
-        rows.append(f'<tr data-a="{escape(a)}" data-b="{escape(b)}">' +
-                    "".join(f"<td>{escape(value)}</td>" for value in fields) + "</tr>")
+        source, target = states[a], states[b]
+        kind = escape(source["type"])
+        rows.append(
+            f'<tr data-a="{escape(a)}" data-b="{escape(b)}">'
+            f'<th scope="row"><span>{escape(source["name"])} → {escape(target["name"])}</span>'
+            f'<small>{escape(target["group"])}</small></th>'
+            f'<td data-type="{kind}"><b>{kind}</b><small>{escape(source["trigger"])}</small></td>'
+            f'<td><b>{escape(row["name"])}</b><p>{escape(row["effect"])}</p></td>'
+            f'<td><details><summary>{escape(joint["name"])}</summary><p>{escape(joint["effect"])}</p>'
+            f'<small>{escape(joint["role"])} · {escape(joint["use"])}</small></details></td></tr>')
     html = (SITE / "docs" / "synergies.html").read_text(encoding="utf-8")
     embedded = json.dumps(catalog, ensure_ascii=False).replace("<", "\\u003c")
     (docs / "synergies.html").write_text(
@@ -111,6 +118,7 @@ def assemble(out, build):
     hub = hub.replace("./play.html", f"./play.html?v={build}")
     shutil.copy2(ASSETS / "dawn.png", out / f"dawn-{build}.png")
     hub = hub.replace("./dawn.png", f"./dawn-{build}.png")
+    hub = guide.render(hub, "index.html", build)
     for name in ("NeoDunggeunmo.ttf", "NeoDunggeunmo-OFL.txt"):
         shutil.copy2(ROOT / "fonts" / name, out / name)
     (out / "index.html").write_text(with_updater(hub, "hub", build), encoding="utf-8")
@@ -134,6 +142,7 @@ def assemble(out, build):
         if file.suffix in (".png", ".svg"):
             shutil.copy2(file, docs / "icons")
     publish_balance(out, build)
+    guide.publish(out, build)
     (out / "bgm").mkdir(exist_ok=True)
     for file in (ASSETS / "bgm").iterdir():
         if file.suffix in (".ogg", ".wav"):

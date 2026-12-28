@@ -2,7 +2,6 @@ extends SceneTree
 ## tools/measure_synergy.py로 실행한다. 실시간 무기 코드와 충돌은 그대로 쓰고, 표적 체력과 조준만 고정한다.
 const STEP := 1.0 / 60.0
 const OFFSETS := [Vector2(92,0),Vector2(135,0),Vector2(108,32),Vector2(108,-32),Vector2(158,24)]
-const PREP := {"flamethrower":3, "assault_rifle":6, "machine_gun":15}
 var player_scene: PackedScene
 var game
 var loadout
@@ -119,7 +118,11 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	current_scene = scene
 	var p = player_scene.instantiate()
 	scene.add_child(p)
-	p.synergy.joint.enabled = mode=="joint"
+	var trial_link = load("res://tools/synergy_off.gd").new(p)
+	trial_link.disabled = mode=="off"
+	trial_link.blocked_source = b if mode=="forward" else ""
+	trial_link.joint.enabled = mode=="joint"
+	p.synergy = trial_link
 	p.set_physics_process(false)
 	p.get_node("Camera2D").enabled = false
 	var origin: Vector2 = p.get_global_mouse_position()-OFFSETS[0]
@@ -136,8 +139,6 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	var interval := seconds*60/12
 	if progression and b=="":
 		upgrade(p,a)
-	if mode=="off":
-		p.synergy = load("res://tools/synergy_off.gd").new(p)
 	var targets := []
 	for i in count:
 		var t := Target.new()
@@ -156,9 +157,7 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	assert(p._wants_fire() and p.get_aim_dir().dot(Vector2.RIGHT)>0.999,str(p.get_aim_dir()))
 	seed(trial)
 	var start := 0
-	var ready := -1
-	var n := 0
-	var prev := 0
+	var instant: bool = trial_link.Catalog.data.states[a].type=="교체"
 	var forward := 0
 	var reverse := 0
 	var swaps := 0
@@ -183,28 +182,19 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 			var t = targets[i]
 			t.vuln_left -= STEP
 			t.hp = t.max_hp * (1.0 - fmod(float(frame*hp_cycles)/frames + i*0.2,1.0))
-		n += maxi(0,p.attack_count-prev)
-		prev = p.attack_count
 		if b != "":
 			var preparing: bool = p.weapon_id==a
-			# 저격총은 발사 즉시 장전이 시작된다. 명중 전에 교체하면 연계가 취소된다.
-			var wait_for_hit: bool = preparing or b=="sniper"
-			if wait_for_hit and ready<0 and n>=int(PREP.get(p.weapon_id,1)):
-				ready = frame+12
-			# 선행은 필요 발수 이후 0.2초, 후속은 최소 한 번 발사하고 2초 또는 빈 탄창까지.
-			var change: bool = (ready>=0 and frame>=ready) if wait_for_hit else n>0 and (frame-start>=120 or (p.reload_left>0 and frame-start>25))
+			# 교체형은 첫 교체 즉시, 버프·디버프는 첫 명중 직후. 두 번째 순환부터는 역방향 연계도 받는다.
+			var change: bool = trial_link.hit or (instant and swaps==0)
+			if not preparing and b!="sniper":
+				change = trial_link.hit and (frame-start>=120 or (p.reload_left>0 and frame-start>25))
 			if change:
 				if p.synergy.rewarded:
 					if preparing: reverse += 1
 					else: forward += 1
 				p._try_switch_weapon()
 				swaps += 1
-				if mode=="forward" and p.weapon_id==a:
-					p.synergy.last_source = ""
 				start = frame
-				ready = -1
-				n = 0
-				prev = p.attack_count
 		p._tick_timers(STEP)
 		p.synergy.tick(STEP)
 		p._handle_actions(STEP)

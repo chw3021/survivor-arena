@@ -1,0 +1,83 @@
+/* Shared by the game guide, codices, analysis tools and archived reports. */
+@font-face{font-family:ArenaPixel;src:url("./NeoDunggeunmo.ttf") format("truetype");font-display:swap}
+:root{
+  color-scheme:dark;
+  --bg:#10121a;--panel:#1b1f2c;--lift:#242a3a;--rule:#353c50;--ink:#f5f6fb;--muted:#b5bfd3;
+  --gold:#ffce82;--change:#9fcaff;--buff:#7ce6c2;--debuff:#ffa294;--tone:var(--gold);
+  --type:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--type);word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.35;letter-spacing:-.035em}
+h1{font-size:clamp(1.7rem,3.5vw,2.2rem)}
+h2{font-size:1.4rem}
+h3{font-size:1.25rem}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--gold)}
+button,input,select{font:inherit;min-width:0;max-width:100%;background:var(--panel);color:inherit;border:1px solid #4a536b;border-radius:8px;padding:8px 14px;min-height:44px}
+input::placeholder{color:var(--muted);opacity:1}
+button,select,summary{cursor:pointer}
+button:hover,select:hover,input:hover{border-color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+section,details{scroll-margin-top:20px}
+.wrap{width:min(1140px,92%);margin-inline:auto}
+main.wrap{padding-block:32px 56px}
+main.wrap>h1:first-child{margin:0 0 20px}
+.arena-skip{position:fixed;top:8px;left:8px;z-index:100;background:var(--gold);color:#141723;transform:translateY(-160%);padding:8px 16px}
+.arena-skip:focus{transform:none;color:#141723}
+.arena-bar,.arena-footer{background:#141723;color:var(--ink);font:16px/1.5 var(--type);width:100%}
+.arena-bar{border-bottom:1px solid var(--rule)}
+.arena-bar .arena-row{min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.arena-bar a,.arena-footer a{text-decoration:none;white-space:nowrap}
+.arena-bar .arena-logo{display:inline-flex;align-items:center;gap:8px;font:23px/1 ArenaPixel,monospace;color:var(--ink)}
+.arena-logo b,.arena-logo svg{color:var(--gold);font-weight:400}
+.arena-logo svg{width:26px;height:26px;fill:currentColor}
+.arena-bar .arena-links{display:flex;align-self:stretch;align-items:stretch;gap:clamp(14px,1.8vw,31px);margin:0}
+.arena-links a{display:flex;align-items:center;color:#d7deed;font-weight:600;font-size:.94rem}
+.arena-links a:hover,.arena-footer a:hover,.arena-reports a:hover{color:var(--gold)}
+.arena-links [aria-current]{color:var(--gold);box-shadow:inset 0 -3px currentColor}
+.arena-bar .arena-play{display:flex;gap:6px;align-items:center;justify-content:center;font-size:.95rem;font-weight:700;background:var(--gold);color:#201b1b;border-radius:8px;padding:9px 15px}
+.arena-bar .arena-play:hover{background:#ffe3b4}
+.arena-play svg{fill:currentColor;width:14px;height:14px}
+.arena-menu{display:none}
+.arena-footer{border-top:1px solid var(--rule)}
+.arena-footer .wrap,.arena-reports{display:flex;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.92rem;gap:8px 24px}
+.arena-footer .wrap{padding:24px 0}
+.arena-footer a:last-child{margin-left:auto}
+.arena-reports{border-bottom:1px solid var(--rule);padding-block:14px}
+.arena-reports [aria-current]{color:var(--gold);font-weight:700}
+@media(max-width:1100px){
+  .arena-bar .arena-row{display:grid;grid-template-columns:1fr auto auto;min-height:64px;gap:0 12px}
+  .arena-bar .arena-logo{justify-self:start}
+  .arena-menu{display:block;grid-column:3;grid-row:1;padding-block:10px}
+  .arena-menu summary{display:grid;place-items:center;list-style:none;height:44px;width:44px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink)}
+  .arena-menu summary::-webkit-details-marker{display:none}
+  .arena-menu svg{width:22px;height:22px;fill:currentColor}
+  .arena-menu[open] summary{color:var(--gold);border-color:var(--gold)}
+  .arena-menu:not([open])+.arena-links{display:none}
+  .arena-bar .arena-links{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:8px 14px;border-top:1px solid var(--rule)}
+  .arena-bar .arena-links a{justify-content:center;min-height:44px;border-radius:6px}
+  .arena-links [aria-current]{background:var(--lift);box-shadow:none}
+  .arena-bar .arena-play{grid-column:2;grid-row:1}
+}
+@media(max-width:1040px){.wrap{width:94%}}
+@media(max-width:780px){main.wrap{padding-block:22px 36px}}
+@media(max-width:650px){
+  .wrap{width:calc(100% - 32px)}
+  .arena-bar .arena-logo{font-size:19px;gap:5px}
+  .arena-logo svg{width:22px;height:22px}
+  .arena-bar .arena-row{gap:0 8px}
+  .arena-bar .arena-play{font-size:.875rem;padding:9px 10px}
+  .arena-bar .arena-links{grid-template-columns:repeat(2,1fr)}
+  .arena-reports{gap:10px 16px}
+  .arena-footer .wrap{gap:10px 14px;font-size:.84rem}
+}
+@media(max-width:405px){
+  .wrap{width:calc(100% - 24px)}
+  .arena-bar .arena-logo{font-size:17px}
+  .arena-bar .arena-play{padding-inline:8px}
+  .arena-play svg{display:none}
+  .arena-footer a:last-child{margin-left:0}
+}

@@ -51,7 +51,7 @@ func run():
 			var text := card_text(card)
 			assert(text.contains(Catalog.data.states[b].state))
 			assert(not text.contains("두 번째 주무기 획득 시 활성화"))
-			assert(text.contains(Catalog.pair(a,b).effect) and not text.contains(Catalog.pair(b,a).effect))
+			assert(text.contains(Catalog.effect(a,b,0)) and not text.contains(Catalog.effect(b,a,0)))
 			assert(root.get_visible_rect().encloses(card.get_global_rect()),str(card.get_global_rect()))
 			assert(root.get_visible_rect().encloses(hud._reroll_btn.get_global_rect()),str(hud._reroll_btn.get_global_rect()))
 		p.weapons_picked_count = 0
