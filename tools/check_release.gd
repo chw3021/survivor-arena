@@ -201,7 +201,7 @@ func test():
 	p._equip_run_weapon("shotgun")
 	var before = p.sheet()
 	var preview = p.preview_trait("shotgun","sg_double")
-	assert(not preview.is_empty() and not preview.contains("피해"))
+	assert(not preview.is_empty() and preview.label!="피해" and preview.has("better"))
 	assert(p.preview_trait("shotgun","sg_recoil").is_empty())
 	assert(before == p.sheet())
 	var pack = load("res://scenes/xp_gem.tscn")

@@ -1,5 +1,5 @@
 extends SceneTree
-## 도감의 8열 미리보기 그림을 실제 전투 연출로 렌더링한다.
+## 합동 공격의 두 동작을 같은 장면에 그려 6열 미리보기로 저장한다.
 ## 격리된 사용자 디렉터리에서 --audio-driver Dummy -s res://tools/render_joints.gd 로 실행한다.
 const Catalog := preload("res://scripts/synergy_catalog.gd")
 const SIZE := Vector2i(256,144)
@@ -37,7 +37,7 @@ func render() -> void:
 	root.get_node("Sfx").volume_master = 0
 	var fx = root.get_node("Vfx")
 	fx.quiet = false
-	var sheet := Image.create_empty(SIZE.x*8,SIZE.y*9,false,Image.FORMAT_RGBA8)
+	var sheet := Image.create_empty(SIZE.x*6,SIZE.y*6,false,Image.FORMAT_RGBA8)
 	var view := SubViewport.new()
 	view.size = SIZE
 	view.disable_3d = true
@@ -47,11 +47,16 @@ func render() -> void:
 	current_scene = holder
 	holder.add_child(view)
 	for key in Catalog.data.combos:
+		var spec: Dictionary = Catalog.data.joints[key]
+		if key!=spec.key: continue
+		var index := int(spec.pair)-1
 		var n := int(Catalog.data.combos[key].id)
+		var other: int = spec.phases[1]
 		var scene := Node2D.new()
 		view.add_child(scene)
 		var background := ColorRect.new()
-		background.size = Vector2(SIZE)*2
+		background.position = Vector2(SIZE)*-0.5
+		background.size = Vector2(SIZE)*3
 		background.color = Color("151525")
 		background.z_index = -100
 		scene.add_child(background)
@@ -64,7 +69,7 @@ func render() -> void:
 		p.set_process(false)
 		for child in p.get_children():
 			if child is CanvasItem: child.hide()
-		p.position = Vector2(245 if n in [10,42,47,59] else 98,148)
+		p.position = Vector2(190 if n in [10,42,47,59] or other in [10,42,47,59] else 98,148)
 		p._equip_run_weapon(a)
 		p._equip_run_weapon(b)
 		p._refresh_weapon_visual()
@@ -76,7 +81,7 @@ func render() -> void:
 		scene.add_child(target)
 		target.position = p.position+Vector2(170,0)
 		target.add_to_group("enemies")
-		if n in [3,6,11,15,44,58]:
+		if n in [3,6,11,15,44,58] or other in [3,6,11,15,44,58]:
 			for offset in [Vector2(51,72),Vector2(-56,-76)]:
 				var nearby := Target.new()
 				scene.add_child(nearby)
@@ -92,17 +97,21 @@ func render() -> void:
 				child.position = Vector2(-13,-15)
 		fx._canvas.jobs.clear()
 		fx._canvas.serial = 0
-		var count: int = j.STEPS[n][0]
-		var frame: int = FRAMES[n]
-		assert(frame<count,key)
-		for i in frame+1:
-			if i!=frame and n in [1,10,13,18,23,24,26,30,31,34,42,47,50,55,58,64,66]: continue
-			if i!=0 and i!=frame and i<frame-2 and n not in [5,19,22,49,52,56,71]: continue
-			j._step(i,count)
-		for job in fx._canvas.jobs:
-			job.age = job.life*0.39
+		for phase in spec.phases:
+			if phase==other: j._next_phase()
+			var count: int = j.STEPS[phase][0]
+			var frame: int = FRAMES[phase]
+			var offset: int = fx._canvas.jobs.size()
+			assert(frame<count,key)
+			for i in frame+1:
+				if i!=frame and phase in [1,10,13,18,23,24,26,30,31,34,42,47,50,55,58,64,66]: continue
+				if i!=0 and i!=frame and i<frame-2 and phase not in [5,19,22,49,52,56,71]: continue
+				j._step(i,count)
+			for job in fx._canvas.jobs.slice(offset):
+				job.age = job.life*(0.52 if phase==n else 0.32)
 		fx._canvas.reparent(scene,false)
-		var zoom := 0.39 if n in [2,10,15,21,38,46,48,52,59,61,67,69] else 0.5
+		var wide := [2,10,15,21,38,46,48,52,59,61,67,69]
+		var zoom := 0.39 if n in wide or other in wide else 0.5
 		scene.scale = Vector2.ONE*zoom
 		scene.position = Vector2(SIZE)*(0.5-zoom)
 		fx._canvas.set_process(false)
@@ -110,7 +119,7 @@ func render() -> void:
 		await RenderingServer.frame_post_draw
 		var rendered := view.get_texture().get_image()
 		rendered.convert(Image.FORMAT_RGBA8)
-		sheet.blit_rect(rendered,Rect2i(Vector2i.ZERO,SIZE),Vector2i((n-1)%8,(n-1)/8)*SIZE)
+		sheet.blit_rect(rendered,Rect2i(Vector2i.ZERO,SIZE),Vector2i(index%6,index/6)*SIZE)
 		scene.free()
 	var result := sheet.save_png("res://assets/vfx/joint_guide.png")
 	print("Joint guide ",sheet.get_size()," result ",result)

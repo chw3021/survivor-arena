@@ -1,5 +1,5 @@
 extends "res://scripts/synergy_effects.gd"
-## 선행 무기는 고유 효과를, 후속 무기의 계열은 첫 연계 보상을 결정한다.
+## 교체 전 무기의 효과와 연계 성공 보상을 처리한다.
 const Catalog := preload("res://scripts/synergy_catalog.gd")
 const PISTOL := "pierce_pistol"
 const AR := "assault_rifle"
@@ -224,7 +224,6 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 			SN: ctx.power = damage
 		if not rewarded:
 			_success(s,ctx.fx,e)
-			ctx.group_hit = rewarded
 	var state: Dictionary = Catalog.data.states[s.wid]
 	if state.type=="버프":
 		buff_until = now + state.seconds
@@ -242,8 +241,6 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float) -> void:
 	var at: Vector2 = ctx.pos
 	var power: float = ctx.power
-	if ctx.get("group_hit",false):
-		_group_hit(s,e,at)
 	match ctx.source:
 		SN:
 			var other = _nearest(at,165,e.get_instance_id())
@@ -273,34 +270,6 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float) -> void:
 
 
 # 직접 피해 계산을 끝낸 다음 한 번만 발동한다. 다른 적에게 적중해도 연계를 다시 충전하지 않는다.
-func _group_hit(shot: Dictionary, enemy, at: Vector2) -> void:
-	var wid: String = shot.wid
-	var reward := Catalog.group(wid)
-	var origin: Vector2 = p.global_position
-	match Catalog.data.states[wid].group:
-		"총기":
-			var dir := origin.direction_to(at)
-			if dir.is_zero_approx():
-				dir = shot.dir.normalized()
-			var end := at+dir*200.0
-			var amount: float = p.joint_dps(wid)*reward.power
-			Vfx.sky_beam(origin,end,GOLD,0.12)
-			_hit(enemy,amount,wid,origin)
-			for other in _near(at,202.0,enemy.get_instance_id()):
-				var offset: Vector2 = other.global_position-at
-				if offset.dot(dir)>=0 and offset.dot(dir)<=200 and absf(offset.cross(dir))<=20:
-					_hit(other,amount,wid,origin)
-		"분사·광선":
-			Vfx.ring(at,ARC,110.0,0.30)
-			for other in _near(at,110.0):
-				_slow(other,reward.seconds,1.0-reward.slow*0.01)
-		"폭발":
-			Vfx.explosion(at,FIRE,94.0)
-			var amount: float = p.joint_dps(wid)*reward.power
-			for other in _near(at,94.0):
-				_hit(other,amount,wid,at)
-
-
 func _detonate_once(shot: Dictionary, enemy, at: Vector2, power: float) -> bool:
 	var id: int = enemy.get_instance_id()
 	if shot.splash.has(id) or not _live(enemy):
@@ -325,7 +294,7 @@ func growth_limit() -> int:
 func _earn_link_xp(key: String, rank: String) -> int:
 	if not Game.running or not Loadout.practice.is_empty() or growth_complete():
 		return 0
-	var points := int(Catalog.LINK_XP.get(rank,1))
+	var points := int(Catalog.LINK_XP.get(rank,Catalog.LINK_XP.normal))
 	if previous_link == p.weapon_id + ">" + last_source:
 		points += 1
 	previous_link = key

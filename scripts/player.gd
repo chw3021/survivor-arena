@@ -1414,7 +1414,8 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		elif weapon_id == "taser":
 			damage *= 1.55
 	var lucky := has_aug("ar_lucky7") and magazine_count > 0 and magazine_count % 7 == 0
-	if lucky and not rifle_burst and magazine_shots <= int(weapon.ammo):
+	if lucky and not rifle_burst and magazine_shots <= 7:
+		weapon.lucky_round = true
 		damage *= 7.0
 	if has_aug("ft_protocol") and protocol_timer >= 8.0:
 		damage *= 2.0
@@ -1466,9 +1467,15 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 					attack_count += 1
 					_on_attack_fired(weapon)
 					_kick_weapon_recoil()
-					# 연계로 보충한 탄이 7번째 탄창의 원래 용량을 초과하면 보통 탄으로 발사한다.
-					var enhanced := lucky and magazine_shots <= int(weapon.ammo)
-					_projectile_attack(dir,weapon,damage*7.0 if enhanced else damage)
+					# 탄약 보상으로 7번째 탄창을 늘려도 처음 7발만 강화한다.
+					var enhanced := lucky and magazine_shots <= 7
+					# 같은 점사에서도 보충탄은 일반탄일 수 있어 강화탄에만 별도 사격 정보를 남긴다.
+					if enhanced:
+						var boosted := weapon.duplicate()
+						boosted.lucky_round = true
+						_projectile_attack(dir,boosted,damage*7.0)
+					else:
+						_projectile_attack(dir,weapon,damage)
 					fired += 1
 					if b + 1 < burst_n and ammo_left > 0:
 						await get_tree().create_timer(gap / rate).timeout
@@ -3102,7 +3109,9 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	if body.get("indestructible") == true:
 		return 0.0
 	var no_proc := bool(weapon.get("no_proc", false))
-	var dmg := amount
+	# 럭키7은 직격만 강화한다. 도탄, 연계 추가 피해와 AK 폭발에는 일반탄 피해를 쓴다.
+	var lucky_round := bool(weapon.get("lucky_round",false))
+	var dmg := amount / 7.0 if lucky_round else amount
 	var crit_chance := float(weapon.get("crit_chance", 0.05)) if not weapon.is_empty() else 0.05
 	if has_aug("mg_tracer") and not no_proc and body.is_in_group("enemies"):
 		var tracer_id := body.get_instance_id()
@@ -3112,14 +3121,14 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 			focus_target_id = tracer_id
 			focus_stacks = 1
 		crit_chance += 0.02 * float(focus_stacks)
-	if has_aug("ar_ak") and not no_proc and body.is_in_group("enemies"):
+	var primary_hit := str(weapon.get("id", weapon_id)) == weapon_id
+	if primary_hit and has_aug("ar_ak") and not no_proc and body.is_in_group("enemies"):
 		var ak_id := body.get_instance_id()
 		if ak_id == focus_target_id:
 			focus_stacks = mini(3, focus_stacks + 1)
 		else:
 			focus_target_id = ak_id
 			focus_stacks = 1
-	var primary_hit := str(weapon.get("id", weapon_id)) == weapon_id
 	if has_aug("ar_mp5") and primary_hit:
 		dmg *= 1.0 + 0.02 * float(precision_stacks)
 	if has_aug("ar_momentum"):
@@ -3166,6 +3175,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 		crit_mul = 1.75 + _stat_bonus("stat_crit_dmg") * 5.0
 		dmg *= crit_mul
 	var link_damage := dmg
+	if lucky_round:
+		dmg += 6.0 * base_damage * (crit_mul if base_crit else 1.0)
 	if has_aug("sn_execute") and primary_hit and not no_proc and "hp" in body and "max_hp" in body:
 		if float(body.hp) / maxf(1.0, float(body.max_hp)) <= 0.40:
 			# 처형 배율은 연계로 얻은 치명타, 추가 피해, 후속 폭발에는 적용하지 않는다.
@@ -3191,7 +3202,7 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 	Sfx.play("hit", randf_range(0.95, 1.1), -8.0)
 
 	if not no_proc:
-		if has_aug("pp_dual") or has_aug("sg_explosive"):
+		if primary_hit and (has_aug("pp_dual") or has_aug("sg_explosive")):
 			_explode_at((body as Node2D).global_position, 28.0, dmg * 0.35, dtype, 12.0, false)
 		if has_aug("pp_incendiary"):
 			_explode_at((body as Node2D).global_position, 36.0, dmg * 0.35, DamageTypes.Type.EXPLOSION, 12.0, false)
@@ -3212,8 +3223,8 @@ func _deal_weapon_hit(body: Node, amount: float, dtype: int, is_emp: bool, knock
 			call_deferred("_ghost_echo", body, dmg * 0.6, dtype)
 		if has_aug("mg_incendiary") or (has_aug("ar_p90") and overheat_stacks >= 15):
 			_explode_at((body as Node2D).global_position, 20.0, dmg * 0.2, DamageTypes.Type.EXPLOSION, 5.0, false)
-		if has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
-			_explode_at((body as Node2D).global_position, 50.0, dmg * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
+		if primary_hit and has_aug("ar_ak") and focus_stacks >= 3 and focus_target_id == body.get_instance_id():
+			_explode_at((body as Node2D).global_position, 50.0, link_damage * 1.5, DamageTypes.Type.EXPLOSION, 30.0, false)
 			focus_stacks = 0
 	if has_aug("sg_lifesteal") and body.is_in_group("enemies") and not body.ward:
 		heal(minf(before_hp,dmg) * 0.01)
@@ -3825,7 +3836,7 @@ func sheet() -> Dictionary:
 		"발사 간격":w.cooldown/maxf(0.2,attack_speed_mul),"재장전":_reload_duration(w.reload)}
 
 
-func preview_trait(wid: String, trait_id: String) -> String:
+func preview_trait(wid: String, trait_id: String) -> Dictionary:
 	# 화면에 표시할 값은 트리에 연결하지 않은 플레이어 복제본에서 계산한다.
 	var sample = get_script().new()
 	sample.weapon_id = wid
@@ -3839,8 +3850,9 @@ func preview_trait(wid: String, trait_id: String) -> String:
 	sample.free()
 	for key in before:
 		if key != "피해" and not is_equal_approx(before[key],after[key]):
-			return "%s %s → %s" % [tr(key), snappedf(before[key], 0.01), snappedf(after[key], 0.01)]
-	return ""
+			var lower: bool = key in ["발사 간격","재장전","확산"]
+			return {"label":tr(key),"value":snappedf(after[key],0.01),"better":(after[key]<before[key])==lower}
+	return {}
 
 
 func magazine_size(cap: int, traits: Dictionary) -> int:

@@ -42,7 +42,13 @@ def publish_synergies(docs):
     if len(states) != 9 or set(combos) != expected or {r["id"] for r in combos.values()} != set(range(1, 73)):
         raise ValueError("Invalid directional weapon combinations")
     joints = catalog["joints"]
-    if set(joints) != expected or {row["pair"] for row in joints.values()} != set(range(1, 37)):
+    # Both directions share the joint attack of the lower-numbered entry.
+    joint_keys = {}
+    for key in combos:
+        a, b = key.split(">")
+        reverse = b + ">" + a
+        joint_keys[key] = key if combos[key]["id"] < combos[reverse]["id"] else reverse
+    if set(joints) != set(joint_keys.values()) or {row["pair"] for row in joints.values()} != set(range(1, 37)):
         raise ValueError("Invalid joint attacks")
     shutil.copy2(ASSETS / "vfx/joint_guide.png", docs)
     audio = docs / "sfx"
@@ -52,21 +58,15 @@ def publish_synergies(docs):
     rows = []
     for key in combos:
         a, b = key.split(">")
-        joint = joints[key]
-        reverse = joints[b + ">" + a]
-        if joint["pair"] != reverse["pair"] or joint["name"] != reverse["name"] or joint["effect"] == reverse["effect"]:
-            raise ValueError(f"Inconsistent joint attack for {key}")
+        joint = joints[joint_keys[key]]
         source, target = states[a], states[b]
         row = source["link"]
-        reward = catalog["groups"][target["group"]]
         kind = escape(source["type"])
         rows.append(
             f'<tr data-a="{escape(a)}" data-b="{escape(b)}">'
-            f'<th scope="row"><span>{escape(source["name"])} → {escape(target["name"])}</span>'
-            f'<small>{escape(target["group"])}</small></th>'
+            f'<th scope="row"><span>{escape(source["name"])} → {escape(target["name"])}</span></th>'
             f'<td data-type="{kind}"><b>{kind}</b><small>{escape(source["trigger"])}</small></td>'
-            f'<td><b>{escape(row["name"])}</b><p>{escape(row["effect"])}</p>'
-            f'<small>{escape(target["group"])} · {escape(reward["name"])}</small></td>'
+            f'<td><b>{escape(row["name"])}</b><p>{escape(row["effect"])}</p></td>'
             f'<td><details><summary>{escape(joint["name"])}</summary><p>{escape(joint["effect"])}</p>'
             f'<small>{escape(joint["role"])} · {escape(joint["use"])}</small></details></td></tr>')
     html = (SITE / "docs" / "synergies.html").read_text(encoding="utf-8")
@@ -131,13 +131,17 @@ def assemble(out, build):
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
     publish_synergies(docs)
-    report = docs / "synergy-balance.html"
-    results = docs / "synergy-balance.json"
-    payload = results.read_text(encoding="utf-8").replace("<", "\\u003c")
-    html = report.read_text(encoding="utf-8")
-    report.write_text(html.replace('id="trial-data"></script>', f'id="trial-data">{payload}</script>'), encoding="utf-8")
-    # The browser can read the embedded results offline. Avoid a second copy on Pages.
-    results.unlink()
+    for basename in ("synergy-balance", "synergy-balance-archive"):
+        report = docs / f"{basename}.html"
+        results = docs / f"{basename}.json"
+        payload = results.read_text(encoding="utf-8").replace("<", "\\u003c")
+        html = report.read_text(encoding="utf-8")
+        marker = 'id="trial-data"></script>'
+        if html.count(marker) != 1:
+            raise ValueError(f"Missing or ambiguous trial data slot in {basename}")
+        report.write_text(html.replace(marker, f'id="trial-data">{payload}</script>'), encoding="utf-8")
+        # The browser can read the embedded results offline. Avoid a second copy on Pages.
+        results.unlink()
     for name in ("monster_guide.json", "enemies.json"):
         shutil.copy2(ROOT / "data" / name, docs / name)
     pace = battle_report.read_json(ROOT / ".godot/balance-waves.json")["pace"]

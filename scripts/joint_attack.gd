@@ -11,10 +11,22 @@ const POWER_BY_PAIR := {
 	7:4.0, 9:4.9, 10:4.6, 20:4.4, 25:4.5, 32:4.1,
 	5:2.2, 23:2.2, 31:2.2
 }
-const ISOLATED := {3:3.7, 24:3.6, 25:3.0, 26:4.0}
+const ISOLATED := {
+	2:3.8, 3:1.5, 4:2.5, 9:1.8, 17:2.1, 18:1.4,
+	19:3.6, 20:4.3, 21:4.3, 24:1.4, 25:2.0, 26:1.7,
+	28:1.5, 29:2.8, 30:2.6
+}
 # 한 명을 맞힐 때와 주변에 다른 적이 있을 때의 피해 예산을 따로 조정한다.
-const FOCUS_SCALE := {1:0.70,6:0.65,7:0.4,8:0.4,12:0.55,13:0.65,21:1.4,27:0.7,36:0.65}
-const CROWD_SCALE := {1:0.55,14:0.6,18:0.6,19:1.5,20:2.4,25:1.6,28:1.5,29:2.6,32:1.5,33:0.6}
+const FOCUS_SCALE := {
+	1:0.7, 6:0.65, 7:0.4, 8:0.4, 10:0.45, 12:0.55,
+	13:0.65, 22:0.5, 23:0.5, 27:0.7, 36:0.65
+}
+const CROWD_SCALE := {
+	1:0.55, 2:1.5, 4:2.8, 5:1.45, 7:4.0, 11:0.5,
+	12:2.4, 14:0.6, 16:0.25, 17:2.55, 18:0.6, 19:3.2,
+	20:5.8, 23:0.55, 25:5.5, 28:2.2, 29:6.0, 30:2.2,
+	31:2.5, 32:5.6, 33:1.5, 34:2.0, 36:5.0
+}
 # 기존 연계 번호별 연출 단계 수와 간격. 순서는 도감과 동일하다.
 const STEPS := [
 	[0,0],
@@ -75,7 +87,7 @@ func restore_enemy(id: int, data: Dictionary) -> void:
 	if data.has("chosen"): state.chosen[id] = true
 
 
-func success(key: String, fx: int, foe, shot: Dictionary) -> bool:
+func success(key: String, _fx_id: int, foe, shot: Dictionary) -> bool:
 	if not enabled or not Game.running or not Loadout.practice.is_empty() or not foe is Node2D:
 		return false
 	var wid: String = shot.wid
@@ -83,19 +95,17 @@ func success(key: String, fx: int, foe, shot: Dictionary) -> bool:
 		charged[wid] = true
 		return false
 	var spec: Dictionary = Catalog.data.joints[key]
-	var first: String = key.get_slice(">",0)
+	var first: String = spec.key.get_slice(">",0)
+	var second: String = spec.key.get_slice(">",1)
 	var origin: Vector2 = p.global_position
 	var aim: Vector2 = foe.global_position
 	var dir := origin.direction_to(aim)
 	if dir.is_zero_approx(): dir = shot.get("dir",Vector2.RIGHT)
 	charged.clear()
 	cooldown = CD
-	var dps: float = (p.joint_dps(first)+p.joint_dps(wid))*0.5
-	var cap := 0.30
-	match spec.role:
-		"집중 공격","집중 폭격","추적 공격": cap = 0.60
-		"직선 돌파","다중 관통","연속 관통","길목 봉쇄","지역 장악": cap = 0.40
-		"적 모으기","포위 해제","근접 방어","후방 엄호","퇴로 확보": cap = 0.20
+	var dps: float = (p.joint_dps(first)+p.joint_dps(second))*0.5
+	# 두 동작의 기존 대상별 계수 평균을 사용한다. 역할 설명은 피해량에 영향을 주지 않는다.
+	var cap := float(spec.cap)
 	var pair := int(spec.pair)
 	cap *= float(POWER_BY_PAIR.get(pair,3.2))
 	var budget := TOTAL
@@ -105,14 +115,15 @@ func success(key: String, fx: int, foe, shot: Dictionary) -> bool:
 		var scale := float(CROWD_SCALE.get(pair,1.0))
 		cap *= scale
 		budget *= scale
-	state = {"fx":fx,"source":wid,"a":origin,"b":aim,"dir":dir,"target":foe.get_instance_id(),
-		"c":Color(COLORS[first]),"d":Color(COLORS[wid]),"hits":{},"chosen":{},"age":0.0,"step":0,
+	state = {"fx":spec.phases[0],"next_fx":spec.phases[1],"source":second,"next_source":first,
+		"a":origin,"b":aim,"dir":dir,"target":foe.get_instance_id(),"reserve":dps*budget*0.5,
+		"c":Color(COLORS[first]),"d":Color(COLORS[second]),"hits":{},"chosen":{},"age":0.0,"step":0,
 		"limit":dps*cap,"left":dps*budget,"mines":7,"velocity":foe.velocity if foe is CharacterBody2D else Vector2.ZERO}
-	fired[key] = fired.get(key,0)+1
+	fired[spec.key] = fired.get(spec.key,0)+1
 	banner = "합동 공격  ·  "+str(spec.name)
 	show_left = 1.15
-	Vfx.dual(p,first,dir,state.c,state.d)
-	Sfx.play("joint_%02d"%int(spec.pair),1.0 if Catalog.pair(first,wid).id<Catalog.pair(wid,first).id else 0.91,-1.0,0)
+	Vfx.dual(p,key.get_slice(">",0),dir,state.c,state.d)
+	Sfx.play("joint_%02d"%pair,1.0,-1.0,0)
 	return true
 
 
@@ -122,12 +133,32 @@ func advance(delta: float) -> void:
 	show_left = maxf(0.0,show_left-delta)
 	if state.is_empty(): return
 	state.age += delta
-	var timing: Array = STEPS[state.fx]
-	while state.step<timing[0] and state.age+0.0001>=state.step*timing[1]:
+	while not state.is_empty():
+		var timing: Array = STEPS[state.fx]
+		if state.age+0.0001 < state.step*timing[1]:
+			return
 		_step(state.step,timing[0])
 		state.step += 1
-	if state.step>=timing[0]:
-		state = {}
+		if state.step>=timing[0]:
+			# 구버전 저장에는 진행 중인 단일 동작만 남아 있다.
+			if not state.has("next_fx"):
+				state = {}
+				return
+			state.age -= (timing[0]-1)*timing[1]+0.10
+			_next_phase()
+
+
+func _next_phase() -> void:
+	state.fx = state.next_fx
+	state.source = state.next_source
+	state.erase("next_fx")
+	state.erase("next_source")
+	state.erase("reserve")
+	var first_color: Color = state.c
+	state.c = state.d
+	state.d = first_color
+	state.step = 0
+	state.chosen.clear()
 
 
 # 합동 공격의 모든 보조 판정은 직접 공격을 재호출하지 않는다.
@@ -137,7 +168,9 @@ func _apply(e, fraction: float, from: Vector2, push: float, slow: bool) -> void:
 	if push < 0: _pull(e,from,-push)
 	var id: int = e.get_instance_id()
 	var spent: float = state.hits.get(id,0.0)
-	var amount := minf(state.left,minf(state.limit-spent,state.limit*fraction))
+	# 첫 동작에서 모든 피해를 소진하지 않도록 절반을 남긴다. 남은 한도는 두 번째 동작에 이월한다.
+	var limit: float = state.limit * (0.5 if state.has("next_fx") else 1.0)
+	var amount := minf(state.left-state.get("reserve",0.0),minf(limit-spent,limit*fraction))
 	if amount <= 0.001: return
 	state.hits[id] = spent+amount
 	state.left -= amount

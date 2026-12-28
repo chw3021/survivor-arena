@@ -178,7 +178,7 @@ const CHOICES := [
 	{"id": "ar_mp5", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "MP5 정밀 제압형", "desc": "피해 +15%. 처치당 피해 +2% (최대 50중첩), 빗나가면 초기화"},
 	{"id": "ar_p90", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "P90 과열탄창", "desc": "연사 지속 시 과열, 최대시 화상"},
 	{"id": "ar_mac10", "kind": "augment", "tier": "gold", "weapon": "assault_rifle", "mutex": "gold_form", "name": "MAC10 납탄 분무기", "desc": "연사 강화, 재장전 시간 -15%, 구르기 시 재장전"},
-	{"id": "ar_lucky7", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "럭키7", "desc": "7번째 탄창마다 공격력 7배 탄"},
+	{"id": "ar_lucky7", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "럭키7", "desc": "7번째 탄창의 첫 7발은 직격 피해 7배"},
 	{"id": "ar_bullettime", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "불릿타임", "desc": "구르기 시 확률로 적 정지 + 무탄 치명타"},
 	{"id": "ar_momentum", "kind": "augment", "tier": "prism", "weapon": "assault_rifle", "name": "폭주 기관차", "desc": "이동 지속 시 관성 스택(공/장전)"},
 
@@ -294,6 +294,17 @@ const BLESSINGS := {
 
 # 선택 카드에만 쓰는 요약. 상세 설명과 수치는 원본 desc에 남긴다.
 const CARD_DESCRIPTIONS := {
+	"bomb_support": "조준한 방향을 차례로 폭격",
+	"auto_mine": "적이 다가오면 폭발하는 지뢰 설치",
+	"explosive_rounds": "주무기를 여러 발 쏘면 명중 지점에서 폭발",
+	"sniper_support": "주기적으로 가까운 적을 저격",
+	"auto_turret": "주변 적을 자동으로 쏘는 포탑 설치",
+	"orbit_laser": "하늘에서 레이저로 직선 공격",
+	"combat_drone": "플레이어를 따라다니며 자동 사격",
+	"tesla_coil": "조준한 곳에 전격 코일 설치",
+	"emp_shockwave": "주무기를 여러 발 쏘면 주변에 EMP 방출",
+	"mortar_support": "가까운 적과 주변에 포탄 발사",
+
 	"sun_flare": "모든 주무기 피해 증가",
 	"sg_sun": "산탄 퍼짐 40% 감소, 피해 증가",
 	"ft_sun": "체력 절반 이하일 때 피해 증가",
@@ -332,7 +343,7 @@ const CARD_DESCRIPTIONS := {
 	"sg_riot": "산탄 +4, 퍼짐·근접 피해 증가, 사거리 -30%",
 	"ar_mp5": "처치 시 피해 증가 (최대 50중첩), 빗나가면 초기화",
 	"ar_mac10": "연사 강화, 재장전 시간 -15%, 구르기 시 장전",
-	"ar_lucky7": "7번째 탄창마다 피해 대폭 증가",
+	"ar_lucky7": "7번째 탄창 첫 7발의 직격 피해 7배",
 	"ft_efficient": "35% 확률로 연료 미소모 (슈퍼차저 포함)",
 	"ft_super": "연료 2 소모, 피해 대폭 증가",
 	"ft_protocol": "장착 8초 후 피해 대폭 증가",

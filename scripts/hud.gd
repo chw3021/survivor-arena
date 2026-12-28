@@ -1147,24 +1147,13 @@ func _wrap_card_text(label: Label, text: String, width := CARD_WIDTH - 2 * CARD_
 	return best
 
 
-func _card_changes(card: Control, values: String) -> void:
+func _card_changes(card: Control, values: String, color: Color) -> void:
 	var box: VBoxContainer = card.find_child("Changes",true,false)
 	_free_children(box)
 	box.visible = not values.is_empty()
 	if not box.visible:
 		return
-	var parts := values.split(" → ")
-	if parts.size()!=2:
-		return
-	var key := parts[0].rsplit(" ",true,1)[0]
-	var lower := key in [tr("발사 간격"),tr("재장전"),tr("확산")]
-	var before := parts[0].rsplit(" ",true,1)[-1].to_float()
-	var after := parts[1].to_float()
-	var color := Art.GOOD if (after<before)==lower else Art.BAD
-	var h := UI.row(box)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	UI.label(h,parts[0],15,UiTheme.C_MUTED)
-	UI.label(h,"→ "+parts[1],16,color)
+	_weapon_card_line(box,values,17,color)
 
 
 func _deal(card: Control,index: int) -> void:
@@ -1777,16 +1766,16 @@ func _interval_card(support_id: String, pick_pct: float) -> Dictionary:
 	var before: Dictionary = player.shot_interval_state(support_id)
 	var after: Dictionary = player.shot_interval_state(support_id, pick_pct)
 	var title := "발동 간격 단축"
-	var desc := "%d발 → %d발" % [before.every, after.every]
+	var desc := "%d발마다 발동" % after.every
 	if before.every == after.every:
 		# 저연사 무기는 단축분을 모아야 실제 발사 횟수가 줄어드는 경우가 있다.
 		if before.overflow == after.overflow:
-			return {"title": title, "desc": "단축분 누적 · 현재 무기 %d발 유지" % after.every}
+			return {"title": title, "desc": "단축분 누적 (현재 %d발)" % after.every}
 		title = "화력 증가"
-		desc = "%d발 유지" % after.every
+		desc = "%d발마다 발동" % after.every
 	if after.overflow > before.overflow:
 		var step := AugmentCatalog.stat_bonus_pct("silver") * 100.0
-		desc += " · 추가 화력 %d%% → %d%%" % [roundi(before.overflow * step), roundi(after.overflow * step)]
+		desc += ", 화력 +%d%%" % roundi((after.overflow-before.overflow)*step)
 	return {"title": title, "desc": desc}
 
 
@@ -1823,7 +1812,7 @@ func _gem_rows_for(owner: Dictionary) -> Array:
 			"stat_ammo":
 				value = "+%d발" % roundi(bonus * 100)
 			"stat_crit_dmg":
-				value = "×1.75 → ×%.2f" % (1.75 + bonus * 5.0)
+				value = "×%.2f" % (1.75 + bonus * 5.0)
 			"stat_reload", "cd":
 				value = "-%d%%" % roundi(bonus * 100)
 				if key == "cd" and AugmentCatalog.support_uses_shot_interval(id):
@@ -2262,9 +2251,6 @@ func _fill_card(index: int, id: String) -> void:
 	card.add_theme_stylebox_override("panel", frame)
 	var icon: TextureRect = card.find_child("Icon", true, false)
 	icon.texture = AugmentCatalog.icon_texture(id)
-	# 두 번째 주무기는 연계 안내가 추가되므로 아이콘 상하 여백을 줄인다.
-	var icon_frame: PanelContainer = icon.get_parent()
-	icon_frame.custom_minimum_size.y = 98 if kind == "weapon" and player.weapons_picked_count == 1 else 120
 
 	var meta: Label = card.find_child("MetaLabel", true, false)
 	var header := ""
@@ -2288,6 +2274,7 @@ func _fill_card(index: int, id: String) -> void:
 	var desc: Label = card.find_child("DescLabel", true, false)
 	desc.text = AugmentCatalog.card_description(def)
 	var values := ""
+	var value_color := Art.GOOD
 	if kind in ["stat", "pstat"]:
 		var stat := str(def.get("stat_id", def.get("stat_key", id)))
 		var bonus := AugmentCatalog.stat_bonus_pct(tier)
@@ -2299,21 +2286,19 @@ func _fill_card(index: int, id: String) -> void:
 			desc.text = interval.desc
 			title.text = interval.title
 		else:
-			var prev: float
-			if kind == "stat":
-				title.text = str(AugmentCatalog.get_by_id(stat).name)
-				prev = player.weapon_stat_total_pct(wid, stat)
-			else:
-				title.text = "범위 증가" if stat == "area" else "쿨타임 단축"
-				prev = player.support_stat_total_pct(support_id, stat)
+			title.text = _stat_label_for(stat,support_id)
 			var unit := "발" if stat == "stat_ammo" else "%"
-			values = "+%d%s → +%d%s" % [roundi(prev * 100), unit, roundi((prev + bonus) * 100), unit]
-	elif kind == "augment" and not is_acquire:
-		values = player.preview_trait(wid, id)
+			var sign_text := "-" if stat in ["stat_reload","cd"] else "+"
+			values = "%s%d%s" % [sign_text,roundi(bonus*100),unit]
+	elif kind == "augment":
+		var preview: Dictionary = player.preview_trait(wid, id)
+		if not preview.is_empty():
+			values = "%s %s" % [preview.label,preview.value]
+			value_color = Art.GOOD if preview.better else Art.BAD
 	desc.visible = not desc.text.is_empty()
 	if desc.visible:
 		desc.text = _wrap_card_text(desc, tr(desc.text))
-	_card_changes(card, values)
+	_card_changes(card,values,value_color)
 	if kind == "weapon":
 		_weapon_acquisition(card,wid,desc)
 	var gems: HBoxContainer = card.find_child("GemRow", true, false)
@@ -2330,36 +2315,26 @@ func _fill_card(index: int, id: String) -> void:
 
 func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	var state: Dictionary = SynergyCatalog.data.states[wid]
-	var reward: Dictionary = SynergyCatalog.group(wid)
 	desc.visible = true
 	desc.text = _wrap_card_text(desc,tr(state.weapon))
 	var box: VBoxContainer = card.find_child("Changes",true,false)
 	box.show()
-	_weapon_card_line(box,"%s  ·  %s" % [state.type,state.state],16,UiTheme.C_ACCENT)
-	var effect := _weapon_card_line(box,state.brief,15,UiTheme.C_TEXT)
-	effect.text = _wrap_card_text(effect,tr(state.brief))
-	var follow := "첫 연계 명중  ·  %s  ·  %s" % [state.group,reward.name]
-	if player.weapons_picked_count == 0:
-		_weapon_card_line(box,follow,14,Art.GOLD)
-		_weapon_card_line(box,"두 번째 주무기 획득 시 활성화",14,UiTheme.C_MUTED)
-		return
+	_weapon_card_line(box,state.state,17,UiTheme.C_ACCENT)
+	_weapon_card_line(box,tr(state.brief),16,UiTheme.C_TEXT)
 	if player.weapons_picked_count != 1:
 		return
 	var source: String = player.weapon_slot_id(0)
-	var link := SynergyCatalog.pair(source,wid)
-	if link.is_empty():
+	if SynergyCatalog.pair(source,wid).is_empty():
 		return
 	var from: Dictionary = SynergyCatalog.data.states[source]
 	box.add_child(HSeparator.new())
-	_weapon_card_line(box,"%s → %s  ·  실버" % [from.name,link.name],15,Art.GOOD)
-	_weapon_card_line(box,SynergyCatalog.how(source),14,UiTheme.C_MUTED)
-	_weapon_card_line(box,SynergyCatalog.effect(source,wid,0),14,UiTheme.C_TEXT)
-	_weapon_card_line(box,follow,14,Art.GOLD)
-	_weapon_card_line(box,reward.effect,14,UiTheme.C_TEXT)
+	_weapon_card_line(box,"%s 연계" % from.name,17,Art.GOOD)
+	_weapon_card_line(box,SynergyCatalog.card_link(source,wid),16,UiTheme.C_TEXT)
 
 
 func _weapon_card_line(box: VBoxContainer, caption: String, size: int, color: Color) -> Label:
 	var line := UI.label(box,caption,size,color,true)
+	line.text = _wrap_card_text(line,caption)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return line
 
@@ -2645,8 +2620,9 @@ func _weapon_sheet() -> void:
 			var other: String = player.weapon_slot_id(1-i)
 			body.add_child(HSeparator.new())
 			SynergyGuide.add_direction(body,first,other,grade)
-			if Loadout.practice.is_empty():
-				var spec: Dictionary = SynergyCatalog.data.joints[first+">"+other]
-				UI.label(body,"%s   ·   %s" % [spec.name,spec.role],16,Art.GOLD)
-				UI.label(body,spec.effect,15,UiTheme.C_TEXT,true)
+		if Loadout.practice.is_empty():
+			var spec: Dictionary = SynergyCatalog.data.joints[player.weapon_slot_id(0)+">"+player.weapon_slot_id(1)]
+			body.add_child(HSeparator.new())
+			UI.label(body,"합동 공격   ·   "+spec.name,16,Art.GOLD)
+			UI.label(body,spec.effect,15,UiTheme.C_TEXT,true)
 	_record_layer.show()

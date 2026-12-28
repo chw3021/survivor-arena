@@ -177,7 +177,7 @@ func check_gem_summary():
 	summary = await hover_gems(hud._pause_weapon_row.get_child(0).find_child("GemRow", true, false))
 	assert(not summary.contains("정밀장전") and not summary.contains("파편탄"))
 	for part in ["도비탄", "쌍권총", "본질보다는 스타일", "피해량 +25%", "공격 속도 +25%", "장탄수 +10발",
-			"재장전 시간 -5%", "사거리·범위 +10%", "치명타 배율 ×1.75 → ×2.50"]:
+			"재장전 시간 -5%", "사거리·범위 +10%", "치명타 배율 ×2.50"]:
 		assert(summary.count(part) == 1, summary)
 	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow", true, false))
 	for part in ["연쇄 기폭", "집속 지뢰", "전술핵 지뢰", "피해량 +15%", "쿨타임 -20%", "공격 범위 +10%"]:

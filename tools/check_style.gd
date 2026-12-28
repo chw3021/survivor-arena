@@ -49,6 +49,7 @@ func check_card(card, acquisition: bool):
 	assert(not card.find_child("RankLabel",true,false))
 	assert(not card.find_child("TypeBadge",true,false))
 	for label in card.find_children("*","Label",true,false):
+		assert(not label.text.contains("→"),label.text)
 		if acquisition and card.find_child("Changes",true,false).is_ancestor_of(label):
 			continue
 		for word in ["신규","보유","실버","골드","프리즘","피해 +","피해 -"]:

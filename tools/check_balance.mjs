@@ -11,6 +11,12 @@ const build = [weapons.find(w => w.kind === 'main'), ...weapons.filter(w => w.ki
 const settings = {pickup:100, health:100, amount:100, efficiency:75, target:'multi', priority:'even', difficulty:'normal'};
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, a+' != '+b);
 
+function inlineModule(html) {
+  const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function('return (async () => {"use strict";' + source + '})'));
+  return source;
+}
+
 test('published synergy guide lists every ordered pair and embeds the game catalog', () => {
   const catalog = JSON.parse(readFileSync(new URL('../data/synergies.json', import.meta.url)));
   const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
@@ -18,7 +24,9 @@ test('published synergy guide lists every ordered pair and embeds the game catal
   const expected = mains.flatMap(a => mains.filter(b => a !== b).map(b => a + '>' + b));
   const rows = [...html.matchAll(/<tr data-a="([^"]+)" data-b="([^"]+)">/g)];
   assert.equal(expected.length, 72);
-  assert.deepEqual(Object.keys(catalog.joints).sort(),expected.sort());
+  assert.equal(Object.keys(catalog.joints).length,36);
+  const canonical = expected.filter(k=>catalog.combos[k].id<catalog.combos[k.split('>').reverse().join('>')].id);
+  assert.deepEqual(Object.keys(catalog.joints).sort(),canonical.sort());
   assert.equal(new Set(Object.values(catalog.joints).map(j=>j.name)).size,36);
   for (const j of Object.values(catalog.joints)) {
     assert.ok(html.split('<script')[0].includes(j.effect));
@@ -29,11 +37,56 @@ test('published synergy guide lists every ordered pair and embeds the game catal
   assert.deepEqual(JSON.parse(html.match(/id="catalog">([^<]+)<\/script>/)[1]), catalog);
 });
 
+test('the 9×9 matrix shows each weapon effect and its joint attack', async () => {
+  const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
+  assert.match(html, /<table\b[^>]*\bid="weapon-matrix"/);
+  const embedded = html.match(/id="catalog">([^<]+)<\/script>/)[1];
+  const {states,joints} = JSON.parse(embedded);
+  // Run the published initialization through the first matrix render without a browser.
+  const setup = inlineModule(html).replace(/\bdrawMatchups\(\);/,'$& return;');
+  const table = {};
+  const stub = () => ({append(){}, insertAdjacentHTML(){}, tBodies:[{}]});
+  const document = {
+    createElement:stub,
+    getElementById:id => id==='weapon-matrix' ? table : id==='catalog' ? {textContent:embedded} : stub()
+  };
+  await new Function('document','Option','return (async () => {"use strict";' + setup + '})()')(document,class {});
+
+  const ids = Object.keys(states);
+  const columns = [...table.innerHTML.matchAll(/<th scope="col">([\s\S]*?)<\/th>/g)];
+  const rows = [...table.innerHTML.matchAll(/<tr[^>]*><th scope="row">([\s\S]*?)<\/th>([\s\S]*?)<\/tr>/g)];
+  assert.equal(ids.length,9);
+  assert.equal(columns.length,9);
+  assert.equal(rows.length,9);
+  for (const [i,a] of ids.entries()) {
+    const {name,link} = states[a];
+    assert.ok(columns[i][1].includes(name),a);
+    assert.ok(rows[i][1].includes(name),a);
+    const cells = [...rows[i][2].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
+    assert.equal(cells.length,9,a);
+    for (const [j,b] of ids.entries()) {
+      const cell = cells[j][1], key = a+'>'+b;
+      if (a===b) {
+        assert.doesNotMatch(cell,/<button\b/,key);
+        continue;
+      }
+      const button = cell.match(/<button\b([^>]*)>([\s\S]*?)<\/button>/);
+      assert.ok(button,key);
+      const [,attrs,content] = button;
+      assert.ok(attrs.includes(`data-a="${a}"`) && attrs.includes(`data-b="${b}"`),key);
+      const label = attrs.match(/aria-label="([^"]+)"/)[1];
+      assert.ok([name,states[b].name,link.effect].every(s=>label.includes(s)),key);
+      assert.ok(content.includes((joints[key]??joints[b+'>'+a]).name),key);
+      assert.deepEqual(content.match(/\d+(?:\.\d+)?%p?/g),link.effect.match(/\d+(?:\.\d+)?%p?/g),key);
+    }
+  }
+});
+
 test('joint combat report uses paired single, growth and joint trials for both target sets', () => {
   const html = readFileSync(new URL('../build/web/docs/joint-report.html', import.meta.url),'utf8');
   const rows = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
   const catalog = JSON.parse(readFileSync(new URL('../data/synergies.json',import.meta.url)));
-  const list = Object.keys(catalog.joints).map(k=>k.split('>').map(w=>catalog.states[w].name).join('>'));
+  const list = Object.keys(catalog.combos).map(k=>k.split('>').map(w=>catalog.states[w].name).join('>'));
   assert.deepEqual(rows.map(r=>r.order.join('>')).sort(), list.sort());
   const seen = new Set();
   for (const r of rows) {
@@ -189,7 +242,7 @@ test('shared navigation, correct active category and versioned styles on every g
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
     'balance/index.html','balance/battles.html','docs/synergy-balance.html'];
-  const reports = ['docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+  const reports = ['docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
@@ -208,40 +261,71 @@ test('shared navigation, correct active category and versioned styles on every g
   }
 });
 
-test('single and dual builds have 12 matched card windows across both patches and all six seeds', () => {
+test('the archived experiments keep their original three data sets', () => {
+  const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
+  const archive = JSON.parse(read('../site/docs/synergy-balance-archive.json'));
+  const page = read('../build/web/docs/synergy-balance-archive.html');
+  assert.deepEqual(JSON.parse(page.match(/id="trial-data">([^<]+)<\/script>/)[1]),archive);
+  assert.ok(page.includes('id="archive"'));
+  inlineModule(page);
+  for (const phase of ['before','after','equal']) {
+    const rows=archive[phase];
+    assert.equal(rows.length,972);
+    assert.equal(new Set(rows.map(r=>[r.seed,r.n,r.a,r.b].join('/'))).size,972);
+  }
+});
+
+test('unified joint attacks compare every pair in both orders with matched solo controls', () => {
   const read = file => readFileSync(new URL(file,import.meta.url),'utf8');
   const catalog = JSON.parse(read('../data/synergies.json'));
   const report = JSON.parse(read('../site/docs/synergy-balance.json'));
   const page = read('../build/web/docs/synergy-balance.html');
   const guide = read('../build/web/docs/synergies.html');
   assert.deepEqual(JSON.parse(page.match(/id="trial-data">([^<]+)<\/script>/)[1]),report);
-  const source = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-  assert.doesNotThrow(() => new Function('return (async () => {' + source + '})'));
+  inlineModule(page);
   assert.deepEqual(report.train,[1701,4591,7639,9151]);
   assert.deepEqual(report.validation,[11311,15497]);
   assert.equal(report.seconds,60);
   const weapons=Object.keys(catalog.states);
   assert.deepEqual(Object.keys(report.weapons),weapons);
-  assert.deepEqual(Object.values(catalog.groups).map(g=>g.name),['관통탄','둔화','여진']);
-  for (const [id,state] of Object.entries(catalog.states)){
-    assert.equal(report.effects[id].reward,catalog.groups[state.group].name);
-    assert.equal(report.effects[id].name,state.link.name);
+  assert.ok(!('groups' in catalog));
+  assert.ok(!('effects' in report));
+  assert.ok(page.includes('./synergy-balance-archive.html'));
+  for (const state of Object.values(catalog.states)){
+    assert.ok(!('group' in state));
     assert.ok(guide.split('<script')[0].includes(state.link.effect));
   }
+  const controls=new Map();
   for (const phase of ['before','after']) {
     const rows=report[phase];
-    assert.equal(rows.length,972);
-    const byKey=new Map(rows.map(r=>[[r.seed,r.n,r.a,r.b].join('/'),r]));
+    assert.equal(rows.length,1944,phase);
+    const byKey=new Map(rows.map(r=>[[r.rotation,r.seed,r.n,r.a,r.b].join('/'),r]));
+    assert.equal(byKey.size,rows.length,phase);
     for (const seed of [...report.train,...report.validation]) for(const n of [1,5]) {
-      for (const a of weapons) for(const b of ['',...weapons]) {
+      for (const rotation of ['equal','equal-1s']) for (const a of weapons) for(const b of ['',...weapons]) {
         if(a===b)continue;
-        const r=byKey.get([seed,n,a,b].join('/'));
+        const key=[rotation,seed,n,a,b].join('/');
+        const r=byKey.get(key);
+        assert.ok(r,phase+' '+key);
         assert.equal(r.damage.length,12);
         assert.equal(r.free.length,12);
         assert.ok(r.damage.every(d=>Number.isFinite(d)&&d>=0));
         assert.ok(r.free.every((f,i)=>Number.isInteger(f)&&f>=0&&f<=i+2&&(!i||r.free[i-1]<=f)));
-        if (!b) assert.ok(!r.forward&&!r.reverse&&!r.joint&&r.free.every(f=>!f));
-        else assert.ok(r.forward>0&&r.reverse>0&&r.joint>0&&r.joint<=5);
+        assert.ok([r.forward,r.reverse,r.joint].every(v=>Number.isInteger(v)&&v>=0),key);
+        assert.ok(r.joint<=5,key);
+        assert.deepEqual(r.held,b ? [1800,1800] : [3600,0],key);
+        assert.equal(r.swaps,b ? (rotation==='equal'?29:59) : 0,key);
+        assert.ok(r.forward<=Math.ceil(r.swaps/2)&&r.reverse<=Math.floor(r.swaps/2),key);
+        assert.ok(3*r.joint<=r.forward+r.reverse,key);
+        assert.ok(Number.isFinite(r.jointDamage)&&r.jointDamage>=0&&r.jointDamage<=r.damage.reduce((x,y)=>x+y,0)+0.01,key);
+        if (!r.joint) assert.equal(r.jointDamage,0,key);
+        if (!b) {
+          assert.ok(!r.forward&&!r.reverse&&!r.joint&&r.free.every(f=>!f),key);
+          // The changes to Lucky 7 also affect the solo assault rifle.
+          const solo=[a==='assault_rifle'?phase:'both',seed,n,a].join('/');
+          if (controls.has(solo)) assert.deepEqual(r.damage,controls.get(solo),key);
+          else controls.set(solo,r.damage);
+        }
       }
     }
   }

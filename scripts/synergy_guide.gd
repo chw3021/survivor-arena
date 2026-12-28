@@ -73,17 +73,15 @@ func _select(a: String,b: String) -> void:
 			btn = UI.button(targets,title+("  ✓" if found else ""),_select.bind(first,id),id==second)
 			_icon(btn,id)
 	var pairs := {}
-	var found_directions := 0
 	for key in Catalog.data.joints:
 		if Game.book.synergies.get(key,{}).get("joint",false):
 			pairs[Catalog.data.joints[key].pair] = true
-			found_directions += 1
 	_info(first,second)
 	_info(second,first)
-	UI.label(detail,"합동 공격   ·   %d / 36종   ·   %d / 72방향" % [pairs.size(),found_directions],18,Art.GOLD)
+	UI.label(detail,"합동 공격   ·   %d / 36종" % pairs.size(),18,Art.GOLD)
 	UI.label(detail,Catalog.JOINT_HELP,15,UiTheme.C_TEXT,true)
-	_joint_info(first,second)
-	_joint_info(second,first)
+	var spec: Dictionary = Catalog.data.joints[first+">"+second]
+	_joint_info(spec,pairs.has(spec.pair))
 	UI.label(detail,"연계 방법   ·   교체 / 버프 / 디버프",18,Art.GOOD)
 	UI.label(detail,Catalog.HOW_TO,15,UiTheme.C_TEXT,true)
 	add_link_rules(detail)
@@ -97,8 +95,7 @@ func _select(a: String,b: String) -> void:
 
 
 static func add_link_rules(box: VBoxContainer) -> void:
-	UI.label(box,"같은 등급에서는 어떤 무기로 바꿔도 먼저 쓴 무기의 효과가 같습니다. 상태와 강화는 4초간 유지됩니다.",15,UiTheme.C_MUTED,true)
-	UI.label(box,Catalog.GROUP_HELP,15,Art.GOLD,true)
+	UI.label(box,"연계 효과는 먼저 쓴 무기와 시너지 등급에 따라 정해집니다. 상태와 강화는 4초간 유지됩니다.",15,UiTheme.C_MUTED,true)
 	var percent := roundi(Catalog.REWARD * 100)
 	UI.label(box,"첫 연계 명중 시 이전 무기의 부족한 탄약 중 %d%%를 채웁니다. 1발 미만의 잔량은 다음 보상에 누적됩니다. 장전 중이면 전체 장전 시간의 %d%%만큼 단축됩니다." % [percent,percent],15,UiTheme.C_TEXT,true)
 	UI.label(box,"충격파는 4초마다 한 번 발동합니다. 대기 중에도 연계 보상은 받을 수 있습니다.",15,UiTheme.C_MUTED,true)
@@ -107,12 +104,9 @@ static func add_link_rules(box: VBoxContainer) -> void:
 static func add_direction(box: VBoxContainer, a: String, b: String, grade: int) -> void:
 	var state: Dictionary = Catalog.data.states[a]
 	var target: Dictionary = Catalog.data.states[b]
-	var reward: Dictionary = Catalog.group(b)
 	UI.label(box,"%s → %s  ·  %s" % [state.name,target.name,Catalog.pair(a,b).name],18,Art.GOLD,true)
 	UI.label(box,"%s  ·  %s     %s" % [state.type,state.state,Catalog.how(a)],15,UiTheme.C_ACCENT,true)
 	UI.label(box,Catalog.effect(a,b,grade),16,UiTheme.C_TEXT,true)
-	UI.label(box,"첫 연계 명중  ·  %s  ·  %s" % [target.group,reward.name],15,Art.GOOD,true)
-	UI.label(box,reward.effect,16,UiTheme.C_TEXT,true)
 
 
 func _icon(btn: Button,id: String) -> void:
@@ -132,16 +126,14 @@ func _info(a: String,b: String) -> void:
 	detail.add_child(HSeparator.new())
 
 
-func _joint_info(a: String,b: String) -> void:
-	var record: Dictionary = Game.book.synergies.get(a+">"+b,{})
-	var spec: Dictionary = Catalog.data.joints[a+">"+b]
-	var seen := "발견" if record.get("joint",false) else "미발견"
-	UI.label(detail,"%s → %s  ·  %s  ·  %s" % [Catalog.data.states[a].name,Catalog.data.states[b].name,spec.name,seen],17,Art.GOLD,true)
+func _joint_info(spec: Dictionary, found: bool) -> void:
+	var seen := "발견" if found else "미발견"
+	UI.label(detail,"%s  ·  %s" % [spec.name,seen],17,Art.GOLD,true)
 	var preview := TextureRect.new()
 	var shot := AtlasTexture.new()
-	var index := int(Catalog.pair(a,b).id)-1
+	var index := int(spec.pair)-1
 	shot.atlas = load("res://assets/vfx/joint_guide.png")
-	shot.region = Rect2((index%8)*256,(index/8)*144,256,144)
+	shot.region = Rect2((index%6)*256,(index/6)*144,256,144)
 	preview.texture = shot
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

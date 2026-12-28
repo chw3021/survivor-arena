@@ -148,13 +148,13 @@ func check_shot_intervals():
 						var title = panel.find_child("TitleLabel", true, false).text
 						var desc = panel.find_child("DescLabel", true, false).text.replace("\n", " ")
 						if band == "silver" and slot == 0:
-							assert(title == "발동 간격 단축" and desc.contains("2발 유지"))
+							assert(title == "발동 간격 단축" and desc.contains("현재 2발"))
 						if band == "silver" and slot == 2:
-							assert(desc.contains("2발 → 1발"))
+							assert(desc.contains("1발마다 발동") and not desc.contains("→"))
 						if band == "gold" and slot == 0:
-							assert(title == "발동 간격 단축" and desc.contains("1발 유지"))
+							assert(title == "발동 간격 단축" and desc.contains("현재 1발"))
 						if band == "gold" and slot == 1:
-							assert(title == "화력 증가" and desc.contains("0% → 10%"))
+							assert(title == "화력 증가" and desc.contains("화력 +10%") and not desc.contains("→"))
 					assert(p.shot_interval_state(sid) == before)
 					p._grant_offer_card(card)
 					assert(p.shot_interval_state(sid) == after)

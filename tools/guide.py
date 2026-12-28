@@ -4,6 +4,7 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parents[1] / "site"
 REPORTS = {
     "docs/synergy-balance.html": "시너지 밸런스",
+    "docs/synergy-balance-archive.html": "통합 전 밸런스",
     "docs/joint-report.html": "이전 합동 공격",
     "docs/synergy-growth.html": "이전 연계 성장",
     "docs/synergy-report.html": "이전 시너지 실험",

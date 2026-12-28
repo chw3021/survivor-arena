@@ -15,17 +15,17 @@ BASE = ROOT / ".godot/ui-preview"
 CAT = json.loads((ROOT / "data/synergies.json").read_text(encoding="utf8"))
 for key, entry in CAT["combos"].items():
     entry.update(CAT["states"][key.split(">")[0]]["link"])
-RULESET = "swap-group-v3"
+RULESET = "unified-joint-v6"
 
 
 def read_trials(path, *, reuse=False):
     """Unversioned rows use the old shot thresholds and different effects."""
     for n, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
         row = json.loads(line)
-        if row.get("ruleset") == RULESET:
+        if row.get("ruleset") == RULESET and row.get("timing") == "tick-first":
             yield row
         elif not reuse:
-            raise ValueError(f"{path}:{n}: expected {RULESET} trials, rerun measure_synergy.py")
+            raise ValueError(f"{path}:{n}: expected {RULESET} tick-first trials, rerun measure_synergy.py")
 
 
 def worker(jobs):
@@ -57,8 +57,12 @@ def main():
     ap.add_argument("--priority", action="store_true", help="11 cards: bare setup and 9 upgrades on finisher vs 10 upgrades solo")
     ap.add_argument("--growth", nargs="+", choices=("growth", "plain", "joint"), help="2–13 paid primary cards with or without link XP")
     ap.add_argument("--follow", choices=CAT["states"])
+    ap.add_argument("--rotation", choices=("setup", "equal", "equal-1s"), default="setup",
+                    help="setup primes hits with the first weapon, equal swaps every 2s, equal-1s every 1s")
     ap.add_argument("--reuse", type=Path, help=f"Reuse matching {RULESET} rows except --follow")
     options = ap.parse_args()
+    if options.rotation != "setup" and options.growth != ["joint"]:
+        ap.error("Use --growth joint for the equal-time comparison")
     BASE.mkdir(parents=True,exist_ok=True)
     jobs = []
     for seed, n in itertools.product(options.seeds, [1,5]):
@@ -90,10 +94,11 @@ def main():
         ap.error("--hp-cycles must be positive")
     for job in jobs:
         job["hp_cycles"] = options.hp_cycles
+        job["rotation"] = options.rotation
 
     def key(row):
         return (*(row[field] for field in ("a", "b", "seed", "targets", "picks", "mode", "seconds")),
-                row.get("hp_cycles", 1))
+                row.get("hp_cycles", 1), row.get("rotation", "setup"))
 
     previous = {}
     if options.reuse:

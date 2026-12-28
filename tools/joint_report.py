@@ -26,8 +26,10 @@ def build(source):
     assert len(results) == 612
     fired = set()
     entries = []
-    for key, spec in CAT["joints"].items():
+    for key in CAT["combos"]:
         a, b = key.split(">")
+        pair = key if key in CAT["joints"] else b+">"+a
+        spec = CAT["joints"][pair]
         entry = dict(name=spec["name"], order=[CAT["states"][w]["name"] for w in (a,b)], runs=[])
         for targets in (1,5):
             for seed in (1701,4591):
@@ -35,7 +37,8 @@ def build(source):
                     (a,"","solo"),(b,"","solo"),(a,b,"growth"),(a,b,"joint"))]
                 joint = group[-1]
                 fired.update(joint["joints"])
-                hits = [joint["joints"].get(k,0) for k in (key, b+">"+a)]
+                hits = [joint["joint_triggers"].get(k,0) for k in (key, b+">"+a)]
+                assert sum(hits) == joint["joints"][pair]
                 assert sum(hits) <= 10 and sum(hits)>0
                 damage = [r["timeline"][-1][1] for r in group]
                 entry["runs"].append([targets,seed,*damage,*hits])
@@ -49,7 +52,7 @@ def build(source):
     method = ('각 행의 화살표는 첫 교체 방향입니다. 교체형은 처음에 바로 교체하고, 버프와 디버프는 한 번 명중한 뒤 교체했습니다. '
               '두 번째 순환부터는 반대 방향의 연계도 받기 위해 선행 무기로 한 번 명중했습니다. '
               '후속 무기는 한 번 이상 맞히고 꺼낸 지 2초가 지나거나 재장전할 때 교체했습니다. 저격총은 첫 명중 직후 교체했습니다. '
-              '마지막 열은 120초 동안 표시 방향과 반대 방향으로 합동 공격이 발동한 횟수의 평균입니다.')
+              '두 순서 모두 같은 합동 공격을 사용합니다. 마지막 열은 120초 동안 각 교체 순서에서 발동한 횟수의 평균입니다.')
     head, count = re.subn(r'<p id="method">.*?</p>', f'<p id="method">{method}</p>', head)
     assert count == 1
     data = json.dumps(entries, ensure_ascii=False, separators=(",",":")).replace("<", "\\u003c")

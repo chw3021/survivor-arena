@@ -102,7 +102,8 @@ func run():
 	var tasks: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var file := FileAccess.open(args[1],FileAccess.WRITE)
 	for job in tasks:
-		var row: Dictionary = await measure(job.a,job.b,job.mode,int(job.picks),int(job.targets),int(job.seconds),int(job.seed),int(job.get("hp_cycles",1)))
+		var hold_frames: int = {"setup":0,"equal":120,"equal-1s":60}[job.get("rotation","setup")]
+		var row: Dictionary = await measure(job.a,job.b,job.mode,int(job.picks),int(job.targets),int(job.seconds),int(job.seed),int(job.get("hp_cycles",1)),hold_frames)
 		job.merge(row)
 		file.store_line(JSON.stringify(job))
 		file.flush()
@@ -110,7 +111,7 @@ func run():
 	quit()
 
 
-func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int,trial: int,hp_cycles: int) -> Dictionary:
+func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int,trial: int,hp_cycles: int,hold_frames: int) -> Dictionary:
 	game.reset()
 	var progression := mode in ["growth","plain","solo","joint"]
 	loadout.practice = "" if mode in ["growth","joint"] else "pierce_pistol"
@@ -164,6 +165,9 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	var reverse := 0
 	var swaps := 0
 	var frames := seconds*60
+	var first_frames := 0
+	# 동률일 때 일반 강화 우선권은 시작 순서에 관계없이 같은 무기부터 번갈아 준다.
+	var prefer_a := a < b
 	for frame in frames:
 		if progression:
 			while p._pending_passive_picks > 0:
@@ -175,6 +179,9 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 			if frame>0 and frame%interval==0:
 				timeline.append(sample(p,targets,a,b,spent,free))
 				var focus := a if b=="" or p.weapon_upgrade_count(a)<p.weapon_upgrade_count(b) else b
+				if hold_frames>0 and b!="" and p.weapon_upgrade_count(a)==p.weapon_upgrade_count(b):
+					focus = a if prefer_a else b
+					prefer_a = not prefer_a
 				upgrade(p,focus)
 				spent += 1
 		game.elapsed = frame*STEP
@@ -184,12 +191,18 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 			var t = targets[i]
 			t.vuln_left -= STEP
 			t.hp = t.max_hp * (1.0 - fmod(float(frame*hp_cycles)/frames + i*0.2,1.0))
+		# player._physics_process와 같이 현재 무기의 장전과 타이머를 갱신한 뒤 교체한다.
+		p._tick_timers(STEP)
+		p.synergy.tick(STEP)
 		if b != "":
 			var preparing: bool = p.weapon_id==a
 			# 교체형은 첫 교체 즉시, 버프·디버프는 첫 명중 직후. 두 번째 순환부터는 역방향 연계도 받는다.
 			var change: bool = trial_link.hit or (instant and swaps==0)
 			if not preparing and b!="sniper":
 				change = trial_link.hit and (frame-start>=120 or (p.reload_left>0 and frame-start>25))
+			# 고정 주기는 명중, 재장전, 무기 종류에 관계없이 같은 시간마다 교체한다.
+			if hold_frames>0:
+				change = frame-start==hold_frames
 			if change:
 				if p.synergy.rewarded:
 					if preparing: reverse += 1
@@ -197,8 +210,8 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 				p._try_switch_weapon()
 				swaps += 1
 				start = frame
-		p._tick_timers(STEP)
-		p.synergy.tick(STEP)
+		if p.weapon_id==a:
+			first_frames += 1
 		p._handle_actions(STEP)
 		await physics_frame
 	if p.synergy.rewarded:
@@ -208,8 +221,13 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	for t in targets: damage += t.total
 	assert(damage>0.0,a)
 	var result := {"dps":snappedf(damage/seconds,0.01),"forward":forward,"reverse":reverse,"swaps":swaps}
+	result.timing = "tick-first"
+	result.held = [first_frames,frames-first_frames]
+	if hold_frames>0 and b!="":
+		assert(first_frames*2==frames and swaps==frames/hold_frames-1)
 	if mode=="joint":
 		result.joints = p.synergy.joint.fired
+		result.joint_triggers = trial_link.joint_triggers
 		result.joint_damage = snappedf(p.synergy.joint.damage,0.01)
 	if progression:
 		timeline.append(sample(p,targets,a,b,spent,free))

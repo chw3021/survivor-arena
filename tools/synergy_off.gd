@@ -3,6 +3,16 @@ extends "res://scripts/synergy.gd"
 var hit := false
 var disabled := false
 var blocked_source := ""
+var joint_triggers := {}
+
+
+# 합동 공격 자체는 조합별로 집계한다. 실험에서만 발동 당시의 교체 순서를 별도로 기록한다.
+func _success(s: Dictionary, fx: int, enemy) -> void:
+	var before: float = joint.cooldown
+	super._success(s,fx,enemy)
+	if joint.cooldown > before:
+		var key := last_source+">"+str(s.wid)
+		joint_triggers[key] = joint_triggers.get(key,0)+1
 
 
 func switched(previous: String, previous_damage := 0.0) -> void:

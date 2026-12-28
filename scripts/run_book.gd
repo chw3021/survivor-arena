@@ -57,7 +57,8 @@ func discover(key: String, grade: int, joint := false) -> void:
 	var entry: Dictionary = synergies.get(key,{"grade":-1,"wins":0,"peak":0.0,"joint":false})
 	if joint:
 		var attacks: Dictionary = stats.get_or_add("joints",{})
-		attacks[key] = attacks.get(key,0)+1
+		var pair_key: String = Catalog.data.joints[key].key
+		attacks[pair_key] = attacks.get(pair_key,0)+1
 	if entry.grade < grade or (joint and not entry.get("joint",false)):
 		entry.grade = maxi(grade,entry.grade)
 		entry.joint = joint or entry.get("joint",false)
