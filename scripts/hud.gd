@@ -1021,6 +1021,12 @@ func _lift_card(card: Control,btn: Button) -> void:
 
 # 한글이 한두 글자만 다음 줄로 밀리면, 두 줄에 들어가는 어절 경계에서 나눈다.
 func _wrap_card_text(label: Label, text: String, width := CARD_WIDTH - 2 * CARD_PADDING) -> String:
+	# 발동 조건과 페널티를 나눠 쓴 카드는 각 줄 안에서만 자동 줄바꿈한다.
+	if text.contains("\n"):
+		var rows := PackedStringArray()
+		for row in text.split("\n"):
+			rows.append(_wrap_card_text(label, row, width))
+		return "\n".join(rows)
 	var font := label.get_theme_font("font")
 	var size := label.get_theme_font_size("font_size")
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
@@ -2268,7 +2274,12 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "augment":
 		var preview: Dictionary = player.preview_trait(wid, id)
 		if not preview.is_empty():
-			values = "%s %s" % [preview.label,preview.value]
+			var unit := ""
+			if preview.label in [tr("장탄"), tr("탄수")]:
+				unit = "발"
+			elif preview.label in [tr("발사 간격"), tr("재장전")]:
+				unit = "초"
+			values = "%s %s%s" % [preview.label,String.num(preview.value,2).trim_suffix(".0"),unit]
 			value_color = Art.GOOD if preview.better else Art.BAD
 	desc.visible = not desc.text.is_empty()
 	if desc.visible:

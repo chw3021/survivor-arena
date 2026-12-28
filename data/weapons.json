@@ -35,7 +35,7 @@
     "crit_chance": 0.1,
     "sfx_shot": "pistol_fire",
     "sfx_reload": "reload_pistol",
-    "note": "단발 사격 / 치명타 확률 10%"
+    "note": "한 발로 최대 2명 타격, 치명타 확률 10%"
   },
   {
     "id": "flamethrower",
@@ -53,7 +53,7 @@
     "speed": 0.0,
     "sfx_shot": "shot_flame",
     "sfx_reload": "reload_flame",
-    "note": "폭발 광역 화염"
+    "note": "전방에 부채꼴로 화염을 연속 분사"
   },
   {
     "id": "shotgun",
@@ -71,7 +71,7 @@
     "speed": 460.0,
     "sfx_shot": "shot_shotgun",
     "sfx_reload": "reload_shotgun",
-    "note": "근거리 산탄 사격"
+    "note": "근거리에서 산탄 5발을 한꺼번에 발사"
   },
   {
     "id": "assault_rifle",
@@ -89,7 +89,7 @@
     "speed": 600.0,
     "sfx_shot": "shot_assault",
     "sfx_reload": "reload_rifle",
-    "note": "연속 사격 · 기관총 전환 특성"
+    "note": "관통탄을 연사해 한 발로 최대 3명 타격"
   },
   {
     "id": "sniper",
@@ -107,7 +107,7 @@
     "speed": 900.0,
     "sfx_shot": "shot_sniper",
     "sfx_reload": "reload_heavy",
-    "note": "조준 후 강력한 단발 사격"
+    "note": "조준 후 한 발로 최대 5명 타격"
   },
   {
     "id": "taser",
@@ -127,7 +127,7 @@
     "charge_time": 0.7,
     "sfx_shot": "shot_taser",
     "sfx_reload": "reload_energy",
-    "note": "레이저 충전 사격 가능"
+    "note": "충전 후 전방의 적을 0.35초간 경직"
   },
   {
     "id": "emp_launcher",
@@ -166,7 +166,7 @@
     "aoe": 84.0,
     "sfx_shot": "shot_emp",
     "sfx_reload": "reload_heavy",
-    "note": "폭발 유탄"
+    "note": "적에게 맞거나 사거리 끝에 닿으면 폭발"
   },
   {
     "id": "aw_pierce_pistol",
