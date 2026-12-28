@@ -39,6 +39,7 @@ func _initialize():
 	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
 		quit(2)
 		return
+	create_timer(1600,true,false,true).timeout.connect(func():quit(1))
 	call_deferred("run")
 
 
@@ -186,6 +187,18 @@ func measure(wid: String, ids: Array) -> Dictionary:
 		check_beam_stacking(p, targets)
 	if p.has_aug("mg_overheat"):
 		check_heat(p, targets)
+	if wid=="flamethrower":
+		# 위 시간제 검사는 100프레임에 연료를 강제로 한 발로 바꾸므로 절약 효과는 별도로 확인한다.
+		seed(7117)
+		var start_count: int = p.attack_count
+		for tank in 8:
+			p._reset_ammo()
+			var capacity: int = p.ammo_left
+			for i in capacity*4:
+				if p.ammo_left<=0: break
+				p._attack(Vector2.LEFT)
+			assert(p.ammo_left==0)
+		result.tank_shots = p.attack_count-start_count
 	scene.queue_free()
 	await process_frame
 	await process_frame
@@ -310,7 +323,11 @@ func run():
 	assert(results.gl_chain.kill[0] == results.grenade_launcher.kill[0] + 1)
 	assert(results.gl_impact.first[0] > 0 and results.gl_impact.first[0] < results.grenade_launcher.first[0])
 	assert(results["pp_dual+pp_incendiary"].damage > results.pp_dual.damage)
-	assert(results["ft_super+ft_efficient"].shots > results.ft_super.shots)
+	assert(results.ft_super.tank_shots==8*ceili(results.ft_super.initial/2.0))
+	for base in ["flamethrower","ft_super"]:
+		var upgrade := "ft_efficient" if base=="flamethrower" else "ft_super+ft_efficient"
+		var saved: float = 1.0-float(results[base].tank_shots)/results[upgrade].tank_shots
+		assert(saved>0.20 and saved<0.50,upgrade)
 	assert(results["em_blackout+em_stun"].control > results.em_blackout.control)
 	assert(results["lz_repeater+lz_gravity"].control > results.lz_repeater.control)
 	for id in ["lz_plasma", "lz_trail", "lz_cool", "lz_sun"]:

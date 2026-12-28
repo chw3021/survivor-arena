@@ -21,7 +21,8 @@ func _ready() -> void:
 	ring_fx = Polygon2D.new()
 	ring_fx.color = Color(0.35, 0.75, 1.0, 0.28)
 	ring_fx.polygon = PackedVector2Array([
-		Vector2(-16, 6), Vector2(16, 6), Vector2(12, 14), Vector2(-12, 14),
+		Vector2(-18,5),Vector2(18,5),Vector2(18,9),Vector2(14,9),Vector2(14,12),
+		Vector2(10,12),Vector2(10,15),Vector2(-10,15),Vector2(-10,12),Vector2(-14,12),Vector2(-14,9),Vector2(-18,9)
 	])
 	add_child(ring_fx)
 	body = Sprite2D.new()

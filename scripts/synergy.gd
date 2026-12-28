@@ -30,12 +30,14 @@ var sweep := 0.0
 var link_xp := 0
 var growth_level := 0
 var previous_link := ""
+var joint: RefCounted
 const SAVED := ["now","turn","last_source","rewarded","buff","loaded","hits","shots","last_fired","charge_started",
 	"link_xp","growth_level","previous_link"]
 
 
 func _init(player) -> void:
 	p = player
+	joint = preload("res://scripts/joint_attack.gd").new(p)
 
 
 # 적의 인스턴스 ID는 이어하기 때 바뀌므로 대상별 상태는 적 레코드와 함께 저장한다.
@@ -44,6 +46,7 @@ func snapshot() -> Dictionary:
 	state.loaded = loaded.duplicate()
 	if not state.loaded.is_empty():
 		state.loaded.targets = {}
+	state.joint = joint.snapshot()
 	state.fast_reload = p.fast_sniper_reload
 	return state
 
@@ -52,6 +55,7 @@ func restore(state: Dictionary) -> void:
 	for key in SAVED:
 		if key in state and typeof(state[key]) == typeof(get(key)):
 			set(key,state[key])
+	joint.restore(state.get("joint",{}))
 	p.fast_sniper_reload = state.get("fast_reload",false)
 
 
@@ -62,6 +66,7 @@ func save_target(enemy, record: Dictionary) -> void:
 		var pool: Dictionary = get(key)
 		if pool.has(id) and pool[id].until > now:
 			state[key] = pool[id]
+	joint.save_enemy(id,state)
 	if loaded.get("targets",{}).has(id):
 		state.hits = loaded.targets[id]
 	if not state.is_empty():
@@ -74,6 +79,7 @@ func restore_target(enemy, record: Dictionary) -> void:
 	var state: Dictionary = record.synergy
 	record.erase("synergy")
 	var id: int = enemy.get_instance_id()
+	joint.restore_enemy(id,state)
 	for key in ["marks","windows","burns","fuel"]:
 		if state.has(key):
 			var pool: Dictionary = get(key)
@@ -115,6 +121,7 @@ func switched(previous: String) -> void:
 func tick(dt: float) -> void:
 	if not equipped():
 		return
+	joint.advance(dt)
 	_tick_effects(dt)
 	if loaded.get("fx") in [26,42] and now >= loaded.until:
 		loaded = {}
@@ -293,7 +300,8 @@ func _success(s: Dictionary, fx: int, enemy) -> void:
 		reward += "  ·  연계 +%d" % points
 	notice = "%s%s  ·  %s%s" % ["발견  " if fresh and not Loadout.developer and Loadout.practice.is_empty() else "", entry.name, Catalog.TIERS[s.g], reward]
 	notice_end = now+1.5
-	Game.book.discover(key, s.g)
+	var combined: bool = joint.success(key,fx,enemy,s)
+	Game.book.discover(key, s.g,combined)
 	Vfx.ring(p.global_position, GOLD, 35.0, 0.25)
 
 
@@ -494,20 +502,26 @@ func prepare(s: Dictionary, e, dmg: float, chance: float) -> Dictionary:
 				ctx.d *= 1.0+0.70*k
 		8, 32:
 			if pos.distance_to(s.center) <= s.radius*0.5:
-				ctx.d *= 1.0+k*(0.55 if fx==8 else 0.4)
+				ctx.d *= 1.0+k*(0.55 if fx==8 else (1.65 if s.neighbors==1 else 0.4))
 		17:
 			ctx.d *= 1.0+0.4*k
 			ctx.pierce = 1
 		18: ctx.d *= 1.0+0.35*k
 		19: ctx.d *= 1.0+k*minf(0.40,0.15+0.05*(n-1))
-		20: ctx.d *= 1.0+k*(0.55 if m.get("pushed",0.0)>now else 0.30)
-		25: ctx.chance += 0.25
+		20: ctx.d *= 1.0+k*(0.28 if m.get("pushed",0.0)>now else 0.15)
+		25:
+			ctx.chance += 0.25
+			if _near(pos,175,id).is_empty():
+				ctx.d *= 1.0+0.45*k
+		30:
+			if _near(pos,175,id).is_empty():
+				ctx.d *= 1.0+0.65*k
 		28: ctx.d *= 1.0+0.30*k
 		31:
 			if s.get("neighbors",0)==1:
-				ctx.d *= 1.0+2.0*k
+				ctx.d *= 1.0+2.7*k
 			else:
-				ctx.d *= 1.0+k*(1.0 if id == s.get("strongest",0) else 0.35)
+				ctx.d *= 1.0+k*(1.1 if id == s.get("strongest",0) else 0.55)
 		33:
 			if n <= 4:
 				ctx.d *= 1.0+0.5*(1.0-ratio)*k
@@ -575,7 +589,11 @@ func _finish_batch(b: Dictionary) -> void:
 		57:
 			if b.single: _hit(e,d*0.30,"pierce_pistol")
 		68:
-			_area(e.global_position if _live(e) else at,75,d*mini(b.win.n+1,4),AR,FIRE,0,b.win.get("limits",{}))
+			var center: Vector2 = e.global_position if _live(e) else at
+			var power := d*mini(b.win.n+1,4)
+			if _near(center,75).size()==1:
+				power *= 1.75
+			_area(center,75,power,AR,FIRE,0,b.win.get("limits",{}))
 
 
 func _scatter(at: Vector2, damage: float, dir: Vector2) -> void:
@@ -636,7 +654,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 				var left := maxf(0.0,burn.until-now)
 				var ticks := maxi(0,floori((burn.until-burn.next)/0.5+0.001)+1)
 				burns.erase(id)
-				_hit(e,burn.d*ticks+d*minf(0.2,left*0.05),wid)
+				_hit(e,burn.d*ticks+d*minf(0.10,left*0.025),wid)
 		13:
 			if n%4 == 0 and n<=12 and _zone(s):
 				s.limits.max = 1
@@ -653,8 +671,9 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 					_later(tick*0.5,"bleed",at,d*0.5,wid,id)
 		22:
 			if _zone(s):
+				var split := {id:true}
 				for angle in [-0.45,0.45]:
-					_line(at,at+s.dir.rotated(angle)*190,12,d*0.35,wid)
+					_line(at,at+s.dir.rotated(angle)*190,12,d*0.35,wid,ARC,split)
 		23:
 			if _zone(s): _area(at,104,d*0.35,wid,ARC,55,s.limits)
 		24:
@@ -767,7 +786,7 @@ func resolve(s: Dictionary, ctx: Dictionary, e, dmg: float, crit: bool, killed: 
 		69:
 			if _zone(s):
 				s.limits.max = 1
-				_later(0.5,"blast",at,d*0.15,wid,0,150 if killed else 75,Vector2.ZERO,s.limits)
+				_later(0.5,"blast",at,d*0.08,wid,0,150 if killed else 75,Vector2.ZERO,s.limits)
 		70:
 			if n%2==0 and n<=6 and _zone(s,1): _area(at,64,d*1.5,wid)
 		71:

@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--picks", type=int, nargs="+", default=[0, 4, 8])
     ap.add_argument("--modes", nargs="+", choices=("both", "off", "forward"), default=["both", "off", "forward"])
     ap.add_argument("--priority", action="store_true", help="11 cards: bare setup and 9 upgrades on finisher vs 10 upgrades solo")
-    ap.add_argument("--growth", nargs="+", choices=("growth", "plain"), help="2–13 paid primary cards with or without link XP")
+    ap.add_argument("--growth", nargs="+", choices=("growth", "plain", "joint"), help="2–13 paid primary cards with or without link XP")
     ap.add_argument("--follow", choices=CAT["states"])
     ap.add_argument("--reuse", type=Path, help="Use existing matching rows except --follow, or fill in missing trials")
     options = ap.parse_args()

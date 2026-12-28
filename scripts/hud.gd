@@ -76,6 +76,10 @@ var _gem_tex_cache: Dictionary = {}
 
 const SynergyCatalog := preload("res://scripts/synergy_catalog.gd")
 var _link_label: Label
+var _joint_bar: HBoxContainer
+var _joint_caption: Label
+var _joint_icons: Array[TextureRect] = []
+var _joint_rule: StyleBoxFlat
 var _link_growth: ProgressBar
 var _link_caption: Label
 var _link_refresh := 0.0
@@ -129,6 +133,7 @@ func _ready() -> void:
 	_link_label.offset_top = -86
 	_link_label.offset_bottom = -57
 	_build_link_growth()
+	_build_joint()
 	if Loadout.developer:
 		_build_admin_boss_btn()
 		_build_tune_panel()
@@ -155,6 +160,77 @@ var _admin_btn_cache: Button = null
 var _admin_level_btn: Button = null
 var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
+
+
+func _build_joint() -> void:
+	_joint_bar = HBoxContainer.new()
+	_joint_bar.name = "JointStatus"
+	_joint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_joint_bar)
+	_joint_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_joint_bar.offset_left = -175
+	_joint_bar.offset_right = 175
+	_joint_bar.offset_top = -120
+	_joint_bar.offset_bottom = -90
+	_joint_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_joint_bar.add_theme_constant_override("separation",0)
+	for i in 2:
+		var tile := PanelContainer.new()
+		var box := StyleBoxFlat.new()
+		box.set_border_width_all(2)
+		box.bg_color = Color("191526ed")
+		tile.add_theme_stylebox_override("panel",box)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_joint_bar.add_child(tile)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(36,24)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(icon)
+		_joint_icons.append(icon)
+		if i == 0:
+			_joint_caption = UI.label(_joint_bar,"",15,Art.GOOD)
+			_joint_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_joint_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_joint_caption.custom_minimum_size.x = 210
+			_joint_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_joint_caption.add_theme_constant_override("outline_size",4)
+			_joint_rule = StyleBoxFlat.new()
+			_joint_rule.bg_color = Color("191526d0")
+			_joint_rule.border_width_bottom = 2
+			_joint_caption.add_theme_stylebox_override("normal",_joint_rule)
+	_joint_bar.hide()
+
+
+func _refresh_joint() -> void:
+	_joint_bar.visible = _link_growth.visible
+	weapon_swap.bottom_margin = 120.0 if _joint_bar.visible else 0.0
+	if not _joint_bar.visible:
+		return
+	var attack = player.synergy.joint
+	var active: bool = attack.show_left>0
+	var lit: Color = Art.GOLD if active or attack.ready() else Art.GOOD
+	for i in 2:
+		var id: String = player.weapon_slot_id(i)
+		var icon := _joint_icons[i]
+		var charged: bool = active or attack.charged.has(id)
+		if icon.get_meta("wid","")!=id:
+			icon.set_meta("wid",id)
+			icon.texture = AugmentCatalog.icon_texture("weapon:"+id)
+		icon.modulate = Color.WHITE if charged else Color("857b8c")
+		var box: StyleBoxFlat = icon.get_parent().get_theme_stylebox("panel")
+		box.border_color = lit if charged else UiTheme.C_BORDER
+	_joint_rule.border_color = lit if active or attack.charged.size()==2 else UiTheme.C_BORDER
+	_joint_caption.add_theme_color_override("font_color",lit)
+	if active:
+		_joint_caption.text = attack.banner
+	elif attack.ready():
+		_joint_caption.text = "다음 연계에 합동 공격"
+	else:
+		var timer := "   ·   %d초" % ceili(attack.cooldown) if attack.cooldown>0 else ""
+		_joint_caption.text = "합동 공격   %d / 2%s" % [attack.charged.size(),timer]
 
 
 func _build_link_growth() -> void:
@@ -215,6 +291,7 @@ func _process(delta: float) -> void:
 		_link_refresh = 0.1
 		_link_label.text = player.synergy.hint() if Game.running and not player.choosing_passive else ""
 		_refresh_link_growth()
+		_refresh_joint()
 	if _gem_balloon.visible:
 		_place_gem_balloon()
 	if _card_mouse_unlock_at >= 0 and Time.get_ticks_msec() >= _card_mouse_unlock_at:
@@ -2550,6 +2627,9 @@ func _weapon_sheet() -> void:
 		if Loadout.practice.is_empty():
 			UI.label(body,"연계 Lv.%d   ·   누적 경험치 %d" % [player.synergy.growth_level,player.synergy.link_xp],17,Art.GOOD)
 			UI.label(body,SynergyCatalog.GROWTH_HELP,15,UiTheme.C_TEXT,true)
+			var attack = player.synergy.joint
+			UI.label(body,"합동 공격   ·   %d / 2   ·   대기 %d초" % [attack.charged.size(),ceili(attack.cooldown)],17,Art.GOLD)
+			UI.label(body,SynergyCatalog.JOINT_HELP,15,UiTheme.C_TEXT,true)
 			UI.label(body,SynergyCatalog.GROWTH_LIMIT,15,UiTheme.C_MUTED,true)
 		UI.label(body,"아래 효과 설명은 골드 기준입니다. 고유 상태 시간은 현재 등급으로 표시됩니다.",15,UiTheme.C_MUTED,true)
 		for i in 2:
@@ -2560,4 +2640,8 @@ func _weapon_sheet() -> void:
 			UI.label(body,"%s → %s   ·   %s" % [state.name,SynergyCatalog.data.states[other].name,link.name],17,Art.GOOD)
 			UI.label(body,"%s %d초   ·   %s" % [state.state,state.seconds+grade,state.trigger],15,UiTheme.C_ACCENT,true)
 			UI.label(body,link.effect,15,UiTheme.C_TEXT,true)
+			if Loadout.practice.is_empty():
+				var spec: Dictionary = SynergyCatalog.data.joints[first+">"+other]
+				UI.label(body,"%s   ·   %s" % [spec.name,spec.role],16,Art.GOLD)
+				UI.label(body,spec.effect,15,UiTheme.C_TEXT,true)
 	_record_layer.show()

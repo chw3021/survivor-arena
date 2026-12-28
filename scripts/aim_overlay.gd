@@ -1,6 +1,8 @@
 extends Node2D
 
-## 조준 궤적(화살표/원뿔/저격 수축) + 머리 위 원형 장전 타이머.
+const Ink := preload("res://scripts/pixel_ink.gd")
+
+## 조준 궤적(화살표/원뿔/저격 수축) + 머리 위 장전 게이지.
 
 var player: Node = null
 
@@ -28,8 +30,8 @@ func _draw() -> void:
 		var at := get_local_mouse_position().round()
 		var color := Color("85fff8") if Loadout.options.contrast else Color("ffe694")
 		for dir in [Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT]:
-			draw_line(at+dir*6,at+dir*15,Color("251422"),5)
-			draw_line(at+dir*7,at+dir*14,color,2)
+			Ink.line(self,at+dir*6,at+dir*15,Color("251422"),5)
+			Ink.line(self,at+dir*7,at+dir*14,color,2)
 
 
 func _draw_reload_ring() -> void:
@@ -77,7 +79,7 @@ func _draw_aim_preview() -> void:
 	var self_aoe: float = float(shape.get("self_aoe", 0.0))
 
 	if self_aoe > 1.0:
-		draw_arc(Vector2.ZERO, self_aoe, 0.0, TAU, 28, Color(tip.r, tip.g, tip.b, 0.45), 1.5, true)
+		Ink.arc(self,Vector2.ZERO,self_aoe,Color(tip.r,tip.g,tip.b,0.45),3,0,TAU,true)
 
 	if wid == "sniper":
 		_draw_arrow(origin, dir, reach, tip)
@@ -85,7 +87,7 @@ func _draw_aim_preview() -> void:
 		var charge: float = clampf(float(player.get("sniper_charge")), 0.0, 1.0)
 		if charge > 0.02:
 			var tick := origin + dir * (reach * charge)
-			draw_circle(tick, 4.0, Color(tip.r, tip.g, tip.b, 0.95))
+			Ink.dot(self,tick,Color(tip.r,tip.g,tip.b,0.95),7)
 		return
 
 	if wid == "taser" or kind == "cone":
@@ -136,33 +138,27 @@ func _draw_aim_preview() -> void:
 
 func _draw_arrow(origin: Vector2, dir: Vector2, reach: float, col: Color) -> void:
 	var tip := origin + dir * reach
-	draw_line(origin, tip, col, 2.0, true)
+	Ink.line(self,origin, tip, col,2.0)
 	var back := -dir
 	var left := back.rotated(-0.55) * 14.0
 	var right := back.rotated(0.55) * 14.0
-	draw_line(tip, tip + left, col, 2.0, true)
-	draw_line(tip, tip + right, col, 2.0, true)
+	Ink.line(self,tip, tip + left, col,2.0)
+	Ink.line(self,tip, tip + right, col,2.0)
 
 
 func _draw_blast(center: Vector2, radius: float, fill: Color, edge: Color) -> void:
-	draw_circle(center, radius, Color(fill.r, fill.g, fill.b, 0.12))
-	draw_arc(center, radius, 0.0, TAU, 28, edge, 1.5, true)
+	Ink.fill(self,center,radius,Color(fill.r,fill.g,fill.b,0.12))
+	Ink.arc(self,center,radius,edge,3,0,TAU,true)
 
 
 func _draw_cone(origin: Vector2, dir: Vector2, reach: float, spread: float, fill: Color, edge: Color) -> void:
+	if spread <= 0.001: return
 	var left_dir := dir.rotated(-spread)
 	var right_dir := dir.rotated(spread)
 	var left := origin + left_dir * reach
 	var right := origin + right_dir * reach
-	var pts := PackedVector2Array([origin, left])
-	var arc_steps := 10
-	for i in range(1, arc_steps):
-		var t := float(i) / float(arc_steps)
-		var a := lerpf(-spread, spread, t)
-		pts.append(origin + dir.rotated(a) * reach)
-	pts.append(right)
-	var fill_col := Color(fill.r, fill.g, fill.b, 0.18)
-	draw_colored_polygon(pts, fill_col)
-	draw_line(origin, left, edge, 2.0, true)
-	draw_line(origin, right, edge, 2.0, true)
-	draw_arc(origin, reach, dir.angle() - spread, dir.angle() + spread, 16, edge, 1.5, true)
+	for i in range(1,6):
+		Ink.arc(self,origin,reach*i/6.0,Color(fill.r,fill.g,fill.b,0.18),3,dir.angle()-spread,2*spread,true)
+	Ink.line(self,origin,left,edge,2)
+	Ink.line(self,origin,right,edge,2)
+	Ink.arc(self,origin,reach,edge,3,dir.angle()-spread,2*spread,true)

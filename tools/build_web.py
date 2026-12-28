@@ -40,10 +40,23 @@ def publish_synergies(docs):
     expected = {f"{a}>{b}" for a in states for b in states if a != b}
     if len(states) != 9 or set(combos) != expected or {r["id"] for r in combos.values()} != set(range(1, 73)):
         raise ValueError("Invalid directional weapon combinations")
+    joints = catalog["joints"]
+    if set(joints) != expected or {row["pair"] for row in joints.values()} != set(range(1, 37)):
+        raise ValueError("Invalid joint attacks")
+    shutil.copy2(ASSETS / "vfx/joint_guide.png", docs)
+    audio = docs / "sfx"
+    audio.mkdir(exist_ok=True)
+    for i in range(1, 37):
+        shutil.copy2(ASSETS / "sfx" / f"joint_{i:02}.wav", audio)
     rows = []
     for key, row in combos.items():
         a, b = key.split(">")
-        fields = [states[a]["name"], states[b]["name"], row["name"], row["role"], row["effect"]]
+        joint = joints[key]
+        reverse = joints[b + ">" + a]
+        if joint["pair"] != reverse["pair"] or joint["name"] != reverse["name"] or joint["effect"] == reverse["effect"]:
+            raise ValueError(f"Inconsistent joint attack for {key}")
+        fields = [states[a]["name"], states[b]["name"], row["name"], row["role"], row["effect"],
+                  joint["name"], joint["role"] + " · " + joint["use"], joint["effect"]]
         rows.append(f'<tr data-a="{escape(a)}" data-b="{escape(b)}">' +
                     "".join(f"<td>{escape(value)}</td>" for value in fields) + "</tr>")
     html = (SITE / "docs" / "synergies.html").read_text(encoding="utf-8")

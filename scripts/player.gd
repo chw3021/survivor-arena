@@ -3827,6 +3827,31 @@ func _reload_duration(duration: float) -> float:
 	return maxf(0.05, duration * mul * (0.9 if Loadout.bonus("rise_8") else 1.0))
 
 
+# 장비 정보를 읽는 동안 현재 탄창이나 충전 상태를 바꾸지 않는다.
+func joint_dps(wid: String) -> float:
+	var sample = get_script().new()
+	sample.weapon_id = wid
+	sample.augments = weapon_augments_for(wid)
+	sample.stat_bonus_pct = weapon_stats_for(wid).bonus
+	for key in ["hp","max_hp","velocity","attack_speed_mul","momentum_stacks","blessings"]:
+		sample.set(key,get(key))
+	var w: Dictionary = sample._current_weapon()
+	var interval: float = w.cooldown/maxf(0.2,attack_speed_mul)
+	if sample._is_charge_weapon():
+		interval += sample._charge_time()
+	if wid == "assault_rifle" and w.get("burst",1)>1:
+		var gap := 0.075 if sample.has_aug("ar_mac10") else 0.10
+		interval = (gap*(w.burst-1)+maxf(interval,0.16))/w.burst
+	var pellets: int = sample._attack_shape(w).pellets
+	var capacity: int = maxi(1,int(w.ammo)/(2 if wid=="flamethrower" and sample.has_aug("ft_super") else 1))
+	var per_shot: float = w.damage*pellets
+	if wid=="taser" and sample._is_charge_weapon():
+		per_shot *= 2.2 if sample.has_aug("lz_high") else 1.55
+	var cycle: float = interval*capacity+sample._reload_duration(w.reload)
+	sample.free()
+	return per_shot*capacity/maxf(cycle,0.01)
+
+
 func sheet() -> Dictionary:
 	var w := _current_weapon()
 	var shape := _attack_shape(w)

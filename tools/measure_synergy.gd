@@ -111,14 +111,15 @@ func run():
 
 func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int,trial: int,hp_cycles: int) -> Dictionary:
 	game.reset()
-	var progression := mode in ["growth","plain","solo"]
-	loadout.practice = "" if mode=="growth" else "pierce_pistol"
+	var progression := mode in ["growth","plain","solo","joint"]
+	loadout.practice = "" if mode in ["growth","joint"] else "pierce_pistol"
 	seed(trial)
 	var scene := Node2D.new()
 	root.add_child(scene)
 	current_scene = scene
 	var p = player_scene.instantiate()
 	scene.add_child(p)
+	p.synergy.joint.enabled = mode=="joint"
 	p.set_physics_process(false)
 	p.get_node("Camera2D").enabled = false
 	var origin: Vector2 = p.get_global_mouse_position()-OFFSETS[0]
@@ -215,6 +216,9 @@ func measure(a: String,b: String,mode: String,picks: int,count: int,seconds: int
 	for t in targets: damage += t.total
 	assert(damage>0.0,a)
 	var result := {"dps":snappedf(damage/seconds,0.01),"forward":forward,"reverse":reverse,"swaps":swaps}
+	if mode=="joint":
+		result.joints = p.synergy.joint.fired
+		result.joint_damage = snappedf(p.synergy.joint.damage,0.01)
 	if progression:
 		timeline.append(sample(p,targets,a,b,spent,free))
 		result.timeline = timeline

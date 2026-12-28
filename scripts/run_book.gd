@@ -49,13 +49,19 @@ func reset() -> void:
 	active_slot = false
 
 
-func discover(key: String, grade: int) -> void:
+func discover(key: String, grade: int, joint := false) -> void:
 	if Loadout.developer or not Loadout.practice.is_empty() or key not in Catalog.data.combos:
 		return
 	var seen: Dictionary = stats.get_or_add("links",{})
 	seen[key] = seen.get(key,0)+1
-	if not synergies.has(key) or synergies[key].grade < grade:
-		synergies[key] = {"grade":grade, "wins":synergies.get(key,{}).get("wins",0), "peak":synergies.get(key,{}).get("peak",0.0)}
+	var entry: Dictionary = synergies.get(key,{"grade":-1,"wins":0,"peak":0.0,"joint":false})
+	if joint:
+		var attacks: Dictionary = stats.get_or_add("joints",{})
+		attacks[key] = attacks.get(key,0)+1
+	if entry.grade < grade or (joint and not entry.get("joint",false)):
+		entry.grade = maxi(grade,entry.grade)
+		entry.joint = joint or entry.get("joint",false)
+		synergies[key] = entry
 		if not save_history():
 			stats.save_failed = true
 

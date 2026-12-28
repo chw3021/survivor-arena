@@ -72,6 +72,14 @@ func _select(a: String,b: String) -> void:
 			var found: bool = Game.book.synergies.has(first+">"+id)
 			btn = UI.button(targets,title+("  ✓" if found else ""),_select.bind(first,id),id==second)
 			_icon(btn,id)
+	var pairs := {}
+	var found_directions := 0
+	for key in Catalog.data.joints:
+		if Game.book.synergies.get(key,{}).get("joint",false):
+			pairs[Catalog.data.joints[key].pair] = true
+			found_directions += 1
+	UI.label(detail,"합동 공격   ·   %d / 36종   ·   %d / 72방향" % [pairs.size(),found_directions],18,Art.GOLD)
+	UI.label(detail,Catalog.JOINT_HELP,15,UiTheme.C_TEXT,true)
 	_info(first,second)
 	_info(second,first)
 	UI.label(detail,"연계 성장   ·   전투마다 초기화",18,Art.GOOD)
@@ -104,4 +112,19 @@ func _info(a: String,b: String) -> void:
 	if not record.is_empty():
 		progress = "최고 %s   ·   승리 %d회   ·   직접 공격 최대 피해 %d" % [Catalog.TIERS[record.grade],record.wins,roundi(record.get("peak",0.0))]
 	UI.label(detail,progress,15,UiTheme.C_MUTED,true)
+	var spec: Dictionary = Catalog.data.joints[a+">"+b]
+	var seen := "발견" if record.get("joint",false) else "미발견"
+	UI.label(detail,"합동 공격   ·   %s   ·   %s" % [spec.name,seen],17,Art.GOLD,true)
+	var preview := TextureRect.new()
+	var shot := AtlasTexture.new()
+	var index := int(combo.id)-1
+	shot.atlas = load("res://assets/vfx/joint_guide.png")
+	shot.region = Rect2((index%8)*256,(index/8)*144,256,144)
+	preview.texture = shot
+	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail.add_child(preview)
+	UI.label(detail,spec.effect,16,UiTheme.C_TEXT,true)
+	UI.label(detail,"%s   ·   %s" % [spec.role,spec.use],15,UiTheme.C_ACCENT,true)
 	detail.add_child(HSeparator.new())

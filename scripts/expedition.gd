@@ -567,7 +567,7 @@ func setup_status() -> void:
 	if Loadout.options.guide and Loadout.is_normal_run() and not Loadout.developer and Game.book.pending.is_empty():
 		lessons = UI.row(hud.root)
 		lessons.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		lessons.position = Vector2(get_viewport_rect().size.x/2-245,get_viewport_rect().size.y-138)
+		lessons.position = Vector2(get_viewport_rect().size.x/2-245,get_viewport_rect().size.y-180)
 		instructions = UI.label(lessons,"",17,Color.WHITE)
 		instructions.add_theme_constant_override("outline_size",5)
 		instructions.custom_minimum_size.x = 370

@@ -108,7 +108,9 @@ func _event(ev: Dictionary) -> void:
 		"blast":
 			_area(ev.pos, ev.r, ev.d, ev.wid, FIRE, 0, ev.limits)
 		"follow":
-			_area(e.global_position if _live(e) else ev.pos, ev.r, ev.d, ev.wid)
+			var center: Vector2 = e.global_position if _live(e) else ev.pos
+			var isolated := _near(center,ev.r).size()==1
+			_area(center,ev.r,ev.d*(3.0 if isolated else 1.0),ev.wid)
 		"shock":
 			_area(ev.pos, ev.r, ev.d, ev.wid, ARC)
 			for other in _near(ev.pos, ev.r):

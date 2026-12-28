@@ -18,8 +18,34 @@ test('published synergy guide lists every ordered pair and embeds the game catal
   const expected = mains.flatMap(a => mains.filter(b => a !== b).map(b => a + '>' + b));
   const rows = [...html.matchAll(/<tr data-a="([^"]+)" data-b="([^"]+)">/g)];
   assert.equal(expected.length, 72);
+  assert.deepEqual(Object.keys(catalog.joints).sort(),expected.sort());
+  assert.equal(new Set(Object.values(catalog.joints).map(j=>j.name)).size,36);
+  for (const j of Object.values(catalog.joints)) {
+    assert.ok(html.split('<script')[0].includes(j.effect));
+    const cue = String(j.pair).padStart(2,'0');
+    assert.ok(readFileSync(new URL('../build/web/docs/sfx/joint_'+cue+'.wav', import.meta.url)).length>10000);
+  }
   assert.deepEqual(rows.map(([, a, b]) => a + '>' + b).sort(), expected.sort());
   assert.deepEqual(JSON.parse(html.match(/id="catalog">([^<]+)<\/script>/)[1]), catalog);
+});
+
+test('joint combat report uses paired single, growth and joint trials for both target sets', () => {
+  const html = readFileSync(new URL('../build/web/docs/joint-report.html', import.meta.url),'utf8');
+  const rows = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
+  const catalog = JSON.parse(readFileSync(new URL('../data/synergies.json',import.meta.url)));
+  const list = Object.keys(catalog.joints).map(k=>k.split('>').map(w=>catalog.states[w].name).join('>'));
+  assert.deepEqual(rows.map(r=>r.order.join('>')).sort(), list.sort());
+  const seen = new Set();
+  for (const r of rows) {
+    assert.deepEqual(r.runs.map(([n,seed])=>[n,seed]), [[1,1701],[1,4591],[5,1701],[5,4591]]);
+    for (const [, ,a,b,base,total,fwd,back] of r.runs) {
+      assert.ok(Math.min(a,b,base,total)>0 && total>=base);
+      assert.ok(fwd+back>0 && fwd+back<=10);
+      if(fwd) seen.add(r.order.join('>'));
+      if(back) seen.add([...r.order].reverse().join('>'));
+    }
+  }
+  assert.equal(seen.size,72);
 });
 
 test('link growth report covers every direction at equal card budgets', () => {

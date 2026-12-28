@@ -99,7 +99,7 @@ func _ready() -> void:
 		AudioServer.register_stream_as_sample(heartbeat)
 	_streams["heartbeat"] = heartbeat
 
-	for i in POOL + CUE_VOICES + 2:
+	for i in POOL + CUE_VOICES + 3:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
 		p.volume_db = 0.0
@@ -412,6 +412,8 @@ func _play_now(id: String, pitch: float, volume_db: float, demo := false) -> voi
 
 
 func _next_voice(id: String) -> AudioStreamPlayer:
+	if id.begins_with("joint_"):
+		return _players[POOL + CUE_VOICES + 1]
 	if id == "weapon_switch" or id.begins_with("switch_"):
 		return _weapon_swap
 	var cue := id in CUES
@@ -471,6 +473,8 @@ func _load_streams() -> void:
 	var ids := SFX_IDS.duplicate()
 	for wid in WeaponCatalog.pickable_ids():
 		ids.append("switch_" + wid)
+	for number in range(1,37):
+		ids.append("joint_%02d" % number)
 	for id in ids:
 		var path: String = SFX_DIR + id + ".wav"
 		if not ResourceLoader.exists(path):

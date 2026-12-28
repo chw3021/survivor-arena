@@ -29,14 +29,15 @@ func _ready() -> void:
 	pedestal = Polygon2D.new()
 	pedestal.color = Color(0.16, 0.1, 0.1, 0.95)
 	pedestal.polygon = PackedVector2Array([
-		Vector2(-12, 8), Vector2(12, 8), Vector2(16, 16), Vector2(-16, 16)
+		Vector2(-12,8), Vector2(12,8), Vector2(12,12), Vector2(16,12), Vector2(16,16), Vector2(-16,16), Vector2(-16,12), Vector2(-12,12)
 	])
 	add_child(pedestal)
 
 	ring_fx = Polygon2D.new()
 	ring_fx.color = Color(0.72, 0.28, 0.22, 0.25)
 	ring_fx.polygon = PackedVector2Array([
-		Vector2(-18, 4), Vector2(18, 4), Vector2(14, 12), Vector2(-14, 12)
+		Vector2(-18,5),Vector2(18,5),Vector2(18,9),Vector2(14,9),Vector2(14,12),
+		Vector2(10,12),Vector2(10,15),Vector2(-10,15),Vector2(-10,12),Vector2(-14,12),Vector2(-14,9),Vector2(-18,9)
 	])
 	add_child(ring_fx)
 

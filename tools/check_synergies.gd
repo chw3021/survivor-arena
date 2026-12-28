@@ -28,6 +28,7 @@ func _initialize():
 	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
 		quit(2)
 		return
+	create_timer(240,true,false,true).timeout.connect(func(): quit(1))
 	call_deferred("run")
 
 
@@ -138,9 +139,49 @@ func pair_test(a: String,b: String):
 	assert(p.synergy.fields.is_empty())
 	assert(p.synergy.events.is_empty())
 	assert(p.synergy.delayed.is_empty())
+	_check_joint(p,a,b,targets[0])
 	scene.queue_free()
 	await process_frame
 	return true
+
+
+func _check_joint(p, a: String,b: String, target):
+	var syn = p.synergy
+	var joint = syn.joint
+	assert(joint.charged.size()==1 and joint.charged.has(b))
+	var link := a+">"+b
+	var vfx = root.get_node("Vfx")
+	var silent: bool = vfx.quiet
+	vfx.quiet = false
+	for wid in [a,b]:
+		p._try_switch_weapon()
+		assert(p.weapon_id==wid)
+		var shot := {"wid":wid,"g":syn.grade(),"turn":syn.turn,"dir":Vector2.RIGHT}
+		var fx := int(Catalog.pair(syn.last_source,wid).id)
+		syn._success(shot,fx,target)
+		syn._success(shot,fx,target)
+		if wid==a: assert(joint.ready() and joint.fired.is_empty())
+	assert(joint.fired.get(link)==1 and not joint.ready())
+	assert(not joint.state.is_empty() and joint.charged.is_empty())
+	var budget: float = joint.state.left
+	var cap: float = joint.state.limit
+	var hp: float = target.hp
+	for tick in 192:
+		joint.advance(1.0/60)
+	assert(joint.state.is_empty())
+	assert(is_instance_valid(vfx._canvas) and vfx._canvas.jobs.any(func(job):return job.joint))
+	assert(p.get_children().any(func(child):return child is Sprite2D and child.z_index==18 and child.texture!=null))
+	vfx.quiet = silent
+	assert(joint.damage>0 and joint.damage<=budget+0.01,link)
+	assert(target.hp>=hp-cap-0.01,link)
+	assert(joint.fired.size()==1 and joint.cooldown>8)
+	assert(root.get_node("Game").book.synergies[link].joint)
+	for wid in [a,b]:
+		p._try_switch_weapon()
+		syn._success({"wid":wid,"g":syn.grade(),"turn":syn.turn},int(Catalog.pair(syn.last_source,wid).id),target)
+	assert(not joint.ready() and joint.charged.size()==2)
+	joint.advance(9.0)
+	assert(joint.ready() and joint.fired.size()==1)
 
 
 func _check_pursuit(p, enemy):
@@ -199,6 +240,16 @@ func _checkpoint():
 	var target = current_scene.spawner._spawn_formed(Vector2(-220,0),"walker")
 	p.synergy._mark(target,"shotgun",p.synergy.turn,3.0)
 	p.ammo_left = 1
+	target.max_hp = 3000
+	target.hp = 3000
+	var special = p.synergy.joint
+	special.charged = {"shotgun":true,"assault_rifle":true}
+	assert(special.success("shotgun>assault_rifle",19,target,{"wid":"assault_rifle"}))
+	special.advance(0.05)
+	var paid: float = special.state.hits[target.get_instance_id()]
+	assert(paid>0 and special.state.step==1)
+	p.synergy.joint.charged = {"shotgun":true}
+	p.synergy.joint.cooldown = 5.0
 	p.synergy.link_xp = 7
 	p.synergy.growth_level = 1
 	p.synergy.previous_link = "assault_rifle>shotgun"
@@ -211,15 +262,27 @@ func _checkpoint():
 	p = current_scene.player
 	var syn = p.synergy
 	assert(syn.marks.size()==1 and syn.last_source=="shotgun")
+	assert(syn.joint.charged.has("shotgun") and is_equal_approx(syn.joint.cooldown,5.0))
 	assert(syn.link_xp==7 and syn.growth_level==1 and syn.previous_link=="assault_rifle>shotgun")
 	var restored = instance_from_id(syn.marks.keys()[0])
 	assert(is_instance_valid(restored) and restored.is_in_group("enemies"))
+	assert(syn.joint.state.step==1 and syn.joint.state.target==restored.get_instance_id())
+	assert(is_equal_approx(syn.joint.state.hits[restored.get_instance_id()],paid))
+	var original: float = syn.joint.state.left
+	var remaining: float = syn.joint.state.limit-paid
+	syn.joint.advance(0.6)
+	assert(syn.joint.state.is_empty() and syn.joint.damage<=original+0.01)
+	assert(is_equal_approx(syn.joint.damage,remaining))
 	var w: Dictionary = p._current_weapon()
 	syn.begin(w,Vector2.LEFT)
 	p._deal_weapon_hit(restored,2,0,false,0,w)
 	assert(syn.rewarded and p.weapon_bags.shotgun.ammo_left==2)
 	assert(syn.link_xp==9 and syn.growth_level==1)
 	var hud = current_scene.hud
+	hud._refresh_link_growth()
+	hud._refresh_joint()
+	assert(hud._joint_bar.visible and hud._joint_caption.text.contains("2 / 2"))
+	assert(hud._joint_icons[0].texture and hud._joint_icons[1].texture)
 	hud._toggle_pause_modal()
 	hud._weapon_sheet()
 	for i in 5: await process_frame
@@ -241,6 +304,14 @@ func run():
 	var game = root.get_node("Game")
 	var audio = root.get_node("Sfx")
 	audio.volume_master = 0
+	var cues := {}
+	for number in range(1,37):
+		var id := "joint_%02d" % number
+		assert(audio._streams.has(id) and audio._streams[id].get_length()>0.35,id)
+		assert(audio._next_voice(id) not in [audio._weapon_swap,audio._reload])
+		var checksum := hash(audio._streams[id].data)
+		assert(not cues.has(checksum))
+		cues[checksum] = true
 	game.book.synergies.clear()
 	var seen := {}
 	var count := 0
@@ -253,6 +324,10 @@ func run():
 			if a==b:
 				assert(Catalog.pair(a,b).is_empty())
 				continue
+			var spec: Dictionary = Catalog.data.joints[a+">"+b]
+			var opposite: Dictionary = Catalog.data.joints[b+">"+a]
+			assert(spec.name==opposite.name and spec.effect!=opposite.effect)
+			assert(spec.pair==opposite.pair and spec.pair>=1 and spec.pair<=36)
 			var combo := Catalog.pair(a,b)
 			assert(int(combo.id) not in seen and not combo.effect.is_empty())
 			seen[int(combo.id)] = true
@@ -281,6 +356,8 @@ func run():
 	game.book.synergies.clear()
 	assert(current_scene.desk.import_progress(transfer)=="가져오기 완료")
 	assert(game.book.synergies.size()==72)
+	for key in Catalog.data.joints:
+		assert(game.book.synergies[key].joint)
 	await _checkpoint()
 	print("SYNERGY PASS ",count)
 	quit(0)

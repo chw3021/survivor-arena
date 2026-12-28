@@ -14,6 +14,7 @@ var _from_turn := 0.0
 var _from_alpha := 0.0
 var _direction := 1.0
 var _motion := true
+var bottom_margin := 0.0
 
 
 func _ready() -> void:
@@ -71,7 +72,7 @@ func _orbit(t: float) -> Vector2:
 
 func _draw() -> void:
 	var zoom := clampf(Loadout.options.hud_scale, 0.8, 1.2)
-	var center := Vector2(size.x * 0.5, size.y - 88.0 * zoom).round()
+	var center := Vector2(size.x * 0.5, size.y - bottom_margin - 88.0 * zoom).round()
 	var arc := _orbit(turn)
 	var lift := sin(PI * turn)
 	draw_set_transform(center, 0, Vector2.ONE * zoom)
