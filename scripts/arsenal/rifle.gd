@@ -38,7 +38,7 @@ func _init(player) -> void:
 func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 	if moving and not (a.has("lab:ar_sun") and _mobile > 0):
 		w.cooldown = 0.14
-		w.damage *= 0.85
+		w.damage *= 0.95
 	if not moving and _run_start >= 0 and p.lab.now - _run_start >= 0.6:
 		w.spread *= 0.5
 	if a.has("lab:ar_ak"):
@@ -244,6 +244,8 @@ func hit(e, w: Dictionary) -> void:
 	if times.size() >= 4:
 		times.clear()
 		s.weak = now + 2
+		if e.rank == "normal" and e.slow_left <= 0:
+			e.apply_slow(0.6,0.65)
 		p.lab.notify_hit("집중 사격")
 		if a.has("lab:mg_brace") and w.braced and now >= _braced_at:
 			_braced_at = now+1

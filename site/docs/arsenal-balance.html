@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10121a">
-<title>무기 실험실 밸런스 · Survivor Arena</title>
-<meta name="description" content="무기 실험실에서 정지 사격과 이동 사격의 초당 피해를 측정했습니다. 표적 거리, 무기, 실버·골드·프리즘 증강에 따라 조정 전후의 결과를 비교하세요.">
+<title>무기 실험실 고정 표적 DPS · Survivor Arena</title>
+<meta name="description" content="고정된 불사 표적을 상대로 무기 실험실의 정지 사격과 이동 사격을 비교한 기록입니다. 표적 거리와 무기, 실버·골드·프리즘 증강에 따른 조정 전후의 화력을 확인하세요.">
 <link rel="stylesheet" href="./report.css">
 <style>
 main,dialog{font-variant-numeric:tabular-nums}
@@ -181,8 +181,12 @@ dialog strong{color:var(--gold)}
 <!--arena-header-->
 <main class="wrap">
  <header>
-  <h1>무기 실험실 밸런스</h1>
-  <p id="intro">정지 사격과 이동 사격의 초당 피해(DPS)를 비교했습니다. 이동 화력은 정지 사격 대비 비율입니다. <a href="#pairs">두 무기 교대 사격 보기 ↓</a></p>
+  <h1>무기 실험실 고정 표적 DPS</h1>
+  <p id="intro"><time datetime="2026-12-29">2026. 12. 29.</time> 보관 · 무기와 증강을 조정하기 전후에 고정 표적을 쏴서 초당 피해를 비교했습니다. 이동 화력은 같은 거리에서 이동 사격 DPS를 정지 사격 DPS로 나눈 값입니다.</p>
+  <nav class="key note" aria-label="실험 결과 바로가기">
+   <a href="./arsenal-waves.html">최신 실전 보고서 보기 →</a>
+   <a href="#pairs">두 무기 교대 사격 보기 ↓</a>
+  </nav>
  </header>
  <p role="status" id="status">측정 기록을 불러오는 중입니다.</p>
  <div id="report" hidden>
@@ -260,7 +264,7 @@ dialog strong{color:var(--gold)}
     <thead><tr><th scope="col">이동 무기</th><th scope="col">근접<br>50px</th><th scope="col">중거리<br>100px</th><th scope="col">밀집<br>4명</th></tr></thead>
     <tbody id="partners"></tbody>
    </table>
-   <p class="note">각 열에서 가장 높은 값은 금색으로 표시했습니다. 위쪽의 단일 무기 필터와 별개로 실험실 기본 증강을 사용했습니다.</p>
+   <p class="note">각 열에서 가장 높은 값은 금색으로 표시했습니다. 단일 무기 필터와 관계없이 측정 당시의 기본 증강을 사용했습니다.</p>
   </section>
  </div>
 </main>

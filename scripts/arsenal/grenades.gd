@@ -104,9 +104,9 @@ func tick(delta: float) -> void:
 			"travel":
 				_fly(g,delta)
 			"gravity":
-				for e in p.lab.hits.near(g.pos,115):
+				for e in p.lab.hits.near(g.pos,88):
 					var d: Vector2 = g.pos - e.global_position
-					p.lab.hits.push(e,d.limit_length(45*delta/0.35))
+					p.lab.hits.push(e,d.limit_length(28*delta/0.35))
 				if p.lab.now >= g.due:
 					_burst(g)
 			"fuse":
@@ -166,6 +166,7 @@ func _burst(g: Dictionary, manual := false, dir := Vector2.ZERO) -> void:
 	var radius: float = w.aoe*(1.25 if manual else 1.0)
 	var hot := false
 	var repeat := false
+	var killed := false
 	var centered := false
 	var hits = p.lab.hits
 	Vfx.explosion(at,AMBER,radius)
@@ -175,7 +176,8 @@ func _burst(g: Dictionary, manual := false, dir := Vector2.ZERO) -> void:
 		var hit: Dictionary = hits.direct(e,w,w.damage,center,true)
 		centered = centered or center
 		hot = hot or (center and hit.burned)
-		repeat = repeat or hit.killed or (center and e.rank == "boss")
+		killed = killed or hit.killed
+		repeat = repeat or (center and e.rank == "boss")
 		if a.has("lab:gl_thermobaric") and hits.valid(e):
 			if center:
 				hits.state(e).fracture = p.lab.now+2.5
@@ -198,7 +200,7 @@ func _burst(g: Dictionary, manual := false, dir := Vector2.ZERO) -> void:
 			hits.fragment(w,at,dir.rotated(i*PI/2),w.damage*0.15)
 		p.lab.notify_hit("직접 기폭")
 	if a.has("lab:gl_napalm"):
-		hits.zone(at,radius*0.8,w.damage,ID)
+		hits.zone(at,radius*0.68,w.damage,ID)
 	if hot and a.has("lab:gl_sun"):
 		hits.blast(at,radius*1.15,w.damage*0.4,ID)
 	var counts := {}
@@ -216,7 +218,9 @@ func _burst(g: Dictionary, manual := false, dir := Vector2.ZERO) -> void:
 		_recent.append(at)
 		if _recent.size()>2:
 			_recent.pop_front()
-	elif a.has("lab:gl_chain") and repeat and not g.chain:
+	elif a.has("lab:gl_chain") and (killed or repeat) and not g.chain:
+		if killed:
+			p.lab.kill_procs += 1
 		_echo(at,radius,w.damage*0.65,0.16,counts)
 		var remaining := 2
 		for next in live:

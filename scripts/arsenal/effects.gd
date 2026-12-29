@@ -137,6 +137,8 @@ func chain(at: Vector2, power: float) -> void:
 		extra(other, power, FLAME)
 		if left > 0 and valid(other):
 			ignite(other,power,FLAME)
+			if other.rank == "normal" and other.slow_left <= 0:
+				other.apply_slow(0.5,0.75)
 			left -= 1
 	_chain_active = false
 
@@ -279,7 +281,7 @@ func update_effects() -> void:
 					continue
 				s.napalm_at = now+0.5
 			extra(e,z.power * (0.35 if fire else 0.20),z.source)
-			if (fire and z.ticks == 1) or (not fire and not z.hits.has(e)):
+			if not z.hits.has(e):
 				ignite(e,z.power,z.source)
 				z.hits[e] = true
 		z.next += z.period
@@ -288,6 +290,7 @@ func update_effects() -> void:
 			zones.remove_at(i)
 	while not _chains.is_empty():
 		var c: Dictionary = _chains.pop_back()
+		p.lab.kill_procs += 1
 		chain(c.pos,c.power)
 
 

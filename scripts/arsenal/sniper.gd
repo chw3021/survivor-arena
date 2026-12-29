@@ -41,7 +41,7 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 		w.damage *= 0.65
 	if a.has("lab:sn_antimater"):
 		w.aim_time *= 1.30
-		w.reload *= 1.15
+		w.reload *= 1.05
 		w.damage *= 1.5
 	elif a.has("lab:sn_semi"):
 		w.ammo = 4

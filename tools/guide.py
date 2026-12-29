@@ -4,7 +4,8 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parents[1] / "site"
 REPORTS = {
     "docs/synergy-balance.html": "시너지 밸런스",
-    "docs/arsenal-balance.html": "무기 실험실",
+    "balance/battles.html": "이전 자동전투",
+    "docs/arsenal-balance.html": "고정 표적",
     "docs/synergy-balance-archive.html": "통합 전 밸런스",
     "docs/joint-report.html": "이전 합동 공격",
     "docs/synergy-growth.html": "이전 연계 성장",
@@ -17,7 +18,7 @@ CATEGORIES = {
     "docs/synergies.html": "무기 시너지",
     "docs/monsters.html": "몬스터 도감",
     "balance/index.html": "밸런스 분석",
-    "balance/battles.html": "자동전투",
+    "docs/arsenal-waves.html": "자동전투",
     ARCHIVE: "실험 기록",
 }
 

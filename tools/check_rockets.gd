@@ -116,25 +116,27 @@ func _delay() -> void:
 	p.lab.hits.state(target).fracture = p.lab.now+2.5
 	var r := _shoot()
 	await frames(10)
-	assert(r.state=="attached" and r.w.aoe==108 and _damage()==0)
+	assert(r.state=="attached" and r.w.aoe==96 and _damage()==0)
 	game.running = false
 	var now: float = p.lab.now
 	await frames(30)
 	assert(p.lab.now==now and r.state=="attached")
 	game.running = true
 	_place(2,origin+Vector2.UP*160)
+	_place(1,origin+Vector2.UP*160+Vector2.RIGHT*52)
 	await frames(2)
 	assert(r.node.global_position==target.global_position)
 	await frames(25)
-	assert(r.state=="spent" and is_equal_approx(_damage(),80))
+	assert(r.state=="spent" and is_equal_approx(_damage(),80+32))
 	assert(p.ammo_left==7 and p.attack_cooldown_left==0)
 	_place(2,origin)
+	_place(1,origin+Vector2.LEFT*240)
 	r = _shoot()
 	await frames(10)
 	assert(r.state=="attached")
 	target.hp = 0
 	await frames(2)
-	assert(r.state=="spent" and is_equal_approx(_damage(),80))
+	assert(r.state=="spent" and is_equal_approx(_damage(),80+32))
 	print("PASS EMP delayed attachment follows target, pauses, detonates on death and returns ammo")
 
 
@@ -172,7 +174,7 @@ func _focus() -> void:
 	s.fracture = p.lab.now+2.5
 	s.weak = p.lab.now+2.0
 	var r := _shoot(Vector2.UP.rotated(0.21))
-	assert(r.w.direction.is_equal_approx(Vector2.UP) and r.w.aoe==52)
+	assert(r.w.direction.is_equal_approx(Vector2.UP) and r.w.aoe==64)
 	await frames(18)
 	assert(is_equal_approx(_damage(),32*(1.25*2*1.3+0.35)))
 	assert(s.fracture==0 and s.weak==0)

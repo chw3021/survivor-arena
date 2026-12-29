@@ -38,6 +38,8 @@ var last_shot := {}
 var last_hit := {}
 var _before_switch := ""
 var shotgun_streak := 0
+# 처치로 발생한 실제 연쇄 공격과 탄두 회수만 집계한다.
+var kill_procs := 0
 var barrier := 0.0
 var barrier_until := 0.0
 var tag := ""

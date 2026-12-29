@@ -132,7 +132,7 @@ func _pistol(e, bolt: Area2D, w: Dictionary) -> void:
 			state(behind).weak = p.lab.now + 2.0
 	var golden: bool = a.has("lab:pp_golden")
 	var precise_turn: bool = not w.moving and hit.weak
-	if golden and precise_turn and not w.has("extended"):
+	if golden and hit.weak and not w.has("extended"):
 		w.extended = true
 		bolt.set_meta("pierce_left",int(bolt.get_meta("pierce_left"))+1)
 	if (golden and (first or w.get("extended",false))) or precise_turn:
@@ -141,7 +141,8 @@ func _pistol(e, bolt: Area2D, w: Dictionary) -> void:
 			var turn := bolt.global_position.direction_to(target.global_position)
 			bolt.set_meta("move_dir",turn)
 			bolt.rotation = turn.angle()
-	if a.has("lab:pp_focus_fire"):
+	# 관통한 뒷줄은 조준 중인 첫 적의 연속 명중을 끊지 않는다.
+	if first and a.has("lab:pp_focus_fire"):
 		if _focus != id:
 			_focus_count = 0
 			_focus_sum = 0
@@ -251,9 +252,9 @@ func spray(w: Dictionary) -> void:
 	Vfx.flame_cone(w.origin,w.direction,BLUE if blue else FIRE,reach,w.spread)
 	p._damage_props_in_wedge(w.direction,reach,w.spread,amount,w.fx_style)
 	if aura:
-		Vfx.ring(w.origin,FIRE,80,0.14)
+		Vfx.ring(w.origin,FIRE,96,0.14)
 	if a.has("lab:ft_embers") and w.seq % 4 == 0:
-		zone(w.origin + w.direction*reach,42,w.damage,FLAME)
+		zone(w.origin + w.direction*reach,56,w.damage,FLAME)
 	if overload:
 		Vfx.flame_cone(w.origin,w.direction,GOLD,150,0.75)
 		p.lab.notify_hit("임계 과부하")
@@ -266,8 +267,8 @@ func spray(w: Dictionary) -> void:
 			any = true
 			if valid(e):
 				_heat(e,w,pull,blue)
-		elif aura and offset.length() <= 80:
-			extra(e,w.damage*0.5,FLAME)
+		elif aura and offset.length() <= 96:
+			extra(e,w.damage*0.70,FLAME)
 			if valid(e):
 				_heat(e,w,false,false,true)
 		if overload and angle <= 0.75 and offset.length() <= 150:
@@ -302,6 +303,9 @@ func _heat(e, w: Dictionary, pull: bool, blue: bool, aura_only := false) -> void
 		s.ignition += w.heat
 		if s.ignition >= (2 if hot else 3):
 			ignite(e,w.damage,FLAME)
+			if a.has("lab:ft_melt") and e.rank == "normal":
+				s.melt = now + 3.0
+				s.melt_damage = w.damage*1.5
 			if a.has("lab:ft_vacuum") and e.rank == "boss":
 				s.weak = now+2.0
 		return

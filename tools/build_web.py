@@ -110,22 +110,7 @@ def with_updater(html, page, build):
     return html.replace(marker, tag + "\n" + marker, 1)
 
 
-def assemble(out, build):
-    base = f"index-{build}"
-    game = out / (base + ".html")
-    html = game.read_text(encoding="utf-8")
-    for suffix in (".js", ".wasm", ".pck", ".audio.worklet.js", ".audio.position.worklet.js"):
-        if not (out / (base + suffix)).is_file():
-            raise FileNotFoundError(base + suffix)
-    if base + ".js" not in html or base + ".pck" not in html:
-        raise ValueError("Godot did not generate versioned game URLs")
-    # Godot syncs its virtual filesystem to IndexedDB before invoking onExit.
-    init = "const engine = new Engine(GODOT_CONFIG);"
-    if html.count(init) != 1:
-        raise ValueError("Godot shell changed: cannot install the save-before-update hook")
-    html = html.replace(init, "GODOT_CONFIG.onExit = window.arenaOnExit;\n" + init)
-    game.write_text(with_updater(html, "game", build), encoding="utf-8")
-
+def publish_info(out, build):
     hub = (SITE / "index.html").read_text(encoding="utf-8")
     hub = hub.replace("./play.html", f"./play.html?v={build}")
     shutil.copy2(ASSETS / "dawn.png", out / f"dawn-{build}.png")
@@ -140,7 +125,7 @@ def assemble(out, build):
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
     publish_synergies(docs)
-    for basename in ("synergy-balance", "synergy-balance-archive", "arsenal-balance"):
+    for basename in ("synergy-balance", "synergy-balance-archive", "arsenal-balance", "arsenal-waves"):
         report = docs / f"{basename}.html"
         results = docs / f"{basename}.json"
         payload = results.read_text(encoding="utf-8").replace("<", "\\u003c")
@@ -166,6 +151,25 @@ def assemble(out, build):
             shutil.copy2(file, docs / "icons")
     publish_balance(out, build)
     guide.publish(out, build)
+
+
+def assemble(out, build):
+    base = f"index-{build}"
+    game = out / (base + ".html")
+    html = game.read_text(encoding="utf-8")
+    for suffix in (".js", ".wasm", ".pck", ".audio.worklet.js", ".audio.position.worklet.js"):
+        if not (out / (base + suffix)).is_file():
+            raise FileNotFoundError(base + suffix)
+    if base + ".js" not in html or base + ".pck" not in html:
+        raise ValueError("Godot did not generate versioned game URLs")
+    # Godot syncs its virtual filesystem to IndexedDB before invoking onExit.
+    init = "const engine = new Engine(GODOT_CONFIG);"
+    if html.count(init) != 1:
+        raise ValueError("Godot shell changed: cannot install the save-before-update hook")
+    html = html.replace(init, "GODOT_CONFIG.onExit = window.arenaOnExit;\n" + init)
+    game.write_text(with_updater(html, "game", build), encoding="utf-8")
+
+    publish_info(out, build)
     (out / "bgm").mkdir(exist_ok=True)
     for file in (ASSETS / "bgm").iterdir():
         if file.suffix in (".ogg", ".wav"):

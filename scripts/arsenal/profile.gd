@@ -20,12 +20,14 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.damage *= 0.85
 			if a.has("lab:pp_dual"):
 				w.cooldown *= 0.7
-				w.damage *= 0.79
+				w.damage *= 0.84
 				w.ammo = 18
 			elif a.has("lab:pp_magnum"):
 				w.cooldown *= 1.3
 				w.damage *= 1.65
 				w.ammo = 6
+			elif moving and a.has("lab:pp_golden"):
+				w.damage *= 1.10
 			elif a.has("lab:pp_revolver"):
 				w.cooldown *= 0.65
 				w.damage *= 0.73
@@ -41,7 +43,8 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.pellets = 4
 				w.damage *= 0.9
 				w.cooldown = 0.60
-				w.spread *= 1.08 if a.has("lab:sg_auto") else 1.2
+				if not a.has("lab:sg_auto") and not a.has("lab:sg_riot"):
+					w.spread *= 1.2
 			if a.has("lab:sg_double"):
 				w.pellets = 2
 				# 두 발만 발사하므로 최대 사거리에서도 조준선 중앙에 공백을 남기지 않는다.
@@ -59,14 +62,14 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 			elif a.has("lab:sg_auto"):
 				w.ammo = 12
 				w.cooldown *= 0.6
-				w.damage *= 0.65
-				w.spread *= 1.15
+				w.damage *= 0.70
+				w.spread *= 1.08
 				if p.lab.shotgun_streak >= 2 and p.lab.now - p.lab.last_shot.get(wid,-5.0) <= 0.55:
 					w.spread *= 1.1
 			elif a.has("lab:sg_riot"):
 				w.pellets += 4
-				w.damage *= 0.60
-				w.spread *= 1.25
+				w.damage *= 0.65
+				w.spread *= 1.12
 				w.range *= 0.75
 			w.close_range = 115.0 if a.has("lab:sg_sun") else 90.0
 			if a.has("lab:sg_sun"):
@@ -83,17 +86,15 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.spread *= 0.45
 				w.range *= 1.5
 				w.damage *= 1.25
-			elif a.has("lab:ft_heart"):
-				w.damage *= 0.95
 			elif a.has("lab:ft_embers"):
-				w.damage *= 0.90
+				w.damage *= 0.98
 			elif a.has("lab:ft_super") and p.ammo_left >= 2:
 				w.damage *= 1.45
 		"grenade_launcher":
 			if moving:
 				w.cooldown = 0.72
 				w.damage *= 0.8
-				w.aoe = 72.0
+				w.aoe = 66.0
 			if a.has("lab:gl_impact"):
 				w.speed *= 1.55
 				w.aoe *= 0.85

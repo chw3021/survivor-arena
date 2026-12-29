@@ -20,6 +20,8 @@ func test() -> void:
 	await _fragment_limit()
 	await _edge_hits()
 	await _trail_refresh()
+	await _kill_procs()
+	await _wave_traits()
 	await scene("main_menu")
 	print("LAB LIMITS PASS")
 	quit()
@@ -35,6 +37,111 @@ func _shoot() -> float:
 
 func _expect(actual: float, expected: float, label: String) -> void:
 	assert(is_equal_approx(actual,expected),"%s expected %.4f, got %.4f" % [label,expected,actual])
+
+
+func _victim(offset := Vector2.ZERO):
+	var enemy = current_scene.spawner._spawn_formed(target_pos+offset,"walker")
+	enemy.add_to_group("practice_threat") # 사격장 드롭만 생략하고 실제 사망 신호를 사용한다.
+	enemy.hp = 1.0
+	return enemy
+
+
+func _impact(relay := false) -> void:
+	_shoot()
+	if p.weapon_id == GL:
+		var grenade: Dictionary = p.lab.grenades.live.back()
+		grenade.end = target_pos
+		grenade.chain = relay
+	for i in 10:
+		p._tick_timers(STEP)
+	assert(p.lab.grenades.live.is_empty() and p.lab.rockets.live.is_empty())
+
+
+func _kill_procs() -> void:
+	await arm(FT,["lab:ft_chain"])
+	_victim()
+	var power := _shoot()
+	p._tick_timers(STEP)
+	assert(game.kills == 1 and p.lab.kill_procs == 0)
+	# 두 번째 적은 분사 범위 밖이다. 연쇄 폭발로 죽더라도 또 다른 연쇄를 예약하지 않는다.
+	p.lab.hits.ignite(_victim(),power,FT)
+	p.lab.hits.ignite(_victim(Vector2.RIGHT*72),power,FT)
+	var survivor = _victim(Vector2.LEFT*72)
+	survivor.hp = HP
+	_shoot()
+	assert(game.kills == 2 and p.lab.kill_procs == 0)
+	p._tick_timers(STEP)
+	assert(game.kills == 3 and p.lab.kill_procs == 1)
+	assert(survivor.slow_left > 0.0 and p.lab.hits.state(survivor).ticks == 4)
+	_expect(survivor.slow_mul,0.75,"chain slows a nearby survivor")
+	# 보스의 두 번째 열 폭발은 처치 없이도 연쇄 연소가 발동한다.
+	target.rank = "boss"
+	state().bursts = 1
+	state().heat = 5
+	_shoot()
+	p._tick_timers(STEP)
+	assert(state().bursts == 2 and p.lab.kill_procs == 1)
+
+	await arm(GL,["lab:gl_chain"])
+	_impact()
+	assert(p.lab.grenades.echoes.is_empty() and p.lab.kill_procs == 0)
+	target.rank = "boss"
+	_impact()
+	assert(p.lab.grenades.echoes.size() == 1 and p.lab.kill_procs == 0)
+	target.rank = "elite"
+	p._tick_timers(0.2)
+	_victim(Vector2.LEFT*40)
+	_victim(Vector2.RIGHT*40)
+	_impact()
+	assert(game.kills == 2 and p.lab.grenades.echoes.size() == 1 and p.lab.kill_procs == 1)
+	p._tick_timers(0.2)
+	_victim()
+	_impact(true)
+	assert(game.kills == 3 and p.lab.grenades.echoes.is_empty() and p.lab.kill_procs == 1)
+
+	await arm("emp_launcher",["lab:emp_recover"])
+	var ammo: int = p.ammo_left
+	_impact()
+	_impact() # 파쇄만 소모한 회수는 탄약만 보충한다.
+	assert(p.ammo_left == ammo-1 and p.lab.kill_procs == 0)
+	p._tick_timers(1.35)
+	_victim(Vector2.LEFT*40)
+	_victim(Vector2.RIGHT*40)
+	_impact()
+	assert(game.kills == 2 and p.ammo_left == ammo-1 and p.lab.kill_procs == 1)
+	_victim(Vector2.RIGHT*40)
+	_impact() # 재사용 대기 중에는 처치해도 회수하지 않는다.
+	assert(game.kills == 3 and p.ammo_left == ammo-2 and p.lab.kill_procs == 1)
+	p._tick_timers(1.35)
+	p.ammo_left = 1
+	_victim(Vector2.DOWN*12)
+	_impact()
+	assert(game.kills == 4 and p.lab.kill_procs == 2)
+	assert(p.reload_left > 0 and p.reload_total-p.reload_left >= 0.5)
+	print("PASS kill-only procs for flame chains, grenade relays and rocket recovery")
+
+
+func _wave_traits() -> void:
+	await arm(PP,["lab:pp_focus_fire"])
+	var back = current_scene.field.targets[1][0]
+	back.global_position = target_pos+Vector2.UP*48
+	current_scene.field.targets[1][1] = back.global_position
+	await fire(3,14)
+	assert(state().seal > p.lab.now)
+	assert(p.lab.hits.states.has(back))
+	assert(p.lab.hits.state(back).seal == 0)
+	await arm(FT,["lab:ft_melt"])
+	target.rank = "normal"
+	await fire(3,5)
+	assert(state().melt > p.lab.now)
+	await fire(1,5)
+	assert(state().melt == 0 and state().fracture > p.lab.now)
+	await arm("assault_rifle",[])
+	target.rank = "normal"
+	await fire(4,7)
+	assert(state().weak > p.lab.now and target.slow_left > 0)
+	_expect(target.slow_mul,0.65,"rifle focus slow")
+	print("PASS pistol first contact, early melt and rifle slow")
 
 
 func _delay_relay() -> void:

@@ -26,10 +26,9 @@ static func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 		w.damage *= 0.85
 	elif a.has("lab:emp_delay"):
 		w.speed *= 0.7
-		w.aoe *= 1.35
-		w.damage *= 1.25
+		w.aoe *= 1.20
 	elif a.has("lab:emp_focus"):
-		w.aoe *= 0.65
+		w.aoe *= 0.80
 	if a.has("lab:emp_coil"):
 		w.aoe *= 1.25
 	elif a.has("lab:emp_battery") and Loadout.trial != "last":
@@ -171,7 +170,7 @@ func _battery(w: Dictionary) -> void:
 		gun.cooldown = maxf(0.0,left-w.interval*0.3)
 
 
-func _recover() -> void:
+func _recover(killed: bool) -> void:
 	if p.lab.now < _recover_at:
 		return
 	var gun = p if p.weapon_id == ID else p.weapon_bags[ID]
@@ -180,6 +179,8 @@ func _recover() -> void:
 		gun.reload_left = maxf(0.00001,gun.reload_left-0.5)
 	elif not p.lab.replenish(ID,1):
 		return
+	if killed:
+		p.lab.kill_procs += 1
 	_recover_at = p.lab.now+1.3
 	p.lab.notify_hit("탄두 회수")
 
@@ -190,7 +191,8 @@ func _direct(r: Dictionary, amount: float) -> Dictionary:
 	var hits = p.lab.hits
 	var focus: bool = w.traits.has("lab:emp_focus")
 	var fractured: bool = hits.state(e).fracture > p.lab.now
-	var impact: Dictionary = hits.direct(e,w,amount*(1.25 if focus else 1.0),fractured)
+	var boosted: bool = focus or w.traits.has("lab:emp_delay")
+	var impact: Dictionary = hits.direct(e,w,amount*(1.25 if boosted else 1.0),fractured)
 	if impact.fractured:
 		Vfx.burst(r.pos,Color.WHITE,7,70.0,0.15)
 		if focus:
@@ -275,7 +277,7 @@ func _burst(r: Dictionary) -> void:
 				_control(e,w,false,true,true)
 		p.lab.notify_hit("블랙아웃")
 	elif a.has("lab:emp_recover") and (killed or fractured):
-		_recover()
+		_recover(killed)
 	elif a.has("lab:emp_storm"):
 		_pulse(w,at,0.3,0.25,true)
 	elif w.overcharge and r.direct:
@@ -298,7 +300,7 @@ func _chain(r: Dictionary) -> void:
 
 
 func _pulse(w: Dictionary, at: Vector2, delay: float, scale: float, storm := false) -> void:
-	pulses.append({"w":w,"pos":at,"radius":w.aoe,"damage":w.damage*scale,"due":p.lab.now+delay,
+	pulses.append({"w":w,"pos":at,"radius":w.aoe*(0.85 if storm else 1.0),"damage":w.damage*scale,"due":p.lab.now+delay,
 		"ticks":3 if storm else 1,"storm":storm})
 
 

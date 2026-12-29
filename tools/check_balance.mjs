@@ -214,8 +214,8 @@ test('shared navigation, correct active category and versioned styles on every g
   const root = new URL('../build/web/', import.meta.url);
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
-    'balance/index.html','balance/battles.html','docs/synergy-balance.html'];
-  const reports = ['docs/arsenal-balance.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+    'balance/index.html','docs/arsenal-waves.html','docs/synergy-balance.html'];
+  const reports = ['balance/battles.html','docs/arsenal-balance.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
@@ -230,7 +230,56 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.ok(html.includes('play.html?v='+buildId),page);
     assert.ok(!html.includes('<!--arena-'),page);
     if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
-    if (reports.includes(page)) assert.ok(html.includes('report.css?v='+buildId),page);
+    if ((reports.includes(page) && page.startsWith('docs/')) || page==='docs/arsenal-waves.html') {
+      assert.ok(html.includes('report.css?v='+buildId),page);
+    }
+  }
+});
+
+test('wave report matches the exported 8 base builds and 528 complete card sets in each window', () => {
+  const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
+  const html = read('../build/web/docs/arsenal-waves.html');
+  inlineModule(html);
+  const data = JSON.parse(html.match(/id="trial-data">([^<]+)<\/script>/)[1]);
+  assert.deepEqual(data,JSON.parse(read('../site/docs/arsenal-waves.json')));
+  const previous = JSON.parse(read('../site/docs/arsenal-balance.json'));
+  const plans = previous.rows.filter(r=>r.scenario==='near' && (r.cards.every(Boolean) || !r.cards.some(Boolean)));
+  assert.equal(plans.length,536);
+  assert.deepEqual(data.weapons,previous.weapons);
+  assert.deepEqual(data.cards,previous.cards);
+  assert.ok(Object.keys(data.cards).every(id=>data.descriptions[id]?.length>0));
+  const key = r=>[r.weapon,...r.cards].join('/');
+  const triggers = ['lab:ft_chain','lab:gl_chain','lab:emp_recover'];
+  const scenarios = Object.keys(data.scenarios);
+  assert.deepEqual(scenarios,['mid','late']);
+  assert.equal(data.rows.length,plans.length*scenarios.length);
+  assert.equal(data.validation.length,64);
+  for (const wid in data.weapons) {
+    const sample = data.validation.filter(r=>r.weapon===wid);
+    assert.equal(sample.length,8);
+    assert.equal(new Set(sample.map(key)).size,4);
+    assert.equal(new Set(sample.map(row=>row.seed)).size,2);
+    assert.equal(new Set(sample.map(row=>key(row)+'/'+row.seed)).size,8);
+  }
+  for (const name of scenarios) {
+    const rows = data.rows.filter(r=>r.scenario===name);
+    assert.deepEqual(rows.map(key).sort(),plans.map(key).sort());
+    assert.equal(new Set(rows.map(r=>r.seed)).size,1);
+    for (const version of ['before','after']) {
+      for (const row of rows) {
+        const s = row[version];
+        assert.ok([0,1].includes(s.alive) && s.time>0 && s.time<=data.seconds);
+        if (s.alive) assert.equal(s.time,data.seconds);
+        assert.ok(s.move>=0 && s.move<=s.time && s.taken>=0 && s.damage>=0);
+        assert.ok([s.kills,s.procs,s.moveShots,s.restShots,s.dashes].every(n=>Number.isInteger(n)&&n>=0));
+        if (s.procs) assert.ok(row.cards.some(id=>triggers.includes(id)) && s.kills>0);
+      }
+      for (const card of triggers) assert.ok(rows.some(r=>r.cards.includes(card) && r[version].procs>0), card);
+      for (const wid in data.weapons) {
+        const stats = rows.filter(r=>r.weapon===wid).map(r=>r[version]);
+        assert.ok(stats.some(s=>s.moveShots && s.restShots && s.dashes),wid);
+      }
+    }
   }
 });
 

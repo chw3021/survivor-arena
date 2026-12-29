@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10121a">
-<title>자동전투 분석 · Survivor Arena</title>
-<meta name="description" content="자동전투 기록에서 장비별 클리어율과 딜 지분, 시간에 따른 생존율과 전투별 증강을 확인하세요.">
+<title>이전 일반 전투 기록 · Survivor Arena</title>
+<meta name="description" content="일반 전투의 성장 속도와 장비 밸런스를 조정하기 전후의 자동전투 기록입니다. 장비별 클리어율과 피해 비중, 시간에 따른 생존율을 비교하세요.">
 <link rel="icon" href="data:,">
 <style>
 main,dialog{font-variant-numeric:tabular-nums;--mint:var(--buff)}
@@ -147,10 +147,11 @@ th,td{padding:9px 8px}
 <body>
 <!--arena-header-->
 <main class="wrap">
-<h1>자동전투 분석</h1>
-<p class="snapshot">10분 전투 · 레벨업 간격 및 장비 밸런스 패치 당시 기록</p>
-<p class="muted">자동 조작으로 진행한 일반 전투 결과야. 현재 버전의 밸런스나 실제 플레이어의 승률과는 차이가 있어.</p>
+<h1>이전 일반 전투 기록</h1>
+<p class="snapshot"><time datetime="2026-12-28">2026. 12. 28.</time> 보관 · 10분 일반 전투 · 자동 조작</p>
+<p class="muted">무기 실험실을 도입하기 전에 일반 전투의 레벨업 간격과 장비 밸런스를 조정했어. 아래 클리어율은 그 패치 전후에 자동으로 진행한 전투에서 나온 수치야.</p>
 <nav class="report-nav" aria-label="자동전투 분석 메뉴">
+  <a class="gold" href="../docs/arsenal-waves.html">무기 실험실 실전 보고서 →</a>
   <a href="#gear">딜 지분</a>
   <a href="#survival">생존 추이</a>
   <a href="#results">전투 기록</a>
@@ -159,7 +160,7 @@ th,td{padding:9px 8px}
 <section><div class="row"><h2>조건별 클리어율</h2><span class="muted" id="total"></span></div>
 <div class="cards" id="cards"></div><div id="paired"></div></section>
 <section class="panel" id="gear">
-<div class="row"><h2>장비별 클리어율과 딜 지분</h2>
+<div class="row"><h2>일반 전투 장비별 클리어율과 딜 지분</h2>
 <div class="line" id="scope" role="group" aria-label="장비 분류">
   <button data-kind="main" aria-pressed="true">주무기</button>
   <button data-kind="support" aria-pressed="false">지원무기</button>

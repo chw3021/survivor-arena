@@ -32,7 +32,7 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 		if w.charged:
 			if moving:
 				w.damage *= 0.80
-			w.line_width = 24.0
+			w.line_width = 17.0 if moving else 24.0
 			w.range = 260.0
 			if a.has("lab:lz_sun"):
 				w.damage *= 0.90
@@ -42,14 +42,14 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 	if a.has("lab:lz_high"):
 		if moving:
 			w.cooldown = 0.46
-			w.damage *= 0.67
+			w.damage *= 0.72
 		else:
 			w.aim_time = 0.55 if _boost else 0.80
 			w.damage *= 1.65
 	elif moving:
 		w.damage *= 0.46
 	if a.has("lab:lz_focus"):
-		w.line_width *= 0.55
+		w.line_width *= 0.70
 		w.range *= 1.30
 		w.damage *= 1.25
 	elif a.has("lab:lz_push"):
