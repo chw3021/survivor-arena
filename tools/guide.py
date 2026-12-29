@@ -22,6 +22,7 @@ CATEGORIES = {
     "docs/monsters.html": "몬스터 도감",
     "docs/meta-progress-flow.html": "장비 성장",
     "balance/index.html": "일반 전투 분석",
+    "docs/elemental-combat-plan.html": "전투 개편안",
     ARCHIVE: "이전 실험",
 }
 
@@ -84,8 +85,25 @@ def render(html, page, build):
     return html.replace("<!--arena-header-->", navigation(page, base, build)).replace("<main", '<main id="arena-main"', 1)
 
 
+def combat_plan(template):
+    from markdown import Markdown
+    from markdown.extensions.toc import TocExtension
+
+    source = SITE.parent / "docs" / "elemental-combat-plan.md"
+    md = Markdown(extensions=["tables", TocExtension(toc_depth="2-3")])
+    body = md.convert(source.read_text(encoding="utf-8-sig"))
+    repo = "https://github.com/chw3021/survivor-arena/blob/main/"
+    body = body.replace('href="../scripts/', f'href="{repo}scripts/')
+    body = body.replace('href="arsenal-prototype.md"', f'href="{repo}docs/arsenal-prototype.md"')
+    body = body.replace("<table>", '<div class="scroll" tabindex="0"><table>').replace("</table>", "</table></div>")
+    return template.replace("<!--plan-toc-->", md.toc).replace("<!--plan-body-->", body)
+
+
 def publish(out, build):
     (out / "guide.css").write_bytes((SITE / "guide.css").read_bytes())
     for page in CATEGORIES.keys() | REPORTS.keys():
         path = out / page
-        path.write_text(render(path.read_text(encoding="utf-8"), page, build), encoding="utf-8")
+        html = path.read_text(encoding="utf-8")
+        if page == "docs/elemental-combat-plan.html":
+            html = combat_plan(html)
+        path.write_text(render(html, page, build), encoding="utf-8")

@@ -36,6 +36,7 @@ jobs:
 
       - name: Build versioned Web game, hub and docs
         run: |
+          python3 -m pip install Markdown==3.7
           python3 tools/build_web.py
           node --test tools/check_balance.mjs
 

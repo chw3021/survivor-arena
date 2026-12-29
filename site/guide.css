@@ -48,7 +48,8 @@ main.wrap>h1:first-child{margin:0 0 20px}
 .arena-footer a:last-child{margin-left:auto}
 .arena-reports{border-bottom:1px solid var(--rule);padding-block:14px}
 .arena-reports [aria-current]{color:var(--gold);font-weight:700}
-@media(max-width:1279px){
+@media(min-width:1400px){.arena-bar .arena-row{width:min(1390px,96%)}}
+@media(max-width:1399px){
   .arena-bar .arena-row{width:min(1140px,94%);display:grid;grid-template-columns:1fr auto auto;min-height:64px;gap:0 12px}
   .arena-bar .arena-logo{justify-self:start}
   .arena-bar .arena-menu{display:block;grid-column:3;grid-row:1;padding-block:10px}
@@ -71,7 +72,6 @@ main.wrap>h1:first-child{margin:0 0 20px}
   .arena-bar .arena-row{gap:0 8px}
   .arena-bar .arena-play{font-size:.875rem;padding:9px 10px}
   .arena-bar .arena-links{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .arena-bar .arena-links a:last-child{grid-column:1/-1}
   .arena-reports{gap:10px 16px}
   .arena-footer .wrap{gap:10px 14px;font-size:.84rem}
 }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>전투 개편안 · Survivor Arena</title>
+  <style>
+    .plan{display:grid;grid-template-columns:240px minmax(0,1fr);gap:36px;align-items:start}
+    .contents{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:18px}
+    .contents strong,article h3{color:var(--gold)}
+    .contents ul{padding:0;list-style:none;margin:6px 0 0}
+    .contents ul ul{margin:0 0 4px 12px;font-size:.86rem;color:var(--muted)}
+    .contents a{display:block;padding:4px 0}
+    .contents a:hover,article a{color:var(--change);text-decoration:underline;text-underline-offset:4px}
+    article{min-width:0;line-height:1.85}
+    article h2{margin:44px 0 16px;padding-top:22px;border-top:1px solid var(--rule)}
+    article h3{margin:26px 0 10px;font-size:1.1rem}
+    article :is(h2,h3){scroll-margin-top:20px}
+    article :target{color:var(--gold)}
+    article p,article li{margin:10px 0}
+    article ul,article ol{padding-left:1.4em}
+    article li::marker{color:var(--gold)}
+    .scroll{overflow:auto;border:1px solid var(--rule);border-radius:10px;margin:18px 0}
+    table{width:100%;min-width:580px;border-collapse:collapse;background:var(--panel);font-size:.94rem;line-height:1.65}
+    th,td{padding:12px 14px;text-align:left;vertical-align:top}
+    th{background:var(--lift);color:var(--gold)}
+    td{border-top:1px solid var(--rule)}
+    td:first-child{min-width:6em;color:var(--change)}
+    article .status{color:var(--buff);font-weight:700;font-size:.9rem;margin:0 0 8px}
+    @media(max-width:850px){
+      .plan{display:flex;flex-direction:column;gap:24px}
+      .contents{position:static;max-height:none;width:100%;order:1}
+      article{width:100%;display:contents}
+      article>*{order:2;max-width:100%;margin-block:0!important}
+      article :is(.status,h1,h1+p){order:0}
+      .scroll{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <!--arena-header-->
+  <main class="wrap plan">
+    <nav class="contents" aria-label="개편안 목차"><strong>목차</strong><!--plan-toc--></nav>
+    <article>
+      <p class="status">개발 기획안 · 게임 적용 전</p>
+      <!--plan-body-->
+    </article>
+  </main>
+  <!--arena-footer-->
+</body>
+</html>

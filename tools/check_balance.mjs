@@ -258,8 +258,8 @@ test('shared navigation, correct active category and versioned styles on every g
   const root = new URL('../build/web/', import.meta.url);
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/arsenal.html','docs/synergies.html','docs/arsenal-waves.html',
-    'docs/arsenal-balance.html','docs/monsters.html','docs/meta-progress-flow.html','balance/index.html','docs/synergy-balance.html'];
-  const labels = ['게임 가이드','무기·증강 도감','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','장비 성장','일반 전투 분석','이전 실험'];
+    'docs/arsenal-balance.html','docs/monsters.html','docs/meta-progress-flow.html','balance/index.html','docs/elemental-combat-plan.html','docs/synergy-balance.html'];
+  const labels = ['게임 가이드','무기·증강 도감','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','장비 성장','일반 전투 분석','전투 개편안','이전 실험'];
   const reports = ['balance/battles.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
@@ -272,6 +272,11 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map(m=>m[1]),labels,page);
     if (page==='index.html') {
       assert.equal(html.match(/<div class="links">(.*?)<\/div>/s)[1].trim(),nav.trim());
+    }
+    if (page==='docs/elemental-combat-plan.html') {
+      assert.match(html, /<h1[^>]*>Survivor Arena 전투 개편 기획 초안<\/h1>/);
+      assert.match(html, /휴식 웨이브/);
+      for (const [,id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(html.includes('id="'+id+'"'),id);
     }
     const active = links.filter(m=>m[2].includes('aria-current="page"'));
     const index = reports.includes(page) ? guide.length-1 : guide.indexOf(page);
