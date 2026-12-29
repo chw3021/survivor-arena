@@ -27,6 +27,9 @@ func _draw() -> void:
 	if player.get("lab"):
 		player.lab.hits.draw_status(self)
 		player.lab.grenades.draw_marks(self)
+		player.lab.rockets.draw_marks(self)
+		player.lab.sniper.draw_watch(self)
+		player.lab.laser.draw_lines(self)
 	_draw_reload_ring()
 	_draw_aim_preview()
 	if Game.running and Loadout.options.cursor and player._touch_controls() == null and player.stick_aim() == Vector2.ZERO:
@@ -94,6 +97,17 @@ func _draw_aim_preview() -> void:
 	if self_aoe > 1.0:
 		Ink.arc(self,Vector2.ZERO,self_aoe,Color(tip.r,tip.g,tip.b,0.45),3,0,TAU,true)
 
+	if player.get("lab"):
+		if wid == "assault_rifle":
+			player.lab.rifle.draw_marks(self,dir)
+		elif wid == "taser":
+			player.lab.laser.draw_aim(self,weapon,dir)
+			return
+		elif wid == "sniper":
+			player.lab.sniper.draw_aim(self,weapon,dir)
+			_draw_arrow(origin,dir,reach,tip)
+			draw_circle(dir*reach*player.sniper_charge,4,tip)
+			return
 	if wid == "sniper":
 		_draw_arrow(origin, dir, reach, tip)
 		_draw_cone(origin, dir, reach, spread, Color(col.r, col.g, col.b, 0.3), Color(tip.r, tip.g, tip.b, 0.55))

@@ -362,6 +362,8 @@ func _handle_movement(_delta: float) -> void:
 		return
 
 	var ms := move_speed_mul
+	if lab and has_aug("lab:mg_gatling") and attack_cooldown_left > 0.0 and reload_left <= 0.0:
+		ms *= 0.88
 	if lab and lab.now < lab.burst_speed_until:
 		ms *= 1.12
 	if has_aug("mg_gatling") and attack_cooldown_left > 0.0 and reload_left <= 0.0:
@@ -370,7 +372,7 @@ func _handle_movement(_delta: float) -> void:
 
 
 func _weapon_display_id() -> String:
-	return "machine_gun" if has_aug("mg_gatling") else weapon_id
+	return "machine_gun" if has_aug("mg_gatling") or has_aug("lab:mg_gatling") else weapon_id
 
 
 func _held_weapon_texture_path() -> String:
@@ -548,6 +550,7 @@ func _ensure_combat_drone() -> void:
 func _handle_actions(delta: float) -> void:
 	if lab:
 		lab.actions(delta)
+		_sync_laser_charge_sfx()
 		return
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
@@ -2024,7 +2027,10 @@ func _retire_area(area: Area2D) -> void:
 		area.call_deferred("queue_free")
 	elif not area.get_meta("retired"):
 		if area.get_meta("split_depth",0) == 0:
-			synergy.finish_shot(area.get_meta("weapon",{}).get("link_shot",{}))
+			var fired: Dictionary = area.get_meta("weapon",{})
+			if lab and fired.get("lab",false):
+				lab.bolt_finished(fired)
+			synergy.finish_shot(fired.get("link_shot",{}))
 		if area.get_meta("mp5_miss", false):
 			if weapon_id == "assault_rifle":
 				precision_stacks = 0
@@ -4149,7 +4155,7 @@ func _resolve_enemy_touch(delta: float) -> void:
 	if invincible_left > 0.0 or shield_left > 0.0:
 		return
 	for body in hitbox.get_overlapping_bodies():
-		if body.is_in_group("enemies"):
+		if body.is_in_group("enemies") and body.archetype != "kamikaze":
 			if not body.dummy and not body.commanding and body.hp > 0:
 				take_damage(12.0 * delta * 8.0, false, body.cultist_title if body.cultist_title != "" else "적과 충돌")
 			break

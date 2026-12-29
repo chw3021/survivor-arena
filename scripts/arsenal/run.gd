@@ -10,6 +10,12 @@ var p
 var growth
 var hits
 var grenades
+var rifle
+var sniper
+var laser
+var rockets
+var _aims := {}
+var _aiming := ""
 var now := 0.0
 var moving := false
 var rest_slot := 0
@@ -44,6 +50,10 @@ func _init(player) -> void:
 	growth = preload("res://scripts/arsenal/progression.gd").new(p)
 	hits = preload("res://scripts/arsenal/impacts.gd").new(p)
 	grenades = preload("res://scripts/arsenal/grenades.gd").new(p)
+	rifle = preload("res://scripts/arsenal/rifle.gd").new(p)
+	sniper = preload("res://scripts/arsenal/sniper.gd").new(p)
+	laser = preload("res://scripts/arsenal/laser.gd").new(p)
+	rockets = preload("res://scripts/arsenal/rockets.gd").new(p)
 	p.dash_finished.connect(_after_dash)
 
 
@@ -61,6 +71,7 @@ func activate(feedback: bool) -> void:
 	if next == p.weapon_id or next == "":
 		return
 	var old: String = p.weapon_id
+	_interrupt()
 	p._save_active_weapon_bag()
 	p.weapon_bags[old].cooldown = p.attack_cooldown_left
 	p.active_weapon_slot = 0 if next == p.weapon_slot_id(0) else 1
@@ -76,6 +87,7 @@ func activate(feedback: bool) -> void:
 
 func _after_dash(_pos: Vector2) -> void:
 	_dash_at = now
+	rifle.after_dash()
 	_counter_until = now + 1.0
 	_tactical()
 
@@ -103,6 +115,10 @@ func stance(delta: float, strength: float, swap: bool) -> void:
 		if was_moving and not dash and _walk_time >= 1.0:
 			_counter_until = now + 1.0
 		_walk_time = 0.0
+	if was_moving != moving:
+		_interrupt()
+	sniper.movement(delta,moving,dash)
+	rifle.movement(delta,moving,dash)
 	if swap and p.weapons_picked_count == 2:
 		if dash:
 			_queued_swap = true
@@ -129,6 +145,10 @@ func tick(delta: float) -> void:
 			bag.cooldown = maxf(0.0, bag.get("cooldown",0.0)-delta)
 		_reload_tick(wid,delta)
 		_idle_refill(wid)
+	rifle.tick(delta)
+	sniper.tick()
+	laser.tick()
+	rockets.tick(delta)
 	grenades.tick(delta)
 	hits.tick(delta)
 
@@ -140,7 +160,56 @@ func actions(delta: float) -> void:
 	if Input.is_action_just_pressed("reload"):
 		p._try_manual_reload()
 	p.facing = p.get_aim_dir()
-	var wants: bool = p._wants_fire() and p.dash_left <= 0
+	trigger(delta,p._wants_fire(),p.facing)
+
+
+func _interrupt() -> void:
+	rifle.cancel_burst()
+	if _aiming != "":
+		var saved: Dictionary = _aims[_aiming]
+		saved.expires = now + 0.45
+		saved.ratio = minf(saved.ratio,0.70)
+		_aiming = ""
+	p.sniper_charge = 0.0
+	p.laser_charge = 0.0
+
+
+func _charge(delta: float, dir: Vector2) -> bool:
+	var wid: String = p.weapon_id
+	var w: Dictionary = p._current_weapon()
+	if w.get("aim_time",0.0) <= 0:
+		return true
+	if _aiming != wid:
+		var prev: Dictionary = _aims.get(wid,{})
+		var ratio: float = prev.get("ratio",0.0) if now < prev.get("expires",-1.0) else 0.0
+		_aims[wid] = {"ratio":ratio,"elapsed":0.0,"time":w.aim_time,"accelerated":false}
+		_aiming = wid
+	var aim: Dictionary = _aims[wid]
+	aim.elapsed += delta
+	aim.ratio += delta / maxf(aim.time,0.01)
+	if wid == "sniper":
+		sniper.aim(w,aim,dir,delta)
+		p.sniper_charge = aim.ratio
+	else:
+		p.laser_charge = aim.ratio
+	if aim.ratio < 0.99999:
+		return false
+	_aims.erase(wid)
+	_aiming = ""
+	p.sniper_charge = 0
+	p.laser_charge = 0
+	return true
+
+
+func trigger(delta: float, wants: bool, dir: Vector2) -> void:
+	if p.dash_left > 0:
+		_interrupt()
+		return
+	if not wants and _aiming != "":
+		_interrupt()
+	if rifle.burst_left > 0 and p.weapon_id == "assault_rifle":
+		wants = true
+		dir = rifle.burst_dir
 	if wants and moving and p.weapon_id == PISTOL:
 		_shoot_walk += delta
 		if _shoot_walk >= 1.0:
@@ -153,7 +222,16 @@ func actions(delta: float) -> void:
 			p.reload_left = 0
 			p.reload_total = 0
 		if p.reload_left <= 0.0:
-			p._attack(p.facing)
+			if p.weapon_id in ["sniper","taser"] and not _charge(delta,dir):
+				return
+			p._attack(dir)
+
+
+func bolt_finished(w: Dictionary) -> void:
+	if w.id == "assault_rifle":
+		rifle.finished(w)
+	elif w.id == "sniper":
+		sniper.finished(w)
 
 
 func _idle_refill(wid: String) -> void:
@@ -196,6 +274,10 @@ func reload_duration(seconds: float) -> float:
 
 func begin_reload() -> void:
 	_empty_start[p.weapon_id] = p.ammo_left <= 0
+	_interrupt()
+	_aims.erase(p.weapon_id)
+	if p.weapon_id == "sniper":
+		sniper.reload(_empty_start[p.weapon_id])
 	if not p.has_aug("lab:pp_revolver") or Loadout.trial == "last":
 		p.ammo_left = 0
 
@@ -240,7 +322,7 @@ func shoot(w: Dictionary, dir: Vector2) -> void:
 	var n: int = p._trait_shots + 1
 	var cost := 2 if traits.has("lab:ft_super") and p.ammo_left >= 2 else 1
 	w.heat = cost
-	if (traits.has("lab:ft_reserve") and n%6 == 0) or p.synergy.raging():
+	if (traits.has("lab:ft_reserve") and n%6 == 0) or p.synergy.raging() or (wid == "assault_rifle" and now < rifle.free_until):
 		cost = 0
 	p.ammo_left -= cost
 	_spent[wid] = int(_spent.get(wid,0)) + cost
@@ -254,6 +336,9 @@ func shoot(w: Dictionary, dir: Vector2) -> void:
 	w.seq = n
 	w.lab = true
 	w.spent = _spent[wid]
+	w.cost = cost
+	if wid == "assault_rifle":
+		rifle.prepare(w)
 	if wid == SHOTGUN:
 		shotgun_streak = shotgun_streak + 1 if now-last_shot.get(wid,-2.0) <= 0.55 else 1
 		if last and traits.has("lab:sg_recoil"):
@@ -272,6 +357,14 @@ func shoot(w: Dictionary, dir: Vector2) -> void:
 	p._on_attack_fired(w)
 	p._kick_weapon_recoil()
 	match wid:
+		"assault_rifle":
+			rifle.fire(w)
+		"sniper":
+			sniper.fire(w)
+		"taser":
+			laser.fire(w)
+		"emp_launcher":
+			rockets.fire(w)
 		PISTOL:
 			w.precise = _loaded_crit or now - _dash_at <= 1.0 or (Loadout.trial == "last" and n%3 == 0)
 			_loaded_crit = false

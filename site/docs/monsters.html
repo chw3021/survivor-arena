@@ -35,7 +35,7 @@ main article h3,.gold,main summary:hover,.sources a{color:var(--gold)}
 .numbers{gap:10px 20px;border-bottom:1px solid var(--rule);padding-block:12px;font-size:.9rem;color:var(--muted)}
 .numbers b{font-size:1rem;margin-left:4px}
 .crest{flex:none;background:var(--lift);color:var(--gold);display:grid;place-items:center;width:48px;height:48px;border-radius:8px}
-.crest svg{width:30px;height:30px}
+.crest svg{width:48px;height:48px}
 .tip{color:#dae0ed;border-left:3px solid var(--buff);padding-left:11px}
 .route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:15px}
 .route button{display:flex;flex-direction:column;text-align:left;gap:1px;padding:10px 12px}
@@ -157,21 +157,26 @@ const time=sec=>`${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).
 const fmt=n=>n.toLocaleString('ko-KR')
 const article=(head,text)=>`<article><h3>${head}</h3><p>${text}</p></article>`
 const disclosure=([title,body])=>`<details><summary>${title}</summary><p>${body}</p></details>`
-const masks={
-  pilgrim:[240,504,1020,1020,2046,1542,1686,1542,1854,1020,2046,3591],
-  guard:[96,504,2046,4095,4095,3687,1638,1638,1638,1638,1122,96],
-  zealot:[2049,3171,2046,1020,2046,3591,1686,1542,1020,408,504,144],
-  priest:[96,240,504,1020,1902,3591,3483,3075,3687,2046,876,1638],
-  bomber:[1120,610,100,504,1020,1950,1854,2046,2046,1020,504,0],
-  shield:[96,504,2046,2046,2046,2046,1020,1020,504,240,96,0],
-  lock:[504,1020,924,924,2046,2046,1950,1950,1950,2046,2046,0]
-}
-function crest(icon){
-  let path=''
-  masks[icon].forEach((bits,y)=>{
-    for(let x=0;x<12;x++)if(bits&(1<<(11-x)))path+=`M${x} ${y}h1v1h-1z`
-  })
-  return `<span class="crest"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="${path}" fill="currentColor"/></svg></span>`
+function crest(guide,id,icon){
+  const [bright,base,shadow]=guide.palettes[id], paths={'171224':''}
+  function pixel(x,y,color){
+    paths['171224']+=`M${x-1} ${y-1}h3v3h-3z`
+    paths[color]=(paths[color]||'')+`M${x} ${y}h1v1h-1z`
+  }
+  if(icon){
+    const mask=guide.masks[icon]
+    mask.forEach((bits,y)=>{
+      for(let x=0;x<12;x++){
+        const bit=1<<(11-x)
+        if(bits&bit)pixel(x+2,y+2,!(mask[y-1]&bit)?bright:!(mask[y+1]&bit)?shadow:base)
+      }
+    })
+  }else{
+    const palette={y:bright,o:base,R:shadow,w:'fff4ba',r:'b42237',b:'4e2441',g:'9d8597'}
+    guide.crown.forEach((row,y)=>[...row].forEach((dot,x)=>{if(dot!=='.')pixel(x,y,palette[dot])}))
+  }
+  const path=Object.entries(paths).map(([fill,d])=>`<path d="${d}" fill="#${fill}"/>`).join('')
+  return `<span class="crest"><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">${path}</svg></span>`
 }
 function diagram(id){
   const circle=(x,y,r,col='#ff987b')=>`<circle cx="${x}" cy="${y}" r="${r}" stroke="${col}" stroke-width="1.6" fill="${col}" fill-opacity=".18"/>`
@@ -202,7 +207,7 @@ function render([guide,profiles,pace]){
   }
   const clock=$('time')
   clock.max=pace.HEALTH.length-1
-  $('roster').innerHTML=units.map(unit=>`<article><div class="line">${crest(unit.icon)}
+  $('roster').innerHTML=units.map(unit=>`<article><div class="line">${crest(guide,unit.id,unit.icon)}
     <div><h3>${unit.name}</h3><small>${unit.role}</small></div></div>
     <div class="numbers" id="stats-${unit.id}"></div><p>${unit.attack}</p><p class="tip">${unit.tip}</p></article>`).join('')
   function update(){
@@ -214,9 +219,10 @@ function render([guide,profiles,pace]){
     units.forEach(unit=>{
       const profile=profiles[unit.profile||unit.id]
       const speed=profile.speed+profile.speed_growth*d
-      const extra=unit.id==='bomber'?`<span>폭격 피해 <b>${(14+3.5*d).toFixed(2)}</b> · 반경 <b>${(50+2*d).toFixed(1)}</b> · 간격 <b>${Math.max(2.4,3.8-.08*d).toFixed(2)}초</b></span>`:''
-      const movement=unit.id==='altar'?'<span>고정 표적 · 접촉 피해 없음</span>':`<span>속도 <b>${speed.toFixed(1)}</b></span><span>접촉 <b>초당 96</b></span>`
-      $(`stats-${unit.id}`).innerHTML=`<span>체력 <b>${hp(unit,i)}</b></span>${movement}${extra}`
+      const extra=unit.id==='bomber'?`<span>폭격 피해 <b>${(14+3.5*d).toFixed(2)}</b> · 반경 <b>${(50+2*d).toFixed(1)}</b> · 재사용 <b>${Math.max(2.4,3.8-.08*d).toFixed(2)}초</b></span>`:''
+      const movement=unit.id==='altar'?'<span>고정 표적</span>':`<span>속도 <b>${speed.toFixed(1)}</b></span>`
+      const contact=['altar','kamikaze'].includes(unit.id)?'접촉 피해 없음':'접촉 <b>초당 96</b>'
+      $(`stats-${unit.id}`).innerHTML=`<span>체력 <b>${hp(unit,i)}</b></span>${movement}<span>${contact}</span>${extra}`
     })
   }
   clock.oninput=update
@@ -235,7 +241,7 @@ function render([guide,profiles,pace]){
     for(const b of $('route').children)b.setAttribute('aria-pressed',Number(b.dataset.slot)===i)
     const phase=slot.index===5?`<div class="phases">${guide.phases.map(([title,text])=>`<div><b class="gold">${title}</b><p>${text}</p></div>`).join('')}</div>`:''
     $('encounter').innerHTML=`<div class="panel">
-      <div class="head"><h2>${slot.name}</h2><span class="badge">${slot.when} · 체력 ${fmt(slot.health)}</span></div>
+      <div class="head"><div class="line">${crest(guide,'boss_'+(slot.index+1))}<h2>${slot.name}</h2></div><span class="badge">${slot.when} · 체력 ${fmt(slot.health)}</span></div>
       <p>${boss.tip}</p>
       <div class="sequence">${boss.moves.map(m=>`<a href="#attack-${m}">${moves[m].name}</a>`).join('<span>→</span>')}</div>
       ${phase}<p class="hint">${rules[7][1]}</p>

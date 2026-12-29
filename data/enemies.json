@@ -17,6 +17,18 @@
     "speed_growth": 2.0,
     "contact": 7.0
   },
+  "shooter": {
+    "hp": 0.4,
+    "speed": 65.0,
+    "speed_growth": 2.0,
+    "contact": 7.0
+  },
+  "kamikaze": {
+    "hp": 0.46,
+    "speed": 96.0,
+    "speed_growth": 4.0,
+    "contact": 0.0
+  },
   "puller": {
     "hp": 1.05,
     "speed": 46.0,

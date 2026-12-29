@@ -5,7 +5,7 @@ const DISTANCES := [50,100]
 
 
 func time_limit() -> float:
-	return SECONDS * DISTANCES.size() * 8 + 60.0
+	return SECONDS * DISTANCES.size() * 16 + 60.0
 
 
 func test() -> void:
@@ -46,12 +46,18 @@ func _sample(wid: String, distance: int, walking: bool) -> Dictionary:
 	assert(p.lab.moving==walking)
 	seed(31337)
 	var seconds := 0.0
+	p.set_physics_process(false)
+	var step := 1.0/Engine.physics_ticks_per_second
 	var start: float = p.lab.now
 	for i in SECONDS*Engine.physics_ticks_per_second:
 		await physics_frame
+		p._tick_timers(step)
+		p.synergy.tick(step)
+		p.lab.stance(step,1.0 if walking else 0.0,false)
+		var count: int = p.attack_count
 		if p.attack_cooldown_left <= 0 and p.reload_left<=0:
-			p._attack(Vector2.UP)
-			if not walking and wid==GL:
+			p.lab.trigger(step,true,Vector2.UP)
+			if not walking and wid==GL and p.attack_count != count:
 				p.lab.grenades.live.back().end = target.global_position
 	seconds = p.lab.now-start
 	Input.action_release("move_right")

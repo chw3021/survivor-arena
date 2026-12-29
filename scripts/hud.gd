@@ -2648,7 +2648,10 @@ func _weapon_sheet() -> void:
 			var line := UI.row(body)
 			var color := Art.GOLD if player.lab.moving == (i == 1) else UiTheme.C_MUTED
 			UI.label(line,"%s  ·  %s" % [["정지","이동"][i],stance[i]],16,color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UI.label(line,"%.1f × %d   /   %.2f초" % [gun.damage,gun.pellets,gun.cooldown],16,color)
+			var aim := "조준 %.2f초    " % gun.aim_time if gun.get("aim_time",0.0) > 0.0 else ""
+			if wid == "emp_launcher":
+				aim = "반경 %dpx    " % roundi(gun.aoe)
+			UI.label(line,aim+"%.1f × %d   /   %.2f초" % [gun.damage,gun.pellets,gun.cooldown],16,color)
 		UI.label(body,"발사 전 기본 피해 × 탄 수와 발사 간격입니다. 아래 표는 현재 자세의 수치입니다.",14,UiTheme.C_MUTED,true)
 		for id in player.augments:
 			var card: Dictionary = AugmentCatalog.get_by_id(id)
@@ -2670,7 +2673,10 @@ func _weapon_sheet() -> void:
 	for key in info:
 		var line := UI.row(body)
 		UI.label(line,key,17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UI.label(line,str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else ""),17,UiTheme.C_ACCENT)
+		var value := str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else "")
+		if player.get("lab") and key == "관통" and player.has_aug("lab:sn_pierce_all"):
+			value = "사거리 내 무제한"
+		UI.label(line,value,17,UiTheme.C_ACCENT)
 	_record_layer.show()
 
 

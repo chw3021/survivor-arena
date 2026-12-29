@@ -67,7 +67,8 @@ func test() -> void:
 	assert(selector and selector.visible)
 	for wid in cards.WEAPONS:
 		for band in cards.BANDS:
-			assert(cards.pool(wid,band,"",loadout.has_reward).size() == 4)
+			var expected := 5 if wid == "assault_rifle" and band == "silver" else 4
+			assert(cards.pool(wid,band,"",loadout.has_reward).size() == expected)
 	assert(cards.stances(GL,[])[1].contains("첫 적"))
 	assert(cards.stances(GL,["lab:gl_delay"])[1].contains("설치"))
 	assert(cards.stances(GL,["lab:gl_impact"])[0].contains("즉시"))
@@ -81,7 +82,25 @@ func test() -> void:
 	p = current_scene.player
 	assert(p.lab and p.god_mode and p.weapons_picked_count == 2)
 	assert(p.weapon_id == SG and p.ammo_left == 2 and p.augments.size() == 3)
-	print("PASS admin switch, unlocks, 48-card pool and default firing range")
+	print("PASS admin switch, unlocks, 97-card pool and default firing range")
+	var menu = current_scene.find_child("PracticeAttacks",true,false)
+	assert(menu != null)
+	menu.pressed.emit()
+	await frames(2)
+	assert(not game.running)
+	current_scene.field.panel.find_child("PracticeAll",true,false).pressed.emit()
+	await frames(5)
+	assert(get_node_count_in_group("practice_threat")==5 and game.running)
+	for enemy in get_nodes_in_group("practice_threat"):
+		assert(enemy._attack != null)
+	await frames(40)
+	assert(get_node_count_in_group("enemy_flights") == 2)
+	menu.pressed.emit()
+	await frames(2)
+	current_scene.field.panel.find_child("PracticeClear",true,false).pressed.emit()
+	await frames(4)
+	assert(get_node_count_in_group("enemies")==4 and get_node_count_in_group("enemy_flights")==0)
+	print("PASS admin attack drills, five windups and clear without removing dummies")
 	var target = current_scene.field.targets[2][0]
 	p.global_position = target.global_position + Vector2.DOWN*54
 	p._attack(Vector2.UP)

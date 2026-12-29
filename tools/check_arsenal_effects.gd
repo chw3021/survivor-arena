@@ -5,6 +5,10 @@ var target_pos: Vector2
 var tested := {}
 
 
+func time_limit() -> float:
+	return 320.0
+
+
 func test() -> void:
 	loadout = root.get_node("Loadout")
 	game = root.get_node("Game")
@@ -268,16 +272,23 @@ func _pairs() -> void:
 				Input.action_release("weapon_next")
 				var expected := first if k in [0,2] else second
 				assert(p.weapon_id==expected and p.lab.moving==(k in [1,2]))
-				assert(p.attack_cooldown_left==0.0)
 				var before := total(expected)
-				p._attack(Vector2.UP)
+				p.set_physics_process(false)
+				for frame in 140:
+					p._tick_timers(1.0/60)
+					p.lab.trigger(1.0/60,true,Vector2.UP)
+					if p.attack_count > k:
+						break
+					await physics_frame
+				p.set_physics_process(true)
+				assert(p.attack_count == k+1,expected)
 				if expected==GL and not p.lab.moving:
 					p.lab.grenades.live.back().end=target_pos
 				await frames(42)
 				assert(total(expected)>before and p.attack_count==k+1)
 			n += 1
-	assert(n==6)
-	print("PASS 6 pairs, 24 firing checks across movement and Q")
+	assert(n==28)
+	print("PASS 28 pairs, 112 firing checks across movement and Q")
 
 
 func _rules() -> void:

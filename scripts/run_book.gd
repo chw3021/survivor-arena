@@ -328,6 +328,20 @@ func valid_timeline(points) -> bool:
 	return true
 
 
+func _valid_attack(record, flying: bool) -> bool:
+	if not record is Dictionary or not record.get("path") is Vector2 or not record.path.is_finite():
+		return false
+	if record.get("kind") not in ["dash","shot","shell","pull","explode"]:
+		return false
+	if flying and (record.kind not in ["shot","shell"] or not record.get("global_position") is Vector2):
+		return false
+	for key in ["radius","damage","windup","charge","flight"]:
+		var n = record.get(key)
+		if typeof(n) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(n) or n < 0:
+			return false
+	return record.windup > 0 and record.charge <= record.windup and (record.kind != "shot" or record.path != Vector2.ZERO)
+
+
 func valid_slot(data: Dictionary) -> bool:
 	for key in ["rules","field","player","spawn","stats"]:
 		if not data.get(key) is Dictionary:
@@ -354,11 +368,18 @@ func valid_slot(data: Dictionary) -> bool:
 	for seconds in data.field.get("cooldowns",[]):
 		if typeof(seconds) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(seconds) or seconds<0:
 			return false
+	if not data.field.get("flights",[]) is Array:
+		return false
+	for attack in data.field.get("flights",[]):
+		if not _valid_attack(attack, true):
+			return false
 	for group in ["enemies","loot"]:
 		if not data.field.get(group,[]) is Array:
 			return false
 		for obj in data.field.get(group,[]):
 			if not obj is Dictionary or not obj.get("global_position") is Vector2:
+				return false
+			if obj.has("windup") and not _valid_attack(obj.windup, false):
 				return false
 			for key in (["rank","archetype","hp"] if group=="enemies" else ["kind","amount","xp_tier"]):
 				if not obj.has(key):

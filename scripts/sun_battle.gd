@@ -34,6 +34,9 @@ var rushing := 0.0
 var dash_hit := false
 var start := Vector2.ZERO
 var finish := Vector2.ZERO
+var _cast_left := 0.0
+var _cast_seconds := 0.0
+var _cast_dir := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -88,6 +91,7 @@ func begin(i: int, pos: Vector2) -> void:
 		concurrent.clear()
 	hazards.clear()
 	rushing = 0.0
+	_cast_left = 0.0
 	altar = null
 	index = i
 	boss = spawner.spawn_boss_at(pos)
@@ -124,9 +128,10 @@ func _slain(enemy) -> void:
 		if not Loadout.options.low:
 			for k in 24:
 				Vfx.pixel(enemy.position,Vector2.from_angle(k*TAU/24)*(90+35*(k%3)),Color("ffcd75"),0.65,4,90)
-			var ghost := Polygon2D.new()
-			ghost.polygon = enemy.body_visual.polygon
-			ghost.color = Color("ffdc9c99")
+			var ghost := Sprite2D.new()
+			ghost.texture = SpriteBank.Art.monster("boss_%d" % (index+1))
+			ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ghost.self_modulate = Color("ffdc9c99")
 			ghost.position = enemy.position
 			add_child(ghost)
 			var slow := ghost.create_tween().set_parallel()
@@ -187,6 +192,7 @@ func pattern(move: String) -> void:
 			dash_hit = false
 			cooldown = 1.65
 		"fan", "nova":
+			_windup(dir, 0.9)
 			var n := 9 if move == "fan" else 18
 			for i in n:
 				var angle := (i - 4) * 0.18 if n == 9 else i * TAU/n
@@ -204,10 +210,12 @@ func pattern(move: String) -> void:
 			altar = spawner._spawn_formed(spawner._clamp_pattern_pos(at + dir.orthogonal()*185), "bruiser", "elite")
 			altar.commanding = true
 			altar.add_to_group("shrine_guard")
+			SpriteBank.bind(altar,"altar")
 			boss.ward = true
 			ward_time = 10.0
 			Game.notice.emit("대사제의 보호막  ·  연결된 제단을 파괴하세요")
 		"wind":
+			_windup(dir, 1.0)
 			for i in 3:
 				var ray := dir.rotated((i-1)*0.55)
 				warn(at + ray*80, 54, 1.0, 9, "회오리", ray * 104, 4.6)
@@ -220,6 +228,16 @@ func pattern(move: String) -> void:
 			warn(target, 205, 2.05, 16, "내려찍기")
 	if Loadout.ascended(7) or phase >= 2:
 		warn(target, 76, 1.1, 12, "태양 낙인")
+
+
+func _windup(dir: Vector2, seconds: float) -> void:
+	# 최종 각성의 추가 탄막은 주 패턴(특히 돌진)의 준비 동작을 덮어쓰지 않는다.
+	if rushing > 0 or _cast_left > 0:
+		return
+	boss.commanding = true
+	_cast_dir = dir
+	_cast_left = seconds
+	_cast_seconds = seconds
 
 
 func _tick_storm(delta: float) -> void:
@@ -238,7 +256,7 @@ func _tick_storm(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not Game.running or not Loadout.practice.is_empty() or is_queued_for_deletion():
+	if not Game.running or Game.screen_lock or not Loadout.practice.is_empty() or is_queued_for_deletion():
 		return
 	ember_cooldown = maxf(0.0, ember_cooldown - delta)
 	if transition > 0:
@@ -301,7 +319,10 @@ func tick_boss(delta: float) -> void:
 			boss.move_speed = 70.0 + spawner._difficulty() * 4.0 + phase * 14
 	if rushing > 0:
 		rushing = maxf(0, rushing-delta)
-		if rushing <= 0.32:
+		if rushing > 0.32:
+			SpriteBank.pose(boss, "dash", start.direction_to(finish), (1.22-rushing)/0.9, Loadout.options.motion)
+		else:
+			SpriteBank.pose(boss, "", Vector2.ZERO, 0.0)
 			boss.global_position = finish.lerp(start, rushing/0.32)
 			if not dash_hit and boss.global_position.distance_to(p.global_position) < 42:
 				dash_hit = true
@@ -310,8 +331,16 @@ func tick_boss(delta: float) -> void:
 		if rushing <= 0:
 			boss.commanding = false
 		return
+	if _cast_left > 0:
+		_cast_left = maxf(0, _cast_left-delta)
+		if _cast_left > 0:
+			SpriteBank.pose(boss, "fan", _cast_dir, 1.0-_cast_left/_cast_seconds, Loadout.options.motion)
+		else:
+			boss.commanding = false
+			SpriteBank.pose(boss, "", Vector2.ZERO, 0.0)
+			SpriteBank.cue(boss, "attack")
 	cooldown -= delta
-	if cooldown <= 0:
+	if cooldown <= 0 and _cast_left <= 0:
 		cooldown = (3.45 - phase * 0.56) * (0.78 if Loadout.ascended(7) else 1.0)
 		var count: int = MOVES[index].size()
 		if index == 5:
@@ -334,7 +363,7 @@ func _draw() -> void:
 			draw_circle(at, 50, Color("70fff754"))
 			draw_arc(altar.position, 36, 0, TAU, 32, Color.AQUA, 3)
 		if rushing > 0:
-			draw_line(start, finish, Color("ff502756"), 78)
+			draw_line(start, finish, Color("ff502756"), 84)
 			draw_line(start, finish, Color("ffde87"), 3)
 			var dir := start.direction_to(finish)
 			for side in [-1, 1]:
@@ -350,6 +379,11 @@ func _draw() -> void:
 		if not active:
 			draw_arc(h.pos, h.r, -PI/2, TAU*(1.0-h.t/h.delay)-PI/2, 32, Color("fff1ac"), 3)
 			if h.v != Vector2.ZERO:
-				draw_line(h.pos, h.pos+h.v*WIND_LEAD, Color("ffb484a8"), 2)
+				var line: Vector2 = h.v*h.life if h.kind == "태양 탄막" else h.v*WIND_LEAD
+				draw_line(h.pos, h.pos + line, Color("35182082"), 4)
+				draw_line(h.pos, h.pos + line, Color("ffb484bd"), 2)
+				var tip: Vector2 = h.pos + line * clampf(1.0-h.t/h.delay, 0.1, 1.0)
+				for side in [-1, 1]:
+					draw_line(tip, tip - line.normalized().rotated(0.5*side)*10, Color("fff0ac"), 3)
 		elif h.kind == "회오리":
 			draw_arc(h.pos, h.r*0.62, h.t*6, h.t*6+4.5, 24, Color.WHITE, 3)

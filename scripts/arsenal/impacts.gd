@@ -68,6 +68,12 @@ func recall() -> void:
 func bullet(e, bolt: Area2D, w: Dictionary) -> void:
 	if not valid(e) or not Game.running:
 		return
+	if w.id == "assault_rifle":
+		p.lab.rifle.hit(e,w)
+		return
+	if w.id == "sniper":
+		p.lab.sniper.hit(e,w)
+		return
 	if w.id == PISTOL:
 		_pistol(e,bolt,w)
 		return

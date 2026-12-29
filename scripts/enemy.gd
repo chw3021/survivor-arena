@@ -3,6 +3,8 @@ extends CharacterBody2D
 const SpriteBank = preload("res://scripts/sprite_bank.gd")
 
 const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
+const EnemyAttack := preload("res://scripts/enemy_attack.gd")
+const DASH_TIME := 0.28
 
 @export var max_hp: float = 30.0
 @export var move_speed: float = 95.0
@@ -11,7 +13,7 @@ const XP_GEM_SCENE := preload("res://scenes/xp_gem.tscn")
 var hp: float = 30.0
 var target: Node2D
 var rank: String = "normal" # normal | elite | boss
-## walker=걸어오는 잡몹 / runner=돌진 / bomber=원거리 / puller=끌어당김 / bruiser=고체력
+## 일반 몬스터는 archetype, 보스와 정예는 rank로 전투 방식을 결정한다.
 var archetype: String = "walker"
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
@@ -25,18 +27,19 @@ var _flash_left: float = 0.0
 var base_color: Color = Color(0.72, 0.22, 0.28)
 var cultist_title: String = "광신도"
 
-var _bomb_cd: float = 0.0
-var _dash_left: float = 0.0
-var _dash_cd: float = 0.8
-var _pull_cd: float = 1.6
-var _pull_windup: float = 0.0
-var _bomb_interval: float = 3.6
-var _bomb_delay: float = 0.9
-var _bomb_radius: float = 52.0
-var _bomb_damage: float = 16.0
-var _hold_range: float = 300.0
-var _approach_range: float = 360.0
-var _fire_range: float = 400.0
+var _attack: EnemyAttack
+var _impact: Vector2
+var _dash_velocity := Vector2.ZERO
+var _fire_cd := 0.0
+var _dash_left := 0.0
+var _dash_cd := 0.8
+var _pull_cd := 1.6
+var _bomb_interval := 3.6
+var _bomb_radius := 52.0
+var _bomb_damage := 16.0
+var _retreat_range := 120.0
+var _approach_range := 260.0
+var _fire_range := 330.0
 var _hold_left: float = 0.0
 var _march_exit: bool = false
 var _march_dir: Vector2 = Vector2.ZERO
@@ -82,10 +85,10 @@ func setup(
 		_:
 			_apply_normal_archetype(difficulty)
 	hp = max_hp
-	_bomb_cd = randf_range(0.4, 1.2)
-	if rank != "boss" and not has_meta("art"):
-		SpriteBank.bind(self, "elite" if rank == "elite" else archetype)
+	_fire_cd = randf_range(0.4, 1.2)
 	_apply_rank_visual()
+	if rank != "boss":
+		SpriteBank.bind(self, "elite" if rank == "elite" else archetype)
 
 
 ## 일반 몹만. 엘리트/보스 체력은 setup의 배율을 그대로 쓴다.
@@ -101,13 +104,18 @@ func _apply_normal_archetype(difficulty: float) -> void:
 		"bruiser":
 			_apply_profile("bruiser", difficulty)
 			cultist_title = "중장 신도"
+		"shooter":
+			_apply_profile("shooter", difficulty)
+			cultist_title = "사격 신도"
+		"kamikaze":
+			_apply_profile("kamikaze", difficulty)
+			cultist_title = "자폭 신도"
 		"bomber":
 			_apply_profile("bomber", difficulty)
 			_bomb_interval = maxf(2.4, 3.8 - difficulty * 0.08)
-			_bomb_delay = 0.85
 			_bomb_radius = 50.0 + difficulty * 2.0
 			_bomb_damage = 14.0 + difficulty * 3.5
-			_hold_range = 290.0
+			_retreat_range = 159.5
 			_approach_range = 350.0
 			_fire_range = 400.0
 			cultist_title = "폭격 사제"
@@ -140,6 +148,10 @@ func _apply_rank_visual() -> void:
 			base_color = Color(0.42, 0.18, 0.22)
 			scale_mul = 1.35
 			radius = 14.0
+		"shooter":
+			base_color = Color("5199aa")
+		"kamikaze":
+			base_color = Color("fa6b37")
 		"bomber":
 			base_color = Color(0.55, 0.28, 0.55)
 			scale_mul = 1.05
@@ -317,7 +329,7 @@ func _physics_process(delta: float) -> void:
 		_flash_left = maxf(0.0, _flash_left - delta)
 		if _flash_left <= 0.0 and body_visual and stun_left <= 0.0:
 			body_visual.color = base_color
-	if not Game.running or Game.screen_lock:
+	if not Game.running or Game.screen_lock or hp <= 0.0 or is_queued_for_deletion():
 		velocity = Vector2.ZERO
 		return
 	if has_meta("art"):
@@ -340,8 +352,12 @@ func _physics_process(delta: float) -> void:
 		_tick_march(delta)
 	elif _spiral_r > 0.0:
 		_tick_spiral(delta)
-	elif archetype == "bomber" and rank == "normal":
-		_tick_bomber(delta)
+	elif _attack:
+		_tick_attack(delta)
+	elif rank == "normal" and archetype in ["bomber", "shooter"]:
+		_tick_ranged(delta)
+	elif archetype == "kamikaze" and global_position.distance_to(target.global_position) <= 68.0:
+		_prepare("explode", Vector2.ZERO, 0.9, 88.0, 18.0)
 	elif archetype == "puller" and rank == "normal":
 		_tick_puller(delta)
 	elif archetype == "runner" and rank == "normal":
@@ -422,8 +438,74 @@ func _step_speed() -> float:
 	return move_speed * Loadout.enemy_speed_mul * slow
 
 
-func _same_room_as_target() -> bool:
-	return target != null and is_instance_valid(target)
+func _prepare(kind: String, route: Vector2, seconds: float, radius := 0.0, damage := 0.0) -> void:
+	velocity = Vector2.ZERO
+	_attack = EnemyAttack.new()
+	_attack.prepare(kind, route, seconds, radius, damage)
+	add_child(_attack)
+	if kind == "shell":
+		_impact = global_position + route
+	_pose()
+
+
+func _pose() -> void:
+	var dir := _attack.path.normalized()
+	if dir == Vector2.ZERO:
+		dir = global_position.direction_to(target.global_position)
+	SpriteBank.pose(self, _attack.kind, dir, _attack.charge / _attack.windup, Loadout.options.motion)
+	_attack.queue_redraw()
+
+
+func _cancel_attack() -> void:
+	if _attack:
+		_attack.queue_free()
+		_attack = null
+		SpriteBank.pose(self, "", Vector2.ZERO, 0.0)
+	_dash_left = 0.0
+
+
+func _tick_attack(delta: float) -> void:
+	velocity = Vector2.ZERO
+	var a := _attack
+	if a.kind == "shell":
+		# 밀려나도 이미 표시한 착탄점은 바뀌지 않는다.
+		a.path = _impact - global_position
+	a.charge = minf(a.windup, a.charge + delta)
+	if a.charge < a.windup:
+		_pose()
+		return
+	_attack = null
+	SpriteBank.pose(self, "", Vector2.ZERO, 0.0)
+	SpriteBank.cue(self, "attack")
+	match a.kind:
+		"shot", "shell":
+			a.reparent(get_parent())
+			a.launch(target)
+			if a.kind == "shell":
+				Sfx.play("support_mortar", 0.85, -10.0, 55)
+			else:
+				Vfx.muzzle_flash(global_position, a.path.normalized(), Color("ff754f"))
+			return
+		"dash":
+			_dash_velocity = a.path / DASH_TIME
+			_dash_left = DASH_TIME
+			_dash_cd = 2.6
+		"pull":
+			_pull_cd = 4.4
+			Vfx.explosion(global_position, Color("ab83ff"), a.radius)
+			Sfx.play("explosion", 0.8, -8.0, 30)
+			if target.global_position.distance_to(global_position) <= a.radius:
+				target.apply_pull(global_position, 96.0)
+				target.take_damage(a.damage, false, "끌어당기기")
+		"explode":
+			# 스스로 폭발한 경우 플레이어의 처치 연계나 경험치 드롭을 발동하지 않는다.
+			hp = 0.0
+			Vfx.explosion(global_position, EnemyAttack.RED, a.radius)
+			Sfx.play("explosion", 1.1, -7.0, 40)
+			if target.global_position.distance_to(global_position) <= a.radius:
+				target.take_damage(a.damage, false, cultist_title)
+			queue_free()
+	a.queue_free()
 
 
 func _tick_charger(delta: float) -> void:
@@ -432,108 +514,54 @@ func _tick_charger(delta: float) -> void:
 	var spd := _step_speed()
 	_dash_cd = maxf(0.0, _dash_cd - delta)
 	if _dash_left > 0.0:
+		# 예고한 직선을 따라 움직인다. 둔화로 짧아질 수 있지만 예고한 길이를 넘지 않는다.
+		velocity = _dash_velocity.limit_length(spd * 2.5) * minf(1.0, _dash_left / delta)
 		_dash_left = maxf(0.0, _dash_left - delta)
-		velocity = to_player.normalized() * spd * 2.5
+	elif dist < 210.0 and dist > 48.0 and _dash_cd <= 0.0:
+		_prepare("dash", to_player.normalized() * spd * 2.5 * DASH_TIME, 0.48, 16)
+		return
 	else:
 		velocity = to_player.normalized() * spd
-		if dist < 210.0 and dist > 48.0 and _dash_cd <= 0.0:
-			SpriteBank.cue(self,"attack")
-			_dash_left = 0.28
-			_dash_cd = 2.6
 	move_and_slide()
 
 
 func _tick_puller(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
-	var spd := _step_speed()
-	if _pull_windup > 0.0:
-		_pull_windup = maxf(0.0, _pull_windup - delta)
-		velocity = Vector2.ZERO
-		move_and_slide()
-		if _pull_windup <= 0.0:
-			_release_pull()
-		return
 	_pull_cd = maxf(0.0, _pull_cd - delta)
 	if _pull_cd <= 0.0 and dist < 360.0 and dist > 36.0:
-		SpriteBank.cue(self,"attack")
-		_pull_cd = 4.4
-		_pull_windup = 0.55
-		Vfx.enemy_mark(global_position, 0.55, 96.0)
-		velocity = Vector2.ZERO
-		move_and_slide()
+		_prepare("pull", Vector2.ZERO, 0.55, 108.0, 12.0)
 		return
-	if dist > 24.0:
-		velocity = to_player.normalized() * spd
-	else:
-		velocity = Vector2.ZERO
+	velocity = to_player.normalized() * _step_speed() if dist > 24.0 else Vector2.ZERO
 	move_and_slide()
 
 
-func _release_pull() -> void:
-	var radius := 108.0
-	Vfx.enemy_blast(global_position, radius)
-	Sfx.play("explosion", 0.8, -8.0, 30)
-	if target == null or not is_instance_valid(target):
-		return
-	if target.global_position.distance_to(global_position) > radius:
-		return
-	if target.has_method("apply_pull"):
-		target.apply_pull(global_position, 96.0)
-	if target.has_method("take_damage"):
-		target.take_damage(12.0, false, "끌어당기기")
-
-
-func _tick_bomber(delta: float) -> void:
-	# 플레이어가 다른 화면으로 나가면 그 자리를 조준하지 않는다.
-	if not _same_room_as_target():
-		velocity = Vector2.ZERO
-		move_and_slide()
-		return
+func _tick_ranged(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
-	var spd := _step_speed()
+	var dir := to_player.normalized() if dist > 0 else Vector2.RIGHT
+	if dist <= _fire_range:
+		_fire_cd = maxf(0.0, _fire_cd - delta)
+		if _fire_cd <= 0.0:
+			var kind := "shot" if archetype == "shooter" else "shell"
+			if EnemyAttack.at_limit(get_tree(), kind):
+				_fire_cd = 0.2
+			elif archetype == "shooter":
+				_prepare("shot", dir * 480.0, 0.65, EnemyAttack.SHOT_RADIUS, 8.0)
+				_fire_cd = 2.8
+				return
+			else:
+				var scatter := Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
+				_prepare("shell", to_player + scatter, 0.55, _bomb_radius, _bomb_damage)
+				_fire_cd = _bomb_interval
+				return
 	if dist > _approach_range:
-		velocity = to_player.normalized() * spd
-		move_and_slide()
-	elif dist < _hold_range * 0.55:
-		# 너무 가까우면 살짝 뒤로 물러나 사거리 유지
-		velocity = -to_player.normalized() * (spd * 0.7)
-		move_and_slide()
+		velocity = dir * _step_speed()
+	elif dist < _retreat_range:
+		velocity = -dir * (_step_speed() * 0.7)
 	else:
 		velocity = Vector2.ZERO
-		move_and_slide()
-	# 화면 밖까지 조준하지 않는다. 사거리 밖에서 보낸 시간은 쿨다운에 안 넣는다.
-	if dist > _fire_range:
-		return
-	_bomb_cd = maxf(0.0, _bomb_cd - delta)
-	if _bomb_cd <= 0.0:
-		SpriteBank.cue(self,"attack")
-		_bomb_cd = _bomb_interval
-		_fire_bombard()
-
-
-func _fire_bombard() -> void:
-	if target == null or not is_instance_valid(target) or not _same_room_as_target():
-		return
-	var aim := target.global_position + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
-	Vfx.enemy_mark(aim, _bomb_delay, _bomb_radius * 0.55)
-	Sfx.play("support_mortar", 0.85, -10.0, 55)
-	_delayed_enemy_bomb(aim, _bomb_delay, _bomb_radius, _bomb_damage)
-
-
-func _delayed_enemy_bomb(pos: Vector2, delay: float, radius: float, dmg: float) -> void:
-	await get_tree().create_timer(delay).timeout
-	if not is_instance_valid(self):
-		return
-	Vfx.enemy_blast(pos, radius)
-	Sfx.play("explosion", 0.95, -6.0, 40)
-	if target == null or not is_instance_valid(target):
-		return
-	if target.global_position.distance_to(pos) > radius:
-		return
-	if target.has_method("take_damage"):
-		target.take_damage(dmg, false, "폭격")
+	move_and_slide()
 
 
 func _clamp_boss_arena() -> void:
@@ -543,6 +571,8 @@ func _clamp_boss_arena() -> void:
 
 
 func apply_stun(seconds: float) -> void:
+	if seconds > 0.0:
+		_cancel_attack()
 	stun_left = maxf(stun_left, seconds)
 	if body_visual:
 		body_visual.color = Color(0.7, 0.9, 1.0)
@@ -707,12 +737,14 @@ func take_damage(
 		SpriteBank.cue(self,"hurt")
 		Vfx.hit_spark(global_position, DamageTypes.TYPE_COLORS.get(dmg_type, Color.WHITE))
 	if hp <= 0.0:
+		_cancel_attack()
 		SpriteBank.cue(self,"death")
 		Game.add_kill()
 		Game.slain.emit(self)
 		for i in (16 if rank=="boss" else 4):
 			Vfx.pixel(global_position,Vector2.from_angle(i*2.4)*float(24+i*3),base_color,0.52 if rank=="boss" else 0.24,6)
-		_drop_loot()
+		if not is_in_group("practice_threat"):
+			_drop_loot()
 		Vfx.burst(global_position, base_color, 6, 80.0, 0.22)
 		if rank == "boss" and is_in_group("final_boss") and Game.series != "endless":
 			Game.notify_stage_clear()

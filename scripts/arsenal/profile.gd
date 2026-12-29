@@ -6,6 +6,14 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 	var power := 1.0 + 0.08 * int(common.power) + 0.12 * int(p.blessings.get("sun_flare",0))
 	var reach := 1.0 + 0.06 * int(common.reach) + 0.12 * int(p.blessings.get("sun_scope",0))
 	match wid:
+		"assault_rifle":
+			p.lab.rifle.configure(w,a,moving)
+		"sniper":
+			p.lab.sniper.configure(w,a,moving)
+		"taser":
+			p.lab.laser.configure(w,a,moving)
+		"emp_launcher":
+			preload("res://scripts/arsenal/rockets.gd").configure(w,a,moving)
 		"pierce_pistol":
 			if moving:
 				w.cooldown = 0.24
@@ -107,7 +115,11 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 	w.range *= reach
 	if w.has("aoe"):
 		w.aoe *= reach
-	w.cooldown /= 1.0 + 0.06 * int(common.speed)
+	var haste := 1.0 + 0.06 * int(common.speed)
+	if not a.has("lab:ar_ak"):
+		w.cooldown /= haste
+	if w.has("aim_time"):
+		w.aim_time /= haste
 	if Loadout.trial == "last":
 		w.ammo = 1
 		w.damage *= 5.0

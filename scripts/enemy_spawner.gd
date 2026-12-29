@@ -93,6 +93,7 @@ func _advance_wave() -> void:
 
 
 func clear_all_enemies() -> void:
+	get_tree().call_group("enemy_flights", "queue_free")
 	get_tree().call_group("pattern_units", "queue_free")
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node):

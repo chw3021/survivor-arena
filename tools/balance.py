@@ -17,7 +17,7 @@ FIELDS = {
 def read_data(table):
     value = json.loads((DATA / f"{table}.json").read_text(encoding="utf8"))
     if table == "enemies":
-        assert set(value) == set("elite boss walker puller bruiser bomber runner".split())
+        assert set(value) == set("elite boss walker shooter kamikaze puller bruiser bomber runner".split())
         return value
     by_id = {item["id"]: item for item in value}
     assert len(by_id) == len(value) and "pistol" in by_id

@@ -2,7 +2,7 @@ extends RefCounted
 
 const UI = preload("res://scripts/ledger_ui.gd")
 const Bank = preload("res://scripts/sprite_bank.gd")
-const TYPES := {"walker":"보행병","runner":"돌격병","bruiser":"중장병","bomber":"폭격병","puller":"견인병"}
+const TYPES := {"walker":"보행병","shooter":"사격병","runner":"돌격병","bruiser":"중장병","bomber":"포탄병","kamikaze":"자폭병","puller":"견인병"}
 var hitboxes := false
 var samples := []
 
@@ -39,6 +39,55 @@ func number(row, title: String, value: float, limit: int) -> SpinBox:
 	box.custom_minimum_size.x = 104
 	row.add_child(box)
 	return box
+
+
+const DRILLS := {
+	"shooter": ["사격 신도","조준선 옆으로 피하세요.",Vector2(-248,-44)],
+	"runner": ["돌진 광신도","붉은 돌진 경로에서 벗어나세요.",Vector2(-118,128)],
+	"bomber": ["폭격 사제","포물선 끝의 착탄 원을 피하세요.",Vector2(260,-84)],
+	"kamikaze": ["자폭 신도","폭발 전에 처치하거나 물러나세요.",Vector2(48,43)],
+	"puller": ["견인 사제","보라색 범위 밖으로 빠져나가세요.",Vector2(194,132)],
+}
+
+
+func threat_menu(field) -> void:
+	if not Loadout.admin or not field.p.lab or Loadout.practice.is_empty():
+		return
+	var body = field.open("사격장  /  공격 연습",720)
+	UI.label(body,"무적 상태로 공격을 관찰합니다. 다시 선택하면 먼저 소환한 적과 탄환이 사라집니다.",16,UiTheme.C_MUTED,true)
+	for kind in DRILLS:
+		var row := UI.row(body)
+		var info: Array = DRILLS[kind]
+		var btn := UI.button(row,info[0],_practice.bind(field,[kind]))
+		btn.name = "Practice_" + kind
+		btn.custom_minimum_size = Vector2(210,56)
+		btn.icon = preload("res://scripts/sun_art.gd").monster(kind)
+		btn.add_theme_constant_override("icon_max_width",44)
+		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		UI.label(row,info[1],17,UiTheme.C_TEXT)
+	var actions := UI.row(body)
+	UI.button(actions,"모두 소환",_practice.bind(field,DRILLS.keys()),true).name = "PracticeAll"
+	UI.button(actions,"소환 해제",_practice.bind(field,[])).name = "PracticeClear"
+
+
+func _practice(field, kinds: Array) -> void:
+	var p = field.p
+	if not Loadout.admin or not p.lab or Loadout.practice.is_empty():
+		return
+	for group in ["practice_threat","enemy_flights"]:
+		for node in field.get_tree().get_nodes_in_group(group):
+			node.queue_free()
+	for kind in kinds:
+		var offset: Vector2 = DRILLS[kind][2]
+		var pos: Vector2 = p._clamp_point_to_room(p.global_position+offset,24)
+		if pos.distance_to(p.global_position) < offset.length()*0.75:
+			pos = p._clamp_point_to_room(p.global_position-offset,24)
+		var enemy = field.spawner._spawn_formed(pos,kind)
+		enemy.add_to_group("practice_threat")
+		enemy._dash_cd = 0.0
+		enemy._pull_cd = 0.0
+		enemy._fire_cd = 0.0
+	field.close()
 
 
 func show_tools(field) -> void:

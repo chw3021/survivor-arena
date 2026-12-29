@@ -8,11 +8,6 @@ const BAD := Color("ff675a")
 
 # 각 행의 비트가 12칸짜리 단색 아이콘의 픽셀이다.
 const GLYPHS := {
-	"priest": [0x060,0x0f0,0x1f8,0x3fc,0x76e,0xe07,0xd9b,0xc03,0xe67,0x7fe,0x36c,0x666],
-	"pilgrim": [0x0f0,0x1f8,0x3fc,0x3fc,0x7fe,0x606,0x696,0x606,0x73e,0x3fc,0x7fe,0xe07],
-	"guard": [0x060,0x1f8,0x7fe,0xfff,0xfff,0xe67,0x666,0x666,0x666,0x666,0x462,0x060],
-	"bomber": [0x460,0x262,0x064,0x1f8,0x3fc,0x79e,0x73e,0x7fe,0x7fe,0x3fc,0x1f8,0x000],
-	"zealot": [0x801,0xc63,0x7fe,0x3fc,0x7fe,0xe07,0x696,0x606,0x3fc,0x198,0x1f8,0x090],
 	"grounded": [0x00e,0x81b,0x433,0x226,0x010,0x0c8,0x130,0x080,0x644,0xcc2,0xd81,0x700],
 	"fragile": [0x000,0x39c,0x7be,0xf7f,0xeff,0xf3f,0xfdf,0x7be,0x37c,0x1f8,0x0f0,0x060],
 	"last": [0x060,0x0f0,0x0f0,0x1f8,0x1f8,0x1f8,0x108,0x1f8,0x1f8,0x1f8,0x000,0x1f8],
@@ -21,8 +16,6 @@ const GLYPHS := {
 	"blood": [0x060,0x060,0x0f0,0x0f0,0x1f8,0x3fc,0x37c,0x37c,0x3bc,0x3fc,0x1f8,0x0f0],
 	"march": [0x7f0,0x3f0,0x390,0x3f0,0x390,0x3f0,0x3f8,0x7fe,0x7ff,0x7ff,0x000,0x77f],
 	"fortune": [0x000,0x3fc,0x7fe,0x666,0x666,0x79e,0x79e,0x666,0x666,0x7fe,0x3fc,0],
-	"lock": [0x0f0,0x1f8,0x318,0x318,0x318,0x7fe,0x7fe,0x79e,0x79e,0x7be,0x7fe,0x3fc],
-	"shield": [0x060,0x1f8,0x7fe,0x73e,0x73e,0x73e,0x73e,0x33c,0x33c,0x1f8,0x0f0,0x060],
 	"speed": [0,0xc60,0xe70,0x738,0x39c,0x1ce,0x1ce,0x39c,0x738,0xe70,0xc60,0],
 	"storm": [0x00e,0x01b,0x003,0x7fe,0,0xff0,0,0x7fe,0x003,0x01b,0x00e,0],
 	"bolt": [0x01e,0x03c,0x078,0x0f0,0x1e0,0x3fe,0x7fc,0x078,0x0f0,0x0e0,0x0c0,0x080],
@@ -37,11 +30,6 @@ const SPRITES := {
 		"...g.ttttt.g....","....g.ttt.g.....",".....s.t.s......","......sts.......",
 		"......sts.......",".....s.t.s......","....g..t..g.....","...g..tTt..g....",
 		"...gttTTTttg....","..booooooooob...","..ywwwwwwwwwwy..","..kkkkkkkkkkkk.."],
-	"rush":[
-		"................",".w............w.",".yy....ww....yy.",".oyy..wyyw..yyo.",
-		".oyyyyyyyyyyyyo.",".ooyyyyRRyyyyoo.","..rooooyyoooor..","..byyyyyyyyyyb..",
-		"..brrbbbbbbrrb..","..bbRRbbbbRRbb..","...bbRRbbRRbb...","...grbbbbbbgr...",
-		"....ggbggbgg....",".....ygbbgy.....",".......oo.......","................"],
 	"daily":[
 		"................","....ss....ss....",".RRRssRRRRssRRR.",".RrrggrrrrggrrR.",
 		".rrrrrrrrrrrrrr.",".bssssssssssssb.",".bwkkkkkkkkkkgb.",".bwkkkkyykkkkgb.",
@@ -70,16 +58,22 @@ const SPRITES := {
 		".......kk......."],
 }
 static var textures := {}
+static var monster_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monster_guide.json"))
 var kind: String
 var clock := 0.0
 var tint := GOLD
 var reward := false
+# 정적 텍스처는 자동 로드가 준비되기 전에도 읽으므로 화면에 놓인 장식만 설정에 접근한다.
+@onready var _loadout := get_node("/root/Loadout")
 
 
 static func cause_icon(cause: String) -> Texture2D:
+	for unit in monster_data.units:
+		if cause == unit.name:
+			return monster(unit.id)
 	var shape := {
 		"피의 계약":"blood","제단":"challenge","끝없는 행진":"march","폭격":"bomber","끌어당기기":"priest",
-		"순례 신도":"pilgrim","견인 사제":"priest","중장 신도":"guard","폭격 사제":"bomber","돌진 광신도":"zealot"
+		"사격":"marksman","자폭":"fuse"
 	}
 	return icon(shape.get(cause,"rush"))
 
@@ -87,23 +81,61 @@ static func cause_icon(cause: String) -> Texture2D:
 static func icon(key: String) -> Texture2D:
 	if not textures.has(key):
 		var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
-		if SPRITES.has(key):
-			var rows: Array = SPRITES[key]
+		if SPRITES.has(key) or key == "rush":
+			var rows: Array = monster_data.crown if key == "rush" else SPRITES[key]
 			for y in rows.size():
 				for x in rows[y].length():
 					var dot: String = rows[y][x]
 					if dot != ".":
 						img.set_pixel(x,y,Color(PALETTE[dot]))
 		else:
-			var mask: Array = GLYPHS[key]
+			var mask: Array = GLYPHS[key] if GLYPHS.has(key) else monster_data.masks[key]
 			for y in 12:
 				for x in 12:
 					var bit := 1 << (11-x)
-					if mask[y] & bit:
-						var bright: bool = y == 0 or not (mask[y-1] & bit)
+					if int(mask[y]) & bit:
+						var bright: bool = y == 0 or not (int(mask[y-1]) & bit)
 						img.set_pixel(x+2,y+2,Color.WHITE if bright else Color("ddd2d5"))
 		img.resize(64,64,Image.INTERPOLATE_NEAREST)
 		textures[key] = ImageTexture.create_from_image(img)
+	return textures[key]
+
+
+# 도감과 전투가 같은 픽셀 원본과 텍스처를 쓴다. 바깥 한 칸은 밝은 지형에서도 보이는 테두리다.
+static func monster(id: String) -> Texture2D:
+	var key := "monster:" + id
+	if textures.has(key):
+		return textures[key]
+	var colors: Array = monster_data.palettes[id]
+	var pixels := {}
+	if id.begins_with("boss_"):
+		var palette := PALETTE.duplicate()
+		palette.merge({"y":colors[0],"o":colors[1],"R":colors[2]},true)
+		for y in 16:
+			var row: String = monster_data.crown[y]
+			for x in 16:
+				if row[x] != ".":
+					pixels[Vector2i(x,y)] = Color(palette[row[x]])
+	else:
+		var mask: Array = []
+		for unit in monster_data.units:
+			if unit.id == id:
+				mask = monster_data.masks[unit.icon]
+				break
+		for y in 12:
+			for x in 12:
+				var bit := 1 << (11-x)
+				if int(mask[y]) & bit:
+					var bright: bool = y == 0 or not (int(mask[y-1]) & bit)
+					var shadow: bool = y == 11 or not (int(mask[y+1]) & bit)
+					pixels[Vector2i(x+2,y+2)] = Color(colors[0 if bright else (2 if shadow else 1)])
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for pos in pixels:
+		img.fill_rect(Rect2i(pos-Vector2i.ONE,Vector2i(3,3)),INK)
+	for pos in pixels:
+		img.set_pixelv(pos,pixels[pos])
+	img.resize(64,64,Image.INTERPOLATE_NEAREST)
+	textures[key] = ImageTexture.create_from_image(img)
 	return textures[key]
 
 
@@ -164,7 +196,7 @@ static func place(parent: Control, key: String, height := 0, color := GOLD) -> C
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree() or not Loadout.options.motion or Loadout.options.low:
+	if not is_visible_in_tree() or not _loadout.options.motion or _loadout.options.low:
 		return
 	var tick := int(clock*10)
 	clock += delta
@@ -259,7 +291,7 @@ func _landscape(won: bool) -> void:
 	for i in 7:
 		draw_rect(Rect2(0,i*h/7,w,h/7+1),INK.lerp(c,0.20+i*0.12))
 	var x := w*0.72
-	var t := ease(minf(1,clock),0.3) if Loadout.options.motion and not Loadout.options.low else 1.0
+	var t := ease(minf(1,clock),0.3) if _loadout.options.motion and not _loadout.options.low else 1.0
 	_sun(Vector2(x,h*(0.57+(-0.20 if won else 0.07)*t)),h*0.23,LIGHT)
 	for i in 3:
 		for j in range(0,ceili(w),6):

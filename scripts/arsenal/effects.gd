@@ -50,11 +50,44 @@ func nearest(at: Vector2, radius: float, skip: Dictionary) -> Node2D:
 
 func state(e) -> Dictionary:
 	if not states.has(e):
-		states[e] = {"weak":0.0,"fracture":0.0,"seal":0.0,"melt":0.0,"ticks":0,"power":0.0,
+		states[e] = {"weak":0.0,"fracture":0.0,"shock":0.0,"seal":0.0,"melt":0.0,"ticks":0,"power":0.0,
 			"ignition":0,"heat":0,"bursts":0,"pulse":0.0,"last":-10.0,"blast":0.0}
 	var s: Dictionary = states[e]
 	s.expiry = p.lab.now + 4.0
 	return s
+
+
+func shock(e, w: Dictionary, duration := 2.5) -> void:
+	if not valid(e):
+		return
+	var s := state(e)
+	s.shock = p.lab.now + duration
+	s.charged_by = w.id
+	s.split = w.traits.has("lab:lz_split")
+
+
+func stun(e, duration: float) -> bool:
+	if not valid(e) or e.rank == "boss" or e.is_in_group("shrine_guard"):
+		return false
+	var s := state(e)
+	if s.get("stun_ready",0.0) > p.lab.now or e.stun_left > 0:
+		return false
+	e.apply_stun(duration)
+	s.stun_ready = p.lab.now + duration + 0.8
+	return true
+
+
+func along(origin: Vector2, dir: Vector2, reach: float, width: float) -> Array:
+	var result := []
+	for e in enemies():
+		if not valid(e):
+			continue
+		var offset: Vector2 = e.global_position - origin
+		var length := offset.dot(dir)
+		if length >= 0 and length <= reach and absf(offset.cross(dir)) <= width:
+			result.append(e)
+	result.sort_custom(func(a,b): return dir.dot(a.global_position) < dir.dot(b.global_position))
+	return result
 
 
 func push(e, motion: Vector2) -> void:
@@ -119,7 +152,7 @@ func direct(e, w: Dictionary, raw: float, innate: bool, detonate := false) -> Di
 	var at: Vector2 = e.global_position
 	var now: float = p.lab.now
 	var weak: bool = now < s.weak and w.get("placed_weak",0) != e.get_instance_id()
-	var fractured: bool = now < s.fracture and (w.id in [SHOTGUN,GRENADE] or w.traits.has("lab:pp_magnum"))
+	var fractured: bool = now < s.fracture and (w.id in [SHOTGUN,GRENADE,"emp_launcher"] or w.traits.has("lab:pp_magnum") or w.traits.has("lab:sn_ap"))
 	var shot: Dictionary = w.get("link_shot",{})
 	var forced: bool = w.forced_crit or shot.get("crit",false) or w.get("last_round", false)
 	var critical: bool = forced or innate or randf() < w.get("crit_chance",0.05)
@@ -145,6 +178,13 @@ func direct(e, w: Dictionary, raw: float, innate: bool, detonate := false) -> Di
 		s.melt = 0.0
 		s.fracture = now + 2.5
 		p.lab.notify_hit("고열 용해")
+	var charged: bool = w.get("charged",false) and w.id == "taser"
+	var discharge: bool = now < s.shock and (charged or (w.id != "taser" and w.id != s.get("charged_by","")))
+	if charged and w.get("sources",0) >= 2:
+		discharge = false
+	if discharge:
+		s.shock = 0.0
+		w.sources = int(w.get("sources",0))+1
 	var burned: bool = detonate and s.ticks > 0
 	if burned:
 		amount += _drain(s)
@@ -159,7 +199,10 @@ func direct(e, w: Dictionary, raw: float, innate: bool, detonate := false) -> Di
 	if not shot.is_empty():
 		p.synergy.landed(shot)
 		p.synergy.resolve(shot,e,before,at)
-	return {"weak":weak,"fractured":fractured,"burned":burned,"damage":amount,"killed":e.hp <= 0}
+	if discharge:
+		p.lab.laser.discharge(e,at,w,s.get("split",false))
+	return {"weak":weak,"fractured":fractured,"burned":burned,"discharged":discharge,
+		"critical":critical,"damage":amount,"killed":e.hp <= 0}
 
 
 func blast(at: Vector2, radius: float, amount: float, source: String, burn := false, counts := {}, skip_shot := -2) -> void:
@@ -273,6 +316,11 @@ func draw_status(layer: Node2D) -> void:
 			layer.draw_line(pos+Vector2(-3,-4),pos+Vector2(2,4),BLUE,3)
 			layer.draw_line(pos+Vector2(3,-4),pos+Vector2(8,4),BLUE,3)
 			pos.x += 14
+		if s.shock > now:
+			var bolt := PackedVector2Array([pos+Vector2(2,-7),pos+Vector2(-4,1),pos+Vector2(2,0),pos+Vector2(-2,7)])
+			layer.draw_polyline(bolt,Color("241331"),6)
+			layer.draw_polyline(bolt,Color("8efaff"),3)
+			pos.x += 10
 		if s.seal > now or s.melt > now:
 			layer.draw_circle(pos,5,Color("ff52bf"))
 	if p.lab.barrier > 0:

@@ -55,7 +55,7 @@ func test():
 	current_scene._open_codex()
 	var guide = current_scene._codex_overlay.find_child("MonsterGuide", true, false)
 	var battle = load("res://scripts/sun_battle.gd")
-	assert(guide.data.units.size() == 8 and guide.data.bosses.size() == battle.NAMES.size())
+	assert(guide.data.units.size() == 10 and guide.data.bosses.size() == battle.NAMES.size())
 	assert(guide.data.abyss.size() == 10)
 	for tab in guide.TABS.size():
 		guide._open_tab(tab)

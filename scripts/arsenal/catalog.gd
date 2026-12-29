@@ -1,14 +1,23 @@
 extends RefCounted
 ## 실험실 카드의 lab: 접두어는 기존 전투와 저장 파일의 특성 ID를 분리한다.
-const WEAPONS := ["pierce_pistol", "shotgun", "flamethrower", "grenade_launcher"]
+const WEAPONS := ["pierce_pistol", "shotgun", "flamethrower", "grenade_launcher",
+	"assault_rifle", "sniper", "taser", "emp_launcher"]
 const BANDS := ["silver", "gold", "prism"]
 const INNATE := {
+	"assault_rifle": "집중 사격  ·  같은 적에게 1.2초 안에 4발을 맞히면 약점을 남깁니다.",
+	"sniper": "사선 정렬  ·  약점이 있거나 300px 이상 떨어진 적, 관통한 두 번째 적부터 치명타입니다.",
+	"taser": "공명 방전  ·  충전 광선으로 감전을 걸고, 감전된 대상을 다시 맞히면 전격이 퍼집니다.",
+	"emp_launcher": "파쇄 탄두  ·  직격으로 파쇄를 남깁니다. 이미 파쇄된 적은 표식을 소모하고 치명타로 맞힙니다.",
 	"pierce_pistol": "정밀장전  ·  빈 탄창 장전 후 첫 탄과 대시 종료 후 1초 내 첫 탄은 치명타입니다.",
 	"shotgun": "영거리 제압  ·  90px 이내에서 산탄 절반 이상을 같은 적에게 맞히면 치명타입니다.",
 	"flamethrower": "발화점  ·  3회 분사로 불을 붙이고 연소 중 6회 더 맞히면 열 폭발을 일으킵니다.",
 	"grenade_launcher": "폭심 조준  ·  중심 35% 안에서 치명타가 발생하고 남은 연소 피해를 한 번에 줍니다.",
 }
 const STANCE := {
+	"assault_rifle": ["0.6초 연사 후 퍼짐 절반", "이동 중에도 명중과 열 유지"],
+	"sniper": ["0.48초 조준 · 최대 5명", "0.28초 조준 · 최대 2명"],
+	"taser": ["0.5초 충전 · 직선 경직과 방전", "짧은 광선 2회 명중 시 감전"],
+	"emp_launcher": ["직격 시 주변 경직 · 반경 80px", "탄속 +20% · 반경 64px"],
 	"pierce_pistol": ["약점 공격 후 추적 관통", "세 번 맞힐 때마다 약점 부여"],
 	"shotgun": ["근접 치명타로 적 밀기", "근접 치명타로 파쇄 부여"],
 	"flamethrower": ["긴 사거리로 집중 분사", "넓고 짧은 부채꼴 분사"],
@@ -16,6 +25,63 @@ const STANCE := {
 }
 # 등급별로 한 줄만 적용한다. 동일한 이름의 기존 카드와 규칙을 공유하지 않는다.
 const FORMS := {
+	"assault_rifle": [
+		["ar_ak", "AK 모잠비크 드릴", "3연발 점사. 0.07초 간격, 다음 점사까지 0.26초. 같은 적 3발 적중 시 마지막 탄 +65%와 35% 소폭발."],
+		["ar_mp5", "MP5 정밀 제압형", "탄창 30발. 연속 5발 명중마다 위력 +5%, 최대 +30%. 빗나가면 한 단계 감소. 장전·전환 시 유지."],
+		["ar_p90", "P90 과열탄창", "탄창 44발. 12발 연속 사격 후 매 3발째 45% 폭발. 24발 도달 시 0.5초 강제 냉각. 쉴 때 0.4초마다 열을 8씩 낮춘다."],
+		["ar_mac10", "MAC10 납탄 분무기", "간격 ×0.70, 위력 78%, 사거리 −20%. 대시 또는 1초 이동 후 첫 정지 사격 시 6발 보충, 2초에 한 번."],
+		["mg_gatling", "기관총", "탄창 60발. 연속 발사당 간격 −2%, 최대 −32%. 이동 사격 중 이동 속도 −12%. 장전 시간 +25%, 0.5초 쉬면 가속 해제."],
+		["ar_opening", "기선제압", "이 총을 1초 이상 쉬었다가 맞힌 첫 4발에 관통 +1, 약점 누적 +1씩. 3초에 한 번. Q만 눌러서는 충전되지 않는다."],
+		["mg_brace", "견착 자세", "0.35초 정지 후 첫 약점 생성 시 해당 적에게 80% 보정탄. 사격 중 1초마다 1회. 이동 중에는 다음 견착에 걸리는 시간만 초기화."],
+		["ar_sun", "기동 사격", "이동 사격 6발마다 다음 3발을 정지 위력·간격으로 발사. 장전 시 저장 최대 3발, 약점 적중 시 추가 1발 충전은 1초에 한 번.", "march"],
+		["mg_sun", "예비 탄띠", "탄창 +12발, 장전 시간 +10%. 이 총으로 8발 소비한 다음부터 다른 총을 쓰는 동안 초당 3발 벨트 급탄. 장전 중 중복 금지.", "rise_4"],
+		["ar_bullettime", "불릿타임", "대시 후 1초 안에 약점을 깨면 1.2초간 일반 적 55% 둔화, 이 총의 탄 소모 없음. 대시 금지 시 1초 이동 후 가능. 재사용 7초."],
+		["mg_storm", "탄막 폭풍", "본탄 2발마다 좌우 12도에 45% 보조탄 1발씩. 서로 다른 적에게 명중하면 다음 본탄은 관통 +2. 보조탄은 약점 누적 제외."],
+		["mg_overheat", "과열 방출", "실탄 12발마다 전방 110px에 200% 열파. 마지막 탄은 직전 열파 이후 최소 6발 소모 시 300% 원형 열파로 대체. 연소 부여."],
+		["mg_tracer", "예광탄", "매 4번째 실탄이 확정 치명타. 그 탄이 약점이 있던 적을 맞히면 1.5초 뒤 같은 표적에 100% 추적 사격 1회.", "rise_1"],
+	],
+	"sniper": [
+		["sn_antimater", "대물 저격", "조준 ×1.30, 장전 ×1.15, 위력 160%. 파쇄 대상은 조준 중 사선상 0.15초 유지 시 남은 조준 시간 절반. 발당 1회."],
+		["sn_semi", "반자동 저격", "탄창 4발, 조준 ×0.60, 위력 58%, 탄간 간격 0.22초. 탄창을 비워야 첫 탄 보상 재충전."],
+		["sn_rail", "레일 저격", "투사체를 즉발 선형 사격으로 전환. 위력 90%, 선 양옆 24px 적에게 30% 잔파. 본탄을 맞은 대상은 잔파 제외."],
+		["sn_ghost", "유령탄", "직접 위력 85%. 첫 표적에서 150px 안의 저체력 적 한 명에게 55% 추적 잔상. 단독 적이면 30% 재타격."],
+		["sn_steady", "안정 개머리판", "0.4초 이상 이동 후 멈춰 시작한 조준 −30%. 이동 역할로 쓰면 이동 1초마다 다음 조준 −20%. 한 발에 하나만 적용."],
+		["sn_spotter", "스팟터", "0.15초 조준하면 선상의 첫 적을 0.6초간 30% 둔화하고 약점 표시. 대상당 2초. 조준이 0.15초 미만이면 발사 직전에 적용."],
+		["sn_ap", "철갑탄", "관통 대상 +2명. 이미 파쇄된 적 명중 시 파쇄를 소모하고 후방 100px까지 60% 파편 관통. 무한 관통과 조합하면 폭 +20px."],
+		["sn_sun", "첫 빛", "탄창 첫 발로 약점 또는 원거리 치명타 성공 시 다음 장전 시간 −30%, 한 번만 예약. 첫 발의 조준선 폭 +15px.", "rise_5"],
+		["sn_execute", "처형 조준", "체력 35% 이하인 적 직격 시 해당 적에 한해 본탄 위력 ×1.8. 보스 ×1.35. 처형인 즉사 판정 전에 한 번만 적용."],
+		["sn_shockwave", "충격파 탄두", "처음 3명에게 65px 충격파 40%. 같은 적이 받는 충격파는 합계 80% 제한. 단독 치명타는 충격파 60%."],
+		["sn_overwatch", "오버워치", "장전 시작 시 마지막 사선에 1초간 감시선. 먼저 가로지른 적 또는 이미 선 위인 적에게 65% 자동 저격 1회. 재사용 2.5초."],
+		["sn_pierce_all", "관통 궤도", "사거리 내 무한 관통. 1명 통과마다 다음 대상 +15%, 최대 +60%. 300px 이상 직격한 첫 적에게도 +30% 적용. 합계 +60% 상한."],
+	],
+	"taser": [
+		["lz_repeater", "레이저 리피터", "두 자세 모두 0.18초마다 32% 기본 광선. 4번째는 100% 충전 광선으로 대체. 이동 중 일반 광선만 ×0.80. 충전 광선은 공명 가능."],
+		["lz_focus", "집광 렌즈", "폭 −45%, 사거리 +30%, 위력 125%. 선상에 적이 한 명이면 감전 부여 후 지속시간 +1초."],
+		["lz_high", "고출력 레이저", "정지 충전 0.80초, 위력 165%. 이동은 간격 0.46초, 위력 50%. 이동 광선 2회 명중 시 다음 정지 충전 −0.25초, 1회 저장."],
+		["lz_push", "반발 레이저", "폭 +40%, 위력 85%. 정지 충전탄은 50px, 이동은 20px 밀어낸다. 대상별 0.6초. 면역 적은 감전 지속 +0.5초."],
+		["lz_gravity", "중력 광선", "본 광선 발사 직전 중심선 55px 이내의 일반 적을 선 쪽으로 30px 이동. 반발과 조합 시 가로로 모은 뒤 전방으로 민다. 0.6초 간격."],
+		["lz_mark", "공명 표식", "같은 대상 2회 명중 시 55px에 40% 전격 폭발. 한 대상 0.75초 간격. 스스로 감전을 소모하지 않는 보조 피해."],
+		["lz_homing", "유도 분사", "0.65초마다 직접 명중 시 미타격 적 1명에게 45% 유도 빔과 감전. 단독이면 원 표적에 25%, 감전 재부여 없음."],
+		["lz_sun", "섬광", "충전 시간 −25%, 이동 광선 간격 −15%. 리피터는 대신 3발마다 충전탄. 충전탄 위력 −10%.", "rise_8"],
+		["lz_afterimage", "이온 잔류", "충전 광선 또는 이동 광선 3회마다 0.35초 뒤 같은 선에 55% 잔상. 주광선이 만든 감전을 소모하지 않는다. 최소 0.55초 간격."],
+		["lz_plasma", "플라즈마 폭발", "충전 광선 끝 또는 이동 광선 3회째 끝에서 85px 폭발 110%. 끝점은 마지막 적 위치 우선. 감전 적에게 파쇄 부여. 최소 0.6초."],
+		["lz_trail", "작열 궤적", "충전 광선 또는 3번째 이동 광선 경로에 1.2초 불길. 0.4초마다 25%, 세 번째에 연소. 같은 적에게 가장 최신 선만 적용."],
+		["lz_split", "분광 렌즈", "감전 소비 시 근처 최대 3명에게 40% 빔. 다른 적이 없으면 본체에 55% 반사 1회. 이 총이 만든 감전을 다른 총이 소비해도 작동. 0.6초 간격."],
+	],
+	"emp_launcher": [
+		["emp_chain", "연쇄 EMP", "본체 위력 85%. 폭발 시 120px 내 다른 적 최대 3명에게 40% 전격. 다른 적이 없으면 첫 적에 25% 재타격. 연쇄에 파쇄 없음."],
+		["emp_delay", "지연 구체", "탄속 −30%. 직격 시 0.45초 부착 후 폭발, 반경 +35%, 위력 125%. 대상 사망 시 즉시 폭발. 직격 여부는 부착 때 확정."],
+		["emp_mine", "EMP 지뢰", "직격 시 70% 주 폭발 후 그 자리에 0.75초 뒤 55% 보조 폭발. 빗나가면 사거리 끝에서 2초간 100% 접촉 지뢰. 활성 최대 3개."],
+		["emp_focus", "집속 EMP", "반경 −35%, 직격 위력 145%. 파쇄를 소모하면 100px 뒤까지 35% 관통파. 직접 피해는 1회만 적용."],
+		["emp_pulse", "마비 펄스", "주 폭발에 맞은 일반 적 경직 0.55초. 같은 대상 1.5초 간격. 면역 대상은 2초 약점 부여, 3초에 1회."],
+		["emp_coil", "광역 코일", "폭발 반경 +25%. 반경 바깥쪽 절반에 맞은 적 최대 4명에게 감전. 혼자면 직격 대상에게 감전."],
+		["emp_battery", "여분 전지", "탄창 +2. 파쇄를 소비하면 다음 본탄 간격 −30%. 한 발 고정에선 대신 파쇄 소모 후 장전 −25%."],
+		["emp_accel", "자기 가속", "탄속 +45%. 약점 또는 감전이 있는 적 방향으로 최대 15도 보정. 다른 적을 관통하지 않으며 정면 명중 우선.", "fortune"],
+		["emp_blackout", "블랙아웃", "직격 3회마다 반경 145%의 외곽파. 65% 피해 및 0.8초 경직. 마비와 중첩 시 긴 시간만 적용. 보스에게는 파쇄 1회."],
+		["emp_recover", "탄두 회수", "주 폭발 처치 또는 파쇄 소모 시 1발 보충. 장전 중이면 대신 남은 시간 −0.5초. 사격당 한 번, 재사용 1.3초."],
+		["emp_storm", "이온 폭풍", "착탄 후 0.3초마다 35% 전격 3회. 첫 틱은 감전, 마지막 틱은 일반 적을 20px 중심으로 당긴다. 같은 적에게 가장 최근 폭풍만 적용."],
+		["emp_overcharge", "과충전", "마지막 탄이 위력 200%, 직접 명중 시 0.35초 뒤 60% 추가 폭발. 3발 이상 실소모 후 발동. 장전과 전환에도 소모 기록 보존."],
+	],
 	"pierce_pistol": [
 		["pp_dual", "쌍권총", "18발 · 간격 −30% · 위력 72%. 양손이 같은 적을 맞히면 다음 탄이 35% 위력으로 튑니다."],
 		["pp_magnum", "대구경 권총", "6발 · 위력 165% · 간격 +30%. 파쇄를 소모하면 뒤로 70% 관통탄을 쏩니다."],
@@ -75,12 +141,16 @@ const FORMS := {
 }
 const COMMON := {
 	"power":["합동 화력", "두 무기의 기본 피해가 8% 증가합니다.", "stat_damage"],
-	"speed":["기민한 방아쇠", "두 무기의 공격 속도가 6% 증가합니다.", "stat_aspeed"],
+	"speed":["기민한 방아쇠", "공격·조준 속도 +6%. AK 점사 간격은 고정됩니다.", "stat_aspeed"],
 	"reach":["사거리 확장", "두 무기의 사거리와 폭발 반경이 6% 증가합니다.", "stat_range"],
 	"reload":["신속 장전", "두 무기의 장전 시간이 8% 단축됩니다.", "stat_reload"],
 	"vitality":["생존 훈련", "최대 체력이 8 증가하고 체력을 8 회복합니다.", "heal_pack"],
 }
-const ICON_ALIAS := {"pp_return":"pp_style", "ft_embers":"ft_armageddon", "gl_path":"gl_ap"}
+const ICON_ALIAS := {"pp_return":"pp_style", "ft_embers":"ft_armageddon", "gl_path":"gl_ap",
+	"emp_chain":"em_chain", "emp_delay":"em_orb_slow", "emp_mine":"em_mine", "emp_focus":"em_focus",
+	"emp_pulse":"em_stun", "emp_coil":"em_wide", "emp_battery":"em_cell", "emp_accel":"em_sun",
+	"emp_blackout":"em_blackout", "emp_recover":"em_feedback", "emp_storm":"em_storm", "emp_overcharge":"em_overcharge",
+}
 static var cards := _build()
 
 
@@ -104,6 +174,19 @@ static func innate(wid: String, selected: Array) -> String:
 
 
 static func stances(wid: String, selected: Array) -> Array:
+	if wid == "sniper":
+		if "lab:sn_pierce_all" in selected:
+			return ["사거리 내 무한 관통", "속사탄 · 무한 관통"]
+		if "lab:sn_ap" in selected:
+			return ["최대 7명 · 파쇄 소모", "속사탄 · 최대 4명"]
+		return ["정밀 조준 · 최대 5명", "속사탄 · 최대 2명"]
+	if wid == "taser":
+		if "lab:lz_repeater" in selected:
+			var period := 3 if "lab:lz_sun" in selected else 4
+			return ["%d발마다 충전 광선" % period, "일반 광선 위력 80%% · %d발째 충전" % period]
+		return ["충전 광선 · 경직과 방전", "짧은 광선 2회 명중 시 감전"]
+	if wid == "emp_launcher":
+		return ["직격 시 주변 경직", "탄속 +20% · 좁은 폭발"]
 	if wid == "grenade_launcher":
 		if "lab:gl_delay" in selected:
 			return ["조준 지점에 지연 유탄 설치", "조준 지점에 지연 유탄 설치"]
@@ -124,10 +207,12 @@ static func _build() -> Dictionary:
 		var track := "lab:choose_" + str(wid)
 		result[track] = {"id":track,"kind":"lab_track","weapon":wid,"tier":"gold","name":WeaponCatalog.get_by_id(wid).name,
 			"desc":INNATE[wid],"icon":"weapon:" + str(wid)}
+		# 골드와 프리즘은 각 4개, 앞쪽의 실버는 총에 따라 4~5개다.
+		var silver_count: int = FORMS[wid].size() - 8
 		for i in FORMS[wid].size():
 			var row: Array = FORMS[wid][i]
 			var id := "lab:" + str(row[0])
-			var item := {"id":id, "kind":"augment", "weapon":wid, "tier":BANDS[i / 4], "name":row[1], "desc":row[2]}
+			var item := {"id":id, "kind":"augment", "weapon":wid, "tier":("silver" if i < silver_count else ("gold" if i < silver_count + 4 else "prism")), "name":row[1], "desc":row[2]}
 			if row.size() > 3:
 				item.unlock = row[3]
 			result[id] = item
@@ -140,7 +225,10 @@ static func pool(wid: String, tier: String, trial: String, has_reward: Callable 
 		var card: Dictionary = cards[id]
 		if card.kind != "augment" or card.weapon != wid or card.tier != tier:
 			continue
-		if trial == "last" and id in ["lab:pp_tactical_reload", "lab:sg_auto_reload", "lab:ft_super", "lab:gl_belt"]:
+		if trial == "last" and id in ["lab:pp_tactical_reload", "lab:sg_auto_reload", "lab:ft_super", "lab:gl_belt",
+			"lab:ar_ak", "lab:ar_sun", "lab:mg_sun", "lab:ar_p90", "lab:mg_gatling"]:
+			continue
+		if trial == "solo" and id == "lab:mg_sun":
 			continue
 		if card.has("unlock") and has_reward.is_valid() and not has_reward.call(card.unlock):
 			continue

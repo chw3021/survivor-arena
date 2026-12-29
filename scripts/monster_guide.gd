@@ -8,7 +8,7 @@ const Pace := preload("res://scripts/battle_pace.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const TABS := ["신도와 소환물", "보스 패턴", "진형과 사건", "심연 1~10", "전투 규칙"]
 const HEIGHT := 423
-var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monster_guide.json"))
+var data: Dictionary = Art.monster_data
 var tabs: HBoxContainer
 var index_list: VBoxContainer
 var details: VBoxContainer
@@ -25,7 +25,7 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var split := UI.row(self)
 	split.add_theme_constant_override("separation", 19)
-	index_list = UI.column(split, 8)
+	index_list = UI.column(split, 4)
 	index_list.custom_minimum_size.x = 193
 	index_list.size_flags_horizontal = Control.SIZE_FILL
 	scroll = ScrollContainer.new()
@@ -64,7 +64,8 @@ func _open_tab(index: int) -> void:
 			for i in entries.size():
 				var entry: Dictionary = entries[i]
 				var button := UI.button(index_list, entry.name, _show_entry.bind(index, i))
-				button.icon = Art.icon(entry.get("icon", "rush"))
+				button.icon = Art.monster(entry.id if index == 0 else "boss_%d" % (i+1))
+				button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				button.add_theme_constant_override("icon_max_width", 27)
 				button.add_theme_constant_override("h_separation", 9)
@@ -138,10 +139,11 @@ func _update_stats(value: float, unit: Dictionary, clock: Label, stats: Label) -
 	var progress: float = t * Game.LONG_RUN_SEC / Game.BOSS_TIME_SEC
 	var d := (1.0 + progress / 160.0) * (0.55 if WorldWrap.pressure_at(progress) < 0.7 else 1.0)
 	var speed: float = profile.speed + profile.speed_growth * d
-	var movement := "고정 표적  ·  접촉 피해 없음" if unit.id == "altar" else "속도 %.1f  ·  접촉 피해 초당 96" % speed
+	var movement := "고정 표적" if unit.id == "altar" else "속도 %.1f" % speed
+	movement += "  ·  접촉 피해 없음" if unit.id in ["altar","kamikaze"] else "  ·  접촉 피해 초당 96"
 	stats.text = "체력 %.2f  ·  %s" % [roundf(hp * 100.0 + 0.00000001) / 100.0, movement]
 	if unit.id == "bomber":
-		stats.text += "\n폭격 피해 %.2f  ·  반경 %.1f  ·  간격 %.2f초" % [14.0 + 3.5 * d, 50 + 2 * d, maxf(2.4, 3.8 - 0.08 * d)]
+		stats.text += "\n폭격 피해 %.2f  ·  반경 %.1f  ·  재사용 %.2f초" % [14.0 + 3.5 * d, 50 + 2 * d, maxf(2.4, 3.8 - 0.08 * d)]
 
 
 func _show_boss(index: int) -> void:

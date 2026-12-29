@@ -27,6 +27,10 @@ func start() -> void:
 		for id in Loadout.lab_config.build.get(wid, []):
 			if not str(id).is_empty():
 				install(id)
+		# 자유 조합과 사격장은 골드의 탄창 변경까지 반영한 상태로 시작한다.
+		if Loadout.lab_config.mode != "growth":
+			p.ammo_left = p._current_weapon().ammo
+			p._save_active_weapon_bag()
 	p.lab.activate(false)
 	schedule()
 	p.stats_changed.emit()
@@ -71,6 +75,8 @@ func install(id: String) -> void:
 		if Cards.cards[old].tier == card.tier:
 			traits.erase(old)
 	traits[id] = 1
+	if wid == p.weapon_id:
+		p.lab._interrupt()
 	var fills := tiers(traits)
 	bag.meta_completed = 2 if fills[2] else (1 if fills[1] else 0)
 	bag.trait_taken = true

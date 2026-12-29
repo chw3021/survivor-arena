@@ -1,7 +1,9 @@
 extends Node2D
 
 const UI = preload("res://scripts/ledger_ui.gd")
+const SpriteBank = preload("res://scripts/sprite_bank.gd")
 const PICKUP := preload("res://scenes/xp_gem.tscn")
+const EnemyAttack := preload("res://scripts/enemy_attack.gd")
 const PLACES := ["저주받은 제단","봉인된 보물상자","태양의 신전"]
 enum Site { ALTAR, CHEST, TEMPLE }
 const RESPAWN_SECONDS := [150.0, 180.0, 180.0]
@@ -333,6 +335,7 @@ func summon_guards(n: int) -> void:
 	for i in n:
 		var e = spawner._spawn_formed(spawner._clamp_pattern_pos(sites[Site.TEMPLE].pos+Vector2.from_angle(i*TAU/n)*185),"bruiser","elite")
 		e.add_to_group("solar_guard")
+		SpriteBank.bind(e,"temple")
 		e.max_hp *= 1.6
 		e.hp = e.max_hp
 		e.begin_hold(1.2)
@@ -380,6 +383,8 @@ func setup_range() -> void:
 		UI.button(practice_tools,"특성 설정", training)
 	UI.button(practice_tools,"측정 초기화", reset_meter)
 	UI.button(practice_tools,"비교",compare_runs)
+	if p.lab and Loadout.admin:
+		UI.button(practice_tools,"공격 연습",lab.threat_menu.bind(self)).name = "PracticeAttacks"
 	for i in 4:
 		var pos := Vector2((i-1.5)*212, -135)
 		var e = spawner._spawn_formed(pos,"bruiser","elite")
@@ -498,10 +503,18 @@ func snapshot() -> Dictionary:
 		data.enemies.append(Game.book.fields(e, [
 			"global_position","archetype","rank","hp","max_hp","move_speed","touch_damage",
 			"_march_exit","_march_dir","_march_origin","_march_gone","_march_weave","_march_freq",
-			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left"
+			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left",
+			"_fire_cd","_dash_cd","_dash_left","_dash_velocity","_pull_cd",
+			"_bomb_interval","_bomb_radius","_bomb_damage","stun_left","slow_left","slow_mul"
 		]))
+		if e._attack:
+			data.enemies.back()["windup"] = Game.book.fields(e._attack, EnemyAttack.FIELDS)
 		if e.is_in_group("pattern_units"):
 			data.enemies.back()["pattern_unit"] = true
+	data.flights = []
+	for attack in get_tree().get_nodes_in_group("enemy_flights"):
+		if not attack.is_queued_for_deletion():
+			data.flights.append(Game.book.fields(attack, EnemyAttack.FIELDS + ["global_position"]))
 	for item in get_tree().get_nodes_in_group("xp_gems"):
 		if not item._collecting and not item.is_queued_for_deletion():
 			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier","stack"]))
@@ -535,6 +548,8 @@ func restore(data: Dictionary) -> void:
 	for saved in data.get("enemies", []):
 		var record: Dictionary = saved.duplicate()
 		var pattern := record.erase("pattern_unit")
+		var windup: Dictionary = record.get("windup", {})
+		record.erase("windup")
 		var e = spawner._spawn_formed(record.global_position, record.archetype, record.rank)
 		# begin_march가 진입 전 가시성·충돌을 설정한다. 이동량 등은 저장값으로 복원한다.
 		if record.get("_march_exit", false):
@@ -542,8 +557,18 @@ func restore(data: Dictionary) -> void:
 		record.erase("armor") # 이전 저장본의 장갑 값은 더 이상 사용하지 않는다.
 		record.erase("synergy")
 		Game.book.apply_fields(e, record)
+		if not windup.is_empty():
+			e._prepare(windup.kind, windup.path, windup.windup, windup.radius, windup.damage)
+			e._attack.charge = windup.charge
+			e._pose()
 		if pattern or e._march_exit or e._spiral_r > 0:
 			e.add_to_group("pattern_units")
+	for saved in data.get("flights", []):
+		var attack := EnemyAttack.new()
+		attack.kind = saved.kind
+		get_parent().entities.add_child(attack)
+		Game.book.apply_fields(attack, saved)
+		attack.launch(p)
 	for record in data.get("loot", []):
 		var item = PICKUP.instantiate()
 		get_parent().entities.add_child(item)

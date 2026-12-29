@@ -93,10 +93,15 @@ static func pressure_at(elapsed: float) -> float:
 
 static func archetype_at(elapsed: float, pressure: float, roll: float) -> String:
 	var bomber := elapsed >= 180.0
+	var kamikaze := elapsed >= 270.0
 	var charger := elapsed >= 420.0
 	var puller := elapsed >= 720.0
 	var r := clampf(roll, 0.0, 0.999)
 	if pressure < 0.7:
+		if r < 0.08:
+			return "shooter"
+		if kamikaze and r < 0.12:
+			return "kamikaze"
 		if r < 0.82:
 			return "walker"
 		if puller and r > 0.97:
@@ -106,19 +111,24 @@ static func archetype_at(elapsed: float, pressure: float, roll: float) -> String
 		if bomber:
 			return "bomber"
 		return "walker"
+	# 원거리 공격이 몰리지 않도록 폭격병 도입 이후 사격병 비중을 낮춘다.
+	if r < (0.10 if bomber else 0.18):
+		return "shooter"
+	if kamikaze and r < 0.17:
+		return "kamikaze"
 	if not bomber:
 		return "walker"
 	if not charger:
-		if r < 0.62:
+		if r < 0.72:
 			return "walker"
 		return "bomber"
 	if not puller:
-		if r < 0.45:
+		if r < 0.55:
 			return "walker"
 		if r < 0.72:
 			return "bomber"
 		return "runner"
-	if r < 0.34:
+	if r < 0.44:
 		return "walker"
 	if r < 0.55:
 		return "bomber"

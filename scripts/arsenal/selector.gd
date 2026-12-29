@@ -5,6 +5,10 @@ const UI := preload("res://scripts/ledger_ui.gd")
 const MODES := ["growth", "custom", "range"]
 const HEADINGS := ["정지  ·  주무기", "이동  ·  보조무기"]
 const DEFAULTS := {
+	"assault_rifle":["lab:ar_mp5","lab:ar_opening","lab:mg_storm"],
+	"sniper":["lab:sn_antimater","lab:sn_ap","lab:sn_pierce_all"],
+	"taser":["lab:lz_repeater","lab:lz_homing","lab:lz_split"],
+	"emp_launcher":["lab:emp_focus","lab:emp_pulse","lab:emp_recover"],
 	"pierce_pistol":["lab:pp_magnum","lab:pp_ricochet","lab:pp_last_round"],
 	"shotgun":["lab:sg_double","lab:sg_explosive","lab:sg_dragon"],
 	"flamethrower":["lab:ft_embers","lab:ft_blast","lab:ft_protocol"],
@@ -48,7 +52,7 @@ func setup(launch: Callable, active: Dictionary = {}) -> void:
 	var bottom := UI.row(self)
 	var tips := UI.column(bottom, 4)
 	UI.label(tips, "사격을 유지하며 이동하거나 멈추세요.   %s / RB   두 무기의 역할 교체" % Loadout.key_name("weapon_next"), 16)
-	UI.label(tips, "실험실에서는 네 무기를 모두 체험할 수 있습니다. 전투 기록과 저장은 남지 않습니다.", 14, UiTheme.C_MUTED)
+	UI.label(tips, "실험실에서 무기 8종을 모두 체험할 수 있습니다. 전투 기록과 저장은 남지 않습니다.", 14, UiTheme.C_MUTED)
 	_start = UI.button(bottom, "", _start_run)
 	_start.name = "StartLab"
 	_start.custom_minimum_size = Vector2(215, 50)
@@ -160,7 +164,7 @@ func _column(slot: int) -> void:
 		var names := []
 		for id in Cards.pool(wid,"silver",_trial,Loadout.has_reward):
 			names.append(Cards.cards[id].name)
-		UI.label(col, "   /   ".join(names), 16, UiTheme.C_TEXT, true)
+		UI.label(col, "  /  ".join(names), 15 if names.size() > 4 else 16, UiTheme.C_TEXT, true)
 		UI.label(col, "골드   연계 기능     →     프리즘   최종 개조", 15, UiTheme.C_MUTED)
 		return
 	for k in 3:
