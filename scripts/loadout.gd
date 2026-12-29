@@ -70,6 +70,10 @@ var completed: Array[String] = []
 
 var practice := ""
 var developer := false
+# 관리자 해금과 실험실 구성은 현재 세션에만 적용한다.
+var admin := false
+var lab_config := {}
+var _saved_gear := {}
 var perk := ""
 var costume := ""
 var epithet := ""
@@ -89,8 +93,33 @@ func ascended(n: int) -> bool:
 	return ASCENSIONS.find(trial) >= n - 1
 
 
+func set_admin(enabled: bool) -> void:
+	if enabled == admin:
+		return
+	admin = enabled
+	if enabled:
+		_saved_gear = {"perk":perk, "costume":costume, "epithet":epithet, "stage":stage}
+	else:
+		for key in _saved_gear:
+			set(key, _saved_gear[key])
+		_saved_gear.clear()
+	loadout_changed.emit()
+
+
+func has_reward(id: String) -> bool:
+	return id in completed or (admin and id in TRIALS)
+
+
+func test_controls() -> bool:
+	return (admin or developer) and practice.is_empty()
+
+
+func records_enabled() -> bool:
+	return not admin and not developer and practice.is_empty() and lab_config.is_empty()
+
+
 func bonus(id: String) -> bool:
-	return is_normal_run() and perk == id and id in completed
+	return is_normal_run() and perk == id and has_reward(id)
 
 
 func weapon_trials() -> Array:
@@ -116,7 +145,7 @@ func bind_key(action: String, code: int) -> void:
 
 func can_enter(id: String) -> bool:
 	var index := ASCENSIONS.find(id)
-	return TRIALS.has(id) and (index <= 0 or ASCENSIONS[index - 1] in completed)
+	return TRIALS.has(id) and (index <= 0 or has_reward(ASCENSIONS[index - 1]))
 
 
 func extra_reward(id: String) -> String:
@@ -139,7 +168,7 @@ func reward_name(id: String) -> String:
 func locked_weapons() -> Array[String]:
 	var locked: Array[String] = []
 	for id in weapon_trials():
-		if id not in completed:
+		if not has_reward(id):
 			locked.append(TRIALS[id].weapon)
 	return locked
 
@@ -150,7 +179,7 @@ func weapon_progress() -> String:
 
 
 func complete_trial() -> String:
-	if not can_enter(trial) or trial in completed:
+	if not records_enabled() or not can_enter(trial) or trial in completed:
 		return ""
 	completed.append(trial)
 	save_settings()
@@ -264,7 +293,7 @@ func save_settings() -> void:
 	cfg.set_value("loadout", "primary", primary_id)
 	cfg.set_value("loadout", "secondary", secondary_id)
 	# 이어하기 중 임시로 적용한 전장과 장착 특성은 메뉴 설정을 덮어쓰지 않는다.
-	cfg.set_value("run", "stage", Game.book.old_rules.get("stage", stage))
+	cfg.set_value("run", "stage", _saved_gear.get("stage", Game.book.old_rules.get("stage", stage)))
 	cfg.set_value("progress", "completed", completed)
 	cfg.set_value("ui", "theme", ui_theme_id)
 	cfg.set_value("audio", "master", Sfx.volume_master)
@@ -272,9 +301,9 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", Sfx.volume_sfx)
 	for channel in Sfx.mix:
 		cfg.set_value("mix",channel,Sfx.mix[channel])
-	cfg.set_value("preferences", "perk", Game.book.old_rules.get("perk", perk))
+	cfg.set_value("preferences", "perk", _saved_gear.get("perk", Game.book.old_rules.get("perk", perk)))
 	for key in ["costume", "epithet", "numbers", "shake", "bindings"]:
-		cfg.set_value("preferences", key, get(key))
+		cfg.set_value("preferences", key, _saved_gear.get(key, get(key)))
 	cfg.set_value("ui","options",options)
 	if cfg.save(SAVE_PATH+".tmp") != OK:
 		Game.notice.emit("설정 저장 실패")

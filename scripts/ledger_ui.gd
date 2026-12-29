@@ -106,7 +106,7 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 			UiTheme.apply_slot(panel, owned.has(d.id))
 			col.add_child(panel)
 			var slot := column(panel, 4)
-			if d.has("unlock") and d.unlock not in Loadout.completed:
+			if d.has("unlock") and not Loadout.has_reward(d.unlock):
 				label(slot,"잠김  /  "+Loadout.TRIALS[d.unlock].title, 16, UiTheme.C_MUTED)
 				label(slot, d.name+"  ·  "+d.desc, 14, UiTheme.C_MUTED, true)
 				continue

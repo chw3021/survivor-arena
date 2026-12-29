@@ -7,6 +7,11 @@ const UI = preload("res://scripts/ledger_ui.gd")
 var _back := Callable()
 const Art = preload("res://scripts/sun_art.gd")
 var _actions: HBoxContainer
+var _admin_panel: PanelContainer
+var _admin_switch: CheckBox
+var _admin_note: Label
+var _continue_button: Button
+var _armory_button: Button
 var _armory_id := ""
 var _pin := ""
 const ICON_DIR := "res://assets/icons/"
@@ -48,6 +53,7 @@ func _ready() -> void:
 	Loadout.trial = ""
 	Loadout.practice = ""
 	Loadout.developer = false
+	Loadout.lab_config.clear()
 	if not UiTheme.theme_changed.is_connected(_on_theme_changed):
 		UiTheme.theme_changed.connect(_on_theme_changed)
 	if legacy_layout:
@@ -130,6 +136,14 @@ func _build_hero() -> void:
 	UiTheme.style_cta_button(start)
 	UiTheme.apply_font(start,24,Art.LIGHT,"semibold")
 	start.custom_minimum_size = Vector2(230,62)
+	var lab := UI.button(_actions, "무기 실험실", _open_lab)
+	lab.name = "WeaponLab"
+	lab.custom_minimum_size = Vector2(196, 62)
+	lab.icon = Art.icon("bolt")
+	lab.add_theme_constant_override("icon_max_width", 28)
+	lab.add_theme_constant_override("h_separation", 9)
+	UiTheme.apply_font(lab, 21, Art.LIGHT, "semibold")
+	_continue_button = null
 	if desk.has_save():
 		var caption := tr("이어하기")
 		for path in [Game.book.SLOT,Game.book.AUTO]:
@@ -140,18 +154,21 @@ func _build_hero() -> void:
 					caption += "  ·  " + tr(Loadout.TRIALS[slot.rules.trial].title)
 				caption += "    %02d:%02d  ·  %s" % [int(slot.time)/60,int(slot.time)%60,tr(weapon.get("name","—"))]
 				break
-		UI.button(_actions,caption,desk.resume).custom_minimum_size = Vector2(230,62)
+		_continue_button = UI.button(_actions,caption,desk.resume)
+		_continue_button.custom_minimum_size = Vector2(230,62)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.anchor_top = 0.825
 	_hero.add_child(center)
 	_menu_row = UI.row(center)
 	_menu_row.add_theme_constant_override("separation",12)
-	_menu_row.add_child(_menu_button(tr("무기고")+" " + Loadout.weapon_progress(), _open_selection.bind("armory")))
+	_armory_button = _menu_button("", _open_selection.bind("armory"))
+	_menu_row.add_child(_armory_button)
 	_menu_row.add_child(_menu_button("시너지 도감", _open_synergies))
 	_menu_row.add_child(_menu_button("몬스터 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
 	_menu_row.add_child(_menu_button("설정", desk.settings))
+	_build_admin_switch()
 	_selection = ColorRect.new()
 	_selection.color = UiTheme.C_DIM
 	_selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,11 +176,64 @@ func _build_hero() -> void:
 	_hero.add_child(_selection)
 
 
+func _build_admin_switch() -> void:
+	_admin_panel = PanelContainer.new()
+	_admin_panel.name = "AdminPanel"
+	_admin_panel.add_theme_stylebox_override("panel", UiTheme.pixel_box(Color("21172ced"), Color("a16150"), 12, 6))
+	_hero.add_child(_admin_panel)
+	_admin_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_admin_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_admin_panel.offset_right = -20
+	_admin_panel.offset_left = -252
+	_admin_panel.offset_top = 18
+	var column := UI.column(_admin_panel, 2)
+	_admin_switch = CheckBox.new()
+	_admin_switch.name = "AdminMode"
+	_admin_switch.custom_minimum_size.y = 35
+	_admin_switch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_admin_switch.add_theme_constant_override("h_separation", 10)
+	UiTheme.style_toggle(_admin_switch)
+	UiTheme.respond(_admin_switch)
+	column.add_child(_admin_switch)
+	_admin_note = UI.label(column, "", 14, UiTheme.C_MUTED)
+	_admin_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_admin_switch.set_pressed_no_signal(Loadout.admin)
+	_admin_switch.toggled.connect(_set_admin)
+	_set_admin(Loadout.admin)
+
+
+func _set_admin(enabled: bool) -> void:
+	Loadout.set_admin(enabled)
+	_admin_switch.text = "관리자 모드   " + ("켜짐" if enabled else "꺼짐")
+	UiTheme.apply_font(_admin_switch, 18, Art.GOOD if enabled else Art.LIGHT, "semibold")
+	_admin_note.text = "전체 해금  ·  기록 및 저장 제외" if enabled else "심연 · 무기 · 도전 보상 체험"
+	_armory_button.text = tr("무기고") + " " + Loadout.weapon_progress()
+	if _continue_button:
+		_continue_button.disabled = enabled
+		_continue_button.tooltip_text = "관리자 모드를 끄면 이어할 수 있습니다." if enabled else ""
+
+
+func _open_lab() -> void:
+	_reset_panel()
+	var body := UI.modal(_selection, "무기 실험실", 1080, _close_selection)
+	var selector := preload("res://scripts/arsenal/selector.gd").new()
+	body.add_child(selector)
+	selector.setup(_launch_lab)
+
+
+func _launch_lab(config: Dictionary, trial: String) -> void:
+	Loadout.lab_config = config
+	if config.mode == "range":
+		Loadout.practice = config.weapons[0]
+	_start_run(trial)
+
+
 func _sync_landing() -> void:
 	if not is_inside_tree() or not is_instance_valid(_codex_overlay):
 		return
 	var show_menu := not (_selection.visible or _codex_overlay.visible or settings_modal.visible)
 	_actions.visible = show_menu
+	_admin_panel.visible = show_menu
 	_menu_row.visible = show_menu
 	_menu_title.visible = show_menu
 	_web_landing(show_menu)
@@ -255,7 +325,7 @@ func _trial_info(detail: VBoxContainer, list: Container, id: String) -> void:
 	crest.modulate = Art.GOLD
 	heading.add_child(crest)
 	UI.label(heading,d.title,23,UiTheme.C_ACCENT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if id not in Loadout.completed:
+	if not Loadout.has_reward(id):
 		UI.button(heading,"추적 해제" if Loadout.options.goal == id else "목표 추적",desk.track.bind(id,detail,list))
 	if id in Loadout.CHALLENGES:
 		var cleared := Loadout.CHALLENGES.filter(func(key): return key in Loadout.completed).size()
@@ -395,7 +465,7 @@ func _rewards() -> void:
 		var col := UI.column(cols)
 		UI.label(col,{"perk":"시작 / 무기 특성","costume":"외형","epithet":"칭호"}[key],19,UiTheme.C_ACCENT)
 		UI.button(col,"기본",_wear.bind(key,""),Loadout.get(key)=="")
-		if key == "epithet" and Game.book.synergies.size() == UI.Catalog.data.combos.size():
+		if key == "epithet" and (Loadout.admin or Game.book.synergies.size() == UI.Catalog.data.combos.size()):
 			UI.button(col,UI.Catalog.TITLE,_wear.bind(key,"synergy_master"),Loadout.epithet=="synergy_master")
 		for id in Loadout.TRIALS:
 			var d: Dictionary = Loadout.TRIALS[id]
@@ -403,7 +473,7 @@ func _rewards() -> void:
 				continue
 			var slot := "perk" if d.effect != "" else ("costume" if d.reward.begins_with("외형") else "epithet")
 			if slot == key:
-				var got: bool = id in Loadout.completed
+				var got := Loadout.has_reward(id)
 				var caption := str(d.reward).get_slice(" · ",1)
 				caption += ("  ·  " + d.effect if not d.effect.is_empty() else "") if got else ("  /  "+d.title)
 				UI.button(col,caption,_wear.bind(key,id),Loadout.get(key)==id).disabled = not got
@@ -442,7 +512,7 @@ func _build_armory(stack: VBoxContainer) -> void:
 	seen.load("user://armory_seen.cfg")
 	for wid in ids:
 		var trial: String = trials.get(wid,"")
-		var locked := trial != "" and trial not in Loadout.completed
+		var locked := trial != "" and not Loadout.has_reward(trial)
 		var btn := UI.button(grid,"",_inspect_weapon.bind(wid,detail,grid,trials,seen,true))
 		btn.name = wid
 		btn.custom_minimum_size = Vector2(144,130)
@@ -456,6 +526,8 @@ func _build_armory(stack: VBoxContainer) -> void:
 			for k in ["normal","hover","focus","pressed"]:
 				btn.add_theme_color_override("icon_"+k+"_color",Color("211920"))
 			btn.tooltip_text = tr(Loadout.TRIALS[trial].title)+"  ·  "+tr("잠김")
+		elif Loadout.admin and trial != "" and trial not in Loadout.completed:
+			state = "관리자 체험"
 		elif trial!="" and not seen.has_section_key("read",wid):
 			state = "NEW"
 		btn.text = tr(WeaponCatalog.get_by_id(wid).name)+"\n"+tr(state)
@@ -465,7 +537,7 @@ func _build_armory(stack: VBoxContainer) -> void:
 func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 	_armory_id = wid
 	var locked: bool = wid in Loadout.locked_weapons()
-	if clicked and not locked and trials.has(wid):
+	if clicked and not locked and not Loadout.admin and trials.has(wid):
 		seen.set_value("read",wid,true)
 		seen.save("user://armory_seen.cfg")
 	for btn in grid.get_children():
@@ -609,7 +681,7 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 	_developer_toggle.text = "개발자 모드  ·  기본 난이도 전용"
 	UiTheme.apply_font(_developer_toggle,16,UiTheme.C_MUTED)
 	field.add_child(_developer_toggle)
-	UI.label(field,"개발자 모드에서는 기록과 저장이 비활성화됩니다.",14,UiTheme.C_MUTED,true)
+	UI.label(field,"관리자 모드  ·  전체 해금, 기록 및 저장 제외" if Loadout.admin else "개발자 모드에서는 기록과 저장이 비활성화됩니다.",14,UiTheme.C_MUTED,true)
 
 	var options := UI.column(split,12)
 	var head := UI.row(options)
@@ -665,7 +737,7 @@ func _base_difficulty_info(detail: VBoxContainer, list: Container) -> void:
 	UI.label(detail,"기본 난이도",23,UiTheme.C_ACCENT)
 	UI.label(detail,"추가 규칙 없이 플레이합니다. 위의 숫자를 누르면 심연 단계별 규칙과 보상을 볼 수 있습니다.",17,UiTheme.C_TEXT,true)
 	for id in Loadout.ASCENSIONS:
-		if id not in Loadout.completed and Loadout.can_enter(id):
+		if not Loadout.has_reward(id) and Loadout.can_enter(id):
 			var preview := UI.button(detail,tr("%s 규칙 보기") % tr(Loadout.TRIALS[id].title),_trial_info.bind(detail,list,id))
 			preview.icon = Art.icon("rise")
 			preview.add_theme_constant_override("icon_max_width",32)

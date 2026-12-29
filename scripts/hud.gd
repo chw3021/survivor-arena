@@ -83,6 +83,12 @@ var _link_refresh := 0.0
 
 func setup(p: Node) -> void:
 	player = p
+	if player.get("lab"):
+		var bar := preload("res://scripts/arsenal/bar.gd").new()
+		root.add_child(bar)
+		bar.setup(player)
+		_link_label.offset_top = -83
+		_link_label.offset_bottom = -54
 	if player.has_signal("stats_changed"):
 		player.stats_changed.connect(_refresh_all)
 	player.weapon_switched.connect(_show_swap)
@@ -152,9 +158,10 @@ func _ready() -> void:
 		box.bg_color = Color("21172ce6") if style == "background" else Art.GOLD
 		_synergy_meter.add_theme_stylebox_override(style,box)
 	_link_label.hide()
-	if Loadout.developer:
+	if Loadout.test_controls():
 		_build_admin_boss_btn()
-		_build_tune_panel()
+		if Loadout.developer:
+			_build_tune_panel()
 	elif Game.series != "" or Loadout.trial != "" or Loadout.epithet != "":
 		var mode := Label.new()
 		mode.text = Game.mode_title() if Game.series != "" or Loadout.trial != "" else ""
@@ -211,7 +218,7 @@ func _process(delta: float) -> void:
 
 
 func _sync_admin_bar() -> void:
-	if not Loadout.developer:
+	if not Loadout.test_controls():
 		return
 	if _admin_bar == null or not is_instance_valid(_admin_bar):
 		_admin_bar = root.find_child("AdminBar", true, false) as VBoxContainer
@@ -219,7 +226,7 @@ func _sync_admin_bar() -> void:
 		_admin_btn_cache = root.find_child("AdminBossBtn", true, false) as Button
 	if _admin_bar == null or _admin_btn_cache == null:
 		return
-	var want_vis := not overlay.visible and not passive_select.visible and not _chest_ui_visible()
+	var want_vis := not overlay.visible and not passive_select.visible and not _chest_ui_visible() and Game.running
 	var boss_busy := Game.boss_phase
 	var god_on := player != null and is_instance_valid(player) and bool(player.get("god_mode"))
 	if _tune_root != null:
@@ -279,6 +286,20 @@ func _build_admin_boss_btn() -> void:
 	UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_god_btn.pressed.connect(_toggle_god_mode)
 	_admin_bar.add_child(_admin_god_btn)
+	if Loadout.admin and Loadout.lab_config.get("mode","") == "growth":
+		var next := UI.button(_admin_bar,"다음 증강",_next_lab_trait)
+		next.name = "NextTrait"
+		UiTheme.apply_font(next,14,UiTheme.C_ACCENT,"semibold")
+
+
+func _next_lab_trait() -> void:
+	if not Game.running or not player.lab or player.choosing_passive:
+		return
+	player.lab.growth.schedule(true)
+	if player._pending_passive_picks > 0:
+		player._offer_passive_choice_if_needed()
+	else:
+		Game.notice.emit("현재 무기의 증강이 모두 완성되었습니다.")
 
 
 func _build_tune_panel() -> void:
@@ -402,7 +423,7 @@ func _toggle_god_mode() -> void:
 
 
 func _on_admin_boss_pressed() -> void:
-	if Game.boss_phase or not Loadout.trial.is_empty():
+	if Game.boss_phase or (not Loadout.admin and not Loadout.trial.is_empty()):
 		return
 	if _pause_open:
 		_toggle_pause_modal()
@@ -646,7 +667,14 @@ func _play_chest_rays(count: int) -> void:
 
 
 func _on_chest_skip_pressed() -> void:
-	if _chest_skip_btn.disabled or not _chest_pick_mode:
+	if _chest_skip_btn.disabled:
+		return
+	if not _chest_pick_mode:
+		if player.get("lab") and player.lab.growth.can_defer():
+			passive_select.hide()
+			_chest_skip_btn.hide()
+			_offer_ids.clear()
+			player.lab.growth.defer_silver()
 		return
 	passive_select.visible = false
 	if _chest_skip_btn:
@@ -1305,7 +1333,7 @@ func _build_pause_modal() -> void:
 	UiTheme.style_button(settings_btn, false)
 	settings_btn.pressed.connect(_open_settings_modal)
 	btn_row.add_child(settings_btn)
-	if Loadout.practice.is_empty() and not Loadout.developer:
+	if Loadout.records_enabled():
 		UI.button(btn_row,"저장 후 나가기",_suspend)
 
 	var menu_btn := Button.new()
@@ -1541,7 +1569,7 @@ func _refresh_pause_modal() -> void:
 		["처치", "%d" % Game.kills],
 		["웨이브", "%d" % Game.wave],
 		["시간", "%02d:%02d" % [t / 60, t % 60]],
-		["메타", AugmentCatalog.band_short(band)],
+		["증강", "%d / 3" % player.augments.size()] if player.get("lab") else ["메타", AugmentCatalog.band_short(band)],
 	]
 	if not player.blessings.is_empty():
 		var blessings := []
@@ -1680,6 +1708,8 @@ func _weapon_icon_id(wid: String) -> String:
 
 
 func _show_swap(previous: String,current: String) -> void:
+	if player.get("lab"):
+		return
 	weapon_swap.play(_weapon_icon_id(previous),_weapon_icon_id(current))
 
 
@@ -1811,7 +1841,7 @@ func _make_band_gem_row(filled: int, band: String, owner: Dictionary = {}) -> HB
 	if not owner.is_empty():
 		row.set_meta("gem_owner", owner)
 		row.mouse_entered.connect(_show_gem_balloon.bind(row))
-	for i in range(4):
+	for i in range(1 if player.get("lab") else 4):
 		var icon := _make_gem_icon(26.0)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_set_gem_icon(icon, i < filled, band, false)
@@ -1893,6 +1923,12 @@ func _make_bundle_slot(
 	var bi := AugmentCatalog.BANDS.find(band)
 	var n := int(fills[bi]) if bi >= 0 and bi < fills.size() else 0
 	var gems := _make_band_gem_row(n, band, gem_owner)
+	if player.get("lab"):
+		_set_gem_icon(gems.get_child(0),fills[0] > 0,"silver",false)
+		for i in [1,2]:
+			var gem := _make_gem_icon(26.0)
+			_set_gem_icon(gem,fills[i]>0,AugmentCatalog.BANDS[i],false)
+			gems.add_child(gem)
 	col.add_child(gems)
 	if on_click.is_valid():
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1960,6 +1996,12 @@ func _show_weapon_detail(wid: String) -> void:
 	var title := _weapon_meta_title_for(wid,"")
 	var entries: Array = []
 	var note := UI.weapon_summary(wid)
+	var augs: Dictionary = {}
+	if player.has_method("weapon_augments_for"):
+		augs = player.call("weapon_augments_for", wid) as Dictionary
+	var in_lab: bool = player.get("lab") and wid in player.lab.Cards.WEAPONS
+	if in_lab:
+		note = player.lab.Cards.innate(wid,augs.keys())
 	if note != "":
 		var grade: int = player.synergy.grade() if player.synergy.equipped() else 0
 		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % _weapon_icon_id(wid), "grade": grade})
@@ -1967,14 +2009,11 @@ func _show_weapon_detail(wid: String) -> void:
 	if player.has_method("weapon_meta_band_for"):
 		band = str(player.call("weapon_meta_band_for", wid))
 	entries.append({
-		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
-		"desc": "이 슬롯의 메타 진행 상태입니다.",
+		"title": "정지 / 이동" if player.get("lab") else "현재 티어 - %s" % AugmentCatalog.band_short(band),
+		"desc": "  /  ".join(player.lab.Cards.stances(wid,augs.keys())) if in_lab else "이 슬롯의 메타 진행 상태입니다.",
 		"tier": band,
 		"icon": "weapon:%s" % _weapon_icon_id(wid),
 	})
-	var augs: Dictionary = {}
-	if player.has_method("weapon_augments_for"):
-		augs = player.call("weapon_augments_for", wid) as Dictionary
 	var ordered := _sort_ids_by_band(augs.keys(), "augment")
 	for aid in ordered:
 		var def: Dictionary = AugmentCatalog.get_by_id(str(aid))
@@ -2193,7 +2232,8 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 		else:
 			card.visible = false
 	_chest_pick_mode = chest
-	_chest_skip_btn.visible = chest
+	_chest_skip_btn.text = "버리기" if chest else "10초 뒤에 선택"
+	_chest_skip_btn.visible = chest or (player.get("lab") != null and player.lab.growth.can_defer())
 	_start_deal()
 	passive_select.visible = true
 
@@ -2208,6 +2248,8 @@ func _fill_card(index: int, id: String) -> void:
 	var tier := str(def.get("tier", ""))
 	if kind in ["weapon", "support"]:
 		tier = "silver"
+	elif kind == "lab_track":
+		tier = player.lab.Cards.BANDS[player.lab.growth.grade]
 	if not wid.is_empty():
 		if kind == "stat":
 			tier = player.weapon_meta_band_for(wid)
@@ -2240,6 +2282,15 @@ func _fill_card(index: int, id: String) -> void:
 		header = str(AugmentCatalog.get_by_id(support_id).get("name", support_id))
 	elif kind == "blessing" and player.blessings.get(id, 0) > 0:
 		header = "× %d" % player.blessings[id]
+	if player.get("lab"):
+		if kind == "lab_stat":
+			header = "공통 능력치  ·  %d / 10" % player.lab.growth.common[id.trim_prefix("lab:")]
+		elif kind == "lab_track":
+			header = AugmentCatalog.band_short(tier) + " 우선 강화"
+		elif kind == "weapon":
+			header = "정지 사격" if player.lab.moving else "이동 사격"
+		elif kind in ["augment","passive_augment"]:
+			header = header + "  ·  " + AugmentCatalog.band_short(tier)
 	meta.text = header
 	meta.get_parent().visible = not header.is_empty()
 	card.find_child("NewHighlight", true, false).visible = is_acquire
@@ -2271,7 +2322,7 @@ func _fill_card(index: int, id: String) -> void:
 			var unit := "발" if stat == "stat_ammo" else "%"
 			var sign_text := "-" if stat in ["stat_reload","cd"] else "+"
 			values = "%s%d%s" % [sign_text,roundi(bonus*100),unit]
-	elif kind == "augment":
+	elif kind == "augment" and not player.get("lab"):
 		var preview: Dictionary = player.preview_trait(wid, id)
 		if not preview.is_empty():
 			var unit := ""
@@ -2289,7 +2340,7 @@ func _fill_card(index: int, id: String) -> void:
 		_weapon_acquisition(card,wid,desc)
 	var gems: HBoxContainer = card.find_child("GemRow", true, false)
 	var band_index := AugmentCatalog.BANDS.find(tier)
-	gems.visible = not is_acquire and band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
+	gems.visible = not player.get("lab") and not is_acquire and band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
 	if gems.visible:
 		gems.set_meta("gem_owner", {"kind": "weapon", "id": wid} if support_id.is_empty() else {"kind": "support", "id": support_id})
 		var fills: Array = player.support_band_fills(support_id) if not support_id.is_empty() else player.weapon_band_fills_for(wid)
@@ -2301,7 +2352,7 @@ func _fill_card(index: int, id: String) -> void:
 
 func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	desc.visible = true
-	desc.text = _wrap_card_text(desc,UI.weapon_summary(wid))
+	desc.text = _wrap_card_text(desc,player.lab.Cards.INNATE[wid] if player.get("lab") else UI.weapon_summary(wid))
 	if player.weapons_picked_count != 1:
 		return
 	var source: String = player.weapon_slot_id(0)
@@ -2313,7 +2364,10 @@ func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	box.add_child(HSeparator.new())
 	var role := _weapon_card_line(box,"%s  ·  %s" % [combo.name,combo.skill],17,Art.GOOD)
 	EffectTips.watch(role,0)
-	_weapon_card_line(box,SynergyCatalog.description(combo.key,0),16,UiTheme.C_TEXT)
+	var skill := SynergyCatalog.description(combo.key,0)
+	if player.get("lab") and combo.key == "assassin":
+		skill = "명중 후 2초 안에 다른 총으로 사격하면 연막을 펼칩니다. 재사용 8초."
+	_weapon_card_line(box,skill,16,UiTheme.C_TEXT)
 
 
 func _weapon_card_line(box: VBoxContainer, caption: String, size: int, color: Color) -> Label:
@@ -2584,12 +2638,32 @@ func _weapon_sheet() -> void:
 	_free_children(_record_layer)
 	var content := UI.modal(_record_layer,_weapon_meta_title_for(player.weapon_id,""),680,_record_layer.hide)
 	var body := UI.scroll(content,455)
-	UI.label(body,UI.weapon_summary(player.weapon_id),17,UiTheme.C_TEXT,true,0)
+	if player.get("lab"):
+		var wid: String = player.weapon_id
+		var selected: Array = player.augments.keys()
+		var stance: Array = player.lab.Cards.stances(wid,selected)
+		UI.label(body,player.lab.Cards.innate(wid,selected),17,UiTheme.C_TEXT,true,0)
+		for i in 2:
+			var gun: Dictionary = player.lab.profile(wid,player.augments,i == 1)
+			var line := UI.row(body)
+			var color := Art.GOLD if player.lab.moving == (i == 1) else UiTheme.C_MUTED
+			UI.label(line,"%s  ·  %s" % [["정지","이동"][i],stance[i]],16,color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UI.label(line,"%.1f × %d   /   %.2f초" % [gun.damage,gun.pellets,gun.cooldown],16,color)
+		UI.label(body,"발사 전 기본 피해 × 탄 수와 발사 간격입니다. 아래 표는 현재 자세의 수치입니다.",14,UiTheme.C_MUTED,true)
+		for id in player.augments:
+			var card: Dictionary = AugmentCatalog.get_by_id(id)
+			UI.label(body,"%s   ·   %s" % [card.name,card.desc],16,AugmentCatalog.band_star_color(card.tier),true)
+		body.add_child(HSeparator.new())
+	else:
+		UI.label(body,UI.weapon_summary(player.weapon_id),17,UiTheme.C_TEXT,true,0)
 	if player.synergy.equipped():
 		var grade: int = player.synergy.grade()
 		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
 		UI.label(body,"%s 시너지   ·   %s   /   %s" % [SynergyCatalog.TIERS[grade],combo.name,combo.skill],18,Art.GOLD,true,grade)
-		UI.label(body,SynergyCatalog.description(combo.key,grade),16,UiTheme.C_TEXT,true,grade)
+		var effect := SynergyCatalog.description(combo.key,grade)
+		if player.get("lab") and combo.key == "assassin":
+			effect = "명중 후 2초 안에 다른 총으로 사격하면 %d초간 연막 생성. 연막 안에서 주무기 치명타 확률 100%%. 재사용 8초." % SynergyCatalog.SMOKE_TIME[grade]
+		UI.label(body,effect,16,UiTheme.C_TEXT,true,grade)
 		UI.label(body,SynergyCatalog.HOW_TO,15,UiTheme.C_MUTED,true)
 		body.add_child(HSeparator.new())
 	var info: Dictionary = player.sheet()

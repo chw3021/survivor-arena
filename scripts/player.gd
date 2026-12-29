@@ -24,6 +24,7 @@ var still_time := 0.0
 var hp: float = 100.0
 var weapon_id: String = "pistol"
 const WEAPON_SLOT_COUNT := 2
+var lab  # 무기 실험실에서만 전투 세션을 생성한다.
 var synergy := preload("res://scripts/synergy.gd").new(self)
 var weapon_slots: Array[String] = ["pistol", ""]
 var active_weapon_slot: int = 0
@@ -140,6 +141,8 @@ var _base_max_hp: float = 100.0
 
 func _ready() -> void:
 	add_to_group("player")
+	if not Loadout.lab_config.is_empty():
+		lab = preload("res://scripts/arsenal/run.gd").new(self)
 	_base_move_speed = move_speed
 	_base_max_hp = max_hp
 	apply_run_tuning()
@@ -191,6 +194,8 @@ func apply_run_tuning() -> void:
 	if max_hp > 0.0:
 		ratio = clampf(hp / max_hp, 0.0, 1.0)
 	max_hp = _base_max_hp * Loadout.hp_mul * (1.15 if Loadout.bonus("rise_4") else 1.0) + 15.0 * blessings.get("sun_heart",0)
+	if lab:
+		max_hp += 8.0*lab.growth.common.vitality
 	hp = max_hp * ratio
 	_sync_hp_bar()
 
@@ -273,6 +278,8 @@ func _refresh_ammo_label() -> void:
 
 func _physics_process(delta: float) -> void:
 	_sync_hp_bar()
+	if lab and Game.running and not Game.screen_lock:
+		lab.growth.schedule()
 	if alive and not choosing_passive and _pending_passive_picks > 0:
 		_offer_passive_choice_if_needed()
 	if not alive or choosing_passive or not Game.running or Game.screen_lock:
@@ -300,7 +307,10 @@ func _physics_process(delta: float) -> void:
 	if dash_left > 0:
 		synergy.dash_step(false)
 	if Loadout.trial == "march":
-		still_time = still_time + delta if get_position_delta().length_squared() < 0.0001 else 0.0
+		var stopped := get_position_delta().length_squared() < 0.0001
+		if lab:
+			stopped = lab.move_input.length() <= 0.12 and dash_left <= 0
+		still_time = still_time + delta if stopped else 0.0
 		if still_time > 1.0:
 			take_damage(6.0 * delta, true, "끝없는 행진")
 	if WorldWrap.layout == "oval" and not Game.boss_phase:
@@ -315,7 +325,10 @@ func _tick_timers(delta: float) -> void:
 	dash_cd_left = maxf(0.0, dash_cd_left - delta)
 	invincible_left = maxf(0.0, invincible_left - delta)
 	_weapon_recoil = move_toward(_weapon_recoil, 0.0, delta * 24.0)
-	_advance_reload(delta)
+	if lab:
+		lab.tick(delta)
+	else:
+		_advance_reload(delta)
 	awaken_left = maxf(0.0, awaken_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
 
@@ -342,11 +355,15 @@ func _handle_movement(_delta: float) -> void:
 	var touch := _touch_controls()
 	if touch != null and bool(touch.get("move_held")):
 		input_dir = touch.get("move_vector")
+	if lab:
+		lab.move_input = input_dir
 	if dash_left > 0.0:
 		velocity = dash_dir * dash_speed
 		return
 
 	var ms := move_speed_mul
+	if lab and lab.now < lab.burst_speed_until:
+		ms *= 1.12
 	if has_aug("mg_gatling") and attack_cooldown_left > 0.0 and reload_left <= 0.0:
 		ms *= 0.85
 	velocity = input_dir * move_speed * ms
@@ -529,6 +546,9 @@ func _ensure_combat_drone() -> void:
 
 
 func _handle_actions(delta: float) -> void:
+	if lab:
+		lab.actions(delta)
+		return
 	if Input.is_action_just_pressed("dash"):
 		_try_dash()
 	if Input.is_action_just_pressed("weapon_next"):
@@ -636,6 +656,8 @@ func _try_dash() -> void:
 	if dash_cd_left > 0.0 or dash_left > 0.0:
 		return
 	var move_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if lab:
+		move_dir = lab.move_input
 	if move_dir.length() > 0.05:
 		dash_dir = move_dir.normalized()
 	elif facing != Vector2.ZERO:
@@ -838,6 +860,9 @@ func weapon_slot_id(slot: int) -> String:
 func _try_switch_weapon() -> void:
 	if choosing_passive or not alive:
 		return
+	if lab:
+		lab.stance(0.0, lab.move_input.length(), true)
+		return
 	var other := 1 - active_weapon_slot
 	var other_id := weapon_slot_id(other)
 	if other_id == "" or other_id == weapon_id:
@@ -871,6 +896,8 @@ func weapon_meta_band_for(wid: String) -> String:
 
 
 func weapon_band_fills_for(wid: String) -> Array:
+	if lab:
+		return lab.growth.tiers(weapon_augments_for(wid))
 	if wid == "" or wid == weapon_id:
 		return weapon_band_fills()
 	var b: Dictionary = weapon_bags.get(wid, {})
@@ -928,7 +955,7 @@ func _support_trait_bonus(support_id: String, key: String) -> float:
 		if str(def.get("support", "")) != support_id:
 			continue
 		total += float(def.get(key, 0.0))
-		if key == "bonus_dmg":
+		if not lab and key == "bonus_dmg":
 			total += AugmentCatalog.trait_damage(def.tier)
 	return total
 
@@ -950,7 +977,7 @@ func _ensure_support_meta(support_id: String) -> Dictionary:
 
 func _support_band_for(id: String) -> String:
 	var st := _ensure_support_meta(id)
-	return AugmentCatalog.meta_band(int(st.get("completed", 0)))
+	return AugmentCatalog.meta_band(maxi(0, int(st.get("completed", 0)) - (1 if lab else 0)))
 
 
 func support_rank(id: String) -> int:
@@ -1068,6 +1095,8 @@ func meta_filled_in_band() -> int:
 
 
 func weapon_band_fills() -> Array:
+	if lab:
+		return lab.growth.tiers(augments)
 	# Untyped Array: safer across Node.call() on web than Array[int].
 	var fills: Array = AugmentCatalog.band_fills(meta_completed_bands, meta_band_trait_taken, meta_band_stat_ids.size())
 	return fills
@@ -1075,6 +1104,8 @@ func weapon_band_fills() -> Array:
 
 func support_band_fills(support_id: String) -> Array:
 	var st := _ensure_support_meta(support_id)
+	if lab:
+		return [int(st.completed >= 1),int(st.completed >= 2),int(st.completed >= 3)]
 	var picks: Array = st.get("stat_picks", [])
 	var fills: Array = AugmentCatalog.band_fills(int(st.get("completed", 0)), bool(st.get("trait_taken", false)), picks.size())
 	return fills
@@ -1116,9 +1147,13 @@ func _slot_rank(id: String) -> int:
 
 
 func _can_gain_new_slot_item(id: String) -> bool:
+	if id.begins_with("lab:") or (lab and id.begins_with("weapon:")):
+		return lab != null and lab.growth.allowed(id)
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", ""))
-	if def.has("unlock") and def.unlock not in Loadout.completed:
+	if lab and kind in ["augment", "stat", "pstat"]:
+		return false
+	if def.has("unlock") and not Loadout.has_reward(def.unlock):
 		return false
 	if Loadout.trial == "silent" and kind in ["support", "passive_augment", "pstat"]:
 		return false
@@ -1274,7 +1309,7 @@ func _advance_support_band_if_ready(support_id: String) -> void:
 	if not bool(st.get("trait_taken", false)):
 		return
 	var picks: Array = st.get("stat_picks", [])
-	if picks.size() < AugmentCatalog.META_STAT_SLOTS:
+	if not lab and picks.size() < AugmentCatalog.META_STAT_SLOTS:
 		return
 	st["completed"] = completed + 1
 	st["trait_taken"] = false
@@ -1340,6 +1375,10 @@ func _attack_shape(weapon: Dictionary) -> Dictionary:
 		reach *= 1.45
 	if has_aug("ft_heart") and kind == "cone":
 		self_aoe = 55.0
+	if lab and has_aug("lab:ft_heart"):
+		self_aoe = 80.0
+	if lab and has_aug("lab:ft_protocol") and (_trait_shots+1)%6 == 0:
+		reach *= 1.65
 	if has_aug("mg_storm"):
 		pellets += 2
 		spread = maxf(spread, 0.18)
@@ -1389,6 +1428,9 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		take_damage(0.8, true, "피의 계약")
 		if not alive:
 			return
+	if lab:
+		lab.shoot(weapon,dir)
+		return
 	var shot := synergy.begin(weapon,dir)
 	var burst_n := maxi(1, int(weapon.get("burst", 1)))
 	var rifle_burst := weapon_id == "assault_rifle" and burst_n > 1
@@ -1752,7 +1794,7 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 		shape.name = "BulletShape"
 		shape.shape = CircleShape2D.new()
 		bolt.add_child(shape)
-	shape.shape.radius = 9.0 if has_aug("sg_heavy") else 7.0
+	shape.shape.radius = float(weapon.get("bullet_radius",9.0 if has_aug("sg_heavy") else 7.0))
 	shape.disabled = false
 	var vis := Vfx.projectile_visual(dtype, "bullet")
 	if bool(tint["styled"]):
@@ -1783,6 +1825,8 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	elif split_depth >= 2:
 		damage *= 0.3
 	var reach := _screen_reach(dir, float(weapon["range"]))
+	if weapon.get("lab", false):
+		reach = maxf(1.0,reach-origin.distance_to(weapon.origin))
 	var speed := float(weapon["speed"])
 	if has_aug("sg_heavy"):
 		speed *= 0.75
@@ -1813,6 +1857,11 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 	bolt.body_entered.connect(_on_bolt_body_entered.bind(bolt))
 
 	while is_instance_valid(bolt) and bolt.get_meta("serial")==serial and bool(bolt.get_meta("alive")):
+		if lab and (not Game.running or Game.screen_lock):
+			await get_tree().physics_frame
+			if not is_inside_tree():
+				return
+			continue
 		var traveled := float(bolt.get_meta("traveled"))
 		# ponytail: 잠금 후 사거리 무시. 12000은 적이 사라지지 않을 때의 상한.
 		var limit := 12000.0 if golden and int(bolt.get_meta("home_id")) != 0 else reach
@@ -1836,7 +1885,13 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 				bolt.set_meta("move_dir", move_dir)
 				bolt.rotation = move_dir.angle()
 		var step: float = speed / float(Engine.physics_ticks_per_second)
+		var from := bolt.global_position
 		bolt.global_position += move_dir * step
+		if weapon.get("lab",false):
+			if weapon.has("record"):
+				weapon.record.end = bolt.global_position
+			if lab.grenades.intercept(from,bolt.global_position,weapon):
+				break
 		_sweep_props(bolt)
 		if not bool(bolt.get_meta("alive", false)):
 			break
@@ -1914,7 +1969,10 @@ func _on_bolt_body_entered(body: Node, bolt: Area2D) -> void:
 	var weapon: Dictionary = bolt.get_meta("weapon")
 	if is_enemy and body.hp > 0 and not body.ward:
 		bolt.set_meta("mp5_miss", false)
-	_deal_weapon_hit(body, damage, dtype, false, 28.0 if is_enemy else 0.0, weapon, bolt)
+	if is_enemy and weapon.get("lab",false):
+		lab.hits.bullet(body,bolt,weapon)
+	else:
+		_deal_weapon_hit(body, damage, dtype, false, 28.0 if is_enemy else 0.0, weapon, bolt)
 	if is_prop:
 		# Props block non-pierce shots; no split/ricochet branching.
 		var pierce_left_prop := int(bolt.get_meta("pierce_left"))
@@ -2194,11 +2252,15 @@ func _grenade_attack(dir: Vector2, weapon: Dictionary, damage: float, aoe: float
 
 
 func grenade_uses_cursor() -> bool:
+	if lab:
+		return weapon_id == "grenade_launcher" and lab.grenades.uses_cursor()
 	return weapon_id == "grenade_launcher" and has_aug("gl_delay") and not has_aug("gl_ap")
 
 
 func grenade_preview_local() -> Array:
 	var weapon := _current_weapon()
+	if lab:
+		return [lab.grenades.destination(get_aim_dir(), weapon.range) - global_position]
 	var shape := _attack_shape(weapon)
 	var reach := float(shape.get("reach", 200.0))
 	var dir := get_aim_dir()
@@ -3396,7 +3458,7 @@ func _mixed_offer_ctx() -> Dictionary:
 		"weapons_picked_count": 2 if Loadout.trial == "solo" and weapon_picked else weapons_picked_count,
 		"owned_weapon_ids": owned_ids,
 		"locked_weapons": Loadout.locked_weapons(),
-		"completed": Loadout.completed,
+		"completed": Loadout.TRIALS.keys() if Loadout.admin else Loadout.completed,
 		"weapon_tracks": tracks,
 		"exclude_ammo": Loadout.trial == "last",
 		"weapon_id": weapon_id,
@@ -3442,6 +3504,8 @@ func _hard_fallback_options() -> Array[String]:
 
 func _chest_offer_options(count := 0) -> Array[String]:
 	var want := count if count > 0 else randi_range(1, 3)
+	if lab:
+		return lab.growth.ordinary(want, true, _chest_ids)
 	var out := AugmentCatalog.roll_chest_offer(_mixed_offer_ctx(), want, _can_gain_new_slot_item)
 	if out.is_empty():
 		out.append(AugmentCatalog.heal_choice_id())
@@ -3481,6 +3545,8 @@ func weapon_upgrade_count(wid: String) -> int:
 
 func _level_choices() -> Array[String]:
 	var count := 2 if Loadout.ascended(6) else 3
+	if lab:
+		return lab.growth.ordinary(count, false, _offer_options if offer_rerolled else [])
 	var choices := _filter_gainable_options(AugmentCatalog.roll_mixed_offer(_mixed_offer_ctx(), 3))
 	if choices.size() < count:
 		for id in _filter_gainable_options(_hard_fallback_options()):
@@ -3511,14 +3577,23 @@ func _offer_passive_choice_if_needed() -> void:
 		options.shuffle()
 		options.resize(3)
 		title = "태양의 축복  ·  특성 선택"
+	elif _active_offer_kind == "lab":
+		options = lab.growth.timed_offer()
+		title = lab.growth.title()
+	elif _active_offer_kind == "solo_support":
+		options = lab.growth.solo_offer()
+		title = "외로운 총잡이  ·  지원 보상"
+	elif _active_offer_kind == "reserve":
+		options = lab.growth.reserve()
+		title = "두 번째 무기  ·  회복을 고르면 현재 무기를 유지합니다"
 	else:
 		options = _level_choices()
-		if Loadout.trial == "fortune":
-			var chosen: String = options.pick_random()
-			Game.notice.emit("운명의 선택  ·  " + str(AugmentCatalog.get_by_id(chosen).name))
-			apply_passive(chosen)
-			return
 		title = _offer_title_for(options)
+	if Loadout.trial == "fortune" and _active_offer_kind != "rare":
+		var chosen: String = options.pick_random()
+		Game.notice.emit("운명의 선택  ·  " + str(AugmentCatalog.get_by_id(chosen).name))
+		apply_passive(chosen)
+		return
 	_offer_options = options.duplicate()
 	_offer_title = title
 	choosing_passive = true
@@ -3579,6 +3654,8 @@ func _filter_gainable_options(raw: Array) -> Array[String]:
 func can_reroll_offer() -> bool:
 	if not alive or Game.cleared or not choosing_passive or offer_rerolled or _pending_passive_picks <= 0:
 		return false
+	if _active_offer_kind == "lab":
+		return not lab.growth.choosing_track and lab.growth.alternatives().size() > _offer_options.size()
 	if _active_offer_kind != "level" and not (_active_offer_kind == "chest" and _chest_revealed):
 		return false
 	# 축복, 개봉 전 상자, 회복만 남은 선택에는 다시 뽑기를 제공하지 않는다.
@@ -3600,6 +3677,8 @@ func reroll_offer() -> bool:
 		_chest_ids = options.duplicate()
 		_chest_revealed = true
 		_offer_title = "보물 상자"
+	elif _active_offer_kind == "lab":
+		options = lab.growth.timed_offer(_offer_options)
 	else:
 		options = _level_choices()
 		_offer_title = _offer_title_for(options)
@@ -3666,6 +3745,9 @@ func _grant_offer_card(id: String) -> void:
 		return
 	var def := AugmentCatalog.get_by_id(id)
 	var kind := str(def.get("kind", "support"))
+	if id.begins_with("lab:"):
+		lab.growth.grant(id)
+		kind = "lab"
 	match kind:
 		"blessing":
 			blessings[id] = int(blessings.get(id,0)) + 1
@@ -3676,7 +3758,10 @@ func _grant_offer_card(id: String) -> void:
 				apply_run_tuning()
 		"weapon":
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
-			_equip_run_weapon(wid)
+			if lab:
+				lab.growth.add_second(wid)
+			else:
+				_equip_run_weapon(wid)
 			weapon_picked = weapons_picked_count >= 1
 			_save_active_weapon_bag()
 		"stat":
@@ -3742,7 +3827,9 @@ func _close_offer() -> void:
 func _equip_run_weapon(id: String, preview := false) -> void:
 	if WeaponCatalog.get_by_id(id).is_empty():
 		return
-	var range_trial := id == Loadout.practice and id in WeaponCatalog.pickable_ids()
+	if lab and id not in lab.Cards.WEAPONS:
+		return
+	var range_trial := lab != null or (id == Loadout.practice and id in WeaponCatalog.pickable_ids())
 	if id in Loadout.locked_weapons() and not range_trial and not (preview and Loadout.developer):
 		return
 	_save_active_weapon_bag()
@@ -3804,7 +3891,10 @@ func _start_reload(duration: float) -> void:
 	# 기본 재장전을 늘려, 사격 공백 동안 지원 무기가 잡몹을 정리하게 한다.
 	reload_total = _reload_duration(duration)
 	reload_left = reload_total
-	ammo_left = 0
+	if lab:
+		lab.begin_reload()
+	else:
+		ammo_left = 0
 	sniper_charge = 0.0
 	laser_charge = 0.0
 	overheat_stacks = 0
@@ -3821,6 +3911,8 @@ func _start_reload(duration: float) -> void:
 
 
 func _reload_duration(duration: float) -> float:
+	if lab:
+		return lab.reload_duration(duration)
 	var mul := (1.0 - _stat_bonus("stat_reload")) * 1.4
 	if has_aug("mg_cool"):
 		mul *= 0.75
@@ -3912,6 +4004,8 @@ func _current_weapon_id() -> String:
 
 
 func _weapon_damage_scale() -> float:
+	if lab:
+		return 1.0 + 0.08 * lab.growth.common.power + 0.12 * int(blessings.get("sun_flare",0))
 	var trait_bonus := 0.0
 	for id in augments:
 		var def := AugmentCatalog.get_by_id(id)
@@ -3922,6 +4016,8 @@ func _weapon_damage_scale() -> float:
 
 
 func _current_weapon() -> Dictionary:
+	if lab and weapon_id in lab.Cards.WEAPONS:
+		return lab.profile(weapon_id,augments,lab.moving)
 	var w := _base_weapon().duplicate(true)
 	var dmg_mul := _weapon_damage_scale()
 	var as_mul := 1.0 + _stat_bonus("stat_aspeed")
@@ -4076,6 +4172,13 @@ func take_damage(amount: float, from_self: bool = false, cause: String = "적의
 		return
 	if not from_self and (god_mode or invincible_left > 0.0 or shield_left > 0.0):
 		return
+	if lab and not from_self and lab.barrier > 0.0:
+		var absorbed := minf(amount,lab.barrier)
+		amount -= absorbed
+		lab.barrier -= absorbed
+		Vfx.ring(global_position, Color("60eeef"), 28)
+		if amount <= 0.0:
+			return
 	Game.book.hurt(cause,minf(amount,hp))
 	Game.book.stats.received += minf(amount, hp)
 	Game.book.stats.cause = cause
@@ -4101,7 +4204,7 @@ func get_pause_combat_stats() -> Dictionary:
 		"recovery": _level_heal(),
 		"move_speed": move_speed * move_speed_mul,
 		"damage_pct": _weapon_damage_scale() * (1.1 if Loadout.bonus("last") else 1.0) - 1.0,
-		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0)),
+		"range_pct": _stat_bonus("stat_range")+0.12*int(blessings.get("sun_scope",0))+(0.06*lab.growth.common.reach if lab else 0.0),
 		"cooldown": cd,
 	}
 

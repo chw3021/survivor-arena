@@ -31,16 +31,18 @@ func _ready() -> void:
 	detail = UI.scroll(body,387)
 	detail.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation",12)
-	var complete: bool = Game.book.synergies.size() == Catalog.data.combos.size()
+	var complete: bool = Loadout.admin or Game.book.synergies.size() == Catalog.data.combos.size()
 	var line := UI.row(self)
 	var caption := "모든 직업 발견 완료   ·   %s" % Catalog.TITLE if complete else "모든 직업을 발견하면 칭호 ‘%s’을 획득합니다." % Catalog.TITLE
+	if Loadout.admin:
+		caption = "관리자 체험   ·   " + Catalog.TITLE
 	UI.label(line,caption,16,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if complete:
 		equip_button = UI.button(line,"칭호 장착",_equip)
 		if Loadout.epithet == "synergy_master":
 			equip_button.text = "장착 중"
 			equip_button.disabled = true
-	UI.label(line,"개발자 모드와 사격장은 기록에서 제외됩니다.",14,UiTheme.C_MUTED)
+	UI.label(line,"테스트 전투와 사격장은 기록에서 제외됩니다.",14,UiTheme.C_MUTED)
 	_select(buttons[0].get_meta("key"))
 
 

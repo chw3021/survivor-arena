@@ -50,7 +50,7 @@ func reset() -> void:
 
 
 func discover(key: String, grade: int) -> void:
-	if Loadout.developer or not Loadout.practice.is_empty() or key not in Catalog.data.combos:
+	if not Loadout.records_enabled() or key not in Catalog.data.combos:
 		return
 	var seen: Dictionary = stats.get_or_add("links",{})
 	seen[key] = true
@@ -63,7 +63,7 @@ func discover(key: String, grade: int) -> void:
 
 
 func synergy_hit(key: String, amount: float) -> void:
-	if Loadout.developer or not Loadout.practice.is_empty() or not synergies.has(key):
+	if not Loadout.records_enabled() or not synergies.has(key):
 		return
 	synergies[key].peak = maxf(synergies[key].get("peak",0.0), amount)
 
@@ -115,13 +115,13 @@ func finish(p, won: bool) -> Dictionary:
 		if pair in Catalog.data.combos:
 			var combo: Dictionary = Catalog.data.combos[pair]
 			build.append("%s   /   %s" % [combo.name,combo.skill])
-			if won and pair in synergies and not Loadout.developer and Loadout.practice.is_empty():
+			if won and pair in synergies and Loadout.records_enabled():
 				synergies[pair].wins += 1
 	sample(p,true)
 	last = stats.duplicate(true)
 	last.hits = recent_hits()
 	last.merge({"build": build, "won": won, "mode": Game.mode_title(), "series": Game.series, "code": Game.code, "rounds": Game.round_no, "stamp": Time.get_unix_time_from_system(), "kills": Game.kills, "level": p.level, "time": int(Game.elapsed)})
-	if Loadout.developer or not Loadout.practice.is_empty():
+	if not Loadout.records_enabled():
 		return last
 	for w in WeaponCatalog.pickable_ids():
 		if stats.damage.get(w, 0) > best.get(w, 0):
@@ -448,7 +448,7 @@ func apply_fields(obj, bag: Dictionary) -> void:
 
 func suspend(scene, automatic := false) -> bool:
 	var p = scene.player
-	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or p._pending_passive_picks > 0 or Loadout.developer or not Loadout.practice.is_empty():
+	if scene.field.battle.transition > 0 or not p.alive or p.choosing_passive or p._pending_passive_picks > 0 or not Loadout.records_enabled():
 		return false
 	p._save_active_weapon_bag()
 	if stats.has("links"):
@@ -470,6 +470,8 @@ func suspend(scene, automatic := false) -> bool:
 
 
 func prepare(automatic := false) -> bool:
+	if Loadout.admin or not Loadout.lab_config.is_empty():
+		return false
 	resuming_auto = automatic
 	pending = read_data(AUTO if automatic else SLOT)
 	for key in ["rules","field","player","spawn","stats","time","kills","final","center"]:

@@ -359,7 +359,12 @@ static func card_description(def: Dictionary) -> String:
 	return str(CARD_DESCRIPTIONS.get(def.get("id", ""), def.get("desc", "")))
 
 
+const LabCards := preload("res://scripts/arsenal/catalog.gd")
+
+
 static func get_by_id(id: String) -> Dictionary:
+	if id.begins_with("lab:"):
+		return LabCards.cards.get(id, {})
 	if BLESSINGS.has(id):
 		var d: Dictionary = BLESSINGS[id].duplicate()
 		d.merge({"id":id, "kind":"blessing","tier":"prism"})
@@ -554,6 +559,13 @@ static func _card_weapon_id(id: String) -> String:
 
 
 static func icon_path(id: String) -> String:
+	if id.begins_with("lab:"):
+		var base := id.trim_prefix("lab:")
+		var ref: String = LabCards.cards.get(id, {}).get("icon", LabCards.ICON_ALIAS.get(base, base))
+		var item := "res://assets/icons/augments/%s.png" % ref
+		if not ref.contains(":") and ResourceLoader.exists(item):
+			return item
+		return icon_path(ref)
 	if BLESSINGS.has(id):
 		return icon_path(BLESSINGS[id].icon)
 	var portrait := _weapon_portrait("machine_gun" if id == "mg_gatling" else _card_weapon_id(id))

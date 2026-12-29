@@ -42,7 +42,7 @@ func number(row, title: String, value: float, limit: int) -> SpinBox:
 
 
 func show_tools(field) -> void:
-	if not Loadout.developer or not Loadout.practice.is_empty() or (not Game.running and not field.panel.visible):
+	if not Loadout.test_controls() or not Loadout.lab_config.is_empty() or (not Game.running and not field.panel.visible):
 		return
 	var body = field.open("개발자 도구    /    기록 및 해금 제외",846)
 	var p = field.p

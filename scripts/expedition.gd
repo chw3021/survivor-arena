@@ -68,7 +68,7 @@ func _ready() -> void:
 	if not Loadout.practice.is_empty():
 		return
 	setup_status()
-	if Loadout.developer:
+	if Loadout.test_controls() and not p.lab:
 		UI.button(hud._admin_bar,"테스트 도구",lab.show_tools.bind(self))
 	var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
 	if WorldWrap.layout != "oval":
@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 		practice_tools.visible = Game.running
 	if not Game.running:
 		return
-	if Loadout.developer and lab.hitboxes:
+	if Loadout.test_controls() and lab.hitboxes:
 		queue_redraw()
 	banner_left -= delta
 	if not banner.visible:
@@ -273,7 +273,7 @@ func _defend_chest(delta: float) -> void:
 
 
 func _draw() -> void:
-	if Loadout.developer and lab.hitboxes:
+	if Loadout.test_controls() and lab.hitboxes:
 		lab.draw_shapes(self)
 	if Game.boss_phase:
 		return
@@ -364,7 +364,8 @@ func setup_range() -> void:
 	p._pending_passive_picks = 0
 	p._pending_levels.clear()
 	p._offer_kinds.clear()
-	p._equip_run_weapon(Loadout.practice)
+	if not p.lab:
+		p._equip_run_weapon(Loadout.practice)
 	p.god_mode = true
 	p.stats_changed.emit()
 	practice_tools = UI.row(hud.root)
@@ -372,8 +373,11 @@ func setup_range() -> void:
 	meter = UI.label(practice_tools,"", 19, Color("ffe596"))
 	meter.custom_minimum_size.x = 360
 	meter.add_theme_constant_override("outline_size", 5)
-	UI.button(practice_tools,"무기 변경", choose_weapon)
-	UI.button(practice_tools,"특성 설정", training)
+	if p.lab:
+		UI.button(practice_tools,"조합 변경", edit_arsenal).name = "EditArsenal"
+	else:
+		UI.button(practice_tools,"무기 변경", choose_weapon)
+		UI.button(practice_tools,"특성 설정", training)
 	UI.button(practice_tools,"측정 초기화", reset_meter)
 	UI.button(practice_tools,"비교",compare_runs)
 	for i in 4:
@@ -382,6 +386,19 @@ func setup_range() -> void:
 		e.dummy = true
 		targets.append([e, pos])
 	reset_meter()
+
+
+func edit_arsenal() -> void:
+	var body := open("사격장  /  조합 변경", 1090)
+	var selector := preload("res://scripts/arsenal/selector.gd").new()
+	body.add_child(selector)
+	selector.setup(_restart_range, Loadout.lab_config)
+
+
+func _restart_range(config: Dictionary, _trial: String) -> void:
+	Loadout.lab_config = config
+	Loadout.practice = config.weapons[0]
+	get_tree().reload_current_scene()
 
 
 func tick_range(delta: float) -> void:
@@ -449,7 +466,7 @@ func training() -> void:
 
 func pick_trait(id: String) -> void:
 	var trait_def := AugmentCatalog.get_by_id(id)
-	if trait_def.has("unlock") and trait_def.unlock not in Loadout.completed:
+	if trait_def.has("unlock") and not Loadout.has_reward(trait_def.unlock):
 		return
 	var old := ""
 	for prev in p.augments:
@@ -561,7 +578,7 @@ func setup_status() -> void:
 	status = UI.label(hud.root,"",16,Color("ffe6b2"))
 	status.add_theme_constant_override("outline_size",5)
 	status.position = Vector2(14, 68 if Game.series != "" or Loadout.trial != "" or Loadout.epithet != "" else 34)
-	if Loadout.options.guide and Loadout.is_normal_run() and not Loadout.developer and Game.book.pending.is_empty():
+	if Loadout.options.guide and Loadout.is_normal_run() and Loadout.records_enabled() and Game.book.pending.is_empty():
 		lessons = UI.row(hud.root)
 		lessons.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		lessons.position = Vector2(get_viewport_rect().size.x/2-245,get_viewport_rect().size.y-180)
@@ -600,7 +617,7 @@ func tick_status(delta: float) -> void:
 	if Game.series in ["rush","endless"]:
 		lines.append("◆  %d%s" % [Game.round_no," / 6" if Game.series=="rush" else ""])
 	var goal: String = Loadout.options.goal
-	if goal in Loadout.TRIALS and goal not in Loadout.completed:
+	if goal in Loadout.TRIALS and not Loadout.has_reward(goal):
 		lines.append("◇  "+Loadout.TRIALS[goal].title+"  ·  "+Loadout.reward_name(goal))
 	var effects := []
 	var storm_left := 240.0 - fmod(Game.elapsed, 240.0) if Game.storm else 0.0
@@ -610,8 +627,11 @@ func tick_status(delta: float) -> void:
 	if effects != hud.strip.effects:
 		hud.strip.effects = effects
 		hud.strip.queue_redraw()
+	if Loadout.test_controls():
+		status.position = Vector2(12,236)
+		if Loadout.admin:
+			lines.append("관리자 모드  ·  기록 제외")
 	if Loadout.developer:
-		status.position = Vector2(12,216)
 		lines.append(lab.metrics(self))
 	status.text = "\n".join(lines)
 	var low: bool = p.hp <= p.max_hp*0.25
@@ -625,7 +645,7 @@ func tick_status(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Loadout.developer or not Game.running or not Loadout.practice.is_empty() or not event is InputEventKey or not event.pressed or event.echo:
+	if not Loadout.test_controls() or p.lab or not Game.running or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F8:
 		lab.show_tools(self)

@@ -55,7 +55,9 @@ func _ready() -> void:
 		Game.boss_phase_started.connect(_on_boss_phase_started)
 	field = preload("res://scripts/expedition.gd").new()
 	add_child(field)
-	if not Game.book.pending.is_empty():
+	if player.lab:
+		player.lab.growth.start()
+	if not Game.book.pending.is_empty() and Loadout.records_enabled():
 		Game.book.restore(self)
 	elif not Loadout.practice.is_empty():
 		field.setup_range()
@@ -88,7 +90,7 @@ func _process(_delta: float) -> void:
 		if merge_clock >= 2.0:
 			merge_clock = 0
 			_merge_gems()
-	if Game.running and Loadout.options.autosave and not Loadout.developer and Loadout.practice.is_empty():
+	if Game.running and Loadout.options.autosave and Loadout.records_enabled():
 		auto_clock += _delta
 		if auto_clock >= 60:
 			# 같은 프레임의 자식 노드가 진형과 보스를 소환한 뒤 저장한다.

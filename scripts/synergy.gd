@@ -92,7 +92,12 @@ func switched(previous: String) -> void:
 	_discover()
 	if raging():
 		_ready_magazine()
-	if previous.is_empty() or key() != "assassin" or not Game.running or cooldown > 0:
+	if not previous.is_empty():
+		on_cross_fire()
+
+
+func on_cross_fire() -> void:
+	if key() != "assassin" or not Game.running or cooldown > 0:
 		return
 	center = p.global_position
 	active_left = Catalog.SMOKE_TIME[grade()]

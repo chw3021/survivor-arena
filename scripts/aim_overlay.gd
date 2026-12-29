@@ -24,11 +24,16 @@ func _draw() -> void:
 	if bool(player.get("choosing_passive")):
 		return
 
+	if player.get("lab"):
+		player.lab.hits.draw_status(self)
+		player.lab.grenades.draw_marks(self)
 	_draw_reload_ring()
 	_draw_aim_preview()
 	if Game.running and Loadout.options.cursor and player._touch_controls() == null and player.stick_aim() == Vector2.ZERO:
 		var at := get_local_mouse_position().round()
 		var color := Color("85fff8") if Loadout.options.contrast else Color("ffe694")
+		if player.get("lab") and player.weapon_id == "pierce_pistol" and player.lab.ready_crit():
+			draw_circle(at,3,Color.WHITE)
 		for dir in [Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT]:
 			Ink.line(self,at+dir*6,at+dir*15,Color("251422"),5)
 			Ink.line(self,at+dir*7,at+dir*14,color,2)
@@ -68,7 +73,7 @@ func _draw_aim_preview() -> void:
 	var base: Color = DamageTypes.TYPE_COLORS.get(dtype, Color(0.9, 0.9, 0.95))
 	var col := Color(base.r, base.g, base.b, 0.55)
 	var tip := Color(base.r, base.g, base.b, 0.9)
-	var origin := dir * 18.0
+	var origin := Vector2.ZERO if player.get("lab") else dir * 18.0
 	var wid := str(player.get("weapon_id"))
 	if wid == "":
 		wid = str(weapon.get("id", ""))
@@ -78,6 +83,14 @@ func _draw_aim_preview() -> void:
 	var aoe: float = float(shape.get("aoe", 0.0))
 	var self_aoe: float = float(shape.get("self_aoe", 0.0))
 
+	if weapon.has("close_range"):
+		var arc := maxf(spread,0.09)
+		var dist: float = weapon.close_range
+		var accent := Color("62f7ff") if player.lab.moving else Color("fff2b5")
+		Ink.arc(self,Vector2.ZERO,dist,accent,3,dir.angle()-arc,2*arc,false)
+		for side in [-arc,arc]:
+			var edge := dir.rotated(side)
+			Ink.line(self,edge*(dist-6),edge*(dist+5),accent,3)
 	if self_aoe > 1.0:
 		Ink.arc(self,Vector2.ZERO,self_aoe,Color(tip.r,tip.g,tip.b,0.45),3,0,TAU,true)
 
@@ -110,6 +123,8 @@ func _draw_aim_preview() -> void:
 			_draw_arrow(origin, pdir, tlen, tip)
 			if aoe > 1.0:
 				_draw_blast(origin + pdir * tlen, aoe * mul, col, tip)
+				if weapon.has("center_ratio"):
+					draw_circle(lp,aoe*weapon.center_ratio,Color(tip,0.22))
 			idx += 1
 		return
 
@@ -120,6 +135,8 @@ func _draw_aim_preview() -> void:
 			_draw_arrow(origin, dir, reach, tip)
 		if aoe > 1.0:
 			_draw_blast(origin + dir * reach, aoe, col, tip)
+			if weapon.has("center_ratio"):
+				draw_circle(origin+dir*reach,aoe*weapon.center_ratio,Color(tip,0.22))
 		var forks: Array = shape.get("forks", [])
 		for ang in forks:
 			var fdir := dir.rotated(float(ang))

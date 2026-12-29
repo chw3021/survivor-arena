@@ -57,7 +57,7 @@ func set_wave(value: int) -> void:
 
 ## 관리자용: 즉시 보스 페이즈 진입
 func force_boss_phase() -> void:
-	if not Loadout.developer or boss_phase or cleared or not Loadout.trial.is_empty():
+	if not Loadout.test_controls() or boss_phase or cleared or (not Loadout.admin and not Loadout.trial.is_empty()):
 		return
 	elapsed = maxf(elapsed, final_time())
 	boss_phase = true
@@ -69,7 +69,7 @@ func notify_stage_clear() -> void:
 		return
 	cleared = true
 	running = false
-	if boss_phase and series.is_empty() and not Loadout.developer and Loadout.practice.is_empty():
+	if boss_phase and series.is_empty() and Loadout.records_enabled():
 		previous_weapon_progress = Loadout.weapon_progress()
 		unlock_notice = Loadout.complete_trial()
 	stage_cleared.emit()

@@ -13,6 +13,7 @@ var _hud: Node
 var _root: Control
 var _move_stick: Control
 var _aim_stick: Control
+var _swap_button: Button
 var _hint: Label
 var _move_index: int = -1
 var _aim_index: int = -1
@@ -122,7 +123,7 @@ func _build() -> void:
 	UiTheme.apply_font(dash, 16, Color(1, 0.96, 0.9), "semibold")
 	dash.pressed.connect(_on_dash)
 	_root.add_child(dash)
-	pause.position = Vector2(10,110)
+	pause.position = Vector2(164,34) if Loadout.test_controls() else Vector2(10,110)
 	for item in [[_move_stick,false],[_aim_stick,true],[dash,true]]:
 		var control: Control = item[0]
 		control.pivot_offset = Vector2(control.size.x if item[1] else 0,control.size.y)
@@ -132,13 +133,16 @@ func _build() -> void:
 	dash.position.x -= maxf(0,150*(Loadout.options.touch-1))
 	for i in 2:
 		var btn := Button.new()
-		btn.text = ["교체","재장전"][i]
-		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		btn.size = Vector2(96,44)
-		btn.position = dash.position + Vector2(-105*i,-65)
-		UiTheme.style_button(btn)
-		btn.pressed.connect(_tap.bind(["weapon_next","reload"][i]))
+		btn.text = ["역할 교체" if not Loadout.lab_config.is_empty() else "교체","재장전"][i]
 		_root.add_child(btn)
+		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		btn.size = Vector2(108,52)
+		btn.position = dash.position + Vector2(-116*i,-64-maxf(0,52*(Loadout.options.touch-1)))
+		UiTheme.style_button(btn)
+		UiTheme.apply_font(btn,16,UiTheme.C_TEXT,"semibold")
+		btn.pressed.connect(_tap.bind(["weapon_next","reload"][i]))
+		if i == 0:
+			_swap_button = btn
 
 
 func _tap(action: String) -> void:
@@ -156,6 +160,8 @@ func _process(_delta: float) -> void:
 		_release_move()
 		_release_aim()
 	_root.visible = not blocked
+	if _swap_button and is_instance_valid(_player):
+		_swap_button.disabled = _player.weapons_picked_count < 2
 	if _hint != null:
 		var vp := get_viewport().get_visible_rect().size
 		_hint.visible = vp.y > vp.x + 40.0
