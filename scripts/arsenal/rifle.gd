@@ -50,10 +50,11 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 		w.ammo = 44
 	elif a.has("lab:ar_mac10"):
 		w.cooldown *= 0.70
-		w.damage *= 0.78
+		w.damage *= 0.88
 		w.range *= 0.8
 	elif a.has("lab:mg_gatling"):
 		w.ammo = 60
+		w.damage *= 0.86
 		w.cooldown *= 1.0 - 0.02 * _spun
 		w.reload *= 1.25
 	if a.has("lab:mg_sun"):
@@ -170,7 +171,7 @@ func fire(w: Dictionary) -> void:
 	if a.has("lab:mg_storm") and w.seq%2 == 0:
 		var hits := {}
 		for angle in [-12,12]:
-			p.lab.hits.fragment(w,w.origin,w.direction.rotated(deg_to_rad(angle)),w.damage*0.45,null,hits,w.range)
+			p.lab.hits.fragment(w,w.origin,w.direction.rotated(deg_to_rad(angle)),w.damage*0.35,null,hits,w.range)
 		_extra_pierce = hits.size() >= 2
 	if a.has("lab:mg_overheat") and w.cost > 0:
 		var circle: bool = w.final and w.spent >= 6

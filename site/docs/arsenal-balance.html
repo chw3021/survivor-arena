@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10121a">
+<title>무기 실험실 밸런스 · Survivor Arena</title>
+<meta name="description" content="무기 실험실에서 정지 사격과 이동 사격의 초당 피해를 측정했습니다. 표적 거리, 무기, 실버·골드·프리즘 증강에 따라 조정 전후의 결과를 비교하세요.">
+<link rel="stylesheet" href="./report.css">
+<style>
+main,dialog{font-variant-numeric:tabular-nums}
+h1{margin-bottom:8px}
+h2{font-size:1.3rem}
+main a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+main small,dialog small,.note,.key,main label>span{color:var(--muted);font-size:.9rem}
+.note{margin-top:6px}
+label{display:grid;gap:5px;min-width:0}
+select,input{width:100%}
+.row,.controls,.choices,.key,.weapon,.pages{display:flex;align-items:center;gap:10px}
+.row,.controls{justify-content:space-between;flex-wrap:wrap}
+.controls{margin:18px 0 12px;align-items:end}
+.controls label{min-width:160px}
+.choices{flex-wrap:wrap;gap:6px}
+.choices button{padding:7px 14px;font-weight:600}
+.choices [aria-pressed=true]{background:var(--gold);color:#231919;border-color:var(--gold)}
+.scope{display:grid;grid-template-columns:1fr minmax(200px,260px);align-items:end;gap:12px;margin-top:22px}
+.scope select{height:44px}
+.scope>.choices{align-self:end}
+#method h3{font-size:1rem;margin-bottom:8px}
+#summary,.plot,.data{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--panel)}
+#summary{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0 8px}
+#summary article{padding:16px 22px}
+#summary article+article{border-left:1px solid var(--rule)}
+.value{display:flex;gap:8px;align-items:baseline;line-height:1.4;font-size:1.1rem;color:var(--muted)}
+.value b{font-size:clamp(1.5rem,3vw,2rem);color:var(--ink)}
+.value i{font-style:normal;font-size:1rem}
+#summary .diff{font-size:.88rem;font-weight:600}
+section+section{margin-top:32px}
+#intro{color:#dce3f0}
+#method{margin-top:14px;margin-bottom:0}
+#method li{color:var(--muted);margin-bottom:8px}
+#method ul{padding-left:20px}
+#status{color:var(--gold);padding:18px 0}
+.key{flex-wrap:wrap;gap:8px 20px;margin-bottom:10px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:10px;height:10px;border:2px solid var(--change);border-radius:50%}
+.key .post{background:var(--gold);border-color:var(--gold);border-radius:2px}
+.key .span{height:5px;width:22px;border-color:#727f9b;background:#727f9b;border-radius:3px}
+.plot{font-size:.93rem}
+.plot>*{display:grid;grid-template-columns:minmax(155px,1.2fr) 3fr repeat(3,minmax(74px,.6fr)) minmax(121px,.9fr);text-align:right;gap:12px;align-items:center;padding:10px 18px;width:100%}
+.plot>:first-child{color:var(--muted);background:var(--lift);font-size:.85rem}
+.plot button{border:0;border-radius:0;background:none}
+.plot button+button{border-top:1px solid var(--rule)}
+.plot button:hover,.plot button:focus-visible,.data tbody tr:hover{background:#272e3f}
+.plot button:focus-visible{outline-offset:-3px}
+.plot>*>:first-child{text-align:left}
+.plot strong,.data strong,.gold{color:var(--gold)}
+.plot .after{font-size:1.05rem}
+.plot .before,.range small{color:var(--change)}
+.range small,.range b{display:block;font-size:.85rem;line-height:1.5;font-weight:500;white-space:nowrap}
+.range b{color:var(--gold)}
+.weapon{font-weight:700;line-height:1.3}
+.weapon img{width:58px;height:32px;object-fit:contain;image-rendering:pixelated;filter:brightness(1.45) drop-shadow(0 1px 1px #090b12)}
+.track{position:relative;display:block;height:14px;background:linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--rule)}
+.track i,.track b,.track::before,.track::after{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.track i,.track b{height:3px;border-radius:2px;transform:translateY(-50%)}
+.track i{top:22%;left:var(--lo);width:calc(var(--hi) - var(--lo));background:#6080a4}
+.track b{top:78%;left:var(--min);width:calc(var(--max) - var(--min));background:#af8755}
+.track::before,.track::after{content:"";width:9px;height:9px;box-sizing:border-box;box-shadow:0 0 0 1px var(--panel)}
+.track::before{opacity:var(--pre);left:var(--before);border-radius:50%;border:2px solid var(--change);background:var(--panel);z-index:1;top:22%}
+.track::after{opacity:var(--post);left:var(--after);background:var(--gold);border-radius:2px;top:78%;z-index:2}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-weight:400}
+.plot em{display:none;font-style:normal}
+#combinations{border-top:1px solid var(--rule);padding-top:26px;scroll-margin-top:10px}
+.filters{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 12px}
+.filters label:nth-child(5){grid-column:span 2}
+.filters .actions{display:flex;gap:8px;align-self:end}
+.actions button{flex:1;white-space:nowrap;padding-inline:8px}
+.data{margin-top:12px}
+table{border-collapse:collapse;text-align:right;width:100%;font-size:.95rem;line-height:1.5}
+thead{background:var(--lift);color:#dce3ee;font-size:.88rem}
+th,td{padding:10px 16px;vertical-align:middle}
+tr>:first-child{text-align:left}
+tbody tr+tr{border-top:1px solid var(--rule)}
+tbody tr:nth-child(odd){background:#171b26}
+.data tbody button{background:none;border:0;font-weight:700;text-align:left;display:block;width:100%;padding:0}
+.data tbody tr{cursor:pointer}
+.data tbody button:hover{color:var(--gold)}
+.data td,dialog td{white-space:nowrap}
+.data th:first-child{width:43%}
+.cell-before{color:var(--muted);font-size:.9em}
+.change{display:block;font-weight:500;font-size:.85rem}
+.silver{color:#c5d3e5}
+.prism{color:#c5b5ff}
+.loadout{display:flex;flex-wrap:wrap;gap:0 7px;font-size:.88rem;font-weight:400}
+.loadout span+span::before{content:'·';margin-right:7px;color:var(--muted)}
+.pages{justify-content:center;margin-top:16px;gap:16px}
+.pages span{min-width:86px;text-align:center}
+#pairs{scroll-margin-top:110px}
+#pairs table{background:var(--panel)}
+#pairs tbody tr:hover{background:#2d2534}
+#pairs th:first-child{text-align:left}
+#pairs td strong{color:var(--gold)}
+@media(max-width:560px){
+ #pairs :is(th,td){padding:9px 4px;font-size:.78rem;white-space:normal}
+ #pairs .weapon img{display:none}
+}
+#empty{text-align:center;color:var(--muted);padding:32px 10px}
+dialog{padding:0;color:var(--ink);background:var(--bg);width:min(790px,96%);border-radius:14px;border:1px solid #4a536b;max-height:92dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#060915ce}
+body:has(dialog[open]){overflow:hidden}
+dialog>header{position:sticky;top:0;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--rule)}
+dialog h3{font-size:1.06rem;margin-top:18px}
+dialog .content{padding:14px 20px 22px}
+dialog table{background:var(--panel);margin-top:8px}
+dialog .chosen{box-shadow:inset 3px 0 var(--gold)}
+dialog .loadout{font-size:1rem}
+dialog .loadout b{font-size:.85rem}
+dialog strong{color:var(--gold)}
+@media(max-width:970px){
+ .plot>*{grid-template-columns:146px 2fr repeat(3,72px) 128px;gap:8px;padding-inline:12px}
+ .weapon img{width:44px}
+ .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .data th:first-child{width:36%}
+ th,td{padding-inline:10px}
+ #summary article{padding:14px}
+}
+@media(max-width:760px){
+ .scope{grid-template-columns:1fr}
+ .scope .choices button{flex:1;padding-inline:6px}
+ #summary{display:block}
+ #summary article{display:grid;grid-template-columns:1.1fr 1.35fr .8fr;gap:5px;align-items:center;padding:12px 10px}
+ #summary article+article{border:0;border-top:1px solid var(--rule)}
+ #summary small,#summary .diff{font-size:.8rem}
+ .value{font-size:.85rem;justify-content:flex-end;gap:5px}
+ .value i{font-size:.75rem}
+ .value b{font-size:1.07rem}
+ #summary .diff{text-align:right}
+ .plot>*{grid-template-columns:1fr auto auto auto;gap:5px 12px;font-size:.85rem;padding:10px 12px}
+ .plot>:first-child{display:none}
+ .plot .after{font-size:1rem}
+ .plot .track{grid-row:2;grid-column:1/-1;margin:2px 5px}
+ .plot .base{grid-column:1/-1;text-align:left}
+ .plot .before,.plot .after{white-space:nowrap}
+ .plot em{display:inline;color:var(--muted)}
+ .plot .range{grid-column:1/-1;text-align:left;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+ .plot .range small,.plot .range b{font-size:.78rem}
+ .plot .range,.plot .base{font-size:.8rem}
+ .plot .weapon{grid-column:1/3}
+ .plot .before{grid-column:3;grid-row:1}
+ .plot .after{grid-column:4;grid-row:1}
+ .data,.data table,.data tbody{display:block}
+ .data thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .data tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px;padding:12px}
+ .data th:first-child{grid-column:1/-1;width:100%;padding:0}
+ .data td{padding:8px 0 0;text-align:left;border-top:1px solid var(--rule);font-size:.91rem}
+ .data td::before{content:attr(data-label);display:block;font-size:.8rem;color:var(--muted)}
+ .change{font-size:.8rem}
+ dialog .content,dialog>header{padding:12px}
+ dialog :is(th,td){font-size:.83rem;padding:9px 6px;white-space:normal}
+ .filters{gap:9px}
+ input,select{padding-inline:9px}
+}
+@media(max-width:440px){
+ .controls .choices{flex:1 0 100%}
+ .controls label{width:100%}
+ .controls .choices button{flex:1;padding-inline:4px}
+ .key{font-size:.8rem;gap:6px 12px}
+ #summary article{grid-template-columns:1fr 1.28fr .75fr;padding-inline:8px}
+ #summary .diff{font-size:.77rem}
+ .filters>:nth-child(n+6){grid-column:1/-1}
+ .filters .actions button{font-size:.9rem;padding-inline:4px}
+ .data td{font-size:.88rem}
+ .data td span:first-child{display:block}
+ dialog .cell-before{display:block}
+ .plot>*{gap:6px 8px}
+}
+</style>
+</head>
+<body>
+<!--arena-header-->
+<main class="wrap">
+ <header>
+  <h1>무기 실험실 밸런스</h1>
+  <p id="intro">정지 사격과 이동 사격의 초당 피해(DPS)를 비교했습니다. 이동 화력은 정지 사격 대비 비율입니다. <a href="#pairs">두 무기 교대 사격 보기 ↓</a></p>
+ </header>
+ <p role="status" id="status">측정 기록을 불러오는 중입니다.</p>
+ <div id="report" hidden>
+  <div class="scope">
+   <div class="choices" role="group" aria-label="표적 조건" id="targets"></div>
+   <label><span>증강 수</span><select id="build">
+    <option value="3">3개 · 실버 + 골드 + 프리즘</option>
+    <option value="2">2개 · 두 등급 선택</option>
+    <option value="1">1개 · 단일 증강</option>
+    <option value="0">기본형 · 증강 없음</option>
+    <option value="all">전체 조합</option>
+   </select></label>
+  </div>
+  <section aria-label="조정 전후 전체 중앙값">
+   <div id="summary" aria-live="polite"></div>
+   <p class="note" id="scopeNote"></p>
+   <details class="method" id="method">
+    <summary>측정 조건과 조정 내역</summary>
+    <p>물리 연산을 초당 60회 실행하고 난수 시드를 <span id="seed">31337</span>로 고정했습니다. 불사 표적을 향해 조준을 유지하고 매 프레임 플레이어 위치를 복원하면서 이동 입력만 바꿨습니다. 처치 효과, 대시, 무기 교체와 지원 장비는 제외했습니다. 표적을 밀거나 저지하는 효과와 방어 능력은 피해 수치에 반영되지 않습니다.</p>
+    <p>단일 표적은 50px 또는 100px 앞에 놓았습니다. 밀집 표적은 정면 60px와 99px에 한 명씩, 전방 80px에서 좌우 34px 지점에 한 명씩 두었습니다. 네 명을 맞힌 피해는 합산했습니다.</p>
+    <p>정지·이동 DPS는 각각 중앙값을 계산했습니다. 이동 화력은 조합별로 이동 DPS를 정지 DPS로 나눈 비율입니다. 정지 DPS가 0이면 비율을 계산할 수 없어 ‘—’로 표시하고 비율 통계에서 제외합니다.</p>
+    <p>증감률은 조정 전 값을 기준으로 계산합니다. 이동 화력의 차이는 퍼센트포인트(%p)로 표시합니다. 반올림 전 수치로 정렬하고 계산합니다.</p>
+    <h3>조정 내역</h3>
+    <ul id="notes"></ul>
+   </details>
+  </section>
+  <section aria-labelledby="weaponTitle">
+   <div class="row"><h2 id="weaponTitle">무기별 화력</h2><a href="#combinations">조합 찾기 ↓</a></div>
+   <div class="controls">
+    <div class="choices" id="metrics" role="group" aria-label="비교 지표">
+     <button data-value="0" aria-pressed="true">정지 DPS</button>
+     <button data-value="1" aria-pressed="false">이동 DPS</button>
+     <button data-value="2" aria-pressed="false">이동 화력</button>
+    </div>
+    <label><span>무기 정렬</span><select id="rank">
+     <option value="after">조정 후 중앙값 높은 순</option>
+     <option value="low">조정 후 중앙값 낮은 순</option>
+     <option value="before">조정 전 중앙값 높은 순</option>
+     <option value="high">최고 조합 높은 순</option>
+     <option value="min">최저 조합 낮은 순</option>
+     <option value="change">중앙값 증가 폭 큰 순</option>
+    </select></label>
+   </div>
+   <div class="key"><span><i></i>조정 전 중앙값</span><span><i class="post"></i>조정 후 중앙값</span><span><i class="span"></i>최저~최고</span></div>
+   <div class="plot" id="plot"></div>
+   <p class="note">기본형은 같은 표적에서 증강 없이 측정한 조정 후 수치입니다. 무기를 누르면 해당 무기의 조합을 볼 수 있습니다.</p>
+  </section>
+  <section id="combinations" aria-labelledby="comboTitle">
+   <div class="row"><h2 id="comboTitle">증강 조합별 기록</h2><b class="gold" id="number" role="status"></b></div>
+   <div class="filters">
+    <label><span>무기</span><select id="weapon"></select></label>
+    <label><span class="silver">실버</span><select id="silver"></select></label>
+    <label><span class="gold">골드</span><select id="gold"></select></label>
+    <label><span class="prism">프리즘</span><select id="prism"></select></label>
+    <label><span>무기·증강 이름</span><input id="search" type="search" placeholder="예) 권총 도비탄"></label>
+    <label><span>조합 정렬</span><select id="sort"></select></label>
+    <div class="actions"><button id="clear">초기화</button><button id="csv">CSV 저장</button></div>
+   </div>
+   <div class="row"><p class="note" id="tableNote"></p><a href="#report">표적·증강 수 변경 ↑</a></div>
+   <div class="data">
+    <table aria-label="조합별 조정 전후 결과" aria-describedby="tableNote">
+     <thead><tr><th scope="col">무기와 증강</th><th scope="col">정지 DPS</th><th scope="col">이동 DPS</th><th scope="col">이동 화력</th></tr></thead>
+     <tbody id="records"></tbody>
+    </table>
+    <p id="empty" hidden>이 조건에 맞는 조합이 없습니다. 증강 수나 검색 조건을 바꿔 보세요.</p>
+   </div>
+   <div class="pages"><button id="prev">이전</button><span id="page"></span><button id="next">다음</button></div>
+  </section>
+  <section id="pairs" aria-labelledby="pairsTitle">
+   <div class="row"><h2 id="pairsTitle">두 무기 교대 사격</h2>
+    <label><span>정지 무기</span><select id="restWeapon"></select></label>
+   </div>
+   <p class="note" id="pairInfo"></p>
+   <table aria-label="두 무기의 합산 DPS">
+    <thead><tr><th scope="col">이동 무기</th><th scope="col">근접<br>50px</th><th scope="col">중거리<br>100px</th><th scope="col">밀집<br>4명</th></tr></thead>
+    <tbody id="partners"></tbody>
+   </table>
+   <p class="note">각 열에서 가장 높은 값은 금색으로 표시했습니다. 위쪽의 단일 무기 필터와 별개로 실험실 기본 증강을 사용했습니다.</p>
+  </section>
+ </div>
+</main>
+<!--arena-footer-->
+<dialog id="detail" aria-labelledby="detailTitle">
+ <header class="row"><h2 id="detailTitle"></h2><form method="dialog"><button>닫기</button></form></header>
+ <div class="content" id="detailContents"></div>
+</dialog>
+<script type="application/json" id="trial-data"></script>
+<script type="module">
+const $=id=>document.getElementById(id)
+const tiers=['silver','gold','prism']
+const tierNames=['실버','골드','프리즘']
+const labels=['정지 DPS','이동 DPS','이동 화력']
+const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1,minimumFractionDigits:1})
+const count=n=>n.toLocaleString('ko-KR')
+const escape=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+const opts=pairs=>pairs.map(([v,t])=>`<option value="${escape(v)}">${escape(t)}</option>`).join('')
+const fmt=(n,m)=>n===null?'—':number.format(n)+(m===2?'%':'')
+const change=(a,b,m)=>a===null||b===null?null:m===2?b-a:a!==0?(b/a-1)*100:null
+const measures=([s,m])=>[s,m,s?100*m/s:null]
+const range=values=>{
+ const a=values.filter(v=>v!==null).sort((l,r)=>l-r), n=a.length
+ return {min:a[0]??null,max:a[n-1]??null,median:n?(a[Math.floor(n/2)]+a[Math.floor((n-1)/2)])/2:null}
+}
+const compare=(l,r,asc=false)=>l===r?0:l===null?1:r===null?-1:asc?l-r:r-l
+function diff(a,b,m){
+ const v=change(a,b,m)
+ if(v===null)return a===0&&b>0?'0에서 증가':'—'
+ const n=Math.abs(v)<0.05?0:v
+ return `<span class="${n>0?'gain':n<0?'loss':''}">${n>0?'+':''}${number.format(n)}${m===2?'%p':'%'}</span>`
+}
+function values(a,b,m){
+ return `<span class="cell-before">${fmt(a,m)} → </span><strong>${fmt(b,m)}</strong><span class="change">${diff(a,b,m)}</span>`
+}
+function buttons(group,val){
+ for(const button of $(group).children)button.setAttribute('aria-pressed',String(button.dataset.value===String(val)))
+}
+function init(data){
+ const {weapons,cards,scenarios,seconds,notes}=data
+ $('seed').textContent=data.seed
+ const rows=data.rows.map((r,index)=>{
+  if(!weapons[r.weapon]||!scenarios[r.scenario]||r.cards.length!==3||!r.cards.every(id=>id===''||cards[id])||
+     ![r.before,r.after].every(v=>v.length===2&&v.every(n=>Number.isFinite(n)&&n>=0)))throw Error('Invalid measurement '+index)
+  return {...r,index,key:JSON.stringify([r.weapon,...r.cards]),size:r.cards.filter(Boolean).length,
+   search:[weapons[r.weapon],...r.cards.map(id=>cards[id])].join(' ').toLowerCase(),
+   before:measures(r.before),after:measures(r.after)}
+ })
+ if(!rows.length)throw Error('Empty data')
+ let target=scenarios.near?'near':Object.keys(scenarios)[0], metric=0, scoped=[], filtered=[], page=0
+ const pageSize=12
+ const bases=rows.filter(r=>r.size===0)
+ const baseOf=r=>bases.find(b=>b.weapon===r.weapon&&b.scenario===r.scenario)
+ const icon=id=>`<img src="./icons/held/${encodeURIComponent(id)}.png" alt="">${escape(weapons[id])}`
+ const badge=(r,full=false)=>r.size?r.cards.map((id,i)=>id?`<span class="${tiers[i]}">${full?'<b>'+tierNames[i]+'</b> ':''}${escape(cards[id])}</span>`:'').join(''):'기본형'
+ const selectedCount=()=>$('build').value
+ const scopeLabel=()=>selectedCount()==='all'?'전체 조합':selectedCount()==='0'?'기본형':'증강 '+selectedCount()+'개'
+ $('targets').innerHTML=Object.entries(scenarios).map(([id,name])=>`<button data-value="${escape(id)}">${escape(name)}</button>`).join('')
+ $('targets').onclick=e=>{
+  if(!e.target.matches('button'))return
+  target=e.target.dataset.value
+  refresh()
+ }
+ $('metrics').onclick=e=>{
+  if(!e.target.matches('button'))return
+  metric=Number(e.target.dataset.value)
+  buttons('metrics',metric)
+  draw()
+ }
+ $('notes').innerHTML=(Array.isArray(notes)?notes:[notes]).map(note=>'<li>'+escape(note)+'</li>').join('')
+ $('weapon').innerHTML=opts([['','전체 무기'],...Object.entries(weapons)])
+ $('sort').innerHTML=labels.map((label,i)=>`<optgroup label="${label}">${opts([
+  [i+'max','조정 후 '+label+' 높은 순'],[i+'min','조정 후 '+label+' 낮은 순'],
+  [i+'pre','조정 전 '+label+' 높은 순'],[i+'old','조정 전 '+label+' 낮은 순'],
+  [i+'gain',label+(i===2?' 증가 폭 큰 순':' 증가율 높은 순')],[i+'loss',label+(i===2?' 감소 폭 큰 순':' 감소율 높은 순')]
+ ])}</optgroup>`).join('')
+ function refresh(){
+  buttons('targets',target)
+  scoped=rows.filter(r=>r.scenario===target&&(selectedCount()==='all'||r.size===Number(selectedCount())))
+  $('summary').innerHTML=labels.map((label,i)=>{
+   const a=range(scoped.map(r=>r.before[i])).median, b=range(scoped.map(r=>r.after[i])).median
+   return `<article><small>${label} 중앙값</small><div class="value"><span>${fmt(a,i)}</span><i>→</i><b>${fmt(b,i)}</b></div><div class="diff">${diff(a,b,i)}</div></article>`
+  }).join('')
+  $('scopeNote').textContent=`${scenarios[target]} · ${scopeLabel()} · 무기 ${Object.keys(weapons).length}종의 ${count(scoped.length)}개 조합 · 자세별 ${seconds}초 측정`
+  draw()
+  cardOptions()
+  filter()
+ }
+ function draw(){
+  const breakdown=Object.keys(weapons).map(id=>{
+   const builds=scoped.filter(r=>r.weapon===id)
+   const {median:before,min:lo,max:hi}=range(builds.map(r=>r.before[metric]))
+   const {median:after,max:high,min}=range(builds.map(r=>r.after[metric]))
+   const base=bases.find(r=>r.weapon===id&&r.scenario===target)?.after[metric]??null
+   return {id,before,lo,hi,after,low:after,base,high,min,change:after!==null&&before!==null?after-before:null}
+  })
+  const sort=$('rank').value, asc=sort==='min'||sort==='low'
+  breakdown.sort((a,b)=>compare(a[sort],b[sort],asc))
+  const top=Math.max(1,...breakdown.flatMap(d=>[d.hi,d.high]))
+  const limit=Math.ceil(top/10)*10, pos=n=>(n*100/limit)+'%'
+  $('plot').innerHTML=`<div aria-hidden="true"><span>무기</span><span class="axis"><span>0</span><span>${count(limit)+(metric===2?'%':' DPS')}</span></span><span>조정 전</span><span>조정 후</span><span>기본형</span><span>최저~최고 (전 / 후)</span></div>`+
+   breakdown.map(d=>`<button data-id="${escape(d.id)}"><span class="weapon">${icon(d.id)}</span>
+    <span class="track" aria-hidden="true" style="--lo:${pos(d.lo)};--hi:${pos(d.hi)};--min:${pos(d.min)};--max:${pos(d.high)};--before:${pos(d.before)};--after:${pos(d.after)};--pre:${d.before===null?0:1};--post:${d.after===null?0:1}"><i></i><b></b></span>
+    <span class="before"><em>전 </em>${fmt(d.before,metric)}</span><strong class="after"><em>후 </em>${fmt(d.after,metric)}</strong>
+    <span class="base"><em>기본형 </em>${fmt(d.base,metric)}</span><span class="range"><small><em>전 </em>${d.lo===null?'—':fmt(d.lo,metric)+'~'+fmt(d.hi,metric)}</small><b><em>후 </em>${d.min===null?'—':fmt(d.min,metric)+'~'+fmt(d.high,metric)}</b></span></button>`).join('')
+ }
+ function cardOptions(){
+  const available=scoped.filter(r=>!$('weapon').value||r.weapon===$('weapon').value)
+  tiers.forEach((id,i)=>{
+   const old=$(id).value
+   const ids=[...new Set(available.map(r=>r.cards[i]))]
+   const pairs=ids.map(k=>[k||'-',k?cards[k]:'미장착'])
+   $(id).innerHTML=opts([['','전체'],...pairs])
+   if(pairs.some(([k])=>k===old))$(id).value=old
+   $(id).disabled=selectedCount()==='0'
+  })
+ }
+ function filter(){
+  const terms=$('search').value.toLowerCase().trim().split(/\s+/)
+  const w=$('weapon').value, picks=tiers.map(id=>$(id).value)
+  filtered=scoped.filter(r=>(!w||r.weapon===w)&&r.cards.every((id,i)=>!picks[i]||picks[i]===(id||'-'))&&terms.every(term=>r.search.includes(term)))
+  const m=Number($('sort').value[0]), sort=$('sort').value.slice(1)
+  const value=r=>['gain','loss'].includes(sort)?change(r.before[m],r.after[m],m):['pre','old'].includes(sort)?r.before[m]:r.after[m]
+  const asc=['min','old','loss'].includes(sort)
+  filtered.sort((a,b)=>compare(value(a),value(b),asc))
+  page=0
+  list()
+ }
+ function list(){
+  const total=filtered.length, pages=Math.ceil(total/pageSize)
+  $('number').textContent=count(total)+'개 조합'
+  $('tableNote').textContent=`${scenarios[target]} · ${scopeLabel()} · 조정 전 → 조정 후 순서입니다. 조합을 누르면 모든 표적에서 기본형과 비교할 수 있습니다.`
+  $('records').innerHTML=filtered.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr data-row="${r.index}"><th scope="row"><button><span class="weapon">${icon(r.weapon)}</span><span class="loadout">${badge(r)}</span></button></th>${labels.map((name,m)=>`<td data-label="${name}">${values(r.before[m],r.after[m],m)}</td>`).join('')}</tr>`).join('')
+  $('page').textContent=(page+1)+' / '+pages
+  $('prev').disabled=page===0
+  $('next').disabled=page+1>=pages
+  $('page').parentElement.hidden=pages<=1
+  $('empty').hidden=!!total
+  $('csv').disabled=!total
+ }
+ function reset(id=''){
+  $('weapon').value=id
+  $('search').value=''
+  for(const name of tiers)$(name).value=''
+  $('sort').value=(id?metric:0)+'max'
+  cardOptions()
+  filter()
+ }
+ $('plot').onclick=e=>{
+  const button=e.target.closest('[data-id]')
+  if(!button)return
+  reset(button.dataset.id)
+  $('combinations').scrollIntoView()
+ }
+ $('clear').onclick=()=>reset()
+ $('weapon').onchange=()=>{cardOptions();filter()}
+ $('build').onchange=()=>{for(const name of tiers)$(name).value='';refresh()}
+ $('rank').onchange=draw
+ for(const name of [...tiers,'sort'])$(name).onchange=filter
+ $('search').oninput=filter
+ function turn(delta){
+  page+=delta
+  list()
+  $('tableNote').scrollIntoView()
+  $('records').querySelector('button').focus({preventScroll:true})
+ }
+ $('prev').onclick=()=>turn(-1)
+ $('next').onclick=()=>turn(1)
+ function detailTable(items){
+  return `<table><thead><tr><th scope="col">표적</th>${labels.map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${items.map(r=>`<tr class="${r.scenario===target?'chosen':''}"><th scope="row">${escape(scenarios[r.scenario])}</th>${labels.map((_,m)=>`<td>${values(r.before[m],r.after[m],m)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+ }
+ $('records').onclick=e=>{
+  const tr=e.target.closest('[data-row]')
+  if(!tr)return
+  const r=rows[Number(tr.dataset.row)]
+  const matches=Object.keys(scenarios).map(sc=>rows.find(o=>o.key===r.key&&o.scenario===sc)).filter(Boolean)
+  $('detailTitle').innerHTML=`<span class="weapon">${icon(r.weapon)}</span>`
+  $('detailContents').innerHTML=`<div class="loadout">${badge(r,true)}</div>
+   <p class="note">조정 전 → 조정 후 · 현재 선택한 표적은 금색 선으로 표시합니다.</p>
+   <h3>${r.size?'선택한 증강 조합':'기본형'}</h3>${detailTable(matches)}
+   ${r.size?'<h3>기본형</h3>'+detailTable(matches.map(baseOf)):''}`
+  $('detail').showModal()
+  $('detail').scrollTop=0
+ }
+ $('csv').onclick=()=>{
+  const header=['표적','무기',...tierNames,'측정 시간(초)',...labels.flatMap((t,i)=>[t+' 조정 전',t+' 조정 후',t+(i===2?' 변화(%p)':' 증감률(%)')])]
+  const table=[header,...filtered.map(r=>[scenarios[r.scenario],weapons[r.weapon],...r.cards.map(id=>cards[id]||''),seconds,...labels.flatMap((_,m)=>[r.before[m],r.after[m],change(r.before[m],r.after[m],m)])])]
+  const csv=table.map(line=>line.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+  link.download='arsenal-'+target+'-'+selectedCount()+'.csv'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+ refresh()
+ if(data.pairs){
+  const {seconds,seed,dps}=data.pairs
+  $('pairInfo').textContent='조정 후 56가지 배치의 합산 DPS입니다. 정지 상태에서 시작해 2초마다 이동과 정지를 바꾸며 '+seconds+'초간 측정했습니다. 난수 시드는 '+seed+'입니다.'
+  $('restWeapon').innerHTML=opts(Object.entries(weapons))
+  function partners(){
+   const list=Object.entries(dps[$('restWeapon').value])
+   const peaks=Object.keys(scenarios).map((_,i)=>Math.max(...list.map(([,row])=>row[i])))
+   $('partners').innerHTML=list.map(([id,row])=>`<tr><th scope="row"><span class="weapon">${icon(id)}</span></th>${row.map((n,i)=>'<td>'+(n===peaks[i]?'<strong>'+fmt(n)+'</strong>':fmt(n))+'</td>').join('')}</tr>`).join('')
+  }
+  $('restWeapon').onchange=partners
+  partners()
+ }
+ $('status').hidden=true
+ $('report').hidden=false
+}
+try{
+ const raw=$('trial-data').textContent.trim()
+ const data=raw?JSON.parse(raw):await fetch('./arsenal-balance.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
+ init(data)
+}catch(error){
+ $('status').textContent='측정 기록을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.'
+ console.error(error)
+}
+</script>
+</body>
+</html>

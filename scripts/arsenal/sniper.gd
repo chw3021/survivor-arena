@@ -36,21 +36,20 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 	w.aim_time = 0.28 if moving else 0.48
 	w.pierce = 1 if moving else 4
 	w.bullet_radius = 7.0
+	w.damage *= 1.08
 	if moving:
 		w.damage *= 0.65
 	if a.has("lab:sn_antimater"):
 		w.aim_time *= 1.30
 		w.reload *= 1.15
-		w.damage *= 1.6
+		w.damage *= 1.5
 	elif a.has("lab:sn_semi"):
 		w.ammo = 4
 		w.aim_time *= 0.60
 		w.damage *= 0.58
 		w.cooldown = 0.22
-	elif a.has("lab:sn_rail"):
-		w.damage *= 0.9
 	elif a.has("lab:sn_ghost"):
-		w.damage *= 0.85
+		w.damage *= 0.90
 	if a.has("lab:sn_steady"):
 		if moving and _walk_ready:
 			w.aim_time *= 0.8
@@ -79,7 +78,7 @@ func aim(w: Dictionary, a: Dictionary, dir: Vector2, delta: float) -> void:
 		if mark.get("spot_at",0.0) <= p.lab.now:
 			e.apply_slow(0.6,0.7)
 			mark.weak = p.lab.now+2
-			mark.spot_at = p.lab.now+2
+			mark.spot_at = p.lab.now+3.0
 			a.spotted = true
 	if not p.has_aug("lab:sn_antimater") or a.accelerated:
 		return
@@ -131,6 +130,15 @@ func hit(e, w: Dictionary) -> void:
 	var first: bool = w.contacts == 0
 	var condition: bool = far or hits.state(e).weak > p.lab.now
 	var amount: float = w.damage
+	# 철갑탄으로 넓어진 가장자리만 스치면 중앙 직격보다 약하다.
+	if a.has("lab:sn_ap") and a.has("lab:sn_pierce_all"):
+		var core: float = w.line_width-10.0
+		var shape := e.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if not a.has("lab:sn_rail") and shape and shape.shape is CircleShape2D:
+			core = w.bullet_radius-10.0 + shape.shape.radius
+		var offset: Vector2 = at-w.origin
+		if absf(offset.cross(w.direction)) > core:
+			amount *= 0.55
 	if a.has("lab:sn_pierce_all"):
 		amount *= 1.0 + minf(0.60,w.contacts*0.15 + (0.30 if first and far else 0.0))
 	if a.has("lab:sn_execute") and e.hp <= 0.35*e.max_hp:
@@ -157,7 +165,7 @@ func hit(e, w: Dictionary) -> void:
 		else:
 			hits.extra(e,w.damage*0.30,ID)
 	if a.has("lab:sn_ap") and result.fractured:
-		hits.fragment(w,at,w.direction,w.damage*0.60,e,{},100.0,true)
+		hits.fragment(w,at,w.direction,w.damage*0.60,e,w.get_or_add("ap_hits",{}),100.0,true)
 	if a.has("lab:sn_shockwave") and w.contacts <= 3:
 		w.waves.append({"at":at,"crit":result.critical})
 
@@ -165,7 +173,7 @@ func hit(e, w: Dictionary) -> void:
 func finished(w: Dictionary) -> void:
 	var counts := {}
 	for wave in w.waves:
-		var power := 0.60 if w.contacts == 1 and wave.crit else 0.40
+		var power := 0.45 if w.contacts == 1 and wave.crit else 0.32
 		p.lab.hits.blast(wave.at,65,w.damage*power,ID,false,counts)
 
 

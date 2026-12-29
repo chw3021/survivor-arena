@@ -20,7 +20,7 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.damage *= 0.85
 			if a.has("lab:pp_dual"):
 				w.cooldown *= 0.7
-				w.damage *= 0.72
+				w.damage *= 0.79
 				w.ammo = 18
 			elif a.has("lab:pp_magnum"):
 				w.cooldown *= 1.3
@@ -28,26 +28,25 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.ammo = 6
 			elif a.has("lab:pp_revolver"):
 				w.cooldown *= 0.65
-				w.damage *= 0.85
+				w.damage *= 0.73
 				w.ammo = 6
 				if Loadout.trial != "last":
 					w.reload = 0.20
-			elif a.has("lab:pp_golden"):
-				w.damage *= 0.9
 			if a.has("lab:pp_sun"):
 				w.pierce += 2
 				w.ammo -= 2
 		"shotgun":
+			w.damage *= 0.88
 			if moving:
 				w.pellets = 4
 				w.damage *= 0.9
 				w.cooldown = 0.60
-				w.spread *= 1.2
+				w.spread *= 1.08 if a.has("lab:sg_auto") else 1.2
 			if a.has("lab:sg_double"):
 				w.pellets = 2
 				# 두 발만 발사하므로 최대 사거리에서도 조준선 중앙에 공백을 남기지 않는다.
 				w.spread *= 0.20
-				w.damage *= 2.3
+				w.damage *= 1.70 if moving else 2.20
 				w.cooldown *= 0.65
 				w.ammo = 2
 				w.reload *= 0.7
@@ -66,8 +65,8 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 					w.spread *= 1.1
 			elif a.has("lab:sg_riot"):
 				w.pellets += 4
-				w.damage *= 0.65
-				w.spread *= 1.45
+				w.damage *= 0.60
+				w.spread *= 1.25
 				w.range *= 0.75
 			w.close_range = 115.0 if a.has("lab:sg_sun") else 90.0
 			if a.has("lab:sg_sun"):
@@ -84,10 +83,12 @@ static func make(wid: String, a: Dictionary, moving: bool, p, common: Dictionary
 				w.spread *= 0.45
 				w.range *= 1.5
 				w.damage *= 1.25
-			elif a.has("lab:ft_heart") or a.has("lab:ft_embers"):
-				w.damage *= 0.75
+			elif a.has("lab:ft_heart"):
+				w.damage *= 0.95
+			elif a.has("lab:ft_embers"):
+				w.damage *= 0.90
 			elif a.has("lab:ft_super") and p.ammo_left >= 2:
-				w.damage *= 1.7
+				w.damage *= 1.45
 		"grenade_launcher":
 			if moving:
 				w.cooldown = 0.72

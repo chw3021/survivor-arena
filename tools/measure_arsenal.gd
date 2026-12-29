@@ -51,14 +51,14 @@ func _sample(wid: String, distance: int, walking: bool) -> Dictionary:
 	var start: float = p.lab.now
 	for i in SECONDS*Engine.physics_ticks_per_second:
 		await physics_frame
+		p.global_position = target.global_position+Vector2.DOWN*distance
 		p._tick_timers(step)
 		p.synergy.tick(step)
 		p.lab.stance(step,1.0 if walking else 0.0,false)
 		var count: int = p.attack_count
-		if p.attack_cooldown_left <= 0 and p.reload_left<=0:
-			p.lab.trigger(step,true,Vector2.UP)
-			if not walking and wid==GL and p.attack_count != count:
-				p.lab.grenades.live.back().end = target.global_position
+		p.lab.trigger(step,true,Vector2.UP)
+		if wid==GL and p.attack_count != count and p.lab.grenades.uses_cursor():
+			p.lab.grenades.live.back().end = target.global_position
 	seconds = p.lab.now-start
 	Input.action_release("move_right")
 	var amount: float = game.book.stats.damage.get(wid,0.0)

@@ -125,9 +125,8 @@ func _fly(g: Dictionary, delta: float) -> void:
 	g.pos = from.move_toward(g.end,w.speed*delta)
 	g.node.global_position = g.pos
 	g.node.rotation += delta*8
-	if intercept(from,g.pos,w):
-		_retire(g)
-		return
+	# 같은 총으로 직접 기폭해도 후속 유탄은 조준 지점에 설치된다.
+	intercept(from,g.pos,w)
 	var contact: bool = w.traits.has("lab:gl_impact")
 	if contact or (w.moving and not w.traits.has("lab:gl_delay")):
 		g.contact = _contact(from,g.pos,20)

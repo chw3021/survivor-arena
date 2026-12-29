@@ -215,7 +215,7 @@ test('shared navigation, correct active category and versioned styles on every g
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
     'balance/index.html','balance/battles.html','docs/synergy-balance.html'];
-  const reports = ['docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+  const reports = ['docs/arsenal-balance.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
@@ -231,6 +231,50 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.ok(!html.includes('<!--arena-'),page);
     if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
     if (reports.includes(page)) assert.ok(html.includes('report.css?v='+buildId),page);
+  }
+});
+
+test('lab report covers every optional slot, stance and target layout on the same builds', () => {
+  const html = readFileSync(new URL('../build/web/docs/arsenal-balance.html', import.meta.url),'utf8');
+  const lab = JSON.parse(html.match(/id="trial-data">([^<]+)<\/script>/)[1]);
+  assert.equal(Object.keys(lab.cards).length,97);
+  assert.equal(Object.keys(lab.weapons).length,8);
+  assert.deepEqual(Object.keys(lab.scenarios),['near','mid','group']);
+  assert.equal(lab.rows.length,3075);
+  const ids = new Set();
+  for (const weapon of Object.keys(lab.weapons)) {
+    const builds = new Set();
+    const slots = [new Set(),new Set(),new Set()];
+    for (const row of lab.rows.filter(r=>r.weapon===weapon)) {
+      assert.ok(Object.hasOwn(lab.scenarios,row.scenario));
+      assert.equal(row.cards.length,3);
+      row.cards.forEach((card,i)=>{
+        if (card) {
+          assert.ok(lab.cards[card]);
+          ids.add(card);
+        }
+        slots[i].add(card);
+      });
+      builds.add([row.scenario,...row.cards].join('/'));
+      for (const pair of [row.before,row.after]) {
+        assert.equal(pair.length,2);
+        assert.ok(pair.every(x=>Number.isFinite(x) && x>0));
+      }
+    }
+    const silver = weapon==='assault_rifle' ? 6 : 5;
+    assert.deepEqual(slots.map(s=>s.size),[silver,5,5]);
+    assert.ok(slots.every(s=>s.has('')));
+    assert.equal(builds.size,silver*5*5*3);
+  }
+  assert.equal(ids.size,97);
+  for (const rest of Object.keys(lab.weapons)) {
+    const partners = lab.pairs.dps[rest];
+    assert.equal(Object.keys(partners).length,7);
+    for (const [move,damage] of Object.entries(partners)) {
+      assert.ok(move!==rest && lab.weapons[move]);
+      assert.equal(damage.length,3);
+      assert.ok(damage.every(x=>Number.isFinite(x) && x>0));
+    }
   }
 });
 

@@ -226,6 +226,7 @@ func fragment(w: Dictionary, origin: Vector2, dir: Vector2, amount: float, ignor
 		if d.dot(dir) <= 0 or d.dot(dir) > reach or absf(d.cross(dir)) > 17:
 			continue
 		if pierces:
+			counts[e] = int(counts.get(e,0))+1
 			extra(e,amount,w.id)
 			continue
 		if first == null or d.length_squared() < origin.distance_squared_to(first.global_position):

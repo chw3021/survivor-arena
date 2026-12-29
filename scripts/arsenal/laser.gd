@@ -30,6 +30,8 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 		w.aim_time = 0.0
 		w.cooldown = 0.18
 		if w.charged:
+			if moving:
+				w.damage *= 0.80
 			w.line_width = 24.0
 			w.range = 260.0
 			if a.has("lab:lz_sun"):
@@ -40,19 +42,19 @@ func configure(w: Dictionary, a: Dictionary, moving: bool) -> void:
 	if a.has("lab:lz_high"):
 		if moving:
 			w.cooldown = 0.46
-			w.damage *= 0.50
+			w.damage *= 0.67
 		else:
 			w.aim_time = 0.55 if _boost else 0.80
 			w.damage *= 1.65
 	elif moving:
-		w.damage *= 0.32
+		w.damage *= 0.46
 	if a.has("lab:lz_focus"):
 		w.line_width *= 0.55
 		w.range *= 1.30
 		w.damage *= 1.25
 	elif a.has("lab:lz_push"):
 		w.line_width *= 1.40
-		w.damage *= 0.85
+		w.damage *= 0.97
 	if a.has("lab:lz_sun"):
 		w.aim_time *= 0.75
 		if moving:
@@ -172,7 +174,7 @@ func _impact(e, w: Dictionary, result: Dictionary, single: bool) -> void:
 		if s.resonance >= 2 and now >= s.get("resonate_at",0.0):
 			s.resonance = 0
 			s.resonate_at = now+0.75
-			hits.blast(e.global_position,55,w.damage*0.4,ID)
+			hits.blast(e.global_position,55,w.damage*0.4,ID,false,w.get_or_add("mark_hits",{}))
 
 
 func _prism(w: Dictionary, point: Vector2) -> void:
@@ -189,7 +191,7 @@ func _prism(w: Dictionary, point: Vector2) -> void:
 			var s: Dictionary = p.lab.hits.state(e)
 			if s.shock > p.lab.now:
 				s.fracture = p.lab.now+2.5
-			p.lab.hits.extra(e,w.damage*1.1,ID)
+			p.lab.hits.extra(e,w.damage*0.8,ID)
 
 
 func tick() -> void:
@@ -201,24 +203,35 @@ func tick() -> void:
 		if not line.fire:
 			Vfx.sky_beam(w.origin,w.origin+w.direction*w.range,BLUE,0.12)
 		for e in p.lab.hits.along(w.origin,w.direction,w.range,w.line_width):
-			if line.fire and _newer(i,e.global_position):
-				continue
-			p.lab.hits.extra(e,w.damage*(0.25 if line.fire else 0.55),ID)
-			if line.fire and line.ticks == 1:
-				p.lab.hits.ignite(e,w.damage,ID)
+			if line.fire:
+				_burn_tick(i,e)
+			else:
+				p.lab.hits.extra(e,w.damage*0.55,ID)
 		line.ticks -= 1
 		line.due += 0.4
 		if line.ticks == 0:
 			_lines.remove_at(i)
 
 
-func _newer(index: int, pos: Vector2) -> bool:
-	for i in range(index+1,_lines.size()):
+# 새 선이 겹쳐도 이미 예정된 피해를 지우지 않는다. 같은 적은 0.4초에 한 번만 맞는다.
+func _burn_tick(index: int, e) -> void:
+	var now: float = p.lab.now
+	var s: Dictionary = p.lab.hits.state(e)
+	var elapsed: float = now-s.get("trail_at",-2.0)
+	if elapsed < 0.39999:
+		return
+	var power: float = _lines[index].w.damage
+	for i in range(_lines.size()-1,index,-1):
 		var w: Dictionary = _lines[i].w
-		var rel: Vector2 = pos-w.origin
+		var rel: Vector2 = e.global_position-w.origin
 		if _lines[i].fire and rel.dot(w.direction) >= 0 and rel.dot(w.direction) <= w.range and absf(rel.cross(w.direction)) <= w.line_width:
-			return true
-	return false
+			power = w.damage
+			break
+	s.trail_at = now
+	s.trail_hits = 1 if elapsed > 0.8 else int(s.get("trail_hits",0))+1
+	p.lab.hits.extra(e,power*0.25,ID)
+	if s.trail_hits%3 == 0:
+		p.lab.hits.ignite(e,power,ID)
 
 
 func draw_lines(layer: Node2D) -> void:

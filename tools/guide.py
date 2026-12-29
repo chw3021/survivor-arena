@@ -4,6 +4,7 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parents[1] / "site"
 REPORTS = {
     "docs/synergy-balance.html": "시너지 밸런스",
+    "docs/arsenal-balance.html": "무기 실험실",
     "docs/synergy-balance-archive.html": "통합 전 밸런스",
     "docs/joint-report.html": "이전 합동 공격",
     "docs/synergy-growth.html": "이전 연계 성장",
@@ -50,7 +51,7 @@ def navigation(page, base, build):
  </div>
 </header>"""
     if page in REPORTS:
-        header += f'\n<nav class="wrap arena-reports" aria-label="시너지 실험 기록">{menu(REPORTS, page)}</nav>'
+        header += f'\n<nav class="wrap arena-reports" aria-label="실험 기록">{menu(REPORTS, page)}</nav>'
     return header
 
 

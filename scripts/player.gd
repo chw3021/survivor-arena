@@ -1894,7 +1894,11 @@ func _spawn_bullet_at(origin: Vector2, dir: Vector2, weapon: Dictionary, damage_
 			if weapon.has("record"):
 				weapon.record.end = bolt.global_position
 			if lab.grenades.intercept(from,bolt.global_position,weapon):
-				break
+				# 신관을 맞혀도 관통 여유가 있는 탄은 뒤쪽 적까지 계속 날아간다.
+				var remaining := int(bolt.get_meta("pierce_left"))
+				if remaining <= 0:
+					break
+				bolt.set_meta("pierce_left",remaining-1)
 		_sweep_props(bolt)
 		if not bool(bolt.get_meta("alive", false)):
 			break

@@ -190,7 +190,7 @@ func _direct(r: Dictionary, amount: float) -> Dictionary:
 	var hits = p.lab.hits
 	var focus: bool = w.traits.has("lab:emp_focus")
 	var fractured: bool = hits.state(e).fracture > p.lab.now
-	var impact: Dictionary = hits.direct(e,w,amount*(1.45 if focus else 1.0),fractured)
+	var impact: Dictionary = hits.direct(e,w,amount*(1.25 if focus else 1.0),fractured)
 	if impact.fractured:
 		Vfx.burst(r.pos,Color.WHITE,7,70.0,0.15)
 		if focus:
@@ -277,7 +277,7 @@ func _burst(r: Dictionary) -> void:
 	elif a.has("lab:emp_recover") and (killed or fractured):
 		_recover()
 	elif a.has("lab:emp_storm"):
-		_pulse(w,at,0.3,0.35,true)
+		_pulse(w,at,0.3,0.25,true)
 	elif w.overcharge and r.direct:
 		_pulse(w,at,0.35,0.6)
 

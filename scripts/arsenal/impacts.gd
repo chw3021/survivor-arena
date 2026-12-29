@@ -244,7 +244,7 @@ func spray(w: Dictionary) -> void:
 	var aura: bool = a.has("lab:ft_heart") and w.seq % 2 == 0
 	var overload: bool = a.has("lab:ft_overload") and w.final and w.spent >= 16
 	var pull: bool = a.has("lab:ft_vacuum") and p.lab.now >= _pull_at
-	var amount: float = w.damage * (3.0 if blue else 1.0)
+	var amount: float = w.damage * (2.60 if blue else 1.0)
 	var reach: float = w.range * (1.65 if blue else 1.0)
 	if pull:
 		_pull_at = p.lab.now+0.35
@@ -315,7 +315,7 @@ func _heat(e, w: Dictionary, pull: bool, blue: bool, aura_only := false) -> void
 	s.heat = 0
 	s.bursts += 1
 	s.pulse = now + 0.6
-	blast(e.global_position,48,w.damage,FLAME)
+	blast(e.global_position,48,w.damage,FLAME,false,w.get_or_add("heat_hits",{}))
 	p.lab.notify_hit("열 폭발")
 	if a.has("lab:ft_sun"):
 		p.lab.burst_speed_until = now + 2.0

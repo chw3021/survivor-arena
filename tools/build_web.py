@@ -140,7 +140,7 @@ def assemble(out, build):
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
     publish_synergies(docs)
-    for basename in ("synergy-balance", "synergy-balance-archive"):
+    for basename in ("synergy-balance", "synergy-balance-archive", "arsenal-balance"):
         report = docs / f"{basename}.html"
         results = docs / f"{basename}.json"
         payload = results.read_text(encoding="utf-8").replace("<", "\\u003c")

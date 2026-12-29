@@ -106,7 +106,7 @@ func _chain() -> void:
 	var before := _damage()
 	await frames(59)
 	assert(s.shock>p.lab.now and p.lab.rockets.pulses.is_empty())
-	assert(is_equal_approx(_damage()-before,32*0.85*0.35*6))
+	assert(is_equal_approx(_damage()-before,32*0.85*0.25*6))
 	print("PASS EMP isolated chain, outer ring charge, latest storm only and exact pulse count")
 
 
@@ -174,7 +174,7 @@ func _focus() -> void:
 	var r := _shoot(Vector2.UP.rotated(0.21))
 	assert(r.w.direction.is_equal_approx(Vector2.UP) and r.w.aoe==52)
 	await frames(18)
-	assert(is_equal_approx(_damage(),32*(1.45*2*1.3+0.35)))
+	assert(is_equal_approx(_damage(),32*(1.25*2*1.3+0.35)))
 	assert(s.fracture==0 and s.weak==0)
 	await frames(61)
 	_shoot()
