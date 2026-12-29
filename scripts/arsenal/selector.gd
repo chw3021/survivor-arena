@@ -32,7 +32,7 @@ func setup(launch: Callable, active: Dictionary = {}) -> void:
 	add_theme_constant_override("separation", 12)
 	var line := UI.row(self)
 	for i in MODES.size():
-		var btn := UI.button(line, ["실전 성장", "자유 조합", "사격장"][i], _select_mode.bind(i))
+		var btn := UI.button(line, ["성장 연습", "자유 조합", "사격장"][i], _select_mode.bind(i))
 		btn.name = MODES[i]
 		btn.custom_minimum_size.x = 140
 		_mode_buttons.append(btn)
@@ -42,8 +42,7 @@ func setup(launch: Callable, active: Dictionary = {}) -> void:
 	UI.label(line, "난이도", 16)
 	_difficulty = _dropdown(line, "Difficulty", 224)
 	for id in [""] + Loadout.ASCENSIONS + Loadout.CHALLENGES:
-		var locked: bool = id != "" and not Loadout.can_enter(id)
-		_add(_difficulty, ("기본" if id == "" else Loadout.TRIALS[id].title) + ("  ·  잠김" if locked else ""), id, locked)
+		_add(_difficulty, "기본" if id == "" else Loadout.TRIALS[id].title, id)
 	_difficulty.item_selected.connect(_select_trial)
 	_description = UI.label(self, "", 16, UiTheme.C_ACCENT, true)
 	_description.custom_minimum_size.y = 28
@@ -52,13 +51,13 @@ func setup(launch: Callable, active: Dictionary = {}) -> void:
 	var bottom := UI.row(self)
 	var tips := UI.column(bottom, 4)
 	UI.label(tips, "사격을 유지하며 이동하거나 멈추세요.   %s / RB   두 무기의 역할 교체" % Loadout.key_name("weapon_next"), 16)
-	UI.label(tips, "실험실에서 무기 8종을 모두 체험할 수 있습니다. 전투 기록과 저장은 남지 않습니다.", 14, UiTheme.C_MUTED)
+	UI.label(tips, "본게임과 같은 무기 8종과 증강 97개를 자유롭게 시험합니다. 기록과 해금은 남지 않습니다.", 14, UiTheme.C_MUTED)
 	_start = UI.button(bottom, "", _start_run)
 	_start.name = "StartLab"
 	_start.custom_minimum_size = Vector2(215, 50)
 	UiTheme.style_cta_button(_start)
 	if active.is_empty():
-		_select_mode(0)
+		_select_mode(MODES.find("custom"))
 	else:
 		_weapons = [active.weapons[0],active.weapons[1] if active.weapons.size() == 2 else ""]
 		for wid in active.build:
@@ -108,7 +107,7 @@ func _refresh() -> void:
 	_start.text = "사격장 입장" if _mode == "range" else "실험 전투 시작"
 	_description.text = {
 		"growth":"실버는 시작할 때 또는 10초 뒤 선택합니다. 골드는 1:30 · 2:30, 프리즘은 4:00 · 5:30에 열립니다.",
-		"custom":"조합을 직접 골라 실전에서 시험하세요. 비워 둔 등급은 해당 전투에서 적용되지 않습니다.",
+		"custom":"조합을 직접 골라 실전에서 시험하세요. 장착한 증강은 전투 중 유지됩니다.",
 		"range":"불사 표적 4개로 거리와 화력을 비교하세요. 사격 중에도 ‘조합 변경’으로 다시 고를 수 있습니다.",
 	}[_mode]
 	if _trial in Loadout.CHALLENGES:
@@ -162,7 +161,7 @@ func _column(slot: int) -> void:
 			UI.label(row, Cards.STANCE[wid][side], 16)
 		UI.label(col, "실버  ·  발사 방식", 16, AugmentCatalog.band_star_color("silver"))
 		var names := []
-		for id in Cards.pool(wid,"silver",_trial,Loadout.has_reward):
+		for id in Cards.pool(wid,"silver",_trial):
 			names.append(Cards.cards[id].name)
 		UI.label(col, "  /  ".join(names), 15 if names.size() > 4 else 16, UiTheme.C_TEXT, true)
 		UI.label(col, "골드   연계 기능     →     프리즘   최종 개조", 15, UiTheme.C_MUTED)
@@ -176,10 +175,8 @@ func _column(slot: int) -> void:
 		_add(pick,"적용 안 함","")
 		for id in Cards.pool(wid,tier,_trial):
 			var card: Dictionary = Cards.cards[id]
-			var locked: bool = card.has("unlock") and not Loadout.has_reward(card.unlock)
-			var suffix := "  ·  " + str(Loadout.TRIALS[card.unlock].title) + " 잠김" if locked else ""
-			_add(pick,card.name+suffix,id,locked)
-			if not locked and _chosen[wid][k] == id:
+			_add(pick,card.name,id)
+			if _chosen[wid][k] == id:
 				pick.select(pick.item_count-1)
 		var note := UI.label(col,"",14,UiTheme.C_MUTED,true)
 		note.custom_minimum_size.y = 37

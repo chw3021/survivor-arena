@@ -3,7 +3,7 @@ extends SceneTree
 ## flight, charged fire, reloads and delayed support damage at a fixed physics rate.
 
 const OFFSETS := [Vector2(85, 0), Vector2(126, 0), Vector2(104, -32), Vector2(104, 32)]
-const MAIN_STATS := ["stat_damage", "stat_aspeed", "stat_reload"]
+const Cards := preload("res://scripts/arsenal/catalog.gd")
 const SUPPORT_TRIGGER := "pierce_pistol"
 const RUN_SEED := 1701
 
@@ -15,28 +15,17 @@ func _initialize() -> void:
 	call_deferred("run")
 
 
-# The first available non-unlock trait in catalog order is a reproducible
-# reference build. Use actual offer pools so mutexes and rank limits still apply.
+# 사격장에서는 해금 조건이 없는 첫 증강을 등급마다 한 장 사용한다.
 func build_path(id: String, support: bool) -> Array[String]:
 	var result: Array[String] = []
 	var owned := {}
-	for band in AugmentCatalog.BANDS:
-		var valid := AugmentCatalog._filter_passive_augments_for(id, band, owned) if support else AugmentCatalog._filter_augments(id, band, owned)
-		var options := AugmentCatalog.CHOICES.filter(func(card): return card.id in valid and not card.has("unlock"))
-		assert(not options.is_empty(), "%s / %s has no reference trait" % [id, band])
-		var trait_id: String = options[0].id
-		result.append(trait_id)
-		owned[trait_id] = 1
-		if support:
-			var keys := AugmentCatalog.support_stat_keys(id)
-			# The drone has no cooldown card. Same-tier repeats are legal.
-			for key in ["dmg", "cd" if "cd" in keys else "dmg", "area"]:
-				assert(key in keys)
-				result.append(AugmentCatalog.pstat_id(id, key))
-		else:
-			for stat in MAIN_STATS:
-				assert(stat in AugmentCatalog.weapon_stat_pool(id))
-				result.append(AugmentCatalog.wstat_id(id, stat))
+	for band in Cards.BANDS:
+		var valid := AugmentCatalog._filter_passive_augments_for(id,band,owned) if support else Cards.pool(id,band,"")
+		var options := valid.filter(func(card): return not AugmentCatalog.get_by_id(card).has("unlock"))
+		options.sort()
+		assert(not options.is_empty(), "%s / %s has no reference trait" % [id,band])
+		result.append(options[0])
+		owned[options[0]] = 1
 	return result
 
 
@@ -53,7 +42,7 @@ func run() -> void:
 	loadout.options.flash = false
 	loadout.numbers = 0
 	root.get_node("Sfx").volume_master = 0
-	var jobs := [{"id": "pistol", "kind": "starter"}]
+	var jobs := []
 	for id in WeaponCatalog.pickable_ids():
 		jobs.append({"id": id, "kind": "main"})
 	for item in PassiveCatalog.PASSIVES:
@@ -69,16 +58,13 @@ func run() -> void:
 		row.picks = []
 		row.single = []
 		row.multi = []
-		var path: Array[String] = []
-		if row.kind != "starter":
-			path = build_path(id, support)
+		var path := build_path(id,support)
 		for card in path:
 			var title: String = AugmentCatalog.get_by_id(card).name
 			row.picks.append(title.trim_prefix(item.name + (" " if support else " - ")))
-		if row.kind != "starter":
-			row.base = {"single":await measure(id,[],support,1,seconds),
-				"multi":await measure(id,[],support,OFFSETS.size(),seconds)}
-		for level in range(1, maxi(1, path.size()) + 1):
+		row.base = {"single":await measure(id,[],support,1,seconds),
+			"multi":await measure(id,[],support,OFFSETS.size(),seconds)}
+		for level in range(1,path.size()+1):
 			var cards := path.slice(0, level)
 			row.single.append(await measure(id, cards, support, 1, seconds))
 			row.multi.append(await measure(id, cards, support, OFFSETS.size(), seconds))

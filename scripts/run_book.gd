@@ -95,6 +95,10 @@ func finish(p, won: bool) -> Dictionary:
 		build.append(Loadout.reward_name(Loadout.perk))
 	for id in p.blessings:
 		build.append("축복   /   %s × %d" % [AugmentCatalog.get_by_id(id).name, p.blessings[id]])
+	for key in (p.lab.growth.common if p.lab else {}):
+		var rank: int = p.lab.growth.common[key]
+		if rank > 0:
+			build.append("%s × %d" % [AugmentCatalog.LabCards.COMMON[key][0],rank])
 	for w in p.equipped_weapon_ids():
 		var traits := []
 		for a in p.weapon_augments_for(w):
@@ -416,6 +420,8 @@ func valid_slot(data: Dictionary) -> bool:
 		return false
 	if not data.player.global_position is Vector2 or not data.player.weapon_slots is Array or data.player.weapon_slots.size()!=2:
 		return false
+	if not data.get("arsenal",{}) is Dictionary:
+		return false
 	if not data.player.weapon_bags is Dictionary or not data.player.active_weapon_slot in [0,1]:
 		return false
 	for bag in data.player.weapon_bags.values():
@@ -480,6 +486,7 @@ func suspend(scene, automatic := false) -> bool:
 	var ok := write_data(AUTO if automatic else SLOT, {
 		"series":Game.series, "code":Game.code,"round_no":Game.round_no,"next_final":Game.next_final,
 		"rules_version": 3, "rules": rules, "player": fields(p, PLAYER_FIELDS),
+		"arsenal": p.lab.growth.snapshot(),
 		"stats": stats, "time": Game.elapsed, "kills": Game.kills, "spawn": fields(scene.spawner, SPAWN),
 		"field": scene.field.snapshot(), "final": Game.boss_phase, "center": scene._arena_center})
 	if ok and automatic:
@@ -536,6 +543,7 @@ func restore(scene) -> void:
 	var active_bag: Dictionary = p._ensure_weapon_bag(p.weapon_id)
 	if not active_bag.has("magazine_count"):
 		active_bag.magazine_count = p.magazine_count
+	p.lab.growth.restore(pending.get("arsenal",{}))
 	p._load_weapon_bag(p.weapon_id)
 	if pending.get("rules_version", 1) == 1 or (Loadout.ascended(2) and pending.rules.hp_mul != Loadout.hp_mul):
 		# 이전 기본 이동 속도와 심연 체력 감소를 갱신하되 체력 비율과 축복은 유지한다.

@@ -148,6 +148,8 @@ func test() -> void:
 	assert(loadout.admin and loadout.lab_config.is_empty() and loadout.practice.is_empty())
 	current_scene._open_lab()
 	selector = current_scene.find_child("LabSelector",true,false)
+	assert(selector._mode == "custom")
+	selector._select_mode(0)
 	selector._start_run()
 	await scene_changed
 	await frames(4)
@@ -189,8 +191,11 @@ func _save_protection() -> void:
 	p = current_scene.player
 	current_scene.hud._select_card(0)
 	await frames(5)
+	assert(p.choosing_passive and p.lab.growth.grade == 0)
+	current_scene.hud._select_card(0)
+	await frames(4)
 	var old_id = p.weapon_id
-	assert(not p.lab and game.book.suspend(current_scene))
+	assert(p.lab and not loadout.sandbox() and game.book.suspend(current_scene))
 	assert(game.book.suspend(current_scene,true))
 	var manual = FileAccess.get_file_as_bytes(game.book.SLOT)
 	var auto = FileAccess.get_file_as_bytes(game.book.AUTO)
@@ -208,7 +213,7 @@ func _save_protection() -> void:
 	await scene_changed
 	await frames(4)
 	p = current_scene.player
-	assert(not p.lab and loadout.trial=="rise_10")
+	assert(p.lab and not loadout.sandbox() and loadout.trial=="rise_10")
 	current_scene.hud._select_card(0)
 	await frames(5)
 	assert(not game.book.suspend(current_scene) and not game.book.suspend(current_scene,true))
@@ -223,7 +228,7 @@ func _save_protection() -> void:
 	assert(loadout.costume==before and not current_scene._continue_button.disabled)
 	assert(game.book.prepare())
 	await scene("main")
-	assert(current_scene.player.weapon_id==old_id and not current_scene.player.lab)
+	assert(current_scene.player.weapon_id==old_id and current_scene.player.lab and not loadout.sandbox())
 	assert(loadout.trial=="" and game.running)
 	await scene("main_menu")
 	game.book.discard(game.book.SLOT)

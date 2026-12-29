@@ -70,7 +70,7 @@ func _ready() -> void:
 	if not Loadout.practice.is_empty():
 		return
 	setup_status()
-	if Loadout.test_controls() and not p.lab:
+	if Loadout.test_controls() and not Loadout.sandbox():
 		UI.button(hud._admin_bar,"테스트 도구",lab.show_tools.bind(self))
 	var radii := WorldWrap.ROOM * (0.64 if WorldWrap.layout == "oval" else 0.34)
 	if WorldWrap.layout != "oval":
@@ -355,20 +355,15 @@ func close() -> void:
 	Game.running = true
 
 
-func replace_trait(id: String, old: String) -> void:
-	p.augments.erase(old)
-	p.augments[id] = 1
-	p._reset_ammo()
-	p._save_active_weapon_bag()
-	p.stats_changed.emit()
+func replace_trait(id: String, _old: String) -> void:
+	p.lab.growth.install(id)
 
 
 func setup_range() -> void:
 	p._pending_passive_picks = 0
 	p._pending_levels.clear()
 	p._offer_kinds.clear()
-	if not p.lab:
-		p._equip_run_weapon(Loadout.practice)
+	# 사격장도 다른 전투와 같은 장비 초기화 과정을 거친다.
 	p.god_mode = true
 	p.stats_changed.emit()
 	practice_tools = UI.row(hud.root)
@@ -376,14 +371,10 @@ func setup_range() -> void:
 	meter = UI.label(practice_tools,"", 19, Color("ffe596"))
 	meter.custom_minimum_size.x = 360
 	meter.add_theme_constant_override("outline_size", 5)
-	if p.lab:
-		UI.button(practice_tools,"조합 변경", edit_arsenal).name = "EditArsenal"
-	else:
-		UI.button(practice_tools,"무기 변경", choose_weapon)
-		UI.button(practice_tools,"특성 설정", training)
+	UI.button(practice_tools,"조합 변경", edit_arsenal).name = "EditArsenal"
 	UI.button(practice_tools,"측정 초기화", reset_meter)
 	UI.button(practice_tools,"비교",compare_runs)
-	if p.lab and Loadout.admin:
+	if Loadout.admin:
 		UI.button(practice_tools,"공격 연습",lab.threat_menu.bind(self)).name = "PracticeAttacks"
 	for i in 4:
 		var pos := Vector2((i-1.5)*212, -135)
@@ -460,6 +451,7 @@ func change_weapon(id: String) -> void:
 	if Loadout.practice.is_empty() or id not in WeaponCatalog.pickable_ids():
 		return
 	Loadout.practice = id
+	Loadout.lab_config = {"mode":"range","weapons":[id],"build":{id:["","",""]}}
 	get_tree().reload_current_scene()
 
 
@@ -670,7 +662,7 @@ func tick_status(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Loadout.test_controls() or p.lab or not Game.running or not event is InputEventKey or not event.pressed or event.echo:
+	if not Loadout.test_controls() or Loadout.sandbox() or not Game.running or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F8:
 		lab.show_tools(self)

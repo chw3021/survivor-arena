@@ -4,28 +4,24 @@ export const reference = Object.freeze({
   priority: 'even', health: 100, amount: 100
 });
 
-// One card at level 1, then one per level. Only the active primary deals damage.
-export function allocate(level, slots, priority) {
+// Single primary. Silver is chosen at acquisition, gold at 90 s and prism at 240 s.
+// Support slots consume one level each for acquisition and for each of three traits.
+export function allocate(level, slots, priority, seconds = 0) {
   const result = Array(slots).fill(0);
-  if (priority === 'primary') {
-    result[0] = Math.min(level, 13);
-    level -= result[0];
-    if (slots === 1) return result;
-  }
-  const offset = priority === 'primary' ? 1 : 0;
-  for (let i = 0; i < level; i++) {
-    const slot = offset + i % (slots - offset);
-    result[slot] = Math.min(13, result[slot] + 1);
+  if (!slots || level < 1) return result;
+  result[0] = 2 + Number(seconds >= 90) + Number(seconds >= 240);
+  for (let i=0; i<Math.min(level-1,4*(slots-1)); i++) {
+    const slot = priority==='focus' ? Math.floor(i/4) : i%(slots-1);
+    result[1+slot]++;
   }
   return result;
 }
 
-export function power(build, level, settings, target) {
-  const ranks = allocate(level, build.length, settings.priority);
+export function power(build, level, settings, target, seconds = 0) {
+  const ranks = allocate(level, build.length, settings.priority, seconds);
   const dps = build.reduce((sum, item, i) => {
     const cards = ranks[i];
     if (cards === 0) return sum;
-    // Acquisition, then 12 separate gem choices.
     return sum + (cards === 1 ? item.base[target] : item[target][cards - 2]);
   }, 0);
   return dps * settings.efficiency / 100;
@@ -48,7 +44,7 @@ export function timeline(data, settings, build = null) {
     while (remaining > 1e-10) {
       const drop = data.drops[level - 1];
       const potential = normal * drop.normal + elite * drop.elite + row.boss * drop.boss;
-      const attack = build ? power(build, level, settings, settings.target) : 0;
+      const attack = build ? power(build, level, settings, settings.target, row.start) : 0;
       const share = build && required ? Math.min(1, attack / required) : 1;
       const rate = potential * data.xpMul * settings.pickup / 100 * share;
       const need = data.costs[level - 1] - progress;

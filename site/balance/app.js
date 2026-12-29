@@ -31,14 +31,14 @@ const num = (v, digits = 0) => v.toLocaleString('ko-KR', {maximumFractionDigits:
 const dps = v => num(v, 1);
 const minute = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 const interval = r => minute(r.start) + '–' + minute(r.end);
-const range = Array.from({length: 12}, (_, i) => i + 1);
+const range = Array.from({length: 3}, (_, i) => i + 1);
 const tiers = ['실버', '골드', '프리즘'];
 const gem = i => `<img alt="" width="19" height="19" src="gem_${['silver','gold','prism'][i]}.png">${tiers[i]}`;
 const img = w => `<img alt="" class="weapon-icon" src="../docs/icons/${escape(w.icon)}">`;
 const kindName = k => k === 'main' ? '주무기' : '지원무기';
 const targetName = t => t === 'single' ? '단일 표적' : '4표적 합산';
 const defaults = {
-  kind: 'main', target: 'single', view: 'table', level: 12, order: -1, compare: [],
+  kind: 'main', target: 'single', view: 'table', level: 3, order: -1, compare: [],
   difficulty: 'normal', seconds: 30, pickup: 100, metric: 'xp', display: 'graph',
   main: 'assault_rifle', support: ['auto_turret', 'tesla_coil', 'bomb_support', 'combat_drone'],
   priority: reference.priority, density: reference.target, efficiency: reference.efficiency,
@@ -82,14 +82,14 @@ function weaponTable() {
     `<button class="t${i}" data-action="jump" data-tier="${i}" aria-pressed="${i===0}">${gem(i)}</button>`).join('')}</div>
     <div class="scroll" tabindex="0" role="region" aria-label="무기 레벨별 DPS 표">
     <table class="weapons"><thead><tr><th rowspan="2" scope="col">무기명</th>${tiers.map((t,i) =>
-      `<th scope="colgroup" colspan="4" class="tier t${i}"><span>${gem(i)}</span></th>`).join('')}</tr>
+      `<th scope="colgroup" colspan="1" class="tier t${i}"><span>${gem(i)}</span></th>`).join('')}</tr>
     <tr>${headers}</tr></thead><tbody>${body}</tbody></table></div>
     <div class="caption">${icon('info')}<span>무기 선택 시 강화 카드와 표적별 DPS 비교 · 레벨 선택 시 해당 열 기준으로 정렬</span></div>`;
 }
 function rankChart() {
   const list = sorted().sort((a,b) => b[state.target][state.level - 1] - a[state.target][state.level - 1]);
   const best = list[0][state.target][state.level - 1];
-  return `<div class="inside"><div class="title-row"><h2>Lv.${state.level} DPS 순위</h2>${select('level',range.map(v => [v, 'Lv.' + v + ' · ' + tiers[Math.floor((v-1)/4)]]),'비교 레벨')}</div>
+  return `<div class="inside"><div class="title-row"><h2>Lv.${state.level} DPS 순위</h2>${select('level',range.map(v => [v, 'Lv.' + v + ' · ' + tiers[v-1]]),'비교 레벨')}</div>
     ${list.map((w,i) => {
       const v = w[state.target][state.level - 1];
       return `<button class="rank-row" data-action="inspect" data-id="${w.id}"><b>${i+1}</b>${img(w)}<span>${escape(w.name)}</span>
@@ -120,7 +120,7 @@ function renderWeapons() {
   </div>
   <div class="card">${state.view === 'table' ? weaponTable() : state.view === 'rank' ? rankChart() : compareGraph()}</div>
   <div class="notes"><span>사격장 표적 · ${arsenal.seconds}초 평균 DPS · 기준 빌드</span>
-    <span class="starter">${img(arsenal.starter)}강화 불가 · ${escape(arsenal.starter.name)} <b>${dps(arsenal.starter[state.target][0])} DPS</b></span></div>`;
+    <span>정지 사격 · 실버 → 골드 → 프리즘 순서로 누적</span></div>`;
   resetCharts();
   if (state.view === 'table') {
     const box = document.querySelector('.scroll');
@@ -137,7 +137,7 @@ function renderWeapons() {
 }
 function levelChart(el, series) {
   plot(el, {labels: range.map(i => 'Lv.' + i), title: '레벨별 DPS', series, unit: 'DPS',
-    tips: i => `<b>Lv.${i+1} · ${tiers[Math.floor(i/4)]}</b>` + series.map(s => tipLine(escape(s.label), dps(s.values[i]), s.color)).join('')});
+    tips: i => `<b>Lv.${i+1} · ${tiers[i]}</b>` + series.map(s => tipLine(escape(s.label), dps(s.values[i]), s.color)).join('')});
 }
 function tipLine(label, value, color = '#d4d1e0') {
   return `<div><span style="color:${color}">${label}</span><b>${value}</b></div>`;
@@ -149,7 +149,7 @@ function renderTime() {
   const settings = `<div class="builder card">
     <div class="conditions">
       <div class="chosen"><span>주무기</span>${select('main',main.map(w => [w.id,w.name]),'주무기')}
-        ${select('priority',[['even','균등 강화'],['primary','주무기 우선']],'강화 순서')}</div>
+        ${select('priority',[['even','균등 강화'],['focus','지원 순차 강화']],'강화 순서')}</div>
       <div class="chosen"><span>지원무기 ${state.support.length}/4</span>
         <button data-action="build" class="outline loadout">${state.support.map(id => img(weapon(id))).join('') || '선택 안 함'}<b>변경</b></button></div>
       <div class="chosen"><span>화력 기준</span>${select('density',[['multi','4표적 합산'],['single','단일 표적']],'화력 기준')}</div>
@@ -228,7 +228,7 @@ function readout() {
        <span>예상 처치율 <b class="${r.cleared + 1e-6 < r.count ? 'deficit' : 'positive'}">${num(100*r.cleared/r.count,1)}%</b></span>
        <span>캐릭터 <b>${dps(r.dps)} DPS</b></span><span>필요 <b>${dps(r.required)} DPS</b></span>`
     : `<span>구간 <b>${dps(r.xp)} XP</b></span><span>분당 <b>${dps(r.perMinute)} XP</b></span><span>누적 <b>${dps(r.total)} XP</b></span>`;
-  const ranks = sim ? allocate(r.level, build.length, state.priority) : [];
+  const ranks = sim ? allocate(r.level, build.length, state.priority, r.start) : [];
   $('readout').innerHTML = `<div class="readout">${head}${extra}<span>종료 <b>Lv.${r.level}</b></span><span>등장 <b>${dps(r.count)}마리</b></span></div>
     ${sim ? `<div class="tuning">
       <h3>이 구간의 평균 화력에 맞추려면</h3>
@@ -278,7 +278,7 @@ function inspect(w) {
     `<div class="legend"><span style="--color:${palette[0]}">단일 표적</span><span style="--color:${palette[1]}">4표적 합산</span></div>
     <div id="weaponPlot" class="chart"></div>
     <table class="detail-table"><thead><tr><th>Lv.</th><th>강화 카드</th><th>단일 DPS</th><th>4표적 DPS</th></tr></thead>
-    <tbody><tr><th>0</th><td>장비 획득</td><td>${dps(w.base.single)}</td><td>${dps(w.base.multi)}</td></tr>${w.picks.map((name,i) => `<tr><th class="t${Math.floor(i/4)}">${i+1}</th><td>${escape(name)}</td><td>${dps(w.single[i])}</td><td>${dps(w.multi[i])}</td></tr>`).join('')}</tbody></table>
+    <tbody><tr><th>0</th><td>장비 획득</td><td>${dps(w.base.single)}</td><td>${dps(w.base.multi)}</td></tr>${w.picks.map((name,i) => `<tr><th class="t${i}">${i+1}</th><td>${escape(name)}</td><td>${dps(w.single[i])}</td><td>${dps(w.multi[i])}</td></tr>`).join('')}</tbody></table>
     <p class="muted">${kindName(w.kind)} 기준 빌드 · 단계마다 위에서부터 카드 한 장씩 추가해 측정했어. 각 특성의 발동 조건과 표적 배치에 따라 DPS가 낮아질 수도 있어.</p>`);
   levelChart($('weaponPlot'),series);
   $('detail').append($('tooltip'));
@@ -286,8 +286,8 @@ function inspect(w) {
 function help() {
   modal('계산 기준', `<div class="guide">
     <h3>일반 전투의 장비 레벨과 DPS</h3>
-    <p>첫 카드는 장비만 획득해. 이후 사용한 강화 카드 수가 장비 레벨이야. 등급마다 특성 1장과 능력치 3장을 더해 실버 1~4, 골드 5~8, 프리즘 9~12단계가 돼. 게임에선 등급마다 장비별 전체 후보에서 능력치를 다시 뽑고 이전 보너스는 유지해.</p>
-    <p>화력을 비교할 수 있게 사격장에선 각 등급마다 별도 해금이 필요 없는 첫 특성과 정해진 순서의 능력치 카드를 사용했어. 장비 이름을 누르면 측정에 쓴 카드 순서가 보여.</p>
+    <p>무기와 지원 장비는 등급마다 증강 한 장을 장착합니다. Lv.1은 실버, Lv.2는 골드, Lv.3은 프리즘까지 적용한 상태입니다.</p>
+    <p>각 등급에서 추가 해금이 필요 없는 카드 중 ID 순서로 첫 카드를 선택해 정지 사격을 측정했습니다. 장비 이름을 누르면 기본형과 증강별 결과가 표시됩니다.</p>
     <p>Godot 사격장에서 초당 ${arsenal.fps}프레임으로 ${arsenal.seconds}초간 계속 사격한 피해를 시간으로 나눈 값이야. 재장전과 발동 대기 시간을 포함해. 85px 앞의 고정 표적 1개 또는 밀집한 4개가 받은 피해를 합산해. 체력 조건은 표적 HP를 100%에서 0%까지 순환시켜 반영했어.</p>
     <p>지원무기는 무강화 권총으로 사격하면서 해당 장비에 기록된 피해만 집계해. 실전에서 폭발탄약 보급과 EMP충격파는 저격총 1발을 4발, 샷건·유탄발사기·바주카 1발을 2발로 계산해. 최소 발동 간격은 각각 0.65초와 0.60초야. <a href="battles.html?v=__BUILD__#gear">이전 일반 전투 기록</a>에서 패치 당시의 장비별 딜 지분을 확인할 수 있어.</p>
     <h3>경험치와 등장 수</h3>
@@ -296,7 +296,7 @@ function help() {
     <p>경험치 탭은 등장한 적을 전부 처치한다고 가정해. ${waves.seconds}초 동안 균등하게 처치하고 즉시 회수하며 레벨이 오르는 순간부터 새 드롭량을 적용해. 엘리트 추가 XP는 평균값을 사용해. 회수율은 드롭한 XP 중 획득한 비율이야.</p>
     <p>상자·신전·구조물과 보스 소환수, 생존 수 제한으로 생기는 출현 지연, 중간 보스 처치 지연은 제외해. 실제 이용자의 플레이 통계와는 차이가 있어.</p>
     <h3>전투 시뮬레이션</h3>
-    <p>레벨당 카드 1장을 주무기부터 순환 배분해. 주무기 우선은 주무기에 획득 1장과 강화 12장을 쓴 뒤 지원무기에 순환 배분해. 무기 교체, 상자, 축복, 무작위 선택지와 장비 간 시너지는 제외해.</p>
+    <p>주무기 한 자루를 첫 레벨에 획득하고 바로 실버를 고릅니다. 골드는 90초, 프리즘은 240초부터 반영합니다. 남은 레벨은 선택한 지원 장비의 획득과 증강에 고르게 쓰거나 첫 장비부터 차례로 씁니다. 공통 능력치, 이동 사격, 두 번째 무기, 상자, 축복과 무작위 추첨을 제외한 추정입니다.</p>
     <p>캐릭터 DPS는 선택한 장비의 측정값 합계에 화력 효율을 곱한 값이야. 빗나감과 초과 피해 등을 반영할 수 있게 기본 효율을 예시로 ${defaults.efficiency}%로 뒀어. 물량 조절은 일반 적과 엘리트의 출현 기댓값에 곱하고 체력 조절은 보스까지 적용해.</p>
     <p>필요 DPS는 출현한 적의 총 체력을 구간 초로 나눈 값이야. 충족률은 캐릭터 DPS를 필요 DPS로 나눈 비율이야. ${waves.seconds}초마다 처리 가능한 체력 비율만큼 경험치를 얻고, 남은 적과 초과 화력은 다음 구간으로 넘기지 않아. 100%는 구간 내 전멸 기준이야. 회피나 생존, 지나가는 적에 따라 실제 클리어 여부가 달라져.</p>
   </div>`);
@@ -317,18 +317,17 @@ function exportCsv() {
       lines.push([kindName(w.kind),w.name,0,"장비 획득",w.base.single,w.base.multi,arsenal.seconds]);
       for (const i of range) lines.push([kindName(w.kind),w.name,i,w.picks[i-1],w.single[i-1],w.multi[i-1],arsenal.seconds]);
     }
-    const w = arsenal.starter;
-    if (state.kind !== 'support') lines.push(['시작 전용',w.name,'','',w.single[0],w.multi[0],arsenal.seconds]);
+
   } else {
     const difficulty = {normal:'일반',rise:'심연 1~9',rise10:'심연 10'}[state.difficulty];
     lines.push([...(sim ? simColumns : xpColumns),'난이도','회수율(%)', ...(sim ?
       ['보스','누적 XP','목표 평균 HP','목표 일반·엘리트 수','화력 효율(%)','체력(%)','물량(%)','표적','장비별 강화','강화 순서'] : [])]);
     for (const r of rows) {
-      const ranks = sim ? allocate(r.level,build.length,state.priority) : [];
+      const ranks = sim ? allocate(r.level,build.length,state.priority,r.start) : [];
       const values = rowValues(r,sim).map(value => String(value).replaceAll(',',''));
       lines.push([...values,difficulty,state.pickup, ...(sim ? [r.bossName,+r.total.toFixed(2),+r.targetHp.toFixed(2),
         +r.targetCount.toFixed(2),state.efficiency,state.health,state.amount,targetName(state.density),
-        build.map((w,i) => w.name+' Lv.' + ranks[i]).join(' / '),state.priority === 'even' ? '균등' : '주무기 우선'] : [])]);
+        build.map((w,i) => w.name+' '+(ranks[i] ? 'Lv.'+(ranks[i]-1) : '미획득')).join(' / '),state.priority === 'even' ? '균등' : '지원 순차 강화'] : [])]);
     }
   }
   const csv = lines.map(row => row.map(v => '"' + String(v).replaceAll('"','""') + '"').join(',')).join('\r\n');

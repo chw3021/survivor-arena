@@ -30,7 +30,9 @@ func run():
 	var p = current_scene.player
 	p.apply_passive("weapon:shotgun")
 	p._grant_offer_card("weapon:assault_rifle")
-	assert(p.synergy.key()=="berserker")
+	assert(p.synergy.key()=="berserker" and p.lab.rest_slot==0)
+	p._try_switch_weapon()
+	assert(p.lab.rest_slot==1 and p.weapon_id=="assault_rifle")
 	game.kills += Catalog.RAGE_KILLS+5
 	p.synergy.tick(0.1)
 	assert(p.synergy.raging() and p.synergy.kills==5)
@@ -41,7 +43,7 @@ func run():
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	p = current_scene.player
-	assert(p.weapon_id=="assault_rifle" and p.magazine_count==7)
+	assert(p.weapon_id=="assault_rifle" and p.magazine_count==7 and p.lab.rest_slot==1)
 	assert(p.synergy.raging() and p.synergy.kills==5)
 	p._try_switch_weapon()
 	assert(p.weapon_id=="shotgun" and p.magazine_count==1)
@@ -71,7 +73,7 @@ func run():
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
 	p = current_scene.player
-	assert(p.weapon_id=="assault_rifle" and p.has_aug("mg_gatling"))
+	assert(p.weapon_id=="assault_rifle" and p.has_aug("lab:mg_gatling"))
 	assert(p.synergy.key()=="berserker" and p.synergy.kills==0 and not p.synergy.raging())
 	assert(game.book.stats.damage.assault_rifle==160.0)
 	assert(game.book.stats.links=={"berserker":true})

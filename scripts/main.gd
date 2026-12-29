@@ -26,6 +26,8 @@ var _room: Vector2i = Vector2i.ZERO
 
 
 func _enter_tree() -> void:
+	# 일반 전투, 심연, 도전과 실험실 모두 같은 사격 세션을 사용한다.
+	$Entities/Player.enable_arsenal()
 	if Game.series in ["seed","daily"]:
 		seed(Game.code.hash())
 	var normal := Loadout.is_normal_run()
@@ -55,8 +57,7 @@ func _ready() -> void:
 		Game.boss_phase_started.connect(_on_boss_phase_started)
 	field = preload("res://scripts/expedition.gd").new()
 	add_child(field)
-	if player.lab:
-		player.lab.growth.start()
+	player.lab.growth.start()
 	if not Game.book.pending.is_empty() and Loadout.records_enabled():
 		Game.book.restore(self)
 	elif not Loadout.practice.is_empty():

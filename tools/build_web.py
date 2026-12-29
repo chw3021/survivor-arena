@@ -102,12 +102,11 @@ def publish_synergies(docs, lab, build):
         grades = "".join(
             f'<div><dt>{escape(tier)}</dt><dd>{escape(effect)}</dd></div>'
             for tier, effect in zip(lab["tiers"], lab["classes"][key], strict=True))
-        rule = ('<p class="lab-rule">실험실에서는 직전 무기로 명중한 뒤 2초 안에 다른 무기를 발사해야 '
-                '연막이 생깁니다. 역할만 바꿔서는 발동하지 않습니다.</p>' if key == "assassin" else "")
+
         cards.append(
             f'<article id="{escape(key)}"><small>{escape(" × ".join(c["families"]))}</small>'
             f'<h3>{escape(c["name"])} <b>{escape(c["skill"])}</b></h3><p>{escape(c["effect"])}</p>'
-            f'{rule}<dl>{grades}</dl>'
+            f'<dl>{grades}</dl>'
             f'<details><summary>무기 조합 {len(pairs)}종</summary><ul>{"".join(pairs)}</ul></details></article>')
     grade_options = "".join(f'<option value="{i}">{escape(tier)}</option>' for i, tier in enumerate(lab["tiers"]))
     picker = {**catalog, **{key: lab[key] for key in ("weapons", "classes", "tiers")}}
@@ -144,6 +143,16 @@ def with_updater(html, page, build):
     return html.replace(marker, tag + "\n" + marker, 1)
 
 
+def progress_data(lab):
+    weapons = []
+    for wid, weapon in lab["weapons"].items():
+        cards = [lab["cards"][cid] for cid in weapon["cards"]]
+        bands = {tier: [c for c in cards if c["tier"] == tier] for tier in ("silver", "gold", "prism")}
+        weapons.append(dict(id=wid, name=weapon["name"], kind="weapon", icon=f"icons/held/{wid}.png",
+                            bands=bands, innate=weapon["innate"], move=weapon["move"], rest=weapon["rest"]))
+    return dict(weapons=weapons, supports=lab["supports"], common=lab["common"])
+
+
 def publish_info(out, build):
     hub = (SITE / "index.html").read_text(encoding="utf-8")
     hub = hub.replace("./play.html", f"./play.html?v={build}")
@@ -177,9 +186,10 @@ def publish_info(out, build):
         shutil.copy2(ROOT / "data" / name, docs / name)
     pace = battle_report.read_json(ROOT / ".godot/balance-waves.json")["pace"]
     (docs / "pace.json").write_text(json.dumps(pace), encoding="utf-8")
-    for file in (ROOT / "docs").glob("meta-progress-flow*"):
-        if file.suffix in (".md", ".png"):
-            shutil.copy2(file, docs)
+    (docs / "meta-progress-data.json").write_text(
+        json.dumps(progress_data(lab), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tree = docs / "meta-progress-flow.html"
+    tree.write_text(tree.read_text(encoding="utf-8").replace("__BUILD__", build), encoding="utf-8")
     icons = ASSETS / "icons"
     for name in ("held", "augments"):
         shutil.copytree(icons / name, docs / "icons" / name, dirs_exist_ok=True)

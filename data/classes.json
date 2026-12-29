@@ -5,7 +5,7 @@
     "grenade_launcher":"폭발", "emp_launcher":"폭발"
   },
   "combos": {
-    "assassin":{"key":"assassin","families":["냉정","냉정"],"name":"암살자","skill":"연막술","effect":"무기 교체 시 연막을 생성합니다. 연막 안에서 발사한 주무기 공격은 모두 치명타로 적중합니다."},
+    "assassin":{"key":"assassin","families":["냉정","냉정"],"name":"암살자","skill":"연막술","effect":"직전 무기로 명중한 뒤 2초 안에 다른 무기를 발사하면 연막을 생성합니다. 연막 안에서 발사한 주무기 공격은 모두 치명타로 적중합니다."},
     "berserker":{"key":"berserker","families":["광폭","광폭"],"name":"광전사","skill":"광란","effect":"일정 수의 적을 처치할 때마다 공격 속도가 증가하고 탄약을 소모하지 않습니다."},
     "maniac":{"key":"maniac","families":["폭발","폭발"],"name":"폭파광","skill":"핵폭발","effect":"일정 수의 적을 처치할 때마다 자신의 주변에 초대형 폭발을 일으킵니다. 핵폭발 처치는 충전에 포함되지 않습니다."},
     "executioner":{"key":"executioner","families":["냉정","광폭"],"name":"처형인","skill":"사형 선고","effect":"주무기로 공격해 남은 체력이 20% 이하인 적을 즉시 처형합니다. 처형된 적은 폭발하여 주변에 피해를 줍니다."},

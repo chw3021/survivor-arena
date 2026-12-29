@@ -25,15 +25,19 @@ func screen(id):
 
 
 func choose():
-	await process_frame
-	await process_frame
-	for i in 6:
+	var stable := 0
+	for i in 90:
+		await process_frame
 		if current_scene.hud.passive_select.visible:
 			current_scene.hud._select_card(0)
-		await process_frame
-		if game.running:
-			return
-	assert(game.running)
+			stable = 0
+		elif game.running and not game.screen_lock and not current_scene.player._pending_passive_picks:
+			stable += 1
+			if stable >= 4:
+				return
+		else:
+			stable = 0
+	assert(false,"Weapon and upgrade choices did not finish")
 
 
 func test():
@@ -115,6 +119,7 @@ func test():
 	game.elapsed = 1801
 	await process_frame
 	await process_frame
+	await choose()
 	var field = current_scene.field
 	field.battle.boss.take_damage(1000000)
 	await choose_if_needed()
@@ -123,6 +128,7 @@ func test():
 	game.elapsed = game.next_final + 1
 	await process_frame
 	await process_frame
+	await choose()
 	assert(game.boss_phase and field.battle.index==5)
 	assert(audio._pending_bgm == "apostle_of_the_sun")
 	assert(game.book.suspend(current_scene))
@@ -182,6 +188,7 @@ func test():
 	game.elapsed = 301
 	await process_frame
 	await process_frame
+	await choose()
 	current_scene.field.battle.boss.take_damage(1000000)
 	assert(game.cleared and loadout.completed.is_empty())
 	current_scene.hud._go_menu()
@@ -198,11 +205,14 @@ func test():
 	current_scene.hud._toggle_pause_modal()
 	var p = current_scene.player
 	p.god_mode = true
-	p._equip_run_weapon("shotgun")
+	if p.weapon_id != "shotgun":
+		p._grant_offer_card("weapon:shotgun")
+		await choose()
+		p._try_switch_weapon()
+	assert(p.weapon_id == "shotgun")
 	var before = p.sheet()
-	var preview = p.preview_trait("shotgun","sg_double")
-	assert(not preview.is_empty() and preview.label!="피해" and preview.has("better"))
-	assert(p.preview_trait("shotgun","sg_recoil").is_empty())
+	var preview = p.lab.profile("shotgun",{"lab:sg_double":true},false)
+	assert(preview.ammo == 2 and preview != p.lab.profile("shotgun",{},false))
 	assert(before == p.sheet())
 	var pack = load("res://scenes/xp_gem.tscn")
 	for i in 2:

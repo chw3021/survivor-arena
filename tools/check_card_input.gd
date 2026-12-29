@@ -110,6 +110,9 @@ func check_pause_menu():
 		await process_frame
 	var hud = current_scene.hud
 	hud._select_card(0)
+	for i in 4: await process_frame
+	assert(current_scene.player.choosing_passive)
+	hud._select_card(0)
 	current_scene.player.blessings = {"sun_flare":1}
 	# A later field control can intercept GUI input despite a lower drawing order.
 	var field_control := Control.new()
@@ -156,7 +159,7 @@ func check_pause_menu():
 func hover_gems(row: Control) -> String:
 	var tip = current_scene.hud._gem_balloon
 	var first := ""
-	assert(row.get_child_count() == 4)
+	assert(row.get_child_count() == 3)
 	for gem in row.get_children():
 		var event := InputEventMouseMotion.new()
 		event.position = root.get_final_transform() * gem.get_global_rect().get_center()
@@ -203,38 +206,14 @@ func check_gem_summary():
 	mouse(word,true)
 	mouse(word,false)
 	await process_frame
-	assert(not hud.passive_select.visible and not root.get_node("EffectTips")._panel.visible)
-	assert(p.weapon_id == "pierce_pistol")
-	p._grant_offer_card("pp_precise_load")
-	for item in ["stat_damage", "stat_damage", "stat_reload"]:
-		p._grant_offer_card(AugmentCatalog.wstat_id("pierce_pistol", item))
-	# Empty gems after promotion still show the previous tier. Clicking one
-	# selects the card and must never add the unchosen trait to the tooltip.
-	hud._on_passive_choice_offered(["pp_dual"])
-	for i in 16: await process_frame
-	var gems = hud._card_roots[0].find_child("GemRow", true, false)
-	var summary := await hover_gems(gems)
-	assert(summary.contains("정밀장전") and not summary.contains("쌍권총"), summary)
-	assert(summary.count("피해량") == 1 and summary.contains("+10%"), summary)
-	var checked := false
-	for label in hud._gem_balloon.find_children("*","Label",true,false):
-		if label.text.contains("치명타"):
-			await hover_word(label,"치명타")
-			checked = true
-	assert(checked and hud._gem_balloon.visible)
-	var pos = root.get_final_transform() * gems.get_child(3).get_global_rect().get_center()
-	mouse(pos, true)
-	mouse(pos, false)
-	assert(not hud._gem_balloon.visible and not hud.passive_select.visible)
-	for item in ["stat_aspeed", "stat_ammo", "stat_range", "pp_style",
-			"stat_crit_dmg", "stat_damage", "stat_aspeed"]:
-		p._grant_offer_card(AugmentCatalog.wstat_id("pierce_pistol", item) if item.begins_with("stat_") else item)
-	current_scene.field.replace_trait("pp_ricochet", "pp_precise_load")
-	p._grant_offer_card("auto_mine")
-	for item in ["am_chain", "dmg", "dmg", "dmg", "am_cluster", "area", "cd", "cd", "am_nuke"]:
-		p._grant_offer_card(AugmentCatalog.pstat_id("auto_mine", item) if item in ["dmg", "cd", "area"] else item)
-	p._grant_offer_card("weapon:shotgun")
-	p._grant_offer_card("sg_frag")
+	assert(p.weapon_id == "pierce_pistol" and not root.get_node("EffectTips")._panel.visible)
+	for i in 3: await process_frame
+	assert(p.choosing_passive and p._active_offer_kind=="lab")
+	assert(not hud._card_roots[0].find_child("GemRow",true,false).visible)
+	hud._select_card(0)
+	for item in ["lab:pp_dual","lab:pp_ricochet","lab:pp_last_round","auto_mine","am_chain","am_cluster","am_nuke","weapon:shotgun","lab:sg_double"]:
+		p._grant_offer_card(item)
+	assert(p.augments.size()==3 and p.passive_augments.size()==3)
 	assert(game.book.suspend(current_scene))
 	assert(game.book.prepare())
 	change_scene_to_file("res://scenes/main.tscn")
@@ -258,18 +237,16 @@ func check_gem_summary():
 			seen = true
 	assert(seen)
 	hud._hide_pause_tip()
-	summary = await hover_gems(hud._pause_weapon_row.get_child(0).find_child("GemRow", true, false))
-	assert(not summary.contains("정밀장전") and not summary.contains("파편탄"))
-	for part in ["도비탄", "쌍권총", AugmentCatalog.get_by_id("pp_style").name, "피해량 +25%", "공격 속도 +25%", "장탄수 +10발",
-			"재장전 시간 -5%", "사거리·범위 +10%", "치명타 배율 ×2.50"]:
-		assert(summary.count(part) == 1, summary)
-	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow", true, false))
-	for part in ["연쇄 기폭", "집속 지뢰", "전술핵 지뢰", "피해량 +15%", "쿨타임 -20%", "공격 범위 +10%"]:
-		assert(summary.count(part) == 1, summary)
+	var summary := await hover_gems(hud._pause_weapon_row.get_child(0).find_child("GemRow", true, false))
+	for part in ["도비탄","쌍권총","비장의 한 발"]:
+		assert(summary.count(part)==1, summary)
+	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow",true,false))
+	for part in ["연쇄 기폭", "집속 지뢰", "전술핵 지뢰"]:
+		assert(summary.count(part)==1, summary)
 	hud._toggle_pause_modal()
 	assert(not hud._gem_balloon.visible)
 	var restored = current_scene.player
-	restored.support_stat_bonus.auto_mine.cd = 0.60
+	restored.support_stat_bonus.auto_mine = {"cd":0.60}
 	hud._fill_card(0,"pstat:auto_mine:cd")
 	var preview: Label = hud._card_roots[0].find_child("DescLabel",true,false)
 	assert(preview.text.contains("-65%") and preview.text.contains("10%"),preview.text)

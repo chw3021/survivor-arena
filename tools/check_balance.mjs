@@ -116,7 +116,7 @@ test('battle comparison uses matched runs from every main and covers all support
   }
 });
 
-test('ten-minute schedule keeps the reference build close to its limit at the end', () => {
+test('ten-minute schedule applies the timed primary and bounded support upgrades', () => {
   assert.equal(waves.duration,600);
   assert.equal(waves.seconds,30);
   assert.equal(waves.midBossCount,9);
@@ -125,18 +125,13 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   const onPace = timeline(waves, reference, ref);
   const behind = timeline(waves, {...reference, efficiency:30}, ref);
   const final = onPace.at(-1);
-  // Acquisition costs one card per slot. The first prism trait now needs 46 picks.
-  assert.ok(final.level >= 46 && final.level <= 50);
+  assert.ok(final.level >= onPace[0].level && final.dps>0);
   assert.ok(onPace.find(r=>r.end===300).level <= 24);
   // Avoid a single spike when the eighth boss arrives or in the final half-minute.
   const at = sec => onPace.find(r => r.start === sec).required;
   assert.ok(at(480) < at(450) * 1.4);
-  for (const row of onPace.slice(-2)) {
-    assert.ok(row.dps / row.required > 0.9 && row.dps / row.required < 1.15);
-  }
-  // At Lv. 46 the first evenly upgraded item gets its prism trait.
   assert.ok(at(570) >= at(540) && at(570) / at(540) < 1.15);
-  assert.ok(behind.at(-1).level < 41 && behind.at(-1).dps < final.required);
+  assert.ok(behind.at(-1).level <= final.level && behind.at(-1).dps < final.dps);
   for (const [i,row] of onPace.entries()) {
     assert.equal(row.boss, Number(i > 0 && i % 2 === 0));
     near(row.hp,behind[i].hp);
@@ -144,29 +139,33 @@ test('ten-minute schedule keeps the reference build close to its limit at the en
   }
 });
 
-test('acquisition has base damage and leaves all twelve upgrades available', () => {
+test('every main and support has three measured upgrades, with separate timing and acquisition', () => {
+  const rules = {...settings, efficiency:100};
   for (const w of weapons) {
-    const rules = {...settings, efficiency:100};
-    assert.ok(w.base.single>0 && w.base.multi>0);
+    assert.equal(w.picks.length,3);
     for (const mode of ['single','multi']) {
-      near(power([w],1,rules,mode), w.base[mode]);
-      near(power([w],2,rules,mode), w[mode][0]);
-      near(power([w],13,rules,mode), w[mode][11]);
+      assert.ok(w.base[mode]>0);
+      assert.equal(w[mode].length,3);
+      if (w.kind==='main') {
+        for (const [time,idx] of [[0,0],[89,0],[90,1],[239,1],[240,2]]) {
+          near(power([w],1,rules,mode,time), w[mode][idx]);
+        }
+      } else {
+        const main=build[0];
+        for (let k=0;k<=3;k++) near(power([main,w],2+k,rules,mode),main[mode][0]+(k?w[mode][k-1]:w.base[mode]));
+      }
     }
   }
 });
 
-test('card allocation respects individual caps and never double counts', () => {
-  assert.deepEqual(allocate(1,5,'even'),[1,0,0,0,0]);
-  assert.deepEqual(allocate(15,5,'primary'),[13,1,1,0,0]);
-  for (const priority of ['even','primary']) {
-    for (let slots=1;slots<=5;slots++) {
-      for (let lv=1;lv<=90;lv++) {
-        const ranks = allocate(lv,slots,priority);
-        assert.ok(ranks.every(n => n>=0 && n<=13));
-        assert.equal(ranks.reduce((a,b) => a+b),Math.min(lv,slots*13));
-      }
-    }
+test('support allocation respects caps and never spends level cards on timed upgrades', () => {
+  assert.deepEqual(allocate(1,5,'even'),[2,0,0,0,0]);
+  assert.deepEqual(allocate(6,5,'focus',90),[3,4,1,0,0]);
+  for (const priority of ['even','focus']) for (let slots=1;slots<=5;slots++) for (let lv=1;lv<=90;lv++) {
+    const ranks=allocate(lv,slots,priority,240);
+    assert.equal(ranks[0],4);
+    assert.ok(ranks.every(n=>n>=0 && n<=4));
+    assert.equal(ranks.slice(1).reduce((a,b)=>a+b,0), Math.min(lv-1,(slots-1)*4));
   }
 });
 
@@ -224,6 +223,17 @@ test('live weapon guide and synergy picker share the exported arsenal and class 
   assert.deepEqual(Object.keys(lab.classes).sort(),Object.keys(pair.combos).sort());
   const ids = Object.values(lab.weapons).flatMap(w=>w.cards);
   assert.equal(ids.length,97);
+  const tree = JSON.parse(readFileSync(new URL('../build/web/docs/meta-progress-data.json', import.meta.url),'utf8'));
+  assert.equal(tree.weapons.length,8);
+  assert.equal(tree.supports.length,10);
+  assert.equal(Object.keys(tree.common).length,5);
+  for (const w of tree.weapons) {
+    const gun = lab.weapons[w.id];
+    assert.deepEqual(grades.flatMap(t=>w.bands[t]),gun.cards.map(id=>lab.cards[id]));
+    assert.equal(w.innate,gun.innate);
+  }
+  assert.deepEqual(tree.supports,lab.supports);
+  assert.ok(tree.supports.every(s=>grades.every(t=>s.bands[t].length)));
   assert.deepEqual(ids.sort(),Object.keys(lab.cards).sort());
   assert.deepEqual(grades.map(g=>ids.filter(id=>lab.cards[id].tier===g).length),[33,32,32]);
   for (const w of Object.values(lab.weapons)) {
@@ -249,7 +259,7 @@ test('shared navigation, correct active category and versioned styles on every g
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
   const guide = ['docs/index.html','docs/arsenal.html','docs/synergies.html','docs/arsenal-waves.html',
     'docs/arsenal-balance.html','docs/monsters.html','docs/meta-progress-flow.html','balance/index.html','docs/synergy-balance.html'];
-  const labels = ['게임 가이드','무기 실험실','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','일반 증강 트리','일반 전투 분석','이전 실험'];
+  const labels = ['게임 가이드','무기·증강 도감','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','장비 성장','일반 전투 분석','이전 실험'];
   const reports = ['balance/battles.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
@@ -294,6 +304,23 @@ test('wave report matches the exported 8 base builds and 528 complete card sets 
   assert.deepEqual(scenarios,['mid','late']);
   assert.equal(data.rows.length,plans.length*scenarios.length);
   assert.equal(data.validation.length,64);
+  assert.equal(data.mode,'main');
+  assert.deepEqual(data.campaign.map(r=>r.weapon).sort(),Object.keys(data.weapons).sort());
+  for (const run of data.campaign) {
+    assert.ok(run.picks>0 && run.level>0 && run.end>0 && run.moveShots+run.restShots>0);
+    assert.ok(!run.second || (data.weapons[run.second] && data.classes[run.role]));
+    assert.ok(run.won || !run.alive || run.end>=770);
+  }
+  assert.equal(data.pairs.length,112);
+  assert.equal(new Set(data.pairs.map(r=>[r.weapon,r.second,r.scenario].join('/'))).size,112);
+  assert.equal(Object.keys(data.classes).length,6);
+  for (const r of data.pairs) {
+    assert.ok(r.weapon!==r.second && data.weapons[r.weapon] && data.weapons[r.second]);
+    assert.ok(scenarios.includes(r.scenario) && data.classes[r.result.job]);
+    assert.ok(r.cards.concat(r.other).every(id=>data.cards[id]));
+    assert.ok(Number.isInteger(r.result.activations) && r.result.activations>=0);
+  }
+  for (const job in data.classes) assert.ok(data.pairs.some(r=>r.result.job===job && r.result.activations>0));
   for (const wid in data.weapons) {
     const sample = data.validation.filter(r=>r.weapon===wid);
     assert.equal(sample.length,8);

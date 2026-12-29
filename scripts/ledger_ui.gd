@@ -62,22 +62,31 @@ static func modal(root, title: String, width: int, close: Callable) -> VBoxConta
 	return body
 
 
+static func armory_profiles() -> Dictionary:
+	# 무기고도 플레이어와 같은 정지 사격 프로필을 읽는다.
+	var sample = load("res://scripts/player.gd").new()
+	sample.enable_arsenal()
+	var result := {}
+	for id in AugmentCatalog.LabCards.WEAPONS:
+		sample.weapon_id = id
+		result[id] = sample.lab.profile(id,{},false)
+		result[id].reload = sample.lab.reload_duration(result[id].reload)
+	sample.free()
+	return result
+
+
 static func weapon_summary(wid: String) -> String:
-	var note := str(WeaponCatalog.get_by_id(wid).get("note",""))
+	var note := str(AugmentCatalog.LabCards.INNATE.get(wid,WeaponCatalog.get_by_id(wid).get("note","")))
 	if wid in Catalog.FAMILIES:
 		return "%s 계열  ·  %s" % [Catalog.FAMILIES[wid],TranslationServer.translate(note)]
 	return note
 
 
 static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) -> void:
-	var w := WeaponCatalog.get_by_id(wid)
+	var cards := AugmentCatalog.LabCards
 	label(body,weapon_summary(wid),17,UiTheme.C_TEXT,true,0)
-	label(body,"기본 피해 %s   /   장탄 %d   /   재장전 %.2f초" % [w.damage, w.ammo, w.reload*1.4], 16)
-	label(body,"각 등급에서 특성 1개와 능력치 3개를 고르면 다음 등급이 열립니다." if not choose.is_valid() else "사격장에서는 등급마다 특성 하나를 자유롭게 선택하고 교체할 수 있습니다.", 15, UiTheme.C_ACCENT)
-	var stats := []
-	for id in AugmentCatalog.weapon_stat_pool(wid):
-		stats.append(AugmentCatalog.get_by_id(id).name)
-	label(body,"강화 항목   /   " + " · ".join(stats), 15, UiTheme.C_MUTED, true)
+	label(body,"정지  ·  %s      이동  ·  %s" % cards.STANCE[wid],16,UiTheme.C_TEXT,true)
+	label(body,"등급마다 증강 한 장을 고릅니다. 상자에서 같은 등급의 증강을 교체할 수 있습니다." if not choose.is_valid() else "사격장에서는 등급마다 증강 한 장을 자유롭게 선택하고 교체할 수 있습니다.",15,UiTheme.C_ACCENT,true)
 	var path := Control.new()
 	path.custom_minimum_size.y = 24
 	body.add_child(path)
@@ -98,15 +107,15 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 		var col := column(cols)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var color := AugmentCatalog.band_star_color(tier)
-		label(col, AugmentCatalog.band_label(tier) + " · 특성 피해 +%d%% · 능력치 +%d%%" % [roundi(AugmentCatalog.trait_damage(tier)*100), roundi(AugmentCatalog.stat_bonus_pct(tier)*100)], 18, color)
-		for d in AugmentCatalog.CHOICES:
-			if d.get("weapon") != wid or d.get("tier") != tier:
+		label(col, AugmentCatalog.band_label(tier) + "  ·  " + {"silver":"발사 방식","gold":"연계 기능","prism":"최종 개조"}[tier], 18, color)
+		for d in cards.cards.values():
+			if d.kind != "augment" or d.get("weapon") != wid or d.get("tier") != tier:
 				continue
 			var panel := PanelContainer.new()
 			UiTheme.apply_slot(panel, owned.has(d.id))
 			col.add_child(panel)
 			var slot := column(panel, 4)
-			if d.has("unlock") and not Loadout.has_reward(d.unlock):
+			if d.has("unlock") and not Loadout.sandbox() and not Loadout.has_reward(d.unlock):
 				label(slot,"잠김  /  "+Loadout.TRIALS[d.unlock].title, 16, UiTheme.C_MUTED)
 				label(slot, d.name+"  ·  "+d.desc, 14, UiTheme.C_MUTED, true)
 				continue

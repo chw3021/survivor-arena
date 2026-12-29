@@ -1,2013 +1,1251 @@
 {
-  "rules": [
-    "장비 카드는 장비만 지급 · 이후 실버 특성을 따로 선택하면 첫 젬이 채워짐",
-    "실버 → 골드 → 프리즘 · 등급마다 특성 1개와 능력치 3개로 젬 4칸 완성",
-    "등급마다 장비별 전체 후보에서 다시 추첨 · 같은 능력치도 여러 번 선택 가능",
-    "승급 후에도 기존 특성과 능력치 유지 · 같은 능력치의 보너스는 합산",
-    "같은 장비의 젬 4칸 모두에서 지금까지 얻은 특성 전체와 능력치 합계를 확인",
-    "장탄수는 등급별로 5·10·15발 증가 · 치명 피해는 기본 배율 1.75에 0.25·0.50·0.75를 더해 계산"
-  ],
-  "stat_pct": {
-    "silver": "+5%",
-    "gold": "+10%",
-    "prism": "+15%"
-  },
-  "trait_pct": {
-    "silver": "+10%",
-    "gold": "+20%",
-    "prism": "+35%"
-  },
   "weapons": [
     {
       "id": "pierce_pistol",
       "name": "권총",
       "kind": "weapon",
       "icon": "icons/held/pierce_pistol.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
       "bands": {
         "silver": [
           {
-            "id": "pp_sun",
-            "name": "일점 돌파",
-            "desc": "관통 +2, 탄창 2발 감소",
-            "mutex": "",
-            "icon": "icons/held/pierce_pistol.png"
-          },
-          {
-            "id": "pp_ricochet",
-            "name": "도비탄",
-            "desc": "명중 시 다른 적으로 튕김 (피해 감소)",
-            "mutex": "",
-            "icon": "icons/augments/pp_ricochet.png"
-          },
-          {
-            "id": "pp_precise_load",
-            "name": "정밀장전",
-            "desc": "장전 후 첫 공격 치명타",
-            "mutex": "",
-            "icon": "icons/augments/pp_precise_load.png"
-          },
-          {
-            "id": "pp_focus_fire",
-            "name": "집중 사격",
-            "desc": "같은 적에게 연속 명중 시 피해 +8%씩, 최대 8중첩",
-            "mutex": "",
-            "icon": "icons/augments/pp_focus_fire.png"
-          },
-          {
-            "id": "pp_tactical_reload",
-            "name": "전술 재장전",
-            "desc": "대시 쿨 감소, 대시 시 장전",
-            "mutex": "",
-            "icon": "icons/augments/pp_tactical_reload.png"
-          }
-        ],
-        "gold": [
-          {
-            "id": "pp_dual",
             "name": "쌍권총",
-            "desc": "명중 지점에 35% 추가 폭발. 작열 탄환과 별도로 발동",
-            "mutex": "gold_form",
-            "icon": "icons/augments/pp_dual.png"
+            "tier": "silver",
+            "desc": "18발 · 간격 −30% · 위력 84%. 양손이 같은 적을 맞히면 다음 탄이 35% 위력으로 튑니다.",
+            "unlock": ""
           },
           {
-            "id": "pp_magnum",
-            "name": "대구경탄환 권총",
-            "desc": "장탄 -6, 한 발 피해 대폭 상승",
-            "mutex": "gold_form",
-            "icon": "icons/augments/pp_magnum.png"
+            "name": "대구경 권총",
+            "tier": "silver",
+            "desc": "6발 · 위력 165% · 간격 +30%. 파쇄를 소모하면 뒤로 70% 관통탄을 쏩니다.",
+            "unlock": ""
           },
           {
-            "id": "pp_revolver",
             "name": "속사 리볼버",
-            "desc": "연사 +70%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/pp_revolver.png"
+            "tier": "silver",
+            "desc": "6발 · 간격 −35% · 위력 73%. 0.2초마다 한 발씩 장전하며 도중에도 쏠 수 있습니다.",
+            "unlock": ""
           },
           {
-            "id": "pp_golden",
             "name": "황금총",
-            "desc": "피해 +20%, 관통할 때마다 다음 적 추적",
-            "mutex": "gold_form",
-            "icon": "icons/augments/pp_golden.png"
-          }
-        ],
-        "prism": [
-          {
-            "id": "pp_dodge_shot",
-            "name": "회피 사격",
-            "desc": "대시하면 전방에 3발 발사",
-            "mutex": "",
-            "icon": "icons/augments/pp_dodge_shot.png"
-          },
-          {
-            "id": "pp_style",
-            "name": "회피의 달인",
-            "desc": "대시 후 3발 확정 치명타",
-            "mutex": "",
-            "icon": "icons/augments/pp_style.png"
-          },
-          {
-            "id": "pp_last_round",
-            "name": "비장의 한발",
-            "desc": "마지막 탄이 치명타 폭발",
-            "mutex": "",
-            "icon": "icons/augments/pp_last_round.png"
-          },
-          {
-            "id": "pp_incendiary",
-            "name": "작열 탄환",
-            "desc": "명중 지점 주변에 35% 화염 피해",
-            "mutex": "",
-            "icon": "icons/augments/pp_incendiary.png"
-          }
-        ]
-      }
-    },
-    {
-      "id": "flamethrower",
-      "name": "화염방사기",
-      "kind": "weapon",
-      "icon": "icons/held/flamethrower.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
-      "bands": {
-        "silver": [
-          {
-            "id": "ft_sun",
-            "name": "붉은 숨결",
-            "desc": "체력이 절반 이하면 피해 +45%",
-            "mutex": "",
-            "icon": "icons/held/flamethrower.png"
-          },
-          {
-            "id": "ft_vacuum",
-            "name": "진공 흡기노즐",
-            "desc": "화염에 적을 끌어당김",
-            "mutex": "",
-            "icon": "icons/augments/ft_vacuum.png"
-          },
-          {
-            "id": "ft_blast",
-            "name": "압축공기분사",
-            "desc": "화염에 적 넉백",
-            "mutex": "",
-            "icon": "icons/augments/ft_blast.png"
-          },
-          {
-            "id": "ft_reserve",
-            "name": "전술연료탱크",
-            "desc": "사격 중단 시 0.08초마다 연료 1 회복",
-            "mutex": "",
-            "icon": "icons/augments/ft_reserve.png"
-          },
-          {
-            "id": "ft_efficient",
-            "name": "고효율 분사노즐",
-            "desc": "35% 확률로 연료를 쓰지 않는다. 슈퍼차저에도 적용",
-            "mutex": "",
-            "icon": "icons/augments/ft_efficient.png"
+            "tier": "silver",
+            "desc": "정지 위력 100%, 이동 위력 110%. 첫 관통 후 140px 안의 다른 적을 추적합니다. 이동·정지 모두 약점 공격 시 1명 추가.",
+            "unlock": ""
           }
         ],
         "gold": [
           {
-            "id": "ft_jet",
-            "name": "과압 사출",
-            "desc": "화염 폭 -65%, 사거리 +45%, 피해 +42%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ft_jet.png"
+            "name": "도비탄",
+            "tier": "gold",
+            "desc": "첫 명중 후 다른 적에게 50% 위력으로 튑니다. 혼자면 25% 파편 피해를 줍니다.",
+            "unlock": ""
           },
           {
-            "id": "ft_heart",
-            "name": "지옥의 심장",
-            "desc": "분사할 때마다 주변 적에게 70% 화염 피해",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ft_heart.png"
+            "name": "전술 재장전",
+            "tier": "gold",
+            "desc": "대시 종료 또는 1초 이동 사격 시 2발을 보충합니다. 재사용 2초.",
+            "unlock": ""
           },
           {
-            "id": "ft_super",
-            "name": "슈퍼차저",
-            "desc": "연료 2 소모, 피해 +70%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ft_super.png"
+            "name": "작열 탄환",
+            "tier": "gold",
+            "desc": "탄창 내 3발마다 맞힌 적과 48px 안의 다른 적 최대 2명에게 연소를 부여합니다.",
+            "unlock": ""
           },
           {
-            "id": "ft_chain",
-            "name": "연쇄 연소",
-            "desc": "화염으로 처치한 적이 폭발해 주변에 80% 피해",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ft_chain.png"
+            "name": "일점 돌파",
+            "tier": "gold",
+            "desc": "관통 +2 · 탄창 −2. 관통 후 약점을 소모하면 뒤쪽 적에게도 약점을 남깁니다.",
+            "unlock": "마지막 한 발"
           }
         ],
         "prism": [
           {
-            "id": "ft_melt",
-            "name": "고열 용해 장치",
-            "desc": "같은 적에게 화염방사기 적중 시 피해 +8%씩, 최대 8중첩. 무기 교체 시 초기화",
-            "mutex": "",
-            "icon": "icons/augments/ft_melt.png"
+            "name": "회피 사격",
+            "tier": "prism",
+            "desc": "대시 후 또는 1초 이동 후 멈춰 쏘면 55% 추가탄 3발을 발사합니다. 재사용 2초.",
+            "unlock": ""
           },
           {
-            "id": "ft_protocol",
-            "name": "청염 분출",
-            "desc": "6번째 분사마다 푸른 불꽃 발사. 피해 4.5배, 사거리 +65%",
-            "mutex": "",
-            "icon": "icons/augments/ft_protocol.png"
+            "name": "비장의 한 발",
+            "tier": "prism",
+            "desc": "마지막 탄은 확정 치명타와 75px 폭발을 일으킵니다. 다시 발동하려면 4발을 써야 합니다.",
+            "unlock": ""
           },
           {
-            "id": "ft_overload",
-            "name": "임계 과부하",
-            "desc": "연료 소진 시 전방에 800% 피해의 대폭발",
-            "mutex": "",
-            "icon": "icons/augments/ft_overload.png"
+            "name": "결투의 인장",
+            "tier": "prism",
+            "desc": "세 발 연속으로 같은 적을 첫 표적으로 맞히면 2초간 인장을 남깁니다. 다음 직접 공격에 세 발 기본 피해 합계의 45% 추가 피해.",
+            "unlock": ""
           },
           {
-            "id": "ft_armageddon",
-            "name": "아마겟돈",
-            "desc": "첫 분사부터 4회마다 전방에 불길 생성. 1초간 70% 피해 3회",
-            "mutex": "",
-            "icon": "icons/augments/ft_armageddon.png"
+            "name": "은빛 귀환",
+            "tier": "prism",
+            "desc": "4발 소모 후 완전히 장전하면 마지막 4발이 40% 위력으로 돌아옵니다. 한 적에게 최대 2회.",
+            "unlock": ""
           }
         ]
-      }
+      },
+      "innate": "정밀장전  ·  빈 탄창 장전 후 첫 탄과 대시 종료 후 1초 내 첫 탄은 치명타입니다.",
+      "move": "세 번 맞힐 때마다 약점 부여",
+      "rest": "약점 공격 후 추적 관통"
     },
     {
       "id": "shotgun",
       "name": "샷건",
       "kind": "weapon",
       "icon": "icons/held/shotgun.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
       "bands": {
         "silver": [
           {
-            "id": "sg_sun",
-            "name": "좁은 길",
-            "desc": "산탄 퍼짐 40% 감소, 피해 +15%",
-            "mutex": "",
-            "icon": "icons/held/shotgun.png"
-          },
-          {
-            "id": "sg_explosive",
-            "name": "폭발 산탄",
-            "desc": "명중 시 소폭발",
-            "mutex": "",
-            "icon": "icons/augments/sg_explosive.png"
-          },
-          {
-            "id": "sg_auto_reload",
-            "name": "습관성 장전",
-            "desc": "미공격 중 자동 장전",
-            "mutex": "",
-            "icon": "icons/augments/sg_auto_reload.png"
-          },
-          {
-            "id": "sg_frag",
-            "name": "파편탄",
-            "desc": "피격 적에게 취약 표식",
-            "mutex": "",
-            "icon": "icons/augments/sg_frag.png"
-          },
-          {
-            "id": "sg_heavy",
-            "name": "중탄두",
-            "desc": "탄 크기 증가, 피해 +85%, 산탄 -2, 탄속 -25%",
-            "mutex": "",
-            "icon": "icons/augments/sg_heavy.png"
-          }
-        ],
-        "gold": [
-          {
-            "id": "sg_double",
             "name": "더블배럴",
-            "desc": "탄창 2발, 산탄 2개가 각각 3.6배 피해. 장전 시간 -40%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sg_double.png"
+            "tier": "silver",
+            "desc": "2발 · 좁은 산탄 2립 · 립당 정지 220%, 이동 170%. 간격 −35%, 장전 −30%. 마지막 발에 후퇴합니다.",
+            "unlock": ""
           },
           {
-            "id": "sg_slug",
-            "name": "슬러그 샷건",
-            "desc": "4.3배 피해의 관통탄 1발, 사거리 +35%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sg_slug.png"
+            "name": "슬러그",
+            "tier": "silver",
+            "desc": "산탄 합계의 95% 위력으로 1발 발사. 사거리 +35%, 최대 3명 관통. 근접 직격 시 치명타.",
+            "unlock": ""
           },
           {
-            "id": "sg_auto",
             "name": "자동 샷건",
-            "desc": "연사 + 장탄 +10",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sg_auto.png"
+            "tier": "silver",
+            "desc": "12발 · 간격 −40% · 위력 70%. 퍼짐 +8%, 이동 시 추가 퍼짐 없음. 세 번째 연속 사격부터 추가로 10% 넓어집니다.",
+            "unlock": ""
           },
           {
-            "id": "sg_riot",
             "name": "진압용 샷건",
-            "desc": "산탄 +4발, 퍼짐 +65%, 사거리 -30%. 피해 +5%, 근접 직격 시 추가로 25% 증가",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sg_riot.png"
+            "tier": "silver",
+            "desc": "산탄 +4립 · 위력 65% · 퍼짐 +12% · 사거리 −25%. 이동 시 추가 퍼짐 없음. 근접 성공 시 주변 적도 밀어냅니다.",
+            "unlock": ""
+          }
+        ],
+        "gold": [
+          {
+            "name": "폭발 산탄",
+            "tier": "gold",
+            "desc": "첫 직격 위치에서 산탄 합계의 25%로 폭발해 주변 적의 남은 연소 피해를 즉시 줍니다.",
+            "unlock": ""
+          },
+          {
+            "name": "습관성 장전",
+            "tier": "gold",
+            "desc": "사격 중단 0.65초 뒤부터 0.45초마다 1발 보충. 다른 무기를 쓸 때도 작동합니다.",
+            "unlock": ""
+          },
+          {
+            "name": "파편탄",
+            "tier": "gold",
+            "desc": "근접 성공 시 약점을 남깁니다. 파쇄된 적은 약점과 함께 뒤로 35% 파편 2개를 냅니다.",
+            "unlock": ""
+          },
+          {
+            "name": "좁은 길",
+            "tier": "gold",
+            "desc": "산탄 퍼짐 −40%, 근접 거리 115px. 슬러그는 대신 탄 폭 +40%와 근접 거리 증가.",
+            "unlock": "외로운 총잡이"
           }
         ],
         "prism": [
           {
-            "id": "sg_recoil",
             "name": "과도한 반동",
-            "desc": "피해 대폭 상승, 발사 시 뒤로 밀림",
-            "mutex": "",
-            "icon": "icons/augments/sg_recoil.png"
+            "tier": "prism",
+            "desc": "마지막 발 위력 +70%. 64px 후퇴하며 경로에 50% 충격파를 일으킵니다. 무적은 없습니다.",
+            "unlock": ""
           },
           {
-            "id": "sg_split",
             "name": "분리탄",
-            "desc": "명중 시 2개로 갈라짐",
-            "mutex": "",
-            "icon": "icons/augments/sg_split.png"
+            "tier": "prism",
+            "desc": "근접 성공 시 뒤로 18% 파편 4개 발사. 적 하나당 최대 2회. 혼자면 2개가 되돌아옵니다.",
+            "unlock": ""
           },
           {
-            "id": "sg_dragon",
-            "name": "소이탄 샷건",
-            "desc": "마지막 탄이 강력한 화염탄",
-            "mutex": "",
-            "icon": "icons/augments/sg_dragon.png"
+            "name": "용의 숨결",
+            "tier": "prism",
+            "desc": "마지막 발로 전방 150px에 60% 화염 피해를 줍니다. 남은 연소 피해를 정산한 뒤 다시 불을 붙입니다.",
+            "unlock": ""
           },
           {
-            "id": "sg_lifesteal",
             "name": "피의 갈증",
-            "desc": "입힌 피해의 1% 회복",
-            "mutex": "",
-            "icon": "icons/augments/sg_lifesteal.png"
+            "tier": "prism",
+            "desc": "근접 성공 3회마다 3초간 최대 체력 6%의 보호막을 얻습니다. 보호막이 남아 있으면 충전하지 않습니다.",
+            "unlock": ""
           }
         ]
-      }
+      },
+      "innate": "영거리 제압  ·  90px 이내에서 산탄 절반 이상을 같은 적에게 맞히면 치명타입니다.",
+      "move": "근접 치명타로 파쇄 부여",
+      "rest": "근접 치명타로 적 밀기"
     },
     {
-      "id": "assault_rifle",
-      "name": "자동화기",
+      "id": "flamethrower",
+      "name": "화염방사기",
       "kind": "weapon",
-      "icon": "icons/held/assault_rifle.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
+      "icon": "icons/held/flamethrower.png",
       "bands": {
         "silver": [
           {
-            "id": "ar_sun",
-            "name": "기동 사격",
-            "desc": "이동 중 연사 속도 +25%",
-            "mutex": "",
-            "icon": "icons/held/assault_rifle.png"
+            "name": "과압 사출",
+            "tier": "silver",
+            "desc": "분사 폭 −55% · 사거리 +50% · 위력 125%. 좁고 길게 분사합니다.",
+            "unlock": ""
           },
           {
-            "id": "mg_sun",
-            "name": "예비 탄띠",
-            "desc": "탄창 +35발, 재장전 시간 +10%",
-            "mutex": "",
-            "icon": "icons/held/assault_rifle.png"
+            "name": "지옥의 심장",
+            "tier": "silver",
+            "desc": "직접 위력 100%. 2회마다 주변 96px에 70% 화염과 발화 1회를 줍니다. 전방과 중복되지 않습니다.",
+            "unlock": ""
           },
           {
-            "id": "ar_opening",
-            "name": "기선제압",
-            "desc": "꺼낸 뒤 2초간 연사 +30%, 이동 속도 +25%",
-            "mutex": "",
-            "icon": "icons/augments/ar_opening.png"
+            "name": "슈퍼차저",
+            "tier": "silver",
+            "desc": "연료 2 소모 · 위력 145%. 발화가 2회씩 쌓입니다. 연료 1이면 일반 분사.",
+            "unlock": ""
           },
           {
-            "id": "mg_cool",
-            "name": "냉각 재킷",
-            "desc": "재장전 시간 -25%",
-            "mutex": "",
-            "icon": "icons/augments/mg_cool.png"
-          },
-          {
-            "id": "mg_brace",
-            "name": "견착 자세",
-            "desc": "정지 시 퍼짐 절반, 피해 +25%",
-            "mutex": "",
-            "icon": "icons/augments/mg_brace.png"
-          },
-          {
-            "id": "mg_tracer",
-            "name": "예광탄",
-            "desc": "4발마다 확정 치명타",
-            "mutex": "",
-            "icon": "icons/augments/mg_tracer.png"
-          },
-          {
-            "id": "ar_adrenaline",
-            "name": "아드레날린 러쉬",
-            "desc": "대시 후 2초간 연사 +35%, 이동 속도 +25%",
-            "mutex": "",
-            "icon": "icons/augments/ar_adrenaline.png"
+            "name": "잔불 분사기",
+            "tier": "silver",
+            "desc": "위력 98%. 4회마다 끝에 반경 56px 잔불을 1.2초 남깁니다. 35% 피해 3회, 처음 맞으면 연소. 최대 3곳.",
+            "unlock": ""
           }
         ],
         "gold": [
           {
-            "id": "ar_ak",
-            "name": "AK 모잠비크 드릴",
-            "desc": "3점사. 같은 적 3회 명중마다 직격 +75%, 20% 범위 폭발",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ar_ak.png"
+            "name": "진공 흡기노즐",
+            "tier": "gold",
+            "desc": "0.35초마다 적을 분사 중심선으로 28px 당깁니다. 보스에게는 발화 시 약점을 남깁니다.",
+            "unlock": ""
           },
           {
-            "id": "ar_mp5",
-            "name": "MP5 정밀 제압형",
-            "desc": "피해 +15%. 처치당 피해 +2% (최대 50중첩), 빗나가면 초기화",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ar_mp5.png"
+            "name": "압축공기분사",
+            "tier": "gold",
+            "desc": "4회마다 적을 40px 밀고 파쇄합니다. 대상별 1초 간격. 보스에게는 파쇄만 적용됩니다.",
+            "unlock": ""
           },
           {
-            "id": "ar_p90",
-            "name": "P90 과열탄창",
-            "desc": "탄창 +20발. 한 발마다 연사 속도 +3% (최대 +60%). 과열 15중첩부터 명중 지점에 20% 추가 폭발 피해",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ar_p90.png"
+            "name": "전술연료탱크",
+            "tier": "gold",
+            "desc": "분사 중단 0.45초 뒤부터 초당 연료 6 회복. 6번째 분사는 무료입니다.",
+            "unlock": ""
           },
           {
-            "id": "mg_gatling",
-            "name": "기관총",
-            "desc": "탄창 +36발. 한 발마다 연사 속도 +3.6% (최대 +90%). 탄 퍼짐 +50%, 재장전 시간 +25%, 사격 중 이동 속도 -15%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/mg_gatling.png"
-          },
-          {
-            "id": "ar_mac10",
-            "name": "MAC10 납탄 분무기",
-            "desc": "연사 +45%, 재장전 시간 -15%, 대시 시 즉시 장전",
-            "mutex": "gold_form",
-            "icon": "icons/augments/ar_mac10.png"
+            "name": "붉은 숨결",
+            "tier": "gold",
+            "desc": "체력 50% 이하 또는 연료 25% 이하이면 2회에 발화. 열 폭발 시 2초간 이동 속도 +12%.",
+            "unlock": "피의 계약"
           }
         ],
         "prism": [
           {
-            "id": "ar_bullettime",
-            "name": "불릿타임",
-            "desc": "대시 시 35% 확률로 1.4초간 적 정지, 무한 탄약과 확정 치명타",
-            "mutex": "",
-            "icon": "icons/augments/ar_bullettime.png"
+            "name": "연쇄 연소",
+            "tier": "prism",
+            "desc": "연소 중인 적을 처치하면 90px 폭발과 주변 3명 연소. 이 중 둔화되지 않은 일반 적은 0.5초간 25% 둔화. 보스는 열 폭발 2회마다 발동합니다.",
+            "unlock": ""
           },
           {
-            "id": "mg_storm",
-            "name": "탄막 폭풍",
-            "desc": "주 탄환 양옆으로 각각 35% 피해의 탄환을 추가 발사",
-            "mutex": "",
-            "icon": "icons/augments/mg_storm.png"
+            "name": "고열 용해",
+            "tier": "prism",
+            "desc": "일반 적은 발화 시 용해(150%). 모든 적은 열 폭발 2회마다 용해(250%). 3초 내 다음 직접 공격에 추가 피해와 파쇄.",
+            "unlock": ""
           },
           {
-            "id": "mg_overheat",
-            "name": "과열 방출",
-            "desc": "12발마다 전방에 320% 화염 피해. 마지막 탄은 대신 사방에 640% 폭발 피해",
-            "mutex": "",
-            "icon": "icons/augments/mg_overheat.png"
+            "name": "청염 분출",
+            "tier": "prism",
+            "desc": "6번째 분사는 푸른 불꽃으로 위력 260%, 사거리 +65%. 연소 시간을 2초로 갱신합니다.",
+            "unlock": ""
           },
           {
-            "id": "ar_momentum",
-            "name": "폭주 기관차",
-            "desc": "이동 중 피해 최대 +30%, 재장전 시간 최대 -30%. 멈추면 감소",
-            "mutex": "",
-            "icon": "icons/augments/ar_momentum.png"
+            "name": "임계 과부하",
+            "tier": "prism",
+            "desc": "연료를 16 이상 소모하고 탱크가 비면 전방 150px에 500% 폭발과 남은 연소 피해를 줍니다.",
+            "unlock": ""
           }
         ]
-      }
-    },
-    {
-      "id": "sniper",
-      "name": "저격총",
-      "kind": "weapon",
-      "icon": "icons/held/sniper.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "장탄수 카드는 나오지 않아. 공격속도를 높이면 조준 시간이 줄어들어.",
-      "bands": {
-        "silver": [
-          {
-            "id": "sn_sun",
-            "name": "첫 빛",
-            "desc": "탄창 첫 사격 피해 +35%",
-            "mutex": "",
-            "icon": "icons/held/sniper.png"
-          },
-          {
-            "id": "sn_steady",
-            "name": "안정 개머리판",
-            "desc": "조준 시간 -25%",
-            "mutex": "",
-            "icon": "icons/augments/sn_steady.png"
-          },
-          {
-            "id": "sn_spotter",
-            "name": "스팟터",
-            "desc": "조준 중 가까운 적 표식/감속",
-            "mutex": "",
-            "icon": "icons/augments/sn_spotter.png"
-          },
-          {
-            "id": "sn_ap",
-            "name": "철갑탄",
-            "desc": "관통 +2",
-            "mutex": "",
-            "icon": "icons/augments/sn_ap.png"
-          },
-          {
-            "id": "sn_quick",
-            "name": "신속 볼트",
-            "desc": "재장전 시간 -20%",
-            "mutex": "",
-            "icon": "icons/augments/sn_quick.png"
-          }
-        ],
-        "gold": [
-          {
-            "id": "sn_antimater",
-            "name": "대물 저격",
-            "desc": "피해 2.2배, 조준 시간 +12%, 재장전 시간 +22%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sn_antimater.png"
-          },
-          {
-            "id": "sn_semi",
-            "name": "반자동 저격",
-            "desc": "탄창 4발, 조준 시간 -58%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sn_semi.png"
-          },
-          {
-            "id": "sn_rail",
-            "name": "레일 저격",
-            "desc": "피해가 오르고, 명중 궤도의 적을 같이 벤다",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sn_rail.png"
-          },
-          {
-            "id": "sn_ghost",
-            "name": "유령탄",
-            "desc": "약한 적을 강하게 추적하고, 명중 후 잔상이 한 번 더 때린다",
-            "mutex": "gold_form",
-            "icon": "icons/augments/sn_ghost.png"
-          }
-        ],
-        "prism": [
-          {
-            "id": "sn_execute",
-            "name": "처형 조준",
-            "desc": "체력 40% 이하 적에게 피해 4배",
-            "mutex": "",
-            "icon": "icons/augments/sn_execute.png"
-          },
-          {
-            "id": "sn_shockwave",
-            "name": "충격파 탄두",
-            "desc": "명중할 때마다 주변에 40% 피해를 주는 충격파",
-            "mutex": "",
-            "icon": "icons/augments/sn_shockwave.png"
-          },
-          {
-            "id": "sn_overwatch",
-            "name": "오버워치",
-            "desc": "장전 중이거나 사격을 멈추면 자동 저격",
-            "mutex": "",
-            "icon": "icons/augments/sn_overwatch.png"
-          },
-          {
-            "id": "sn_pierce_all",
-            "name": "관통 궤도",
-            "desc": "무한 관통. 멀수록 피해 최대 +85%, 가까울수록 치명타 확률 최대 +45%p",
-            "mutex": "",
-            "icon": "icons/augments/sn_pierce_all.png"
-          }
-        ]
-      }
-    },
-    {
-      "id": "taser",
-      "name": "레이저 소총",
-      "kind": "weapon",
-      "icon": "icons/held/taser.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "공격속도를 높이면 레이저 충전 시간이 줄어들어.",
-      "bands": {
-        "silver": [
-          {
-            "id": "lz_sun",
-            "name": "섬광",
-            "desc": "충전 시간 -25%, 피해 -10%. 리피터는 대신 3발마다 충전탄",
-            "mutex": "",
-            "icon": "icons/held/taser.png"
-          },
-          {
-            "id": "lz_cool",
-            "name": "급속냉각 파츠",
-            "desc": "충전 시간 -30%. 리피터는 3발마다 충전탄",
-            "mutex": "",
-            "icon": "icons/augments/lz_cool.png"
-          },
-          {
-            "id": "lz_gravity",
-            "name": "중력 광선",
-            "desc": "충전 사격 시 적을 레이저 중심선으로 끌어당김",
-            "mutex": "",
-            "icon": "icons/augments/lz_gravity.png"
-          },
-          {
-            "id": "lz_mark",
-            "name": "공명 표식",
-            "desc": "재명중 시 전격 폭발. 한 발에 적마다 한 번씩 피해",
-            "mutex": "",
-            "icon": "icons/augments/lz_mark.png"
-          },
-          {
-            "id": "lz_homing",
-            "name": "유도 분사",
-            "desc": "공격 시 유도 레이저 추가",
-            "mutex": "",
-            "icon": "icons/augments/lz_homing.png"
-          }
-        ],
-        "gold": [
-          {
-            "id": "lz_repeater",
-            "name": "레이저 리피터",
-            "desc": "즉시 연사, 4발마다 충전탄. 급속냉각 파츠나 섬광 장착 시 3발마다 발동",
-            "mutex": "gold_form",
-            "icon": "icons/augments/lz_repeater.png"
-          },
-          {
-            "id": "lz_focus",
-            "name": "집광 렌즈",
-            "desc": "레이저 폭 -45%, 피해 +40%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/lz_focus.png"
-          },
-          {
-            "id": "lz_high",
-            "name": "고출력 레이저",
-            "desc": "충전 시간 +45%, 충전탄 피해는 기본 공격의 2.2배",
-            "mutex": "gold_form",
-            "icon": "icons/augments/lz_high.png"
-          },
-          {
-            "id": "lz_push",
-            "name": "반발 레이저",
-            "desc": "충전 공격이 적을 강하게 밀어냄",
-            "mutex": "gold_form",
-            "icon": "icons/augments/lz_push.png"
-          }
-        ],
-        "prism": [
-          {
-            "id": "lz_afterimage",
-            "name": "이온 잔류",
-            "desc": "발사 경로에 45% 피해의 잔상 레이저를 한 번 더 발사",
-            "mutex": "",
-            "icon": "icons/augments/lz_afterimage.png"
-          },
-          {
-            "id": "lz_plasma",
-            "name": "플라즈마 폭발",
-            "desc": "충전 레이저 끝에서 160% 피해를 주는 폭발 발생",
-            "mutex": "",
-            "icon": "icons/augments/lz_plasma.png"
-          },
-          {
-            "id": "lz_trail",
-            "name": "작열 궤적",
-            "desc": "충전 레이저 경로에 20% 피해를 3회 주는 불길 생성",
-            "mutex": "",
-            "icon": "icons/augments/lz_trail.png"
-          },
-          {
-            "id": "lz_split",
-            "name": "분광 렌즈",
-            "desc": "명중 시 주변에 35% 피해의 레이저. 한 발에 적마다 한 번씩 피해",
-            "mutex": "",
-            "icon": "icons/augments/lz_split.png"
-          }
-        ]
-      }
-    },
-    {
-      "id": "emp_launcher",
-      "name": "바주카",
-      "kind": "weapon",
-      "icon": "icons/held/emp_launcher.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
-      "bands": {
-        "silver": [
-          {
-            "id": "em_sun",
-            "name": "자기 가속",
-            "desc": "탄속 +45%, 피해 +10%",
-            "mutex": "",
-            "icon": "icons/held/emp_launcher.png"
-          },
-          {
-            "id": "em_fast",
-            "name": "고속 커패시터",
-            "desc": "발사 속도 +25%",
-            "mutex": "",
-            "icon": "icons/augments/em_fast.png"
-          },
-          {
-            "id": "em_wide",
-            "name": "광역 코일",
-            "desc": "폭발 반경 +35%",
-            "mutex": "",
-            "icon": "icons/augments/em_wide.png"
-          },
-          {
-            "id": "em_stun",
-            "name": "마비 펄스",
-            "desc": "폭발 범위 내 적을 0.7초 경직. 블랙아웃과 함께 쓰면 1.85초",
-            "mutex": "",
-            "icon": "icons/augments/em_stun.png"
-          },
-          {
-            "id": "em_cell",
-            "name": "여분 전지",
-            "desc": "장탄 +3",
-            "mutex": "",
-            "icon": "icons/augments/em_cell.png"
-          }
-        ],
-        "gold": [
-          {
-            "id": "em_chain",
-            "name": "연쇄 EMP",
-            "desc": "주변 적 최대 3명에게 55% 피해의 추가 폭발",
-            "mutex": "gold_form",
-            "icon": "icons/augments/em_chain.png"
-          },
-          {
-            "id": "em_orb_slow",
-            "name": "지연 구체",
-            "desc": "탄속 -45%, 충돌 0.45초 후 폭발. 피해 +35%, 폭발 반경 +45%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/em_orb_slow.png"
-          },
-          {
-            "id": "em_mine",
-            "name": "EMP 지뢰",
-            "desc": "착탄 지점에 지뢰 설치. 0.75초 후 폭발해 55% 피해",
-            "mutex": "gold_form",
-            "icon": "icons/augments/em_mine.png"
-          },
-          {
-            "id": "em_focus",
-            "name": "집속 EMP",
-            "desc": "폭발 반경 -30%, 피해 +45%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/em_focus.png"
-          }
-        ],
-        "prism": [
-          {
-            "id": "em_blackout",
-            "name": "블랙아웃",
-            "desc": "폭발 반경의 135% 범위에 1.15초 경직. 마비 펄스와 함께 쓰면 1.85초",
-            "mutex": "",
-            "icon": "icons/augments/em_blackout.png"
-          },
-          {
-            "id": "em_feedback",
-            "name": "탄두 회수",
-            "desc": "바주카로 처치 시 탄약 1발 회복. 장전 중이면 0.5초 단축",
-            "mutex": "",
-            "icon": "icons/augments/em_feedback.png"
-          },
-          {
-            "id": "em_storm",
-            "name": "이온 폭풍",
-            "desc": "착탄 지점에 0.3초마다 26% 전격 피해 3회",
-            "mutex": "",
-            "icon": "icons/augments/em_storm.png"
-          },
-          {
-            "id": "em_overcharge",
-            "name": "과충전",
-            "desc": "마지막 탄 EMP 피해 3배",
-            "mutex": "",
-            "icon": "icons/augments/em_overcharge.png"
-          }
-        ]
-      }
+      },
+      "innate": "발화점  ·  3회 분사로 불을 붙이고 연소 중 6회 더 맞히면 열 폭발을 일으킵니다.",
+      "move": "넓고 짧은 부채꼴 분사",
+      "rest": "긴 사거리로 집중 분사"
     },
     {
       "id": "grenade_launcher",
       "name": "유탄발사기",
       "kind": "weapon",
       "icon": "icons/held/grenade_launcher.png",
-      "stats": [
-        {
-          "id": "stat_damage",
-          "name": "피해량"
-        },
-        {
-          "id": "stat_aspeed",
-          "name": "공격속도"
-        },
-        {
-          "id": "stat_ammo",
-          "name": "장탄수"
-        },
-        {
-          "id": "stat_reload",
-          "name": "장전속도"
-        },
-        {
-          "id": "stat_range",
-          "name": "공격범위"
-        },
-        {
-          "id": "stat_crit_dmg",
-          "name": "치명 피해"
-        }
-      ],
-      "stats_note": "",
       "bands": {
         "silver": [
           {
-            "id": "gl_sun",
-            "name": "열풍",
-            "desc": "폭발 범위 +30%, 탄창 1발 감소",
-            "mutex": "",
-            "icon": "icons/held/grenade_launcher.png"
-          },
-          {
-            "id": "gl_impact",
             "name": "충격 신관",
-            "desc": "즉시 폭발, 투사체 속도 대폭 상승",
-            "mutex": "",
-            "icon": "icons/augments/gl_impact.png"
+            "tier": "silver",
+            "desc": "탄속 +55% · 반경 −15%. 적에게 닿는 즉시 터지며 직격은 항상 폭심으로 판정합니다.",
+            "unlock": ""
           },
           {
-            "id": "gl_delay",
             "name": "지연 신관",
-            "desc": "피해 +35%, 커서 위치에 지연 폭발. 철갑 직사탄은 즉시 폭발",
-            "mutex": "",
-            "icon": "icons/augments/gl_delay.png"
+            "tier": "silver",
+            "desc": "착지 1.2초 뒤 폭발합니다. 직접 쏴서 터뜨리면 반경 +25%와 파편 4개. 후속 유탄은 새로 설치. 관통탄은 잔여 관통 1회 소모 후 계속 진행. 최대 3개.",
+            "unlock": ""
           },
           {
-            "id": "gl_belt",
-            "name": "예비 탄띠",
-            "desc": "자동 탄약 충전",
-            "mutex": "",
-            "icon": "icons/augments/gl_belt.png"
+            "name": "고밀도 소형탄",
+            "tier": "silver",
+            "desc": "14발 · 간격 −38% · 반경 −25% · 위력 68%. 매 3번째 탄은 기본 반경으로 폭발합니다.",
+            "unlock": ""
           },
           {
-            "id": "gl_fast",
-            "name": "고속급탄 시스템",
-            "desc": "발사 속도 +25%, 재장전 시간 -20%",
-            "mutex": "",
-            "icon": "icons/augments/gl_fast.png"
+            "name": "중력장 유탄",
+            "tier": "silver",
+            "desc": "착지 후 0.35초간 88px 내 적을 최대 28px 당긴 뒤 폭발합니다. 폭심 45%, 위력 90%.",
+            "unlock": ""
           }
         ],
         "gold": [
           {
-            "id": "gl_napalm",
             "name": "네이팜 유탄",
-            "desc": "착탄 지점에 불길 생성. 1초간 22% 피해 3회",
-            "mutex": "gold_form",
-            "icon": "icons/augments/gl_napalm.png"
+            "tier": "gold",
+            "desc": "폭발 반경의 68%에 1.5초간 잔화를 남겨 20% 피해를 3회 주고 처음 닿으면 연소시킵니다. 잔화는 중첩되지 않습니다.",
+            "unlock": ""
           },
           {
-            "id": "gl_gravity",
-            "name": "중력장 유탄",
-            "desc": "폭발 전 적을 중심으로 끌기",
-            "mutex": "gold_form",
-            "icon": "icons/augments/gl_gravity.png"
-          },
-          {
-            "id": "gl_thermobaric",
             "name": "열압력 유탄",
-            "desc": "폭발 넉백 강화, 피해 상승",
-            "mutex": "gold_form",
-            "icon": "icons/augments/gl_thermobaric.png"
+            "tier": "gold",
+            "desc": "폭심 적에게 파쇄, 외곽 적에게 55px 밀치기와 0.6초간 30% 둔화를 줍니다.",
+            "unlock": ""
           },
           {
-            "id": "gl_cluster_small",
-            "name": "고밀도 소형탄",
-            "desc": "장탄 +20, 연사 +35%, 폭발 반경 -30%",
-            "mutex": "gold_form",
-            "icon": "icons/augments/gl_cluster_small.png"
+            "name": "예비 탄띠",
+            "tier": "gold",
+            "desc": "발사 후 1초 안에 다른 총으로 적이나 유탄을 맞히면 1발 보충. 단독 시 폭심 2회. 재사용 1.5초.",
+            "unlock": ""
+          },
+          {
+            "name": "열풍",
+            "tier": "gold",
+            "desc": "반경 +25%, 탄창 −1. 폭심에서 연소를 정산하면 40% 열파를 방출합니다.",
+            "unlock": "침묵의 성소"
           }
         ],
         "prism": [
           {
-            "id": "gl_ap",
-            "name": "철갑 직사탄",
-            "desc": "직선 즉시폭발, 반경 -20%, 피해 +45%",
-            "mutex": "",
-            "icon": "icons/augments/gl_ap.png"
+            "name": "파쇄 경로",
+            "tier": "prism",
+            "desc": "폭발 직후 비행 경로 3곳이 0.12초 간격으로 터집니다. 각 35%, 적 하나당 최대 2회.",
+            "unlock": ""
           },
           {
-            "id": "gl_spread",
             "name": "확산 집속탄",
-            "desc": "발사 시 추가 자탄",
-            "mutex": "",
-            "icon": "icons/augments/gl_spread.png"
+            "tier": "prism",
+            "desc": "외곽에 35% 자탄 4개를 뿌립니다. 직접 기폭하면 조준 방향으로 모입니다. 적 하나당 최대 2회.",
+            "unlock": ""
           },
           {
-            "id": "gl_barrage",
             "name": "융단 폭격 프로토콜",
-            "desc": "연사 속도 2배",
-            "mutex": "",
-            "icon": "icons/augments/gl_barrage.png"
+            "tier": "prism",
+            "desc": "3발마다 직전 두 착탄점 사이에 50% 추가 폭격 3회. 한 적에게 최대 2회.",
+            "unlock": ""
           },
           {
-            "id": "gl_chain",
             "name": "연쇄 기폭",
-            "desc": "유탄으로 적을 처치하면 그 자리에서 80% 피해로 한 번 더 폭발",
-            "mutex": "",
-            "icon": "icons/augments/gl_chain.png"
+            "tier": "prism",
+            "desc": "주 폭발 처치 또는 보스 폭심 명중 시 65% 재폭발. 주변 대기 유탄 최대 2개를 순차 기폭합니다.",
+            "unlock": ""
           }
         ]
-      }
+      },
+      "innate": "폭심 조준  ·  중심 35% 안에서 치명타가 발생하고 남은 연소 피해를 한 번에 줍니다.",
+      "move": "첫 적에 닿으면 폭발",
+      "rest": "조준 지점에 넓은 폭발"
+    },
+    {
+      "id": "assault_rifle",
+      "name": "자동화기",
+      "kind": "weapon",
+      "icon": "icons/held/assault_rifle.png",
+      "bands": {
+        "silver": [
+          {
+            "name": "AK 모잠비크 드릴",
+            "tier": "silver",
+            "desc": "3연발 점사. 0.07초 간격, 다음 점사까지 0.26초. 같은 적 3발 적중 시 마지막 탄 +65%와 35% 소폭발.",
+            "unlock": ""
+          },
+          {
+            "name": "MP5 정밀 제압형",
+            "tier": "silver",
+            "desc": "탄창 30발. 연속 5발 명중마다 위력 +5%, 최대 +30%. 빗나가면 한 단계 감소. 장전·전환 시 유지.",
+            "unlock": ""
+          },
+          {
+            "name": "P90 과열탄창",
+            "tier": "silver",
+            "desc": "탄창 44발. 12발 연속 사격 후 매 3발째 45% 폭발. 24발 도달 시 0.5초 강제 냉각. 쉴 때 0.4초마다 열을 8씩 낮춘다.",
+            "unlock": ""
+          },
+          {
+            "name": "MAC10 납탄 분무기",
+            "tier": "silver",
+            "desc": "간격 ×0.70, 위력 88%, 사거리 −20%. 대시 또는 1초 이동 후 첫 정지 사격 시 6발 보충, 2초에 한 번.",
+            "unlock": ""
+          },
+          {
+            "name": "기관총",
+            "tier": "silver",
+            "desc": "탄창 60발, 위력 86%. 연속 발사당 간격 −2%, 최대 −32%. 이동 사격 중 이동 속도 −12%. 장전 시간 +25%, 0.5초 쉬면 가속 해제.",
+            "unlock": ""
+          }
+        ],
+        "gold": [
+          {
+            "name": "기선제압",
+            "tier": "gold",
+            "desc": "이 총을 1초 이상 쉬었다가 맞힌 첫 4발에 관통 +1, 약점 누적 +1씩. 3초에 한 번. Q만 눌러서는 충전되지 않는다.",
+            "unlock": ""
+          },
+          {
+            "name": "견착 자세",
+            "tier": "gold",
+            "desc": "0.35초 정지 후 첫 약점 생성 시 해당 적에게 80% 보정탄. 사격 중 1초마다 1회. 이동 중에는 다음 견착에 걸리는 시간만 초기화.",
+            "unlock": ""
+          },
+          {
+            "name": "기동 사격",
+            "tier": "gold",
+            "desc": "이동 사격 6발마다 다음 3발을 정지 위력·간격으로 발사. 장전 시 저장 최대 3발, 약점 적중 시 추가 1발 충전은 1초에 한 번.",
+            "unlock": "끝없는 행진"
+          },
+          {
+            "name": "예비 탄띠",
+            "tier": "gold",
+            "desc": "탄창 +12발, 장전 시간 +10%. 이 총으로 8발 소비한 다음부터 다른 총을 쓰는 동안 초당 3발 벨트 급탄. 장전 중 중복 금지.",
+            "unlock": "심연 4"
+          }
+        ],
+        "prism": [
+          {
+            "name": "불릿타임",
+            "tier": "prism",
+            "desc": "대시 후 1초 안에 약점을 깨면 1.2초간 일반 적 55% 둔화, 이 총의 탄 소모 없음. 대시 금지 시 1초 이동 후 가능. 재사용 7초.",
+            "unlock": ""
+          },
+          {
+            "name": "탄막 폭풍",
+            "tier": "prism",
+            "desc": "본탄 2발마다 좌우 12도에 35% 보조탄 1발씩. 서로 다른 적에게 명중하면 다음 본탄은 관통 +2. 보조탄은 약점 누적 제외.",
+            "unlock": ""
+          },
+          {
+            "name": "과열 방출",
+            "tier": "prism",
+            "desc": "실탄 12발마다 전방 110px에 200% 열파. 마지막 탄은 직전 열파 이후 최소 6발 소모 시 300% 원형 열파로 대체. 연소 부여.",
+            "unlock": ""
+          },
+          {
+            "name": "예광탄",
+            "tier": "prism",
+            "desc": "매 4번째 실탄이 확정 치명타. 그 탄이 약점이 있던 적을 맞히면 1.5초 뒤 같은 표적에 100% 추적 사격 1회.",
+            "unlock": "심연 1"
+          }
+        ]
+      },
+      "innate": "집중 사격  ·  1.2초 안에 4발 명중 시 약점 부여. 둔화되지 않은 일반 적은 0.6초간 35% 둔화.",
+      "move": "위력 95% · 명중과 열 유지",
+      "rest": "0.6초 연사 후 퍼짐 절반"
+    },
+    {
+      "id": "sniper",
+      "name": "저격총",
+      "kind": "weapon",
+      "icon": "icons/held/sniper.png",
+      "bands": {
+        "silver": [
+          {
+            "name": "대물 저격",
+            "tier": "silver",
+            "desc": "조준 ×1.30, 장전 ×1.05, 위력 150%. 파쇄 대상은 조준 중 사선상 0.15초 유지 시 남은 조준 시간 절반. 발당 1회.",
+            "unlock": ""
+          },
+          {
+            "name": "반자동 저격",
+            "tier": "silver",
+            "desc": "탄창 4발, 조준 ×0.60, 위력 58%, 탄간 간격 0.22초. 탄창을 비워야 첫 탄 보상 재충전.",
+            "unlock": ""
+          },
+          {
+            "name": "레일 저격",
+            "tier": "silver",
+            "desc": "투사체를 즉발 선형 사격으로 전환. 위력 100%, 선 양옆 24px 적에게 30% 잔파. 본탄을 맞은 대상은 잔파 제외.",
+            "unlock": ""
+          },
+          {
+            "name": "유령탄",
+            "tier": "silver",
+            "desc": "직접 위력 90%. 첫 표적에서 150px 안의 저체력 적 한 명에게 55% 추적 잔상. 단독 적이면 30% 재타격.",
+            "unlock": ""
+          }
+        ],
+        "gold": [
+          {
+            "name": "안정 개머리판",
+            "tier": "gold",
+            "desc": "0.4초 이상 이동 후 멈춰 시작한 조준 −30%. 이동 역할로 쓰면 이동 1초마다 다음 조준 −20%. 한 발에 하나만 적용.",
+            "unlock": ""
+          },
+          {
+            "name": "스팟터",
+            "tier": "gold",
+            "desc": "0.15초 조준하면 선상의 첫 적을 0.6초간 30% 둔화하고 약점 표시. 대상당 3초. 조준이 0.15초 미만이면 발사 직전에 적용.",
+            "unlock": ""
+          },
+          {
+            "name": "철갑탄",
+            "tier": "gold",
+            "desc": "관통 대상 +2명. 이미 파쇄된 적 명중 시 파쇄를 소모하고 후방 100px까지 60% 파편 관통. 적 하나당 최대 2회. 무한 관통과 조합하면 폭 +20px, 넓어진 가장자리는 위력 55%.",
+            "unlock": ""
+          },
+          {
+            "name": "첫 빛",
+            "tier": "gold",
+            "desc": "탄창 첫 발로 약점 또는 원거리 치명타 성공 시 다음 장전 시간 −30%, 한 번만 예약. 첫 발의 조준선 폭 +15px.",
+            "unlock": "심연 5"
+          }
+        ],
+        "prism": [
+          {
+            "name": "처형 조준",
+            "tier": "prism",
+            "desc": "체력 35% 이하인 적 직격 시 해당 적에 한해 본탄 위력 ×1.8. 보스 ×1.35. 처형인 즉사 판정 전에 한 번만 적용.",
+            "unlock": ""
+          },
+          {
+            "name": "충격파 탄두",
+            "tier": "prism",
+            "desc": "처음 3명에게 65px 충격파 32%. 같은 적이 받는 충격파는 합계 64% 제한. 단독 치명타는 충격파 45%.",
+            "unlock": ""
+          },
+          {
+            "name": "오버워치",
+            "tier": "prism",
+            "desc": "장전 시작 시 마지막 사선에 1초간 감시선. 먼저 가로지른 적 또는 이미 선 위인 적에게 65% 자동 저격 1회. 재사용 2.5초.",
+            "unlock": ""
+          },
+          {
+            "name": "관통 궤도",
+            "tier": "prism",
+            "desc": "사거리 내 무한 관통. 1명 통과마다 다음 대상 +15%, 최대 +60%. 300px 이상 직격한 첫 적에게도 +30% 적용. 합계 +60% 상한.",
+            "unlock": ""
+          }
+        ]
+      },
+      "innate": "사선 정렬  ·  약점이 있거나 300px 이상 떨어진 적, 관통한 두 번째 적부터 치명타입니다.",
+      "move": "0.28초 조준 · 최대 2명",
+      "rest": "0.48초 조준 · 최대 5명"
+    },
+    {
+      "id": "taser",
+      "name": "레이저 소총",
+      "kind": "weapon",
+      "icon": "icons/held/taser.png",
+      "bands": {
+        "silver": [
+          {
+            "name": "레이저 리피터",
+            "tier": "silver",
+            "desc": "두 자세 모두 0.18초마다 32% 기본 광선. 4번째는 100% 충전 광선으로 대체. 이동 중 일반·충전 광선 모두 ×0.80. 이동 충전탄은 폭 17px. 충전 광선은 공명 가능.",
+            "unlock": ""
+          },
+          {
+            "name": "집광 렌즈",
+            "tier": "silver",
+            "desc": "폭 −30%, 사거리 +30%, 위력 125%. 선상에 적이 한 명이면 감전 부여 후 지속시간 +1초.",
+            "unlock": ""
+          },
+          {
+            "name": "고출력 레이저",
+            "tier": "silver",
+            "desc": "정지 충전 0.80초, 위력 165%. 이동은 간격 0.46초, 위력 72%. 이동 광선 2회 명중 시 다음 정지 충전 −0.25초, 1회 저장.",
+            "unlock": ""
+          },
+          {
+            "name": "반발 레이저",
+            "tier": "silver",
+            "desc": "폭 +40%, 위력 97%. 정지 충전탄은 50px, 이동은 20px 밀어낸다. 대상별 0.6초. 면역 적은 감전 지속 +0.5초.",
+            "unlock": ""
+          }
+        ],
+        "gold": [
+          {
+            "name": "중력 광선",
+            "tier": "gold",
+            "desc": "본 광선 발사 직전 중심선 55px 이내의 일반 적을 선 쪽으로 30px 이동. 반발과 조합 시 가로로 모은 뒤 전방으로 민다. 0.6초 간격.",
+            "unlock": ""
+          },
+          {
+            "name": "공명 표식",
+            "tier": "gold",
+            "desc": "같은 대상 2회 명중 시 55px에 40% 전격 폭발. 빔 한 번에 적 하나당 최대 2회. 재사용 0.75초. 스스로 감전을 소모하지 않는 보조 피해.",
+            "unlock": ""
+          },
+          {
+            "name": "유도 분사",
+            "tier": "gold",
+            "desc": "0.65초마다 직접 명중 시 미타격 적 1명에게 45% 유도 빔과 감전. 단독이면 원 표적에 25%, 감전 재부여 없음.",
+            "unlock": ""
+          },
+          {
+            "name": "섬광",
+            "tier": "gold",
+            "desc": "충전 시간 −25%, 이동 광선 간격 −15%. 리피터는 대신 3발마다 충전탄. 충전탄 위력 −10%.",
+            "unlock": "심연 8"
+          }
+        ],
+        "prism": [
+          {
+            "name": "이온 잔류",
+            "tier": "prism",
+            "desc": "충전 광선 또는 이동 광선 3회마다 0.35초 뒤 같은 선에 55% 잔상. 주광선이 만든 감전을 소모하지 않는다. 최소 0.55초 간격.",
+            "unlock": ""
+          },
+          {
+            "name": "플라즈마 폭발",
+            "tier": "prism",
+            "desc": "충전 광선 끝 또는 이동 광선 3회째 끝에서 85px 폭발 80%. 끝점은 마지막 적 위치 우선. 감전 적에게 파쇄 부여. 최소 0.6초.",
+            "unlock": ""
+          },
+          {
+            "name": "작열 궤적",
+            "tier": "prism",
+            "desc": "충전 광선 또는 3번째 이동 광선 경로에 1.2초 불길. 0.4초마다 25%, 세 번 맞을 때마다 연소. 궤적이 겹쳐도 피해는 한 번.",
+            "unlock": ""
+          },
+          {
+            "name": "분광 렌즈",
+            "tier": "prism",
+            "desc": "감전 소비 시 근처 최대 3명에게 40% 빔. 다른 적이 없으면 본체에 55% 반사 1회. 이 총이 만든 감전을 다른 총이 소비해도 작동. 0.6초 간격.",
+            "unlock": ""
+          }
+        ]
+      },
+      "innate": "공명 방전  ·  충전 광선으로 감전을 걸고, 감전된 대상을 다시 맞히면 전격이 퍼집니다.",
+      "move": "짧은 광선 2회 명중 시 감전",
+      "rest": "0.5초 충전 · 직선 경직과 방전"
+    },
+    {
+      "id": "emp_launcher",
+      "name": "바주카",
+      "kind": "weapon",
+      "icon": "icons/held/emp_launcher.png",
+      "bands": {
+        "silver": [
+          {
+            "name": "연쇄 EMP",
+            "tier": "silver",
+            "desc": "본체 위력 85%. 폭발 시 120px 내 다른 적 최대 3명에게 40% 전격. 다른 적이 없으면 첫 적에 25% 재타격. 연쇄에 파쇄 없음.",
+            "unlock": ""
+          },
+          {
+            "name": "지연 구체",
+            "tier": "silver",
+            "desc": "탄속 −30%. 직격 시 0.45초 부착 후 폭발, 반경 +20%, 직격 125%, 주변 100%. 대상 사망 시 즉시 폭발. 직격 여부는 부착 때 확정.",
+            "unlock": ""
+          },
+          {
+            "name": "EMP 지뢰",
+            "tier": "silver",
+            "desc": "직격 시 70% 주 폭발 후 그 자리에 0.75초 뒤 55% 보조 폭발. 빗나가면 사거리 끝에서 2초간 100% 접촉 지뢰. 활성 최대 3개.",
+            "unlock": ""
+          },
+          {
+            "name": "집속 EMP",
+            "tier": "silver",
+            "desc": "반경 −20%, 직격 위력 125%. 파쇄를 소모하면 100px 뒤까지 35% 관통파. 직접 피해는 1회만 적용.",
+            "unlock": ""
+          }
+        ],
+        "gold": [
+          {
+            "name": "마비 펄스",
+            "tier": "gold",
+            "desc": "주 폭발에 맞은 일반 적 경직 0.55초. 같은 대상 1.5초 간격. 면역 대상은 2초 약점 부여, 3초에 1회.",
+            "unlock": ""
+          },
+          {
+            "name": "광역 코일",
+            "tier": "gold",
+            "desc": "폭발 반경 +25%. 반경 바깥쪽 절반에 맞은 적 최대 4명에게 감전. 혼자면 직격 대상에게 감전.",
+            "unlock": ""
+          },
+          {
+            "name": "여분 전지",
+            "tier": "gold",
+            "desc": "탄창 +2. 파쇄를 소비하면 다음 본탄 간격 −30%. 한 발 고정에선 대신 파쇄 소모 후 장전 −25%.",
+            "unlock": ""
+          },
+          {
+            "name": "자기 가속",
+            "tier": "gold",
+            "desc": "탄속 +45%. 약점 또는 감전이 있는 적 방향으로 최대 15도 보정. 다른 적을 관통하지 않으며 정면 명중 우선.",
+            "unlock": "도박사의 운명"
+          }
+        ],
+        "prism": [
+          {
+            "name": "블랙아웃",
+            "tier": "prism",
+            "desc": "직격 3회마다 반경 145%의 외곽파. 65% 피해 및 0.8초 경직. 마비와 중첩 시 긴 시간만 적용. 보스에게는 파쇄 1회.",
+            "unlock": ""
+          },
+          {
+            "name": "탄두 회수",
+            "tier": "prism",
+            "desc": "주 폭발 처치 또는 파쇄 소모 시 1발 보충. 장전 중이면 대신 남은 시간 −0.5초. 사격당 한 번, 재사용 1.3초.",
+            "unlock": ""
+          },
+          {
+            "name": "이온 폭풍",
+            "tier": "prism",
+            "desc": "착탄 후 폭발 반경의 85% 안에 0.3초마다 25% 전격 3회. 첫 틱은 감전, 마지막 틱은 일반 적을 20px 중심으로 당긴다. 같은 적에게 가장 최근 폭풍만 적용.",
+            "unlock": ""
+          },
+          {
+            "name": "과충전",
+            "tier": "prism",
+            "desc": "마지막 탄 위력 200%. 직격 시 0.35초 뒤 강화된 위력의 60% 추가 폭발. 3발 이상 실소모 후 발동. 장전과 전환에도 소모 기록 보존.",
+            "unlock": ""
+          }
+        ]
+      },
+      "innate": "파쇄 탄두  ·  직격으로 파쇄를 남깁니다. 이미 파쇄된 적은 표식을 소모하고 치명타로 맞힙니다.",
+      "move": "탄속 +20% · 반경 64px",
+      "rest": "직격 시 주변 경직 · 반경 80px"
     }
   ],
   "supports": [
     {
       "id": "bomb_support",
-      "name": "폭격 지원",
       "kind": "support",
-      "icon": "icons/augments/bomb_support.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "폭격 지원",
       "bands": {
         "silver": [
           {
-            "id": "bs_dual",
-            "name": "쌍투하",
-            "desc": "폭격을 한 번 더 떨어뜨린다",
-            "mutex": "",
-            "icon": "icons/augments/bomb_support.png"
-          },
-          {
-            "id": "bs_mark",
             "name": "유도 표식",
-            "desc": "가장 가까운 적을 추적. 핀포인트가 빗나가면 대신 유도",
-            "mutex": "",
-            "icon": "icons/augments/bomb_support.png"
+            "desc": "가장 가까운 적을 추적. 핀포인트가 빗나가면 대신 유도"
           },
           {
-            "id": "bs_fast",
+            "name": "쌍투하",
+            "desc": "폭격을 한 번 더 떨어뜨린다"
+          },
+          {
             "name": "파편 폭격",
-            "desc": "폭격 직전 착탄점 주변에 십자형 파편 폭발",
-            "mutex": "",
-            "icon": "icons/augments/bomb_support.png"
+            "desc": "폭격 직전 착탄점 주변에 십자형 파편 폭발"
           }
         ],
         "gold": [
           {
-            "id": "bs_napalm",
-            "name": "네이팜",
-            "desc": "탄착 후 잔화 폭발이 한 번 더",
-            "mutex": "bs_gold",
-            "icon": "icons/augments/bomb_support.png"
-          },
-          {
-            "id": "bs_carpet",
-            "name": "융단 투하",
-            "desc": "탄착점 주변에 소형 폭격 3발",
-            "mutex": "bs_gold",
-            "icon": "icons/augments/bomb_support.png"
-          },
-          {
-            "id": "bs_shock",
             "name": "충격 폭격",
-            "desc": "탄착 시 적을 강하게 밀어낸다",
-            "mutex": "bs_gold",
-            "icon": "icons/augments/bomb_support.png"
+            "desc": "탄착 시 적을 강하게 밀어낸다"
+          },
+          {
+            "name": "융단 투하",
+            "desc": "탄착점 주변에 소형 폭격 3발"
+          },
+          {
+            "name": "네이팜",
+            "desc": "탄착 후 잔화 폭발이 한 번 더"
           }
         ],
         "prism": [
           {
-            "id": "bs_doomsday",
-            "name": "종말 투하",
-            "desc": "초대형 폭심과 충격파",
-            "mutex": "bs_prism",
-            "icon": "icons/augments/bomb_support.png"
-          },
-          {
-            "id": "bs_orbit",
-            "name": "고리 폭격",
-            "desc": "착탄 뒤 고리 모양으로 잔해가 터진다",
-            "mutex": "bs_prism",
-            "icon": "icons/augments/bomb_support.png"
-          },
-          {
-            "id": "bs_precision",
             "name": "핀포인트",
-            "desc": "조준선의 적에게 정밀 폭격 후 소형 폭탄을 추가 투하",
-            "mutex": "bs_prism",
-            "icon": "icons/augments/bomb_support.png"
+            "desc": "조준선의 적에게 정밀 폭격 후 소형 폭탄을 추가 투하"
+          },
+          {
+            "name": "고리 폭격",
+            "desc": "착탄 뒤 고리 모양으로 잔해가 터진다"
+          },
+          {
+            "name": "종말 투하",
+            "desc": "초대형 폭심과 충격파"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/bomb_support.png"
     },
     {
       "id": "auto_mine",
-      "name": "자동 지뢰",
       "kind": "support",
-      "icon": "icons/augments/auto_mine.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "자동 지뢰",
       "bands": {
         "silver": [
           {
-            "id": "am_chain",
             "name": "연쇄 기폭",
-            "desc": "지뢰 폭발 시 주변에 2차 파편 폭발",
-            "mutex": "",
-            "icon": "icons/augments/auto_mine.png"
+            "desc": "지뢰 폭발 시 주변에 2차 파편 폭발"
           },
           {
-            "id": "am_decoy",
-            "name": "미끼 매설",
-            "desc": "지뢰를 하나 더 심는다",
-            "mutex": "",
-            "icon": "icons/augments/auto_mine.png"
-          },
-          {
-            "id": "am_quick",
             "name": "연막 매설",
-            "desc": "매설 순간 주변 적을 둔화시킨다",
-            "mutex": "",
-            "icon": "icons/augments/auto_mine.png"
+            "desc": "매설 순간 주변 적을 둔화시킨다"
+          },
+          {
+            "name": "미끼 매설",
+            "desc": "지뢰를 하나 더 심는다"
           }
         ],
         "gold": [
           {
-            "id": "am_cluster",
-            "name": "집속 지뢰",
-            "desc": "폭발이 짧게 3연타로 갈라진다",
-            "mutex": "am_gold",
-            "icon": "icons/augments/auto_mine.png"
-          },
-          {
-            "id": "am_seek",
-            "name": "추적 지뢰",
-            "desc": "폭발 직전에 주변 적을 지뢰 중심으로 끌어당긴다",
-            "mutex": "am_gold",
-            "icon": "icons/augments/auto_mine.png"
-          },
-          {
-            "id": "am_wide",
             "name": "도약 지뢰",
-            "desc": "설치할 때 가까운 적 쪽으로 지뢰가 도약한다",
-            "mutex": "am_gold",
-            "icon": "icons/augments/auto_mine.png"
+            "desc": "설치할 때 가까운 적 쪽으로 지뢰가 도약한다"
+          },
+          {
+            "name": "추적 지뢰",
+            "desc": "폭발 직전에 주변 적을 지뢰 중심으로 끌어당긴다"
+          },
+          {
+            "name": "집속 지뢰",
+            "desc": "폭발이 짧게 3연타로 갈라진다"
           }
         ],
         "prism": [
           {
-            "id": "am_nuke",
-            "name": "전술핵 지뢰",
-            "desc": "폭발 반경이 크게 커지고 화염 잔광",
-            "mutex": "am_prism",
-            "icon": "icons/augments/auto_mine.png"
-          },
-          {
-            "id": "am_barrage",
             "name": "섬광 지뢰",
-            "desc": "적을 둔화시키고 더 넓은 범위에 2차 폭발",
-            "mutex": "am_prism",
-            "icon": "icons/augments/auto_mine.png"
+            "desc": "적을 둔화시키고 더 넓은 범위에 2차 폭발"
           },
           {
-            "id": "am_trapnet",
             "name": "함정망",
-            "desc": "전방 양쪽에 소형 지뢰를 하나씩 추가 설치",
-            "mutex": "am_prism",
-            "icon": "icons/augments/auto_mine.png"
+            "desc": "전방 양쪽에 소형 지뢰를 하나씩 추가 설치"
+          },
+          {
+            "name": "전술핵 지뢰",
+            "desc": "폭발 반경이 크게 커지고 화염 잔광"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/auto_mine.png"
     },
     {
       "id": "explosive_rounds",
-      "name": "폭발탄약 보급",
       "kind": "support",
-      "icon": "icons/augments/explosive_rounds.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "발동 간격"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 0.65초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어.",
+      "name": "폭발탄약 보급",
       "bands": {
         "silver": [
           {
-            "id": "er_ricochet",
             "name": "도비 폭약",
-            "desc": "폭발탄이 근처 적에게 한 번 더 튀김",
-            "mutex": "",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발탄이 근처 적에게 한 번 더 튀김"
           },
           {
-            "id": "er_trail",
-            "name": "작열 궤적",
-            "desc": "폭발 위치에 잔화 장판",
-            "mutex": "",
-            "icon": "icons/augments/explosive_rounds.png"
-          },
-          {
-            "id": "er_pack",
             "name": "연속 뇌관",
-            "desc": "폭발이 전방으로 한 번 더 이어진다",
-            "mutex": "",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발이 전방으로 한 번 더 이어진다"
+          },
+          {
+            "name": "작열 궤적",
+            "desc": "폭발 위치에 잔화 장판"
           }
         ],
         "gold": [
           {
-            "id": "er_burst",
             "name": "연발 뇌관",
-            "desc": "폭발탄이 짧은 2연폭",
-            "mutex": "er_gold",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발탄이 짧은 2연폭"
           },
           {
-            "id": "er_shock",
-            "name": "충격 폭약",
-            "desc": "폭발 시 강한 넉백",
-            "mutex": "er_gold",
-            "icon": "icons/augments/explosive_rounds.png"
-          },
-          {
-            "id": "er_heat",
             "name": "고열 탄두",
-            "desc": "폭발 자리가 1초간 불타며 24% 피해를 3회 준다",
-            "mutex": "er_gold",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발 자리가 1초간 불타며 24% 피해를 3회 준다"
+          },
+          {
+            "name": "충격 폭약",
+            "desc": "폭발 시 강한 넉백"
           }
         ],
         "prism": [
           {
-            "id": "er_cataclysm",
             "name": "대격변 탄",
-            "desc": "폭발 반경과 화염이 대폭 강화",
-            "mutex": "er_prism",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발 반경과 화염이 대폭 강화"
           },
           {
-            "id": "er_storm",
             "name": "폭염 폭풍",
-            "desc": "폭발 주변에 불길이 세 갈래로 남는다",
-            "mutex": "er_prism",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발 주변에 불길이 세 갈래로 남는다"
           },
           {
-            "id": "er_core",
             "name": "공명 코어",
-            "desc": "폭발과 함께 전격이 퍼진다",
-            "mutex": "er_prism",
-            "icon": "icons/augments/explosive_rounds.png"
+            "desc": "폭발과 함께 전격이 퍼진다"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/explosive_rounds.png"
     },
     {
       "id": "sniper_support",
-      "name": "저격 지원",
       "kind": "support",
-      "icon": "icons/augments/sniper_support.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "저격 지원",
       "bands": {
         "silver": [
           {
-            "id": "ss_mark",
-            "name": "표적 마킹",
-            "desc": "저격 지원 명중 적에게 추가 표식 피해",
-            "mutex": "",
-            "icon": "icons/augments/sniper_support.png"
-          },
-          {
-            "id": "ss_pierce",
             "name": "관통 지원",
-            "desc": "지원탄이 적을 관통해 뒤쪽도 타격",
-            "mutex": "",
-            "icon": "icons/augments/sniper_support.png"
+            "desc": "지원탄이 적을 관통해 뒤쪽도 타격"
           },
           {
-            "id": "ss_cool",
             "name": "예광 조준",
-            "desc": "발사 전에 조준 광선으로 표적 주변 적을 1초간 50% 둔화",
-            "mutex": "",
-            "icon": "icons/augments/sniper_support.png"
+            "desc": "발사 전에 조준 광선으로 표적 주변 적을 1초간 50% 둔화"
+          },
+          {
+            "name": "표적 마킹",
+            "desc": "저격 지원 명중 적에게 추가 표식 피해"
           }
         ],
         "gold": [
           {
-            "id": "ss_volley",
             "name": "지원 연사",
-            "desc": "저격 지원이 2연발",
-            "mutex": "ss_gold",
-            "icon": "icons/augments/sniper_support.png"
+            "desc": "저격 지원이 2연발"
           },
           {
-            "id": "ss_exec",
-            "name": "처형 조준",
-            "desc": "체력 낮은 적에게 추가 피해",
-            "mutex": "ss_gold",
-            "icon": "icons/augments/sniper_support.png"
-          },
-          {
-            "id": "ss_focus",
             "name": "약점 조준",
-            "desc": "체력이 낮은 적부터 저격한다",
-            "mutex": "ss_gold",
-            "icon": "icons/augments/sniper_support.png"
+            "desc": "체력이 낮은 적부터 저격한다"
+          },
+          {
+            "name": "처형 조준",
+            "desc": "체력 낮은 적에게 추가 피해"
           }
         ],
         "prism": [
           {
-            "id": "ss_rail",
-            "name": "레일 지원",
-            "desc": "레이저 궤적과 함께 고위력 일격",
-            "mutex": "ss_prism",
-            "icon": "icons/augments/sniper_support.png"
-          },
-          {
-            "id": "ss_horizon",
-            "name": "지평선 사격",
-            "desc": "먼 적부터 저격. 약점 조준과 함께 쓰면 거리와 남은 체력을 함께 고려",
-            "mutex": "ss_prism",
-            "icon": "icons/augments/sniper_support.png"
-          },
-          {
-            "id": "ss_ghost",
             "name": "유령 탄도",
-            "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다",
-            "mutex": "ss_prism",
-            "icon": "icons/augments/sniper_support.png"
+            "desc": "같은 자리에 잔상 저격이 한 번 더 떨어진다"
+          },
+          {
+            "name": "레일 지원",
+            "desc": "레이저 궤적과 함께 고위력 일격"
+          },
+          {
+            "name": "지평선 사격",
+            "desc": "먼 적부터 저격. 약점 조준과 함께 쓰면 거리와 남은 체력을 함께 고려"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/sniper_support.png"
     },
     {
       "id": "auto_turret",
-      "name": "자동포탑",
       "kind": "support",
-      "icon": "icons/augments/auto_turret.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "자동포탑",
       "bands": {
         "silver": [
           {
-            "id": "at_twin",
-            "name": "이중 총열",
-            "desc": "다른 적에게 95% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격",
-            "mutex": "",
-            "icon": "icons/augments/auto_turret.png"
-          },
-          {
-            "id": "at_scan",
             "name": "광역 스캔",
-            "desc": "포탑이 가장 먼 적도 우선 견제",
-            "mutex": "",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "포탑이 가장 먼 적도 우선 견제"
           },
           {
-            "id": "at_cool",
+            "name": "이중 총열",
+            "desc": "다른 적에게 95% 추가 사격. 적이 하나면 같은 적에게 30% 추가 사격"
+          },
+          {
             "name": "제압 사격",
-            "desc": "사격에 맞은 적을 잠시 둔화시킨다",
-            "mutex": "",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "사격에 맞은 적을 잠시 둔화시킨다"
           }
         ],
         "gold": [
           {
-            "id": "at_gatling",
             "name": "개틀링",
-            "desc": "포탑 연사가 폭주한다",
-            "mutex": "at_gold",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "포탑 연사가 폭주한다"
           },
           {
-            "id": "at_shred",
             "name": "장갑 파쇄",
-            "desc": "명중 지점에 35% 피해를 주는 소형 폭발",
-            "mutex": "at_gold",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "명중 지점에 35% 피해를 주는 소형 폭발"
           },
           {
-            "id": "at_heavy",
             "name": "철갑탄",
-            "desc": "네 발마다 작은 폭발탄을 쏜다",
-            "mutex": "at_gold",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "네 발마다 작은 폭발탄을 쏜다"
           }
         ],
         "prism": [
           {
-            "id": "at_bastion",
             "name": "요새 포탑",
-            "desc": "포탑 수명 +25%, 화력 +15%",
-            "mutex": "at_prism",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "포탑 수명 +25%, 화력 +15%"
           },
           {
-            "id": "at_battery",
             "name": "연계 포대",
-            "desc": "사격이 근처 다른 적에게 스파크로 튄다",
-            "mutex": "at_prism",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "사격이 근처 다른 적에게 스파크로 튄다"
           },
           {
-            "id": "at_siege",
             "name": "공성 포탑",
-            "desc": "6발마다 표적 위로 광역 포탄 낙하",
-            "mutex": "at_prism",
-            "icon": "icons/augments/auto_turret.png"
+            "desc": "6발마다 표적 위로 광역 포탄 낙하"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/auto_turret.png"
     },
     {
       "id": "orbit_laser",
-      "name": "궤도 레이저",
       "kind": "support",
-      "icon": "icons/augments/orbit_laser.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "궤도 레이저",
       "bands": {
         "silver": [
           {
-            "id": "ol_split",
-            "name": "분광 빔",
-            "desc": "궤도 레이저가 갈라져 추가 타격",
-            "mutex": "",
-            "icon": "icons/augments/orbit_laser.png"
-          },
-          {
-            "id": "ol_linger",
             "name": "잔광",
-            "desc": "빔 경로에 짧은 잔열 피해",
-            "mutex": "",
-            "icon": "icons/augments/orbit_laser.png"
+            "desc": "빔 경로에 짧은 잔열 피해"
           },
           {
-            "id": "ol_cool",
+            "name": "분광 빔",
+            "desc": "궤도 레이저가 갈라져 추가 타격"
+          },
+          {
             "name": "역궤도",
-            "desc": "반대 방향으로도 짧은 빔이 나간다",
-            "mutex": "",
-            "icon": "icons/augments/orbit_laser.png"
+            "desc": "반대 방향으로도 짧은 빔이 나간다"
           }
         ],
         "gold": [
           {
-            "id": "ol_sweep",
-            "name": "소탕 스윕",
-            "desc": "빔이 호를 그리며 쓸어버린다",
-            "mutex": "ol_gold",
-            "icon": "icons/augments/orbit_laser.png"
-          },
-          {
-            "id": "ol_lance",
             "name": "궤도 랜스",
-            "desc": "빔 길이 3칸 증가, 직격 피해 +20%",
-            "mutex": "ol_gold",
-            "icon": "icons/augments/orbit_laser.png"
+            "desc": "빔 길이 3칸 증가, 직격 피해 +20%"
           },
           {
-            "id": "ol_burn",
+            "name": "소탕 스윕",
+            "desc": "빔이 호를 그리며 쓸어버린다"
+          },
+          {
             "name": "작열 궤도",
-            "desc": "빔 경로를 따라 불길이 차례로 폭발",
-            "mutex": "ol_gold",
-            "icon": "icons/augments/orbit_laser.png"
+            "desc": "빔 경로를 따라 불길이 차례로 폭발"
           }
         ],
         "prism": [
           {
-            "id": "ol_sun",
-            "name": "태양창",
-            "desc": "빔 경로에 연쇄 화염 폭발을 일으키고 끝에서 폭발",
-            "mutex": "ol_prism",
-            "icon": "icons/augments/orbit_laser.png"
-          },
-          {
-            "id": "ol_halo",
-            "name": "헤일로",
-            "desc": "발사 지점과 전방에서 수직으로 두 줄의 빔이 갈라진다",
-            "mutex": "ol_prism",
-            "icon": "icons/augments/orbit_laser.png"
-          },
-          {
-            "id": "ol_pulse",
             "name": "펄스 궤도",
-            "desc": "빔을 따라 충격파가 퍼지고 끝에서 한 번 더 폭발",
-            "mutex": "ol_prism",
-            "icon": "icons/augments/orbit_laser.png"
+            "desc": "빔을 따라 충격파가 퍼지고 끝에서 한 번 더 폭발"
+          },
+          {
+            "name": "태양창",
+            "desc": "빔 경로에 연쇄 화염 폭발을 일으키고 끝에서 폭발"
+          },
+          {
+            "name": "헤일로",
+            "desc": "발사 지점과 전방에서 수직으로 두 줄의 빔이 갈라진다"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/orbit_laser.png"
     },
     {
       "id": "combat_drone",
-      "name": "전투드론",
       "kind": "support",
-      "icon": "icons/augments/combat_drone.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "항상 따라다니는 장비라 쿨타임 카드가 나오지 않아.",
+      "name": "전투드론",
       "bands": {
         "silver": [
           {
-            "id": "cd_twin",
             "name": "이중 사격",
-            "desc": "드론이 두 번째 적에게도 사격",
-            "mutex": "",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "드론이 두 번째 적에게도 사격"
           },
           {
-            "id": "cd_zap",
             "name": "전격 탄두",
-            "desc": "명중 시 전격 스플래시",
-            "mutex": "",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "명중 시 전격 스플래시"
           },
           {
-            "id": "cd_cool",
             "name": "표식 사격",
-            "desc": "3발마다 표적에 섬광이 내려꽂혀 주변에 130% 피해",
-            "mutex": "",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "3발마다 표적에 섬광이 내려꽂혀 주변에 130% 피해"
           }
         ],
         "gold": [
           {
-            "id": "cd_missile",
-            "name": "마이크로 미사일",
-            "desc": "4발마다 표적에 소형 미사일을 발사해 150% 광역 피해",
-            "mutex": "cd_gold",
-            "icon": "icons/augments/combat_drone.png"
-          },
-          {
-            "id": "cd_guard",
             "name": "호위 드론",
-            "desc": "드론이 더 가까이 돌며 연사",
-            "mutex": "cd_gold",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "드론이 더 가까이 돌며 연사"
           },
           {
-            "id": "cd_amp",
             "name": "관통 드론",
-            "desc": "뒤쪽 적을 관통한 탄환이 한 번 더 폭발",
-            "mutex": "cd_gold",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "뒤쪽 적을 관통한 탄환이 한 번 더 폭발"
+          },
+          {
+            "name": "마이크로 미사일",
+            "desc": "4발마다 표적에 소형 미사일을 발사해 150% 광역 피해"
           }
         ],
         "prism": [
           {
-            "id": "cd_overclock",
-            "name": "오버클럭",
-            "desc": "드론 사격이 폭주하며 궤적 이펙트 강화",
-            "mutex": "cd_prism",
-            "icon": "icons/augments/combat_drone.png"
-          },
-          {
-            "id": "cd_swarm",
             "name": "잔향 사격",
-            "desc": "같은 적을 추가로 쏘고 근처 적에게도 잔상이 튄다",
-            "mutex": "cd_prism",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "같은 적을 추가로 쏘고 근처 적에게도 잔상이 튄다"
           },
           {
-            "id": "cd_raider",
+            "name": "오버클럭",
+            "desc": "드론 사격이 폭주하며 궤적 이펙트 강화"
+          },
+          {
             "name": "강하 습격",
-            "desc": "5발마다 강하 폭격으로 200% 광역 피해",
-            "mutex": "cd_prism",
-            "icon": "icons/augments/combat_drone.png"
+            "desc": "5발마다 강하 폭격으로 200% 광역 피해"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/combat_drone.png"
     },
     {
       "id": "tesla_coil",
-      "name": "테슬라코일",
       "kind": "support",
-      "icon": "icons/augments/tesla_coil.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "테슬라코일",
       "bands": {
         "silver": [
           {
-            "id": "tc_fork",
-            "name": "분기 전격",
-            "desc": "테슬라가 두 번째 적에게 갈라진다",
-            "mutex": "",
-            "icon": "icons/augments/tesla_coil.png"
-          },
-          {
-            "id": "tc_linger",
-            "name": "잔류 전장",
-            "desc": "방전 위치에 짧은 전격 장판",
-            "mutex": "",
-            "icon": "icons/augments/tesla_coil.png"
-          },
-          {
-            "id": "tc_cool",
             "name": "감전 둔화",
-            "desc": "방전에 맞은 적을 잠시 둔화시킨다",
-            "mutex": "",
-            "icon": "icons/augments/tesla_coil.png"
+            "desc": "방전에 맞은 적을 잠시 둔화시킨다"
+          },
+          {
+            "name": "잔류 전장",
+            "desc": "방전 위치에 짧은 전격 장판"
+          },
+          {
+            "name": "분기 전격",
+            "desc": "테슬라가 두 번째 적에게 갈라진다"
           }
         ],
         "gold": [
           {
-            "id": "tc_storm",
-            "name": "뇌우 펄스",
-            "desc": "코일이 더 자주 방전하고 주변으로 번개를 뿌린다",
-            "mutex": "tc_gold",
-            "icon": "icons/augments/tesla_coil.png"
-          },
-          {
-            "id": "tc_over",
-            "name": "섬광 과전압",
-            "desc": "방전마다 하얀 섬광이 터지며 적을 둔화시킨다",
-            "mutex": "tc_gold",
-            "icon": "icons/augments/tesla_coil.png"
-          },
-          {
-            "id": "tc_pull",
             "name": "인력 코일",
-            "desc": "코일이 주변 적을 중심으로 끌어당긴다",
-            "mutex": "tc_gold",
-            "icon": "icons/augments/tesla_coil.png"
+            "desc": "코일이 주변 적을 중심으로 끌어당긴다"
+          },
+          {
+            "name": "섬광 과전압",
+            "desc": "방전마다 하얀 섬광이 터지며 적을 둔화시킨다"
+          },
+          {
+            "name": "뇌우 펄스",
+            "desc": "코일이 더 자주 방전하고 주변으로 번개를 뿌린다"
           }
         ],
         "prism": [
           {
-            "id": "tc_god",
-            "name": "뇌신 회로",
-            "desc": "코일에서 초대형 전격이 퍼진다",
-            "mutex": "tc_prism",
-            "icon": "icons/augments/tesla_coil.png"
-          },
-          {
-            "id": "tc_arc",
             "name": "이중 아크",
-            "desc": "코일 옆에 작은 방전이 하나 더 생긴다",
-            "mutex": "tc_prism",
-            "icon": "icons/augments/tesla_coil.png"
+            "desc": "코일 옆에 작은 방전이 하나 더 생긴다"
           },
           {
-            "id": "tc_reactor",
             "name": "반응로",
-            "desc": "방전마다 수명 +0.4초 (최대 4초)",
-            "mutex": "tc_prism",
-            "icon": "icons/augments/tesla_coil.png"
+            "desc": "방전마다 수명 +0.4초 (최대 4초)"
+          },
+          {
+            "name": "뇌신 회로",
+            "desc": "코일에서 초대형 전격이 퍼진다"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/tesla_coil.png"
     },
     {
       "id": "emp_shockwave",
-      "name": "EMP충격파",
       "kind": "support",
-      "icon": "icons/augments/emp_shockwave.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "발동 간격"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "발동에 필요한 사격 횟수가 등급별로 1·2·3발 줄어들어. 최소 0.60초 간격은 유지되고 1발 미만으로 줄어든 몫은 피해로 바뀌어.",
+      "name": "EMP충격파",
       "bands": {
         "silver": [
           {
-            "id": "es_chain",
-            "name": "연쇄 EMP",
-            "desc": "EMP가 근처 적에게 한 번 더 튀김",
-            "mutex": "",
-            "icon": "icons/augments/emp_shockwave.png"
-          },
-          {
-            "id": "es_stun",
             "name": "마비 파동",
-            "desc": "EMP 적중 적에게 강한 넉백",
-            "mutex": "",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "EMP 적중 적에게 강한 넉백"
           },
           {
-            "id": "es_cool",
+            "name": "연쇄 EMP",
+            "desc": "EMP가 근처 적에게 한 번 더 튀김"
+          },
+          {
             "name": "속박 파동",
-            "desc": "파동에 맞은 적을 잠시 둔화시킨다",
-            "mutex": "",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "파동에 맞은 적을 잠시 둔화시킨다"
           }
         ],
         "gold": [
           {
-            "id": "es_after",
-            "name": "잔류 방전",
-            "desc": "EMP 후 짧은 2차 파동",
-            "mutex": "es_gold",
-            "icon": "icons/augments/emp_shockwave.png"
-          },
-          {
-            "id": "es_nova",
-            "name": "EMP 노바",
-            "desc": "EMP 반경 +35%. 잠시 후 더 넓은 2차 파동",
-            "mutex": "es_gold",
-            "icon": "icons/augments/emp_shockwave.png"
-          },
-          {
-            "id": "es_amp",
             "name": "과부하 전이",
-            "desc": "주변 적 2명에게 전이한다. 연쇄 EMP와 함께 쓰면 3명",
-            "mutex": "es_gold",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "주변 적 2명에게 전이한다. 연쇄 EMP와 함께 쓰면 3명"
+          },
+          {
+            "name": "EMP 노바",
+            "desc": "EMP 반경 +35%. 잠시 후 더 넓은 2차 파동"
+          },
+          {
+            "name": "잔류 방전",
+            "desc": "EMP 후 짧은 2차 파동"
           }
         ],
         "prism": [
           {
-            "id": "es_blackout",
             "name": "블랙아웃",
-            "desc": "EMP 반경 +35%. EMP 노바와 함께 쓰면 총 +70%",
-            "mutex": "es_prism",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "EMP 반경 +35%. EMP 노바와 함께 쓰면 총 +70%"
           },
           {
-            "id": "es_pulse",
             "name": "이중 파동",
-            "desc": "잠시 뒤 작은 파동이 한 번 더 인다",
-            "mutex": "es_prism",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "잠시 뒤 작은 파동이 한 번 더 인다"
           },
           {
-            "id": "es_core",
             "name": "코어 붕괴",
-            "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다",
-            "mutex": "es_prism",
-            "icon": "icons/augments/emp_shockwave.png"
+            "desc": "체력이 낮은 적에게 파동이 한 번 더 박힌다"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/emp_shockwave.png"
     },
     {
       "id": "mortar_support",
-      "name": "박격포 지원",
       "kind": "support",
-      "icon": "icons/augments/mortar_support.png",
-      "stats": [
-        {
-          "id": "dmg",
-          "name": "피해량"
-        },
-        {
-          "id": "cd",
-          "name": "쿨타임"
-        },
-        {
-          "id": "area",
-          "name": "공격범위"
-        }
-      ],
-      "stats_note": "쿨타임 감소 한도는 65%야. 한도를 넘긴 만큼 피해가 증가해.",
+      "name": "박격포 지원",
       "bands": {
         "silver": [
           {
-            "id": "ms_airburst",
             "name": "공중폭발",
-            "desc": "탄착 전 공중에서 한 번 더 터진다",
-            "mutex": "",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "탄착 전 공중에서 한 번 더 터진다"
           },
           {
-            "id": "ms_salvo",
             "name": "확산 포격",
-            "desc": "더 넓은 원으로 포탄을 2발 더 발사",
-            "mutex": "",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "더 넓은 원으로 포탄을 2발 더 발사"
           },
           {
-            "id": "ms_cool",
             "name": "연막 포탄",
-            "desc": "탄착지가 적을 잠시 둔화시킨다",
-            "mutex": "",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "탄착지가 적을 잠시 둔화시킨다"
           }
         ],
         "gold": [
           {
-            "id": "ms_quake",
             "name": "지진 탄착",
-            "desc": "탄착 시 넓은 충격파",
-            "mutex": "ms_gold",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "탄착 시 넓은 충격파"
           },
           {
-            "id": "ms_cluster",
             "name": "집속 포탄",
-            "desc": "탄착 후 소형 자탄 폭발",
-            "mutex": "ms_gold",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "탄착 후 소형 자탄 폭발"
           },
           {
-            "id": "ms_heavy",
             "name": "철갑 포탄",
-            "desc": "포탄 피해 +25%, 넉백 강화",
-            "mutex": "ms_gold",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "포탄 피해 +25%, 넉백 강화"
           }
         ],
         "prism": [
           {
-            "id": "ms_siege",
             "name": "공성 포격",
-            "desc": "포탄 반경 +25%, 피해 +15%",
-            "mutex": "ms_prism",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "포탄 반경 +25%, 피해 +15%"
           },
           {
-            "id": "ms_barrage",
-            "name": "연장 포격",
-            "desc": "외곽 포격 후 가까운 적을 향해 2발 추가 포격",
-            "mutex": "ms_prism",
-            "icon": "icons/augments/mortar_support.png"
-          },
-          {
-            "id": "ms_apex",
             "name": "정점 포탄",
-            "desc": "가장 가까운 적 위로 정밀 포탄 1발 추가",
-            "mutex": "ms_prism",
-            "icon": "icons/augments/mortar_support.png"
+            "desc": "가장 가까운 적 위로 정밀 포탄 1발 추가"
+          },
+          {
+            "name": "연장 포격",
+            "desc": "외곽 포격 후 가까운 적을 향해 2발 추가 포격"
           }
         ]
-      }
+      },
+      "icon": "icons/augments/mortar_support.png"
     }
-  ]
+  ],
+  "common": {
+    "power": [
+      "합동 화력",
+      "두 무기의 기본 피해가 8% 증가합니다.",
+      "stat_damage"
+    ],
+    "speed": [
+      "기민한 방아쇠",
+      "공격·조준 속도 +6%. AK 점사 간격은 고정됩니다.",
+      "stat_aspeed"
+    ],
+    "reach": [
+      "사거리 확장",
+      "두 무기의 사거리와 폭발 반경이 6% 증가합니다.",
+      "stat_range"
+    ],
+    "reload": [
+      "신속 장전",
+      "두 무기의 장전 시간이 8% 단축됩니다.",
+      "stat_reload"
+    ],
+    "vitality": [
+      "생존 훈련",
+      "최대 체력이 8 증가하고 체력을 8 회복합니다.",
+      "heal_pack"
+    ]
+  }
 }

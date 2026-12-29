@@ -119,7 +119,7 @@ func check_stat_pools() -> void:
 
 
 func check_saved_promotion() -> void:
-	# 슬롯을 모두 채워 레벨업과 상자에서 능력치만 나오는 상태를 만든다.
+	# 본게임과 저장 복원에서 전용 증강, 공통 능력치, 지원 장비의 진행을 확인한다.
 	var game = root.get_node("Game")
 	var loadout = root.get_node("Loadout")
 	loadout.options.autosave = false
@@ -133,16 +133,16 @@ func check_saved_promotion() -> void:
 	var p = current_scene.player
 	assert(p.xp == 7 and p.can_reroll_offer())
 	p.apply_passive("weapon:pierce_pistol")
-	for id in ["pp_precise_load", "weapon:shotgun", "sg_explosive", "auto_mine", "am_chain", "combat_drone", "cd_twin", "bomb_support", "bs_dual", "sniper_support", "ss_mark"]:
+	assert(p.lab and not loadout.sandbox())
+	for id in ["lab:pp_dual","weapon:shotgun","lab:sg_double","auto_mine","am_chain","combat_drone","cd_twin","bomb_support","bs_dual","sniper_support","ss_mark"]:
 		p._grant_offer_card(id)
 	for i in 3:
-		p._grant_offer_card("wstat:pierce_pistol:stat_damage")
-		p._grant_offer_card("pstat:auto_mine:dmg")
-	assert(p.weapon_meta_band_for("pierce_pistol") == "gold" and p.support_rank("auto_mine") == 2)
-	p._grant_offer_card("pp_dual")
+		p._grant_offer_card("lab:power")
+	p._grant_offer_card("lab:pp_ricochet")
 	p._grant_offer_card("am_cluster")
-	p._grant_offer_card("wstat:pierce_pistol:stat_damage")
-	p._grant_offer_card("pstat:auto_mine:dmg")
+	assert(p.weapon_meta_band_for("pierce_pistol") == "gold")
+	assert(not p._can_gain_new_slot_item("wstat:pierce_pistol:stat_damage"))
+	assert(not p._can_gain_new_slot_item("pp_dual"))
 	p.weapon_bags.pierce_pistol.locked_stat_ids = ["stat_damage", "stat_damage", "stat_damage"]
 	p.passive_meta.auto_mine.locked_stats = ["dmg", "dmg", "dmg"]
 	assert(game.book.suspend(current_scene))
@@ -153,10 +153,10 @@ func check_saved_promotion() -> void:
 	assert(p.xp == 7 and not p.can_reroll_offer())
 	assert(not p.weapon_bags.pierce_pistol.has("locked_stat_ids"))
 	assert(not p.passive_meta.auto_mine.has("locked_stats"))
-	assert(p.weapon_band_fills_for("pierce_pistol") == [4, 2, 0])
-	assert(p.support_band_fills("auto_mine") == [4, 2, 0])
-	assert(is_equal_approx(p.weapon_stat_total_pct("pierce_pistol", "stat_damage"), 0.25))
-	assert(is_equal_approx(p.support_stat_total_pct("auto_mine", "dmg"), 0.25))
+	assert(p.weapon_band_fills_for("pierce_pistol")==[1,1,0])
+	assert(p.support_band_fills("auto_mine")==[1,1,0])
+	assert(p.lab.growth.common.power==3 and p.lab.role_id(false)=="pierce_pistol")
+	assert(p.lab.profile("pierce_pistol",p.augments,false).damage > 0)
 	p.passive_choice_offered.disconnect(current_scene.hud._on_passive_choice_offered)
 	seed(813)
 	for kind in ["level", "chest"]:
@@ -178,23 +178,18 @@ func check_saved_promotion() -> void:
 			for card in p.peek_offer_options():
 				seen[card] = true
 			p._close_offer()
-		assert("wstat:pierce_pistol:stat_reload" in seen and "pstat:auto_mine:cd" in seen)
-		assert("pstat:combat_drone:cd" not in seen)
-	for i in 2:
-		p._grant_offer_card("wstat:pierce_pistol:stat_reload")
-		p._grant_offer_card("pstat:auto_mine:cd")
-	assert(p.weapon_meta_band_for("pierce_pistol") == "prism" and p.support_rank("auto_mine") == 3)
-	p._grant_offer_card("pp_style")
+		assert(not seen.keys().any(func(id):return id.begins_with("wstat:") or id.begins_with("pstat:")))
+		if kind=="level":
+			assert("lab:reload" in seen)
+		else:
+			assert("lab:pp_magnum" in seen and "lab:pp_last_round" not in seen)
+	p._grant_offer_card("lab:pp_last_round")
 	p._grant_offer_card("am_nuke")
-	for i in 3:
-		p._grant_offer_card("wstat:pierce_pistol:stat_aspeed")
-		p._grant_offer_card("pstat:auto_mine:area")
-	assert(p.weapon_band_fills_for("pierce_pistol") == [4, 4, 4])
-	assert(p.support_band_fills("auto_mine") == [4, 4, 4])
-	assert(is_equal_approx(p.weapon_stat_total_pct("pierce_pistol", "stat_aspeed"), 0.45))
-	assert(is_equal_approx(p.support_stat_total_pct("auto_mine", "area"), 0.45))
-	for card in AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()):
-		assert(not card.contains("pierce_pistol") and not card.contains("auto_mine"))
+	assert(p.weapon_meta_band_for("pierce_pistol")=="prism")
+	assert(p.weapon_band_fills_for("pierce_pistol")==[1,1,1])
+	assert(p.support_band_fills("auto_mine")==[1,1,1])
+	p._grant_offer_card("lab:pp_magnum")
+	assert(p.has_aug("lab:pp_magnum") and not p.has_aug("lab:pp_dual") and p.augments.size()==3)
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await scene_changed
 	await process_frame

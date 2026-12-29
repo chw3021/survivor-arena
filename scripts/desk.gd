@@ -84,7 +84,7 @@ func track(id,detail,list) -> void:
 
 func compare() -> void:
 	var body := page("무기 성능 비교",920,menu._open_selection.bind("armory"))
-	UI.label(body,"기본 수치  ·  장탄과 재장전은 특성 적용 전 기준입니다.",16,UiTheme.C_ACCENT)
+	UI.label(body,"정지 사격 기준  ·  증강 없이 현재 시작 특성을 반영한 수치입니다.",16,UiTheme.C_ACCENT)
 	var grid := GridContainer.new()
 	grid.columns = 7
 	grid.add_theme_constant_override("h_separation",20)
@@ -92,9 +92,10 @@ func compare() -> void:
 	body.add_child(grid)
 	for title in ["무기","계열","피해 × 탄수","발사 간격","사거리","장탄","재장전"]:
 		UI.label(grid,title,17,UiTheme.C_ACCENT)
+	var profiles := UI.armory_profiles()
 	for id in WeaponCatalog.pickable_ids():
-		var w := WeaponCatalog.get_by_id(id)
-		for text in [tr(w.name) + ("  ·  "+tr("잠김") if id in Loadout.locked_weapons() else ""),UI.Catalog.FAMILIES[id],"%s × %d"%[w.damage,w.pellets],"%.3fs"%w.cooldown,str(w.range),str(w.ammo),"%.2fs"%(1.4*w.reload)]:
+		var w: Dictionary = profiles[id]
+		for text in [tr(w.name) + ("  ·  "+tr("잠김") if id in Loadout.locked_weapons() else ""),UI.Catalog.FAMILIES[id],"%s × %d"%[snappedf(w.damage,0.01),w.pellets],"%.3fs"%w.cooldown,str(w.range),str(w.ammo),"%.2fs"%w.reload]:
 			UI.label(grid,text,16)
 
 
@@ -193,12 +194,13 @@ func audio() -> void:
 func guide() -> void:
 	var body := page("플레이 안내",800,settings)
 	for line in ["WASD  ·  이동     /     마우스 왼쪽  ·  조준 및 사격",
-		"Space  ·  대시     /     R  ·  재장전     /     Q  ·  무기 교체",
+		"Space  ·  대시     /     R  ·  재장전     /     Q  ·  역할 교체",
 		"E  ·  상호작용     /     Esc  ·  일시정지",
-		"경험치 보석을 모아 레벨을 올리고 카드에서 장비나 특성을 고르세요.",
+		"멈추면 정지 사격, 움직이면 이동 사격을 합니다. 한 자루일 때는 탄창을 공유합니다.",
+		"무기별로 등급마다 증강 한 장을 선택합니다. 레벨업으로 장비와 공통 능력치를 얻습니다.",
 		"일반 전투에선 매분 보스가 등장합니다. 최종전은 일반 10분, 챌린지 5분에 시작됩니다.",
 		"일반 전투에서 심연 단계를 선택하세요. 이전 단계의 규칙도 함께 적용됩니다.",
-		"게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 교체",
+		"게임패드  ·  왼쪽 스틱 이동, 오른쪽 스틱 사격, LB 대시, RB 역할 교체",
 		"X 재장전   /   Y 상호작용   /   Start 일시정지   /   A 선택   /   B 뒤로"]:
 		UI.label(body,line,17,UiTheme.C_TEXT,true)
 	UI.button(body,"다음 전투에서 안내 보기",set_option.bind(true,"guide"))

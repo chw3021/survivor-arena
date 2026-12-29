@@ -53,7 +53,7 @@ tbody tr:nth-child(even) { --row:#202635; }
 tbody tr[data-id],tbody tr[data-row] { cursor:pointer; }
 tbody tr[data-id]:hover,tbody tr[data-row]:hover,tbody tr.active { --row:#30394b; }
 tbody tr:hover th button,tbody tr.active th button { color:var(--gold); }
-.weapons { table-layout:fixed; min-width:982px; }
+.weapons { table-layout:fixed; min-width:430px; }
 .weapons thead th { background:var(--lift); }
 .weapons thead th[rowspan],.weapons tbody th,.time-table tr>:first-child { position:sticky; left:0; z-index:1; box-shadow:1px 0 var(--rule); }
 .weapons thead th[rowspan] { width:184px; padding-left:24px; text-align:left; font-size:14px; }
@@ -74,7 +74,7 @@ tbody tr:hover th button,tbody tr.active th button { color:var(--gold); }
 .weapons tbody td { font:600 15px/1.5 Arial,sans-serif; letter-spacing:.01em; color:var(--ink); --value:#86b7e6; }
 .weapons tbody td:nth-child(n+6) { --value:#efb95d; }
 .weapons tbody td:nth-child(n+10) { --value:#ba90f8; }
-.weapons tr:nth-child(2) th:nth-child(4n+5),.weapons tbody td:nth-child(4n+6) { border-left:1px solid var(--rule); }
+.weapons tr:nth-child(2) th,.weapons tbody td { border-left:1px solid var(--rule); }
 .weapons td i { display:block; width:66%; height:3px; margin:5px auto 0; border-radius:2px; background:var(--rule); overflow:hidden; }
 .weapons td i::before { content:""; display:block; width:var(--fill); height:100%; background:var(--value); border-radius:2px; }
 .caption { display:flex; align-items:flex-start; gap:8px; border-top:1px solid var(--rule); padding:14px 20px; font-size:14px; }
@@ -183,7 +183,7 @@ dialog .muted { margin-top:14px; }
   .stats strong { font-size:22px; }
   .weapons thead th[rowspan] { width:164px; }
   .weapons tbody th button { padding-left:11px; }
-  .weapons { min-width:945px; }
+  .weapons { min-width:400px; }
   .tier-jump { display:flex; padding:4px; gap:4px; align-items:stretch; border-bottom:1px solid var(--rule); }
   .tier-jump button { flex:1; padding:7px 0; display:flex; justify-content:center; align-items:center; gap:5px; font-size:13px; color:var(--tier); }
   .tier-jump button:hover,.tier-jump button[aria-pressed=true] { background:var(--band); border-radius:6px; }
@@ -234,7 +234,7 @@ dialog .muted { margin-top:14px; }
   .time .display { grid-column:1/3; }
   .time .slider { grid-column:1/-1; }
   .time .link { gap:3px; justify-content:center; }
-  .weapons { min-width:850px; }
+  .weapons { min-width:362px; }
   .weapons thead th[rowspan] { width:142px; padding-left:12px; }
   .weapons tbody th button { padding:4px 6px; min-height:52px; font-size:13px; gap:4px; }
   .weapon-icon { width:34px; height:34px; }

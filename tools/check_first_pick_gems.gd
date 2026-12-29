@@ -54,11 +54,11 @@ func run():
 		var first_text := card_text(card)
 		var family: String = Catalog.FAMILIES[a]+" 계열"
 		assert(first_text.contains(family))
-		assert(first_text.contains(WeaponCatalog.get_by_id(a).note))
+		assert(first_text.contains(AugmentCatalog.LabCards.INNATE[a].split("  ·  ")[0]))
 		# 획득 카드에는 지금 쓸 수 있는 기본 공격만 소개한다.
 		assert(not first_text.contains("특성"),first_text)
 		if a == "assault_rifle":
-			assert("기관총" not in first_text and "연사" in first_text and "최대 3명" in first_text,first_text)
+			assert("기관총" not in first_text and "집중 사격" in first_text and "약점" in first_text,first_text)
 		assert(not first_text.contains("연계"))
 		assert(not card.find_child("GemRow",true,false).visible)
 		for i in 4: await process_frame
@@ -74,17 +74,15 @@ func run():
 		p._equip_run_weapon(a)
 		assert(p.weapon_band_fills()==[0,0,0])
 		if a == "assault_rifle":
-			hud._fill_card(0, "mg_gatling")
+			hud._fill_card(0,"lab:mg_gatling")
 			for i in 4: await process_frame
 			var gatling := card_text(card)
-			for part in ["기관총","탄창 +36발","최대 +90%","퍼짐 +50%","재장전 시간 +25%","이동 속도 -15%","장탄 60발"]:
+			for part in ["기관총","탄창 60발","최대 −32%","이동 속도 −12%","장전 시간 +25%"]:
 				assert(gatling.contains(part),gatling)
 			assert(card.get_global_rect().encloses(desc.get_global_rect()))
 			assert(root.get_visible_rect().encloses(hud._reroll_btn.get_global_rect()))
-		var choices := AugmentCatalog.chest_meta_pool(p._mixed_offer_ctx())
-		for id in choices:
-			var d := AugmentCatalog.get_by_id(id)
-			assert(d.kind in ["support","weapon"] or (d.kind=="augment" and d.weapon==a))
+		for id in p._chest_offer_options(50):
+			assert(AugmentCatalog.get_by_id(id).kind in ["support","lab_stat"])
 		for b in WeaponCatalog.pickable_ids():
 			if b == a: continue
 			hud._fill_card(0,"weapon:"+b)
@@ -120,12 +118,12 @@ func run():
 	p._grant_offer_card("auto_mine")
 	assert(p.has_support("auto_mine") and p.support_band_fills("auto_mine")==[0,0,0])
 	assert(AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()).is_empty())
-	var pool := AugmentCatalog.chest_meta_pool(p._mixed_offer_ctx())
-	assert("am_chain" in pool and "pp_precise_load" in pool)
+	assert("am_chain" in p._chest_offer_options(100))
 	p._grant_offer_card("am_chain")
-	p._grant_offer_card("pp_precise_load")
+	p._grant_offer_card("lab:pp_dual")
 	assert(p.support_band_fills("auto_mine")==[1,0,0] and p.weapon_band_fills()==[1,0,0])
-	assert("pstat:auto_mine:dmg" in AugmentCatalog.stat_offer_pool(p._mixed_offer_ctx()))
+	assert("lab:pp_magnum" in p._chest_offer_options(100))
+	assert(not p._can_gain_new_slot_item("pstat:auto_mine:dmg"))
 	assert(previews == 56 and seen.size() == 6)
 	print("Acquisitions and all 56 previews for 6 classes PASS")
 	quit(0)

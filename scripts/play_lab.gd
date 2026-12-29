@@ -105,7 +105,7 @@ func show_tools(field) -> void:
 			p._equip_run_weapon(weapons[weapon.selected],true)
 			p.stats_changed.emit()
 			show_tools(field))
-	var traits := AugmentCatalog.CHOICES.filter(func(d): return d.get("weapon","")==p.weapon_id and d.kind=="augment")
+	var traits := AugmentCatalog.LabCards.cards.values().filter(func(d): return d.get("weapon","")==p.weapon_id and d.kind=="augment")
 	if not traits.is_empty():
 		var choice := dropdown(row,traits.map(func(d): return d.tier+"  ·  "+d.name))
 		UI.button(row,"특성 적용",func():

@@ -25,6 +25,17 @@ func _export_guide() -> void:
 		weapons[wid] = {"name":lab.cards["lab:choose_"+wid].name, "innate":lab.INNATE[wid],
 			"rest":lab.STANCE[wid][0], "move":lab.STANCE[wid][1],
 			"defaults":selector.DEFAULTS[wid], "cards":ids}
+	var supports := []
+	for item in PassiveCatalog.PASSIVES:
+		var bands := {}
+		for tier in lab.BANDS:
+			var choices := []
+			for id in AugmentCatalog._filter_passive_augments_for(item.id,tier,{}):
+				var card := AugmentCatalog.get_by_id(id)
+				choices.append({"name":card.name,"desc":card.desc})
+			bands[tier] = choices
+		supports.append({"id":item.id,"kind":"support","name":item.name,"bands":bands,
+			"icon":"icons/augments/"+str(item.id)+".png"})
 	var classes := {}
 	for id in synergy.data.combos:
 		var effects := []
@@ -33,7 +44,7 @@ func _export_guide() -> void:
 		classes[id] = effects
 	var output := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	output.store_string(JSON.stringify({"weapons":weapons, "cards":cards, "classes":classes,
-		"tiers":synergy.TIERS}, "", false))
+		"tiers":synergy.TIERS,"supports":supports,"common":lab.COMMON}, "", false))
 	output.close()
 	print("GUIDE EXPORTED ", weapons.size(), " weapons, ", cards.size(), " cards, ", classes.size(), " classes")
 	quit()

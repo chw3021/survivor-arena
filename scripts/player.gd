@@ -24,7 +24,7 @@ var still_time := 0.0
 var hp: float = 100.0
 var weapon_id: String = "pistol"
 const WEAPON_SLOT_COUNT := 2
-var lab  # 무기 실험실에서만 전투 세션을 생성한다.
+var lab  # 모든 전투의 무기 세션. 실험실 여부는 Loadout.sandbox()로 판별한다.
 var synergy := preload("res://scripts/synergy.gd").new(self)
 var weapon_slots: Array[String] = ["pistol", ""]
 var active_weapon_slot: int = 0
@@ -139,10 +139,13 @@ var _base_move_speed: float = 220.0
 var _base_max_hp: float = 100.0
 
 
+func enable_arsenal() -> void:
+	if not lab:
+		lab = preload("res://scripts/arsenal/run.gd").new(self)
+
+
 func _ready() -> void:
 	add_to_group("player")
-	if not Loadout.lab_config.is_empty():
-		lab = preload("res://scripts/arsenal/run.gd").new(self)
 	_base_move_speed = move_speed
 	_base_max_hp = max_hp
 	apply_run_tuning()
@@ -1431,7 +1434,7 @@ func _attack(dir: Vector2, charged: bool = false) -> void:
 		take_damage(0.8, true, "피의 계약")
 		if not alive:
 			return
-	if lab:
+	if lab and weapon_id in lab.Cards.WEAPONS:
 		lab.shoot(weapon,dir)
 		return
 	var shot := synergy.begin(weapon,dir)
@@ -3768,7 +3771,7 @@ func _grant_offer_card(id: String) -> void:
 				apply_run_tuning()
 		"weapon":
 			var wid := str(def.get("weapon_id", id.replace("weapon:", "")))
-			if lab:
+			if lab and weapons_picked_count == 1:
 				lab.growth.add_second(wid)
 			else:
 				_equip_run_weapon(wid)
@@ -3839,7 +3842,7 @@ func _equip_run_weapon(id: String, preview := false) -> void:
 		return
 	if lab and id not in lab.Cards.WEAPONS:
 		return
-	var range_trial := lab != null or (id == Loadout.practice and id in WeaponCatalog.pickable_ids())
+	var range_trial := Loadout.sandbox()
 	if id in Loadout.locked_weapons() and not range_trial and not (preview and Loadout.developer):
 		return
 	_save_active_weapon_bag()

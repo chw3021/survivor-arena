@@ -101,6 +101,7 @@ func sample(wid: String, build: Array, scenario: String, moving: bool, other := 
 	root.add_child(field)
 	current_scene = field
 	p = player_scene.instantiate()
+	p.enable_arsenal()
 	field.add_child(p)
 	p.set_physics_process(false)
 	p.god_mode = true

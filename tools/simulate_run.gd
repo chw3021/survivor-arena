@@ -51,7 +51,7 @@ func score(id: String) -> int:
 			if p.weapons_picked_count:
 				if dual and Catalog.FAMILIES[info.weapon_id] == PARTNERS[p.weapon_slot_id(0)]:
 					return 115
-				return -10
+				return 62 if dual else -20
 			return 110 if info.weapon_id == preferred else 65
 		"support":
 			var slot: int = PRIORITIES[strategy].find(id)
@@ -63,6 +63,12 @@ func score(id: String) -> int:
 			if pos >= 0:
 				return 90 - pos
 			return 75 if p.has_support(info.support) else 55
+		"lab_stat":
+			if id == "lab:vitality" and p.hp < p.max_hp * 0.55:
+				return 92
+			return 71 if id in ["lab:power","lab:speed","lab:reload"] else 48
+		"lab_track":
+			return 100 if info.weapon == preferred else 50
 		"stat":
 			if info.get("weapon_target", "") != p.weapon_id and not (dual and info.get("weapon_target", "") in p.weapon_slots):
 				return 2
@@ -132,7 +138,7 @@ func run():
 	await scene_changed
 	await process_frame
 	p = current_scene.player
-	assert(loadout.is_normal_run() and not p.god_mode and p.level == 1)
+	assert(loadout.is_normal_run() and loadout.records_enabled() and p.lab.growth.timed and not p.god_mode and p.level == 1)
 	assert(p.choosing_passive)
 	print("OFFER ", JSON.stringify(p.peek_offer_options().map(func(id): return AugmentCatalog.get_by_id(id).weapon_id)))
 	if style == "scout":
@@ -161,7 +167,11 @@ func run():
 	var next := 30
 	var progress := -1.0
 	var stalled := 0
+	var shots := [0,0]
+	var fired := 0
 	for frame in (FPS * 780):
+		shots[int(p.lab.moving)] += p.attack_count - fired
+		fired = p.attack_count
 		if game.cleared or not p.alive:
 			break
 		if dual and p.weapons_picked_count >= 2:
@@ -170,8 +180,7 @@ func run():
 			elif game.elapsed >= next_switch:
 				p._try_switch_weapon()
 				next_switch = game.elapsed + 4
-		elif not dual and p.active_weapon_slot != 0:
-			p._try_switch_weapon()
+
 		var t: float = game.elapsed
 		stalled = stalled + 1 if t == progress else 0
 		assert(stalled < FPS * 3, "stuck in a choice")
@@ -191,6 +200,7 @@ func run():
 		drive(frame, t, enemies)
 		await physics_frame
 	var result := {
+		"restShots": shots[0], "moveShots": shots[1], "ranks": p.lab.growth.common,
 		"second": p.weapon_slot_id(1), "role": p.synergy.key(), "activations": p.synergy.activations,
 		"seed": trial_seed, "preferred": preferred, "strategy": strategy, "style": style,
 		"fresh": loadout.completed.is_empty(), "weapon": p.weapon_slot_id(0), "supports": p.passives.keys(),
@@ -256,6 +266,9 @@ func drive(frame: int, t: float, enemies: Array) -> void:
 		if item:
 			move = move.lerp(p.position.direction_to(item.position), 0.82)
 		stick.move_vector = steer(enemies, move.normalized())
+		# 안전하게 조준할 틈에는 잠시 정지하고 전리품 회수 및 위험 회피를 우선한다.
+		if style == "precise" and not item and stick.aim_held and nearest > 165 and not evade_warning and fmod(t,3.0) < 1.35:
+			stick.move_vector = Vector2.ZERO
 	if style != "basic" and (nearest < 36 or evade_warning) and p.dash_cd_left <= 0:
 		var direction: Vector2 = stick.move_vector
 		var hor := "move_left" if direction.x < 0 else "move_right"

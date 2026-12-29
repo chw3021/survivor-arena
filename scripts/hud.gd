@@ -286,7 +286,7 @@ func _build_admin_boss_btn() -> void:
 	UiTheme.apply_font(_admin_god_btn, 13, Color(1.0, 0.75, 0.55), "semibold")
 	_admin_god_btn.pressed.connect(_toggle_god_mode)
 	_admin_bar.add_child(_admin_god_btn)
-	if Loadout.admin and Loadout.lab_config.get("mode","") == "growth":
+	if Loadout.admin and (not Loadout.sandbox() or Loadout.lab_config.get("mode","") == "growth"):
 		var next := UI.button(_admin_bar,"다음 증강",_next_lab_trait)
 		next.name = "NextTrait"
 		UiTheme.apply_font(next,14,UiTheme.C_ACCENT,"semibold")
@@ -1702,14 +1702,13 @@ func _weapon_meta_title(band: String) -> String:
 
 
 func _weapon_icon_id(wid: String) -> String:
-	if wid == "assault_rifle" and player.weapon_augments_for(wid).has("mg_gatling"):
+	if wid == "assault_rifle" and player.weapon_augments_for(wid).has("lab:mg_gatling"):
 		return "machine_gun"
 	return wid
 
 
 func _show_swap(previous: String,current: String) -> void:
-	if player.get("lab"):
-		return
+	# 이동에 따른 자동 전환은 신호를 보내지 않으며 수동 역할 교체만 표시한다.
 	weapon_swap.play(_weapon_icon_id(previous),_weapon_icon_id(current))
 
 
@@ -2001,7 +2000,7 @@ func _show_weapon_detail(wid: String) -> void:
 		augs = player.call("weapon_augments_for", wid) as Dictionary
 	var in_lab: bool = player.get("lab") and wid in player.lab.Cards.WEAPONS
 	if in_lab:
-		note = player.lab.Cards.innate(wid,augs.keys())
+		note = "%s 계열  ·  %s" % [SynergyCatalog.FAMILIES[wid],player.lab.Cards.innate(wid,augs.keys())]
 	if note != "":
 		var grade: int = player.synergy.grade() if player.synergy.equipped() else 0
 		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % _weapon_icon_id(wid), "grade": grade})
@@ -2288,7 +2287,7 @@ func _fill_card(index: int, id: String) -> void:
 		elif kind == "lab_track":
 			header = AugmentCatalog.band_short(tier) + " 우선 강화"
 		elif kind == "weapon":
-			header = "정지 사격" if player.lab.moving else "이동 사격"
+			header = "정지 · 이동 사격" if player.weapons_picked_count == 0 else ("정지 사격" if player.lab.moving else "이동 사격")
 		elif kind in ["augment","passive_augment"]:
 			header = header + "  ·  " + AugmentCatalog.band_short(tier)
 	meta.text = header
@@ -2352,7 +2351,7 @@ func _fill_card(index: int, id: String) -> void:
 
 func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	desc.visible = true
-	desc.text = _wrap_card_text(desc,player.lab.Cards.INNATE[wid] if player.get("lab") else UI.weapon_summary(wid))
+	desc.text = _wrap_card_text(desc,UI.weapon_summary(wid))
 	if player.weapons_picked_count != 1:
 		return
 	var source: String = player.weapon_slot_id(0)
@@ -2365,8 +2364,7 @@ func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	var role := _weapon_card_line(box,"%s  ·  %s" % [combo.name,combo.skill],17,Art.GOOD)
 	EffectTips.watch(role,0)
 	var skill := SynergyCatalog.description(combo.key,0)
-	if player.get("lab") and combo.key == "assassin":
-		skill = "명중 후 2초 안에 다른 총으로 사격하면 연막을 펼칩니다. 재사용 8초."
+
 	_weapon_card_line(box,skill,16,UiTheme.C_TEXT)
 
 
@@ -2664,8 +2662,7 @@ func _weapon_sheet() -> void:
 		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
 		UI.label(body,"%s 시너지   ·   %s   /   %s" % [SynergyCatalog.TIERS[grade],combo.name,combo.skill],18,Art.GOLD,true,grade)
 		var effect := SynergyCatalog.description(combo.key,grade)
-		if player.get("lab") and combo.key == "assassin":
-			effect = "명중 후 2초 안에 다른 총으로 사격하면 %d초간 연막 생성. 연막 안에서 주무기 치명타 확률 100%%. 재사용 8초." % SynergyCatalog.SMOKE_TIME[grade]
+
 		UI.label(body,effect,16,UiTheme.C_TEXT,true,grade)
 		UI.label(body,SynergyCatalog.HOW_TO,15,UiTheme.C_MUTED,true)
 		body.add_child(HSeparator.new())

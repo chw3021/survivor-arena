@@ -22,6 +22,17 @@ func wait_for_deal(hud):
 	assert(false, "Card reveal never completed")
 
 
+func finish_upgrades():
+	var p = current_scene.player
+	for i in 10:
+		p.lab.growth.schedule()
+		p._offer_passive_choice_if_needed()
+		if not p.choosing_passive or p._active_offer_kind not in ["lab","reserve","solo_support"]:
+			return
+		var slot = p.peek_offer_options().find(AugmentCatalog.heal_choice_id()) if p._active_offer_kind == "reserve" else 0
+		current_scene.hud._select_card(slot)
+
+
 func show_screen(id):
 	await process_frame
 	await process_frame
@@ -100,6 +111,7 @@ func check_minute_schedule():
 	await process_frame
 	await process_frame
 	current_scene.hud._select_card(0)
+	finish_upgrades()
 	current_scene.player.god_mode = true
 	assert(game.running and game.mid_boss_count() == 9 and game.progression_rate() == 3.0)
 	assert(game.book.suspend(current_scene))
@@ -118,6 +130,7 @@ func check_minute_schedule():
 	# 한 마리도 처치하지 않고 각 분 경계 직전과 직후의 실제 보스 수를 확인한다.
 	for minute in range(1, 10):
 		game.elapsed = minute * 60.0 - 0.5
+		finish_upgrades()
 		await process_frame
 		await process_frame
 		assert(get_node_count_in_group("boss") == minute - 1)
@@ -125,6 +138,7 @@ func check_minute_schedule():
 			await check_formation_autosave()
 		else:
 			game.elapsed = minute * 60.0
+			finish_upgrades()
 			await process_frame
 			await process_frame
 		var battle = current_scene.field.battle
@@ -261,10 +275,12 @@ func test():
 	var field = current_scene.field
 	var player = current_scene.player
 	assert(field.targets.size() == 4 and player.weapon_id=="shotgun")
-	field.training()
-	field.pick_trait("sg_double")
+	field.edit_arsenal()
 	await show_screen("training")
+	assert(current_scene.find_child("LabSelector",true,false))
 	field.close()
+	player._grant_offer_card("lab:sg_double")
+	assert(player.has_aug("lab:sg_double"))
 	player._deal_to(field.targets[1][0], 100.0, 1, false, 0.0)
 	assert(game.book.stats.damage.shotgun>0)
 	await show_screen("range")
@@ -294,6 +310,7 @@ func test():
 	hud._select_card(0)
 	if player.weapon_id != "pierce_pistol":
 		player._grant_offer_card("weapon:pierce_pistol")
+	finish_upgrades()
 	assert(field.sites.size() == 3)
 	player.position = field.sites[0].pos
 	await process_frame
@@ -372,6 +389,7 @@ func test():
 	hud._on_chest_discard_pressed()
 	field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = 216
+	finish_upgrades()
 	await show_screen("storm")
 	field.battle.next_index = 0
 	game.elapsed = 61
@@ -418,6 +436,7 @@ func test():
 	player.god_mode = true
 	for i in 9:
 		game.elapsed = (i+1)*60+1
+		finish_upgrades()
 		await process_frame
 		await process_frame
 		assert(field.battle.index == i % 5 and field.battle.next_index == i+1)
@@ -502,6 +521,7 @@ func test():
 			if loadout.ascended(6):
 				assert(hud._offer_ids.size() <= 2)
 			hud._select_card(0)
+		finish_upgrades()
 		if id=="last":
 			assert(player._current_weapon().ammo == 1)
 		if id=="solo":
@@ -530,6 +550,7 @@ func test():
 			current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 			for second in [90, 180]:
 				game.elapsed = second
+				finish_upgrades()
 				current_scene.spawner._pattern_timer = 0.03
 				current_scene.spawner._process(0.031)
 				assert(get_nodes_in_group("enemies").any(func(e): return e.rank == "elite"))
@@ -541,10 +562,12 @@ func test():
 			player.god_mode = true
 			for i in 9:
 				game.elapsed = (i + 1) * 60 - 1
+				finish_upgrades()
 				await process_frame
 				await process_frame
 				assert(current_scene.field.battle.index == -1)
 				game.elapsed = (i + 1) * 60
+				finish_upgrades()
 				await process_frame
 				await process_frame
 				assert(current_scene.field.battle.index == i % 5)
@@ -557,6 +580,7 @@ func test():
 		# 건너뛴 구간의 중간 보스가 최종전 직전에 뒤늦게 등장하지 않도록 한다.
 		current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 		game.elapsed = game.final_time() - 1.0
+		finish_upgrades()
 		await process_frame
 		await process_frame
 		assert(not game.boss_phase)
@@ -598,10 +622,10 @@ func test():
 	await show_screen("all-rewards")
 	assert(loadout.weapon_progress()=="8/8")
 	var unlocked = []
-	for d in AugmentCatalog.CHOICES:
+	for d in AugmentCatalog.LabCards.cards.values():
 		if d.has("unlock"):
-			assert(d.id not in AugmentCatalog._filter_augments(d.weapon,"silver", {}))
-			assert(d.id in AugmentCatalog._filter_augments(d.weapon,"silver", {}, loadout.completed))
+			assert(d.id not in AugmentCatalog.LabCards.pool(d.weapon,d.tier,"",func(_id): return false))
+			assert(d.id in AugmentCatalog.LabCards.pool(d.weapon,d.tier,"",loadout.has_reward))
 			unlocked.append(d.weapon)
 	assert(unlocked.size() == 10 and unlocked.count("assault_rifle") == 3)
 	current_scene._open_selection("normal")
@@ -616,7 +640,7 @@ func test():
 	await process_frame
 	await process_frame
 	current_scene.hud._select_card(0)
-	for d in AugmentCatalog.CHOICES:
+	for d in AugmentCatalog.LabCards.cards.values():
 		if d.has("unlock"):
 			current_scene.player._equip_run_weapon(d.weapon)
 			current_scene.player._grant_offer_card(d.id)

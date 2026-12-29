@@ -26,15 +26,19 @@ func screen(id):
 
 
 func choose():
-	await process_frame
-	await process_frame
-	for i in 6:
+	var stable := 0
+	for i in 90:
+		await process_frame
 		if current_scene.hud.passive_select.visible:
 			current_scene.hud._select_card(0)
-		await process_frame
-		if game.running:
-			return
-	assert(game.running)
+			stable = 0
+		elif game.running and not game.screen_lock and not current_scene.player._pending_passive_picks:
+			stable += 1
+			if stable >= 4:
+				return
+		else:
+			stable = 0
+	assert(false,"Weapon and upgrade choices did not finish")
 
 
 func check_card(card, acquisition: bool):
@@ -51,6 +55,8 @@ func check_card(card, acquisition: bool):
 	for label in card.find_children("*","Label",true,false):
 		assert(not label.text.contains("→"),label.text)
 		if acquisition and card.find_child("Changes",true,false).is_ancestor_of(label):
+			continue
+		if label == name_label:
 			continue
 		for word in ["신규","보유","실버","골드","프리즘","피해 +","피해 -"]:
 			assert(not label.text.contains(word),label.text)
@@ -76,7 +82,12 @@ func check_weapon_swap(hud, p):
 	await press_swap()
 	assert(not swap.visible and p.weapon_id == first)
 	var second = "shotgun" if first != "shotgun" else "pierce_pistol"
-	p._equip_run_weapon(second)
+	p._grant_offer_card("weapon:"+second)
+	await choose()
+	assert(p.weapon_id==first)
+	await press_swap()
+	for i in 65:
+		await process_frame
 	assert(not swap.visible and p.weapon_id == second)
 	await press_swap()
 	assert(swap.visible and p.weapon_id == first)
@@ -85,7 +96,7 @@ func check_weapon_swap(hud, p):
 	assert(swap.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	assert(swap._orbit(0).x < 0 and swap._orbit(1).x > 0)
 	assert(absf(swap._orbit(0.5).y) > 32)
-	for i in 11:
+	for i in 16:
 		await process_frame
 	assert(swap.modulate.a > 0.4 and swap.turn > 0.0 and swap.turn < 1.0)
 	await press_swap()
@@ -211,7 +222,7 @@ func test():
 	assert(not cards[1].find_child("Changes",true,false).visible)
 	assert(cards[2].find_child("Changes",true,false).get_child_count()==1)
 	p.passives.erase("auto_mine")
-	hud._on_passive_choice_offered(["sg_slug","sg_recoil","sun_flare"])
+	hud._on_passive_choice_offered(["lab:sg_explosive","lab:sg_recoil","lab:sg_slug"])
 	await screen("tiers")
 	check_card(cards[0],false)
 	check_card(cards[1],false)

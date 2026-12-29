@@ -26,15 +26,19 @@ func screen(id):
 
 
 func choose():
-	await process_frame
-	await process_frame
-	for i in 6:
+	var stable := 0
+	for i in 90:
+		await process_frame
 		if current_scene.hud.passive_select.visible:
 			current_scene.hud._select_card(0)
-		await process_frame
-		if game.running:
-			return
-	assert(game.running)
+			stable = 0
+		elif game.running and not game.screen_lock and not current_scene.player._pending_passive_picks:
+			stable += 1
+			if stable >= 4:
+				return
+		else:
+			stable = 0
+	assert(false,"Weapon and upgrade choices did not finish")
 
 
 func terrain():
@@ -117,8 +121,8 @@ func check_range():
 	panel.find_child("sniper",true,false).pressed.emit()
 	await scene_changed
 	assert(current_scene.player.weapon_id == "sniper")
-	current_scene.player._equip_run_weapon("taser")
-	assert(current_scene.player.weapon_id == "sniper")
+	assert(loadout.lab_config.weapons==["sniper"] and current_scene.player.lab)
+	assert(current_scene.player.equipped_weapon_ids()==["sniper"])
 	current_scene.hud._go_menu()
 	await scene_changed
 	assert(loadout.practice.is_empty() and loadout.locked_weapons() == locked)

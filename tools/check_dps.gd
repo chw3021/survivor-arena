@@ -27,8 +27,10 @@ func run_benchmark():
 		var p = current_scene.player
 		await process_frame
 		var aim = p.get_aim_dir()
+		# 정지 유탄은 마우스 위치를 겨냥하므로 사격장 카메라의 실제 조준점을 사용한다.
+		var impact = p.lab.grenades.destination(aim,p._current_weapon().range) if id=="grenade_launcher" else p.position+aim*70
 		for i in 4:
-			var pos = p.position+aim*70 if i==0 else -aim*1500
+			var pos = impact if i==0 else -aim*1500
 			field.targets[i][1] = pos
 			field.targets[i][0].position = pos
 		seed(1701)
@@ -117,7 +119,7 @@ func check_supports(loadout, game):
 			target[0].take_damage(10.0, Vector2.ZERO, color, false, 0.0, "range_test")
 	assert(is_equal_approx(game.book.stats.damage.range_test, 4 * DamageTypes.Type.size() * 10.0))
 	field.reset_meter()
-	assert(is_equal_approx(p.sheet()["재장전"], 2.1))
+	assert(is_equal_approx(p.sheet()["재장전"], float(WeaponCatalog.get_by_id("pierce_pistol").reload)))
 	# 측정용으로만 슬롯 제한을 건너뛰어 모든 장비에 같은 표적을 제공한다.
 	for support in PassiveCatalog.PASSIVES:
 		p.passives[support.id] = 1
@@ -143,10 +145,10 @@ func check_supports(loadout, game):
 		print(support.id, " DPS ", snappedf(dps, 0.1))
 		assert(dps > 0.0, support.id)
 	var base = p.sheet()["피해"]
-	p.augments = {"pp_precise_load":1, "pp_dual":1, "pp_style":1}
+	p._grant_offer_card("lab:pp_magnum")
 	assert(is_equal_approx(p.sheet()["피해"], base * 1.65))
 	var mine = p.support_power("auto_mine")
 	var turret = p.support_power("auto_turret")
 	p.passive_augments = {"am_chain":1, "am_cluster":1, "am_nuke":1}
-	assert(is_equal_approx(p.support_power("auto_mine"), mine * 1.65))
+	assert(is_equal_approx(p.support_power("auto_mine"), mine))
 	assert(is_equal_approx(p.support_power("auto_turret"), turret))

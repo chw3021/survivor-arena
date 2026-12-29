@@ -42,7 +42,7 @@ static func damage(id: String, grade: int, level: int) -> float:
 
 static func description(id: String, grade: int) -> String:
 	match id:
-		"assassin": return "교체 시 %d초간 연막 생성. 안에서 발사한 주무기 치명타 확률 100%%. 재사용 %d초." % [SMOKE_TIME[grade], SMOKE_CD]
+		"assassin": return "직전 무기로 명중한 뒤 2초 안에 다른 총을 발사하면 %d초간 연막 생성. 안에서 발사한 주무기 치명타 확률 100%%. 재사용 %d초." % [SMOKE_TIME[grade], SMOKE_CD]
 		"berserker": return "%d명 처치마다 %d초간 공격 속도 +%d%%, 탄약 무제한." % [RAGE_KILLS, RAGE_TIME, RAGE_SPEED[grade]]
 		"executor": return "명중 +1, 빗나감 −%d. 살의당 주무기 피해 +%s%% (최대 %d중첩)." % [MISS, str(STACK_PCT[grade]), MAX_STACKS]
 	if not DAMAGE.has(id):

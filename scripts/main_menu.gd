@@ -393,6 +393,7 @@ func _practice_button(parent: Control, wid: String) -> void:
 func _practice(wid: String) -> void:
 	if wid in WeaponCatalog.pickable_ids():
 		Loadout.practice = wid
+		Loadout.lab_config = {"mode":"range","weapons":[wid],"build":{wid:["","",""]}}
 		_start_run()
 
 
@@ -550,7 +551,8 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 	for c in detail.get_children():
 		detail.remove_child(c)
 		c.queue_free()
-	var w := WeaponCatalog.get_by_id(wid)
+	var profiles := UI.armory_profiles()
+	var w: Dictionary = profiles[wid]
 	var heading := UI.row(detail)
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(150,100)
@@ -575,10 +577,10 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		icon.add_child(padlock)
 		UI.label(info,tr("잠김")+"   /   "+tr("%s 클리어") % tr(Loadout.TRIALS[trials[wid]].title),16,Art.BAD)
 	UI.label(info,tr("최고 누적 피해")+"    "+str(roundi(Game.book.best.get(wid,0))),16)
-	var other := WeaponCatalog.get_by_id(_pin) if _pin!="" and _pin!=wid else {}
+	var other: Dictionary = profiles.get(_pin,{}) if _pin!=wid else {}
 	if not other.is_empty():
 		UI.label(detail,tr(w.name)+"    /    "+tr(other.name),16,Art.GOLD)
-	for stat in [["피해 × 탄수","damage"],["발사 간격","cooldown"],["사거리","range"],["장탄","ammo"],["재장전","reload"]]:
+	for stat in [["정지 피해 × 탄수","damage"],["발사 간격","cooldown"],["사거리","range"],["장탄","ammo"],["재장전","reload"]]:
 		var key: String = stat[1]
 		var h := UI.row(detail)
 		UI.label(h,stat[0],16).custom_minimum_size.x = 108
@@ -589,7 +591,7 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		bar.show_percentage = false
 		bar.max_value = 0.001
 		for id in WeaponCatalog.pickable_ids():
-			bar.max_value = maxf(bar.max_value,_metric(WeaponCatalog.get_by_id(id),key))
+			bar.max_value = maxf(bar.max_value,_metric(profiles[id],key))
 		bar.value = _metric(w,key)
 		for state in ["fill","background"]:
 			var st := StyleBoxFlat.new()
@@ -620,12 +622,12 @@ func _leave_armory() -> void:
 
 
 func _metric(w: Dictionary,key: String) -> float:
-	return w.damage*w.pellets if key=="damage" else w[key]*(1.4 if key=="reload" else 1.0)
+	return w.damage*w.pellets if key=="damage" else w[key]
 
 
 func _metric_text(w: Dictionary,key: String) -> String:
 	if key=="damage":
-		return "%s × %d" % [w.damage,w.pellets]
+		return "%s × %d" % [snappedf(w.damage,0.01),w.pellets]
 	return "%.3fs"%_metric(w,key) if key in ["cooldown","reload"] else str(w[key])
 
 
@@ -899,7 +901,7 @@ func _build_play_page() -> void:
 	v.add_theme_constant_override("separation", 14)
 	panel.add_child(v)
 	v.add_child(_section_title("성소 선택"))
-	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n무기는 전투 시작 후 첫 성흔에서 고릅니다. 낡은 권총으로 시작합니다."))
+	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n첫 무기를 고른 뒤 멈추면 정지 사격, 움직이면 이동 사격을 합니다."))
 
 	for id in Loadout.STAGE_ORDER:
 		var card := PanelContainer.new()
@@ -933,7 +935,7 @@ func _build_play_page() -> void:
 
 
 func _start_run(id: String = "") -> void:
-	if not id.is_empty() and not Loadout.can_enter(id):
+	if not id.is_empty() and not (Loadout.can_enter(id) or (Loadout.sandbox() and id in Loadout.TRIALS)):
 		return
 	Loadout.trial = id
 	Sfx.ensure_web_unlocked()
@@ -1169,7 +1171,7 @@ func _open_detail(id: String) -> void:
 		"피해: %.1f" % float(w["damage"]),
 		"공격 간격: %.2fs" % float(w["cooldown"]),
 		"사거리: %.0f" % float(w["range"]),
-		"탄창: %d / 장전: %.2fs" % [int(w["ammo"]), float(w["reload"]) * 1.4],
+		"탄창: %d / 장전: %.2fs" % [int(w["ammo"]), float(w["reload"])],
 		"종류: %s" % str(w["kind"]),
 	]
 	if int(w.get("pierce", 0)) > 0:

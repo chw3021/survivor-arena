@@ -1,5 +1,5 @@
 extends RefCounted
-## 실험실 카드의 lab: 접두어는 기존 전투와 저장 파일의 특성 ID를 분리한다.
+## 공용 무기 증강. lab: 접두어는 이전 저장 및 측정 기록과의 ID 호환을 위해 유지한다.
 const WEAPONS := ["pierce_pistol", "shotgun", "flamethrower", "grenade_launcher",
 	"assault_rifle", "sniper", "taser", "emp_launcher"]
 const BANDS := ["silver", "gold", "prism"]

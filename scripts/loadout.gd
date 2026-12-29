@@ -114,8 +114,12 @@ func test_controls() -> bool:
 	return (admin or developer) and practice.is_empty()
 
 
+func sandbox() -> bool:
+	return not practice.is_empty() or not lab_config.is_empty()
+
+
 func records_enabled() -> bool:
-	return not admin and not developer and practice.is_empty() and lab_config.is_empty()
+	return not admin and not developer and not sandbox()
 
 
 func bonus(id: String) -> bool:
@@ -151,7 +155,7 @@ func can_enter(id: String) -> bool:
 func extra_reward(id: String) -> String:
 	if id == "rise_1": # 예광탄은 이 단계의 기본 보상이다.
 		return ""
-	for d in AugmentCatalog.CHOICES:
+	for d in AugmentCatalog.LabCards.cards.values():
 		if d.get("unlock") == id:
 			return WeaponCatalog.get_by_id(d.weapon).name + " 특성 · " + d.name
 	return ""

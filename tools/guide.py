@@ -15,12 +15,12 @@ REPORTS = {
 ARCHIVE = next(iter(REPORTS))
 CATEGORIES = {
     "docs/index.html": "게임 가이드",
-    "docs/arsenal.html": "무기 실험실",
+    "docs/arsenal.html": "무기·증강 도감",
     "docs/synergies.html": "무기 시너지",
     "docs/arsenal-waves.html": "실전 자동전투",
     "docs/arsenal-balance.html": "고정 표적 DPS",
     "docs/monsters.html": "몬스터 도감",
-    "docs/meta-progress-flow.html": "일반 증강 트리",
+    "docs/meta-progress-flow.html": "장비 성장",
     "balance/index.html": "일반 전투 분석",
     ARCHIVE: "이전 실험",
 }

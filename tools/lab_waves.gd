@@ -66,13 +66,13 @@ func test() -> void:
 			file.flush()
 			print("RUN %d/%d %s %d ms" % [n,list.size(),job.weapon,Time.get_ticks_msec()-start])
 	file.close()
-	print("LAB WAVES PASS ",n)
+	print("MAIN WAVES PASS ",n)
 	quit()
 
 
 func fight(job: Dictionary) -> Dictionary:
 	var wid: String = job.weapon
-	loadout.lab_config = {"weapons":[wid],"mode":"custom","build":{wid:job.cards}}
+	assert(loadout.lab_config.is_empty() and loadout.records_enabled())
 	game.reset()
 	seed(int(job.seed))
 	var field := Node2D.new()
@@ -82,13 +82,31 @@ func fight(job: Dictionary) -> Dictionary:
 	field.add_child(controls)
 	controls.add_to_group("touch_controls")
 	p = human.instantiate()
+	p.enable_arsenal()
 	field.add_child(p)
 	p.lab.growth.start()
+	assert(p.lab.growth.timed and p._can_gain_new_slot_item("weapon:"+wid))
+	# 본게임의 획득 경로로 장착한 뒤 측정 구간에는 카드와 레벨을 고정한다.
+	p.apply_passive("weapon:"+wid)
+	for id in job.cards:
+		if not str(id).is_empty():
+			p._grant_offer_card(id)
+	if job.has("second"):
+		p._grant_offer_card("weapon:"+str(job.second))
+		for id in job.other:
+			p._grant_offer_card(id)
+		assert(p.weapon_augments_for(job.second).size() == 3 and p.synergy.grade() == 2)
+	p.lab.growth.timed = false
+	for gun in p.equipped_weapon_ids():
+		var bag: Dictionary = p.weapon_bags[gun]
+		bag.ammo_left = bag.capacity
+	p.ammo_left = p._current_weapon().ammo
+	p._save_active_weapon_bag()
 	# 성장 카드나 레벨 회복을 추가하지 않고, 몬스터가 떨어뜨리는 하트는 그대로 둔다.
 	p.xp_to_next = 1000000
-	assert(not p.god_mode and p.alive and p.weapon_id == wid and p.weapons_picked_count == 1)
+	assert(not p.god_mode and p.alive and p.weapon_id == wid and p.weapons_picked_count == (2 if job.has("second") else 1))
 	for id in job.cards:
-		assert(id == "" or p._has_weapon_aug(id))
+		assert(id == "" or p.weapon_augments_for(wid).has(id))
 	var spawner = spawn_script.new()
 	spawner.enemy_scene = monster
 	field.add_child(spawner)
@@ -137,6 +155,9 @@ func fight(job: Dictionary) -> Dictionary:
 		"dashes":dash_count,"move":snappedf(move*STEP,0.01),"procs":p.lab.kill_procs,
 		"restShots":rest_shots,"moveShots":move_shots,"peak":peak,"hp":start_hp,
 		"cause":"" if p.alive else game.book.stats.cause}
+	if job.has("second"):
+		result.job = p.synergy.key()
+		result.activations = p.synergy.activations
 	assert(not p.god_mode and p.level == 1 and (not p.alive or frames_alive == max_frames))
 	game.running = false
 	current_scene = null

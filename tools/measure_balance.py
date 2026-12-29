@@ -38,26 +38,26 @@ def main():
     with ThreadPoolExecutor(SHARDS) as pool:
         results = list(pool.map(measure, range(SHARDS)))
     ids = [row["id"] for row in results[0]]
-    if len(set(ids)) != len(ids) or results[0][0]["kind"] != "starter":
+    if len(set(ids)) != len(ids) or sum(row["kind"] == "main" for row in results[0]) != 8 or not any(row["kind"] == "support" for row in results[0]):
         raise ValueError(f"Unexpected weapon roster {ids}")
     rows = []
     for i, job in enumerate(results[0]):
         row = results[i % SHARDS][i]
-        n = 1 if row["kind"] == "starter" else 12
-        if row["id"] != job["id"] or len(row["picks"]) != (0 if n == 1 else n):
+        n = 3
+        if row["id"] != job["id"] or len(row["picks"]) != n:
             raise ValueError(f"Invalid build {row}")
         if not (ROOT / "assets" / "icons" / row["icon"]).is_file():
             raise FileNotFoundError(row["icon"])
         for mode in ("single", "multi"):
             dps = row[mode]
-            values = dps if n == 1 else [row["base"][mode], *dps]
+            values = [row["base"][mode], *dps]
             if len(dps) != n or not all(math.isfinite(v) and v > 0 for v in values):
                 raise ValueError(f"Invalid {mode} DPS {row}")
         rows.append(row)
-    data = {"seconds": SECONDS, "fps": FPS, "starter": rows[0], "weapons": rows[1:]}
+    data = {"seconds": SECONDS, "fps": FPS, "weapons": rows}
     path = ROOT / ".godot" / "balance-weapons.json"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
-    print(f"Measured {len(rows)-1} weapons plus starter in {path}")
+    print(f"Measured {len(rows)} weapons in {path}")
 
 
 if __name__ == "__main__":

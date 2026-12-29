@@ -133,7 +133,7 @@ func _build() -> void:
 	dash.position.x -= maxf(0,150*(Loadout.options.touch-1))
 	for i in 2:
 		var btn := Button.new()
-		btn.text = ["역할 교체" if not Loadout.lab_config.is_empty() else "교체","재장전"][i]
+		btn.text = ["역할 교체","재장전"][i]
 		_root.add_child(btn)
 		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		btn.size = Vector2(108,52)
