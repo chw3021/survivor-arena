@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>증강 트리 · Survivor Arena</title>
+  <title>일반 전투 증강 트리 · Survivor Arena</title>
   <meta name="description" content="주무기와 지원무기별 실버, 골드, 프리즘 특성과 능력치 후보를 비교하고 증강 카드의 선택 규칙을 확인하세요.">
   <style>
     .lead{color:var(--muted);margin-bottom:20px}
+    .lead a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
     .lead strong{color:var(--ink)}
     .tabs{display:flex;gap:8px;margin-bottom:14px}
     .tab{font-weight:700}
@@ -58,7 +59,8 @@
 <body>
   <!--arena-header-->
   <main class="wrap">
-    <h1>증강 트리</h1>
+    <h1>일반 전투 증강 트리</h1>
+    <p class="lead">실험실에서는 무기별로 등급마다 전용 증강을 한 장씩 고릅니다. <a href="./arsenal.html">무기 실험실 증강 97개 보기 →</a></p>
     <p class="lead">장비를 얻은 뒤 등급마다 <strong>특성 1개와 능력치 3개</strong>로 젬 4칸을 채우세요. 승급해도 기존 효과는 유지되며, 등급이 높아진 장비의 카드는 덜 자주 등장합니다.</p>
     <div class="tabs" role="group" aria-label="장비 종류">
       <button class="tab active" type="button" data-tab="weapons" id="tab-weapons" aria-pressed="true" disabled>주무기</button>

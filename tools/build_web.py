@@ -35,13 +35,39 @@ def measure_balance(engine):
     subprocess.run([sys.executable, "tools/measure_balance.py"], cwd=ROOT, check=True)
 
 
-def publish_synergies(docs):
+def export_lab_guide():
+    home = ROOT / ".godot" / "ui-preview" / "lab-guide"
+    home.mkdir(exist_ok=True, parents=True)
+    target = home / "lab-data.json"
+    target.unlink(missing_ok=True)
+    run = subprocess.run(
+        [shutil.which("godot") or "godot", "--headless", "--fixed-fps", "60", "--path", ".",
+         "--quit-after", "60", "-s", "res://tools/export_lab_guide.gd", "--", target.as_posix()],
+        cwd=ROOT, timeout=120, env=dict(os.environ, APPDATA=str(home), XDG_DATA_HOME=str(home)),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace",
+    )
+    if run.returncode or "ERROR:" in run.stdout or not target.is_file():
+        raise RuntimeError("Lab guide export failed\n" + run.stdout)
+    return battle_report.read_json(target)
+
+
+def embed_lab(html, lab):
+    marker = 'id="lab-data"></script>'
+    if html.count(marker) != 1:
+        raise ValueError("Expected a single lab data slot")
+    payload = json.dumps(lab, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return html.replace(marker, f'id="lab-data">{payload}</script>')
+
+
+def publish_synergies(docs, lab, build):
     # Keep the matrix, effects and all 28 pairs available without JavaScript.
     catalog = battle_report.read_json(ROOT / "data/classes.json")
     by_weapon, combos = catalog["families"], catalog["combos"]
     families = list(dict.fromkeys(by_weapon.values()))
     weapons = {w["id"]: w["name"] for w in battle_report.read_json(ROOT / "data/weapons.json")
                if not w.get("starter") and not w["id"].startswith("aw_")}
+    if set(lab["weapons"]) != set(weapons) or set(lab["classes"]) != set(combos):
+        raise ValueError("The lab and class rosters must agree")
     if set(by_weapon) != set(weapons) or len(weapons) != 8 or len(families) != 3:
         raise ValueError("Weapon families do not match the current roster")
     index = {tuple(sorted(row["families"])): row for row in combos.values()}
@@ -70,16 +96,24 @@ def publish_synergies(docs):
         for a, b in combinations(by_weapon, 2):
             if sorted((by_weapon[a], by_weapon[b])) == sorted(c["families"]):
                 pairs.append(f'<li data-a="{escape(a)}" data-b="{escape(b)}">'
-                             f'{escape(weapons[a])} + {escape(weapons[b])}</li>')
+                             f'<a href="?v={build}&amp;rest={a}&amp;move={b}#picker">{escape(weapons[a])} + {escape(weapons[b])}</a></li>')
         if not pairs or key != c["key"]:
             raise ValueError(f"Invalid class {key}")
+        grades = "".join(
+            f'<div><dt>{escape(tier)}</dt><dd>{escape(effect)}</dd></div>'
+            for tier, effect in zip(lab["tiers"], lab["classes"][key], strict=True))
+        rule = ('<p class="lab-rule">실험실에서는 직전 무기로 명중한 뒤 2초 안에 다른 무기를 발사해야 '
+                '연막이 생깁니다. 역할만 바꿔서는 발동하지 않습니다.</p>' if key == "assassin" else "")
         cards.append(
             f'<article id="{escape(key)}"><small>{escape(" × ".join(c["families"]))}</small>'
             f'<h3>{escape(c["name"])} <b>{escape(c["skill"])}</b></h3><p>{escape(c["effect"])}</p>'
+            f'{rule}<dl>{grades}</dl>'
             f'<details><summary>무기 조합 {len(pairs)}종</summary><ul>{"".join(pairs)}</ul></details></article>')
-    html = (SITE / "docs/synergies.html").read_text(encoding="utf-8")
+    grade_options = "".join(f'<option value="{i}">{escape(tier)}</option>' for i, tier in enumerate(lab["tiers"]))
+    picker = {**catalog, **{key: lab[key] for key in ("weapons", "classes", "tiers")}}
+    html = embed_lab((docs / "synergies.html").read_text(encoding="utf-8"), picker)
     for marker, fragment in {"families": "".join(groups), "matrix": "".join(matrix),
-                             "options": options, "cards": "".join(cards)}.items():
+                             "options": options, "grades": grade_options, "cards": "".join(cards)}.items():
         html = html.replace(f"<!--{marker}-->", fragment)
     (docs / "synergies.html").write_text(html, encoding="utf-8")
 
@@ -124,7 +158,10 @@ def publish_info(out, build):
 
     docs = out / "docs"
     shutil.copytree(SITE / "docs", docs, dirs_exist_ok=True)
-    publish_synergies(docs)
+    lab = export_lab_guide()
+    arsenal = docs / "arsenal.html"
+    arsenal.write_text(embed_lab(arsenal.read_text(encoding="utf-8"), lab), encoding="utf-8")
+    publish_synergies(docs, lab, build)
     for basename in ("synergy-balance", "synergy-balance-archive", "arsenal-balance", "arsenal-waves"):
         report = docs / f"{basename}.html"
         results = docs / f"{basename}.json"

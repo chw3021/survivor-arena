@@ -1,9 +1,10 @@
 """Render the same navigation into the static hub, guides and generated reports."""
+import re
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[1] / "site"
 REPORTS = {
-    "docs/synergy-balance.html": "시너지 밸런스",
+    "docs/synergy-balance.html": "이전 합동 공격 밸런스",
     "balance/battles.html": "이전 자동전투",
     "docs/arsenal-balance.html": "고정 표적",
     "docs/synergy-balance-archive.html": "통합 전 밸런스",
@@ -14,28 +15,31 @@ REPORTS = {
 ARCHIVE = next(iter(REPORTS))
 CATEGORIES = {
     "docs/index.html": "게임 가이드",
-    "docs/meta-progress-flow.html": "증강 트리",
+    "docs/arsenal.html": "무기 실험실",
     "docs/synergies.html": "무기 시너지",
+    "docs/arsenal-waves.html": "실전 자동전투",
+    "docs/arsenal-balance.html": "고정 표적 DPS",
     "docs/monsters.html": "몬스터 도감",
-    "balance/index.html": "밸런스 분석",
-    "docs/arsenal-waves.html": "자동전투",
-    ARCHIVE: "실험 기록",
+    "docs/meta-progress-flow.html": "일반 증강 트리",
+    "balance/index.html": "일반 전투 분석",
+    ARCHIVE: "이전 실험",
 }
 
 
-def navigation(page, base, build):
-    def menu(pages, selected):
-        links = []
-        for path, title in pages.items():
-            current = ' aria-current="page"' if path == selected else ""
-            links.append(f'<a href="{base}{path}"{current}>{title}</a>')
-        return "\n".join(links)
+def menu(pages, selected, base, build):
+    links = []
+    for path, title in pages.items():
+        current = ' aria-current="page"' if path == selected else ""
+        links.append(f'<a href="{base}{path}?v={build}"{current}>{title}</a>')
+    return "\n".join(links)
 
-    category = ARCHIVE if page in REPORTS else page
+
+def navigation(page, base, build):
+    category = page if page in CATEGORIES else ARCHIVE if page in REPORTS else None
     header = f"""<a class="arena-skip" href="#arena-main">본문 바로가기</a>
 <header class="arena-bar" id="arena-top">
  <div class="wrap arena-row">
-  <a class="arena-logo" href="{base}index.html" aria-label="Survivor Arena 홈">
+  <a class="arena-logo" href="{base}index.html?v={build}" aria-label="Survivor Arena 홈">
    <svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
     <path d="M11 0h2v4h-2zM2 5h3v3H2zm17 0h3v3h-3zM8 6h8v2h2v2h2v5H4v-5h2V8h2zM0 12h2v2H0zm22 0h2v2h-2z"/>
     <path fill="#ff8462" d="M0 17h24v2H0zm5 4h14v2H5z"/>
@@ -46,13 +50,13 @@ def navigation(page, base, build):
    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3h18v2H1zM1 9h18v2H1zM1 15h18v2H1z"/></svg>
   </summary></details>
   <nav class="arena-links" id="arena-links" aria-label="정보 사이트">
-   {menu(CATEGORIES, category)}
+   {menu(CATEGORIES, category, base, build)}
   </nav>
   <a class="arena-play" href="{base}play.html?v={build}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1h3v2h3v2h3v2h3v2h-3v2H8v2H5v2H2Z"/></svg>게임 시작</a>
  </div>
 </header>"""
     if page in REPORTS:
-        header += f'\n<nav class="wrap arena-reports" aria-label="실험 기록">{menu(REPORTS, page)}</nav>'
+        header += f'\n<nav class="wrap arena-reports" aria-label="실험 기록">{menu(REPORTS, page, base, build)}</nav>'
     return header
 
 
@@ -61,12 +65,16 @@ def render(html, page, build):
     for marker in ("<!--arena-header-->", "<main", "<head>"):
         if html.count(marker) != 1:
             raise ValueError(f"Expected a single {marker} in {page}")
-    if page != "index.html":
+    # Use the same cache key for links in the guide text as in the header.
+    html = re.sub(r'href="(\.\.?/[\w./-]+\.html)(?=["#])', rf'href="\1?v={build}', html)
+    if page == "index.html":
+        html = html.replace("<!--arena-links-->", menu(CATEGORIES, None, base, build))
+    else:
         if html.count("<!--arena-footer-->") != 1:
             raise ValueError(f"Missing guide footer in {page}")
         footer = f"""<footer class="arena-footer"><div class="wrap">
- <a href="{base}index.html">Survivor Arena</a><a href="{base}docs/index.html">게임 가이드</a>
- <a href="{base}{ARCHIVE}">실험 기록</a><a href="#arena-top">맨 위로 ↑</a>
+ <a href="{base}index.html?v={build}">Survivor Arena</a><a href="{base}docs/index.html?v={build}">게임 가이드</a>
+ <a href="{base}{ARCHIVE}?v={build}">이전 실험</a><a href="#arena-top">맨 위로 ↑</a>
 </div></footer>"""
         html = html.replace("<!--arena-footer-->", footer)
     style = f'<link rel="stylesheet" href="{base}guide.css?v={build}">'

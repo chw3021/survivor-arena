@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10121a">
+<title>무기 실험실 · 증강 도감 | Survivor Arena</title>
+<meta name="description" content="무기 8종의 정지·이동 사격과 고유 능력을 비교하고, 등급별 증강 97장의 효과와 해금 조건, 추천 조합을 찾아보세요.">
+<style>
+main{--violet:#c6adff;--silver:#c9d9ef}
+h2{font-size:1.32rem}
+h3{font-size:1.04rem}
+.lead,.row,.links,.badge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.lead p,main details p,.hint,.entry p{font-size:.94rem;color:var(--muted);margin-top:6px}
+.links{gap:8px 18px}
+main a:not(.tab),main summary{color:var(--gold);font-weight:600;font-size:.93rem}
+main a:not(.tab):hover{text-decoration:underline;text-underline-offset:4px}
+main details{border-block:1px solid var(--rule);margin:18px 0 22px}
+main summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;list-style:none;color:var(--ink);gap:8px}
+main summary::-webkit-details-marker{display:none}
+main summary::after{content:'+';font-size:1.34rem;color:var(--gold)}
+main details[open] summary::after{content:'−'}
+.thirds,.modes,#tabs,.filters,.entries,.profile,.pair{display:grid;gap:12px}
+.modes{grid-template-columns:1.5fr 1fr 1fr;padding:6px 0 14px;gap:24px}
+.modes h3{color:var(--gold)}
+main details .hint{margin:0 0 15px}
+#tabs{grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:12px;scroll-margin:16px}
+.tab{display:grid;justify-items:center;align-items:center;align-content:center;gap:3px;color:#ced7e8;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:9px 4px;font-size:.91rem;line-height:1.25;text-align:center;font-weight:600}
+.tab:hover{background:var(--lift)}
+.tab[aria-current]{color:var(--gold);border-color:var(--gold);background:#322b28;box-shadow:inset 0 -2px var(--gold)}
+main img{image-rendering:pixelated;object-fit:contain;filter:brightness(1.4) drop-shadow(0 3px 1px #11111d)}
+.tab img{transform:scale(1.4);pointer-events:none;height:40px;width:40px}
+.cover{border:1px solid #49445e;border-radius:14px;overflow:hidden;background:linear-gradient(125deg,#2a253e,#1c202e 62%)}
+.profile{grid-template-columns:24% 1fr}
+.plate{position:relative;display:grid;place-items:center;background:linear-gradient(90deg,#c1a9ff0c 1px,transparent 1px),linear-gradient(0deg,#c1a9ff0c 1px,transparent 1px),radial-gradient(ellipse,#4d426e80,transparent 78%);background-size:24px 24px,24px 24px,100% 100%}
+.plate img{position:absolute;height:76%;width:68%;transform:rotate(-9deg) scale(1.14)}
+.brief{padding:18px 22px 18px 8px}
+.brief h2{font-size:1.55rem}
+.brief p{margin:6px 0 14px;color:#e0deeb}
+.brief p strong{color:var(--violet);margin-right:9px}
+.pair{grid-template-columns:1fr 1fr}
+.pair div{padding:10px 13px;background:#121522b3;border-radius:8px}
+.pair b{display:block;font-size:.85rem;color:var(--change)}
+.pair div+div b{color:var(--buff)}
+.recommend{padding:14px 20px 17px;display:flex;align-items:center;gap:20px;border-top:1px solid #48425b;background:#1d1c2a}
+.thirds{flex:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+[data-tier=silver]{--t:var(--silver)}
+[data-tier=gold]{--t:var(--gold)}
+[data-tier=prism]{--t:var(--violet)}
+.recommend button{border-color:#49445e;font-weight:600;padding:8px;text-align:left;font-size:.95rem;background:#272738}
+.recommend button:hover{border-color:var(--t)}
+.recommend span{font-size:.83rem;color:var(--t);margin-right:8px}
+#codex{margin-top:30px}
+#total{font-size:.94rem;color:var(--gold)}
+.filters{grid-template-columns:1fr 1fr 1fr 2fr auto;align-items:end;gap:8px;margin:14px 0}
+label{display:grid;min-width:0;font-size:.9rem;color:var(--muted);gap:4px}
+select,input{width:100%;padding-inline:10px;color:var(--ink);font-size:1rem}
+.group{margin-top:26px}
+.group h3{display:flex;align-items:center;gap:10px;color:var(--t);margin:0 0 10px}
+.group h3:before{content:'';height:15px;width:5px;background:currentColor;border-radius:2px}
+.group h3 small{color:var(--muted);font-weight:400;letter-spacing:0}
+.entries{grid-template-columns:repeat(3,minmax(0,1fr))}
+.entry{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:15px 17px;border-radius:10px;background:var(--panel);border:1px solid var(--rule);scroll-margin-top:18px}
+.entry:focus{outline:2px solid var(--t);outline-offset:2px;background:#29293d}
+.entry h4{margin:0;font-size:1.05rem;color:var(--t)}
+.entry p{margin:0;color:#d3dbeb;font-size:.92rem}
+.badge{width:100%;font-size:.83rem;color:var(--muted);margin-top:auto;padding-top:5px}
+.badge b{font-weight:500;color:var(--change)}
+.badge em{font-style:normal;color:var(--buff)}
+.entry a{display:inline-flex;align-items:center;gap:7px}
+.entry img{height:22px;width:40px}
+#empty,#error{padding:24px 0;text-align:center;color:var(--muted)}
+.end{margin-top:26px;padding-top:14px;border-top:1px solid var(--rule)}
+@media(max-width:940px){
+ #tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .entries{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .recommend{display:block}
+ .recommend h3{margin-bottom:8px}
+ .recommend span{display:block}
+ .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .filters label:nth-child(4){grid-column:1/3}
+ .profile{grid-template-columns:21% 1fr}
+}
+@media(max-width:670px){
+ .links{justify-content:flex-start}
+ .lead{gap:6px}
+ details{margin:12px 0 16px}
+ main summary{font-size:.91rem}
+ .modes,.entries{grid-template-columns:1fr;gap:10px}
+ #tabs{gap:6px;margin-bottom:9px}
+ .tab{padding:6px 2px;font-size:clamp(.75rem,3.5vw,.9rem)}
+ .tab img{height:28px;width:28px}
+ .profile{display:block;position:relative}
+ .plate{position:absolute;left:6px;top:6px;width:80px;height:54px}
+ .brief{padding:11px 13px 13px}
+ .brief .row{padding-left:80px;min-height:44px;gap:4px}
+ .brief h2{font-size:1.22rem}
+ .brief p{font-size:.93rem;margin-bottom:9px}
+ main .brief a:not(.tab){font-size:.85rem}
+ .pair{gap:6px;font-size:.91rem}
+ .pair div{padding:8px 10px}
+ .recommend{padding:11px 12px 14px}
+ .recommend h3{font-size:.94rem}
+ .thirds{gap:5px}
+ .recommend button{font-size:.85rem;padding:6px;line-height:1.45}
+ .recommend span{font-size:.78rem;margin-bottom:2px}
+ .filters{grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+ select,input,.filters button{padding-inline:6px}
+ select{font-size:.9rem}
+ #codex{margin-top:23px}
+ .group{margin-top:19px}
+ .entry{padding:12px 14px}
+}
+@media(max-width:380px){
+ .filters{grid-template-columns:1.4fr 1fr 1fr}
+ .filters input::placeholder{font-size:.85rem}
+ .tab{word-break:normal}
+ .brief .row{display:grid;line-height:1.25}
+}
+</style>
+</head>
+<body>
+<!--arena-header-->
+<main class="wrap">
+ <header class="lead">
+  <div><h1>무기 실험실</h1><p>멈추면 주무기, 움직이면 보조무기로 사격합니다. 교체 버튼으로 두 무기의 역할을 바꿀 수 있습니다.</p></div>
+  <nav class="links" aria-label="측정 기록"><a href="./arsenal-waves.html">실전 웨이브 ↗</a><a href="./arsenal-balance.html">고정 표적 기록 ↗</a></nav>
+ </header>
+ <details>
+  <summary>실전 성장 · 자유 조합 · 사격장 이용 방법</summary>
+  <div class="modes">
+   <div><h3>실전 성장</h3><p>실버는 시작할 때 고르거나 10초 미룰 수 있습니다. 두 자루 기준 골드는 1분 30초와 2분 30초, 프리즘은 4분과 5분 30초부터 무기별로 선택합니다. 5분 도전에서는 골드와 프리즘이 두 배 빠르게 열립니다.</p></div>
+   <div><h3>자유 조합</h3><p>해금한 증강을 등급별로 한 장씩 골라 실제 웨이브에서 시험합니다. 비워 둔 등급은 해당 전투 내내 적용되지 않습니다.</p></div>
+   <div><h3>사격장</h3><p>쓰러지지 않는 표적 네 개로 사거리와 화력을 비교합니다. 사격 중에도 ‘조합 변경’으로 무기와 증강을 다시 고를 수 있습니다.</p></div>
+  </div>
+  <p class="hint">한 자루만 쓰면 같은 무기의 정지·이동 사격이 탄창을 공유합니다. 실험실에서는 무기 8종을 모두 체험할 수 있으며 전투 기록은 저장되지 않습니다.</p>
+ </details>
+ <p id="error" role="status">무기와 증강을 불러오는 중입니다.</p>
+ <div id="lab" hidden>
+  <nav id="tabs" aria-label="무기 선택"></nav>
+  <section id="weapon" class="cover" aria-live="polite"></section>
+  <section id="codex">
+   <div class="row"><h2>증강 도감</h2><b id="total" role="status"></b></div>
+   <p class="hint">무기마다 실버·골드·프리즘을 한 장씩 장착할 수 있습니다. 추천 조합은 자유 조합의 기본 설정입니다.</p>
+   <div class="filters">
+    <label>무기<select id="scope"><option value="selected"></option><option value="all">전체 무기</option></select></label>
+    <label>등급<select id="tier"><option value="">전체</option><option value="silver">실버</option><option value="gold">골드</option><option value="prism">프리즘</option></select></label>
+    <label>해금 조건<select id="gate"><option value="">전체</option><option value="free">기본</option><option value="locked">조건부</option></select></label>
+    <label>증강 검색<input type="search" id="q" placeholder="이름 · 효과 · 해금"></label>
+    <button id="reset">초기화</button>
+   </div>
+   <div id="entries"></div>
+   <p id="empty" hidden>일치하는 증강이 없습니다. 전체 무기로 범위를 넓히거나 필터를 초기화하세요.</p>
+   <div class="row end"><a href="#tabs">무기 선택 ↑</a><a href="#codex">검색 조건 ↑</a></div>
+  </section>
+ </div>
+</main>
+<!--arena-footer-->
+<script type="application/json" id="lab-data"></script>
+<script type="module">
+const $=id=>document.getElementById(id)
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const levels={silver:'실버',gold:'골드',prism:'프리즘'}
+const titles={silver:'발사 방식',gold:'연계 기능',prism:'최종 개조'}
+const icon=id=>`<img alt="" src="./icons/held/${encodeURIComponent(id)}.png">`
+function init({weapons,cards}){
+ const ids=Object.keys(weapons)
+ const synergy=new URL(document.querySelector('.arena-links a[href*="docs/synergies.html"]').href)
+ const pool=ids.flatMap(wid=>weapons[wid].cards.map(id=>({wid,id,...cards[id]})))
+ const matchHash=()=>ids.find(id=>location.hash==='#'+id)
+ let current=matchHash()||ids[0]
+ $('tabs').innerHTML=ids.map(id=>`<a href="#${esc(id)}" class="tab">${icon(id)}${esc(weapons[id].name)}</a>`).join('')
+
+ function choose(id){
+  current=id
+  for(const link of $('tabs').children){
+   if(link.hash==='#'+id)link.setAttribute('aria-current','true')
+   else link.removeAttribute('aria-current')
+  }
+  const w=weapons[id]
+  synergy.searchParams.set('rest',id)
+  const [name,...description]=w.innate.split('·')
+  $('scope').options[0].textContent=w.name
+  $('weapon').innerHTML=`<div class="profile">
+   <div class="plate">${icon(id)}</div>
+   <div class="brief">
+    <div class="row"><h2>${esc(w.name)}</h2><a href="${esc(synergy.href)}">무기 시너지 →</a></div>
+    <p><strong>고유 · ${esc(name.trim())}</strong>${esc(description.join('·').trim())}</p>
+    <div class="pair"><div><b>정지 사격</b>${esc(w.rest)}</div><div><b>이동 사격</b>${esc(w.move)}</div></div>
+   </div>
+  </div>
+  <div class="recommend">
+   <h3>추천 조합</h3>
+   <div class="thirds">${w.defaults.map(key=>{
+    const c=cards[key]
+    return `<button data-tier="${esc(c.tier)}" data-id="${esc(key)}"><span>${levels[c.tier]}</span>${esc(c.name)}</button>`
+   }).join('')}</div>
+  </div>`
+  reset()
+ }
+
+ function reset(){
+  $('scope').value='selected'
+  $('q').value=$('tier').value=$('gate').value=''
+  render()
+ }
+
+ function entry(c,all){
+  const weapon=weapons[c.wid]
+  const source=all?`<a href="#${esc(c.wid)}">${icon(c.wid)}${esc(weapon.name)} ↑</a>`:''
+  return `<article class="entry" tabindex="-1" id="${esc(c.id)}">
+   ${source}<h4>${esc(c.name)}</h4><p>${esc(c.desc)}</p>
+   <div class="badge">${c.unlock?`<b>해금 · ${esc(c.unlock)} 클리어</b>`:'<span>기본 제공</span>'}
+    ${weapon.defaults.includes(c.id)?'<em>추천 조합</em>':''}</div></article>`
+ }
+ function render(){
+  const all=$('scope').value==='all'
+  const terms=$('q').value.trim().toLowerCase().split(/\s+/)
+  const tier=$('tier').value
+  const gate=$('gate').value
+  const result=pool.filter(c=>{
+   if(!all&&c.wid!==current)return false
+   if(tier&&c.tier!==tier)return false
+   if(gate&&(gate==='locked')!==Boolean(c.unlock))return false
+   const text=[weapons[c.wid].name,c.name,c.desc,c.unlock||'기본 제공',levels[c.tier]].join(' ').toLowerCase()
+   return terms.every(term=>text.includes(term))
+  })
+  $('total').textContent=`${result.length}장 / 전체 ${pool.length}장`
+  $('empty').hidden=result.length>0
+  $('entries').innerHTML=Object.keys(levels).map(level=>{
+   const group=result.filter(c=>c.tier===level)
+   if(!group.length)return ''
+   return `<section class="group" data-tier="${level}"><h3>${levels[level]}<small>${titles[level]} · ${group.length}장</small></h3>
+    <div class="entries">${group.map(c=>entry(c,all)).join('')}</div></section>`
+  }).join('')
+ }
+
+ $('weapon').onclick=e=>{
+  const target=e.target.closest('[data-id]')
+  if(!target)return
+  reset()
+  const card=$(target.dataset.id)
+  card.focus({preventScroll:true})
+  card.scrollIntoView({block:'center'})
+ }
+ document.querySelector('.end').onclick=e=>{
+  const link=e.target.closest('a')
+  if(!link)return
+  e.preventDefault()
+  $(link.hash.slice(1)).scrollIntoView()
+ }
+ $('entries').onclick=e=>{
+  const link=e.target.closest('a')
+  if(!link)return
+  if(link.hash==='#'+current)reset()
+  $('tabs').scrollIntoView()
+ }
+ $('tabs').onclick=e=>{
+  const link=e.target.closest('a')
+  if(link&&link.hash==='#'+current)reset()
+ }
+ window.addEventListener('hashchange',()=>{
+  const id=matchHash()||(!location.hash&&ids[0])
+  if(id)choose(id)
+ })
+ for(const id of ['scope','tier','gate'])$(id).onchange=render
+ $('q').oninput=render
+ $('reset').onclick=reset
+ choose(current)
+ $('lab').hidden=false
+ $('error').hidden=true
+}
+try{
+ init(JSON.parse($('lab-data').textContent))
+}catch(error){
+ $('error').textContent='무기 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.'
+ console.error(error)
+}
+</script>
+</body>
+</html>

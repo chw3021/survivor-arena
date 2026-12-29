@@ -210,12 +210,47 @@ test('damage limited XP cannot exceed full clear XP, zero pickup stays at level 
   }
 });
 
+test('live weapon guide and synergy picker share the exported arsenal and class grades', () => {
+  const read = name => readFileSync(new URL('../build/web/docs/'+name+'.html',import.meta.url),'utf8');
+  const payload = html => JSON.parse(html.match(/id="lab-data">([^<]+)<\/script>/)[1]);
+  const arsenal = read('arsenal'), picker = read('synergies');
+  inlineModule(arsenal);
+  const lab = payload(arsenal), pair = payload(picker);
+  const grades = ['silver','gold','prism'];
+  assert.deepEqual(pair.weapons,lab.weapons);
+  assert.deepEqual(pair.classes,lab.classes);
+  assert.deepEqual(lab.tiers,['실버','골드','프리즘']);
+  assert.deepEqual(Object.keys(lab.weapons).sort(),Object.keys(pair.families).sort());
+  assert.deepEqual(Object.keys(lab.classes).sort(),Object.keys(pair.combos).sort());
+  const ids = Object.values(lab.weapons).flatMap(w=>w.cards);
+  assert.equal(ids.length,97);
+  assert.deepEqual(ids.sort(),Object.keys(lab.cards).sort());
+  assert.deepEqual(grades.map(g=>ids.filter(id=>lab.cards[id].tier===g).length),[33,32,32]);
+  for (const w of Object.values(lab.weapons)) {
+    assert.ok(w.name && w.innate && w.rest && w.move);
+    assert.deepEqual(w.defaults.map(id=>lab.cards[id].tier),grades);
+    assert.ok(w.defaults.every(id=>w.cards.includes(id)));
+    for (const id of w.cards) {
+      const card = lab.cards[id];
+      assert.ok(card.name && card.desc && typeof card.unlock==='string',id);
+    }
+  }
+  for (const [key,effects] of Object.entries(pair.classes)) {
+    const article = picker.split(`<article id="${key}">`)[1].split('</article>')[0];
+    assert.equal(effects.length,3);
+    effects.forEach((effect,i)=>assert.ok(article.includes(`<dt>${lab.tiers[i]}</dt><dd>${effect}</dd>`),key));
+  }
+  assert.ok(picker.includes('직전 무기로 명중한 뒤 2초'));
+  assert.ok(!picker.includes('<!--grades-->'));
+});
+
 test('shared navigation, correct active category and versioned styles on every guide', () => {
   const root = new URL('../build/web/', import.meta.url);
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
-  const guide = ['docs/index.html','docs/meta-progress-flow.html','docs/synergies.html','docs/monsters.html',
-    'balance/index.html','docs/arsenal-waves.html','docs/synergy-balance.html'];
-  const reports = ['balance/battles.html','docs/arsenal-balance.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+  const guide = ['docs/index.html','docs/arsenal.html','docs/synergies.html','docs/arsenal-waves.html',
+    'docs/arsenal-balance.html','docs/monsters.html','docs/meta-progress-flow.html','balance/index.html','docs/synergy-balance.html'];
+  const labels = ['게임 가이드','무기 실험실','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','일반 증강 트리','일반 전투 분석','이전 실험'];
+  const reports = ['balance/battles.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
@@ -223,14 +258,19 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.ok(html.includes('guide.css?v='+buildId),page);
     const nav = html.match(/<nav class="arena-links"[^>]*>(.*?)<\/nav>/s)[1];
     const links = [...nav.matchAll(/<a href="([^"]+)"([^>]*)>/g)];
-    assert.deepEqual(links.map(m=>new URL(m[1],file).href),guide.map(path=>new URL(path,root).href),page);
+    assert.deepEqual(links.map(m=>new URL(m[1],file).href),guide.map(path=>new URL(path+'?v='+buildId,root).href),page);
+    assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map(m=>m[1]),labels,page);
+    if (page==='index.html') {
+      assert.equal(html.match(/<div class="links">(.*?)<\/div>/s)[1].trim(),nav.trim());
+    }
     const active = links.filter(m=>m[2].includes('aria-current="page"'));
-    const index = reports.includes(page) ? 6 : guide.indexOf(page);
+    const index = reports.includes(page) ? guide.length-1 : guide.indexOf(page);
     assert.deepEqual(active,index===-1 ? [] : [links[index]],page);
     assert.ok(html.includes('play.html?v='+buildId),page);
     assert.ok(!html.includes('<!--arena-'),page);
+    assert.doesNotMatch(html,/href="\.\.?\/[\w./-]+\.html["#]/,page);
     if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
-    if ((reports.includes(page) && page.startsWith('docs/')) || page==='docs/arsenal-waves.html') {
+    if ((reports.includes(page) && page.startsWith('docs/')) || ['docs/arsenal-waves.html','docs/arsenal-balance.html'].includes(page)) {
       assert.ok(html.includes('report.css?v='+buildId),page);
     }
   }
