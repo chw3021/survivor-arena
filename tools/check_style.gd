@@ -243,7 +243,7 @@ func test():
 	hud._on_passive_choice_offered(["lab:"+p.weapon_id+":reach","lab:"+p.weapon_id+":speed","lab:"+p.weapon_id+":power"])
 	await screen("stats")
 	for card in cards:
-		assert(card.find_child("MetaLabel",true,false).text.contains("1 / 4"))
+		assert(card.find_child("MetaLabel",true,false).text.contains("1 / 3"))
 		assert(not card.find_child("DescLabel",true,false).text.is_empty())
 	hud.passive_select.hide()
 	p.take_damage(90000,true,"견인 사제")

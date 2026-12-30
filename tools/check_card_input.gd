@@ -150,7 +150,7 @@ func check_pause_menu():
 		assert(guide.pair(pair[1],pair[0]) == pair)
 
 
-func hover_gems(row: Control, count := 3) -> String:
+func hover_gems(row: Control, count := 12) -> String:
 	var tip = current_scene.hud._gem_balloon
 	var first := ""
 	assert(row.get_child_count() == count)
@@ -203,7 +203,8 @@ func check_gem_summary():
 	assert(p.weapon_id == "pierce_pistol" and not root.get_node("EffectTips")._panel.visible)
 	for i in 3: await process_frame
 	assert(p.choosing_passive and p._active_offer_kind=="lab")
-	assert(not hud._card_roots[0].find_child("GemRow",true,false).visible)
+	var gems = hud._card_roots[0].find_child("GemRow",true,false)
+	assert(gems.visible and gems.get_child_count() == 4)
 	hud._select_card(0)
 	for item in ["lab:pierce_pistol:bore","lab:pierce_pistol:oil","lab:pierce_pistol:fan","lab:pierce_pistol:power","oil_tank","tune_oil_tank","weapon:shotgun","lab:shotgun:swing"]:
 		p._grant_offer_card(item)
@@ -241,7 +242,7 @@ func check_gem_summary():
 	var restored = current_scene.player
 	assert(restored.lab.growth.rank_of("pierce_pistol","power")==1)
 	hud._fill_card(0,"lab:pierce_pistol:power")
-	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("2 / 4"))
+	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("2 / 3"))
 	hud._fill_card(0,"lab:shotgun:power")
-	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("1 / 4"))
+	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("1 / 3"))
 	print("Gem hover and save/restore passed")
