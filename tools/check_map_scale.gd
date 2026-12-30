@@ -53,8 +53,7 @@ func run():
 				await process_frame
 			current_scene.hud._select_card(0)
 			await process_frame
-			assert(current_scene.player._active_offer_kind == "lab")
-			current_scene.hud._select_card(0)
+			assert(not current_scene.player.choosing_passive)
 			assert(game.running and current_scene.player.weapon_picked)
 			seed(450)
 			check_map(stage, scale)
@@ -128,10 +127,7 @@ func check_resume_and_boss():
 		game.elapsed = t
 		p.lab.growth.schedule()
 		p._offer_passive_choice_if_needed()
-		assert(p.choosing_passive == (t == 55))
-		if t == 55:
-			assert(p._active_offer_kind == "reserve")
-			current_scene.hud._select_card(p.peek_offer_options().find(AugmentCatalog.heal_choice_id()))
+		assert(not p.choosing_passive)
 	current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = game.final_time()
 	for i in 4:

@@ -613,11 +613,6 @@ func _on_chest_skip_pressed() -> void:
 	if _chest_skip_btn.disabled:
 		return
 	if not _chest_pick_mode:
-		if player.get("lab") and player.lab.growth.can_defer():
-			passive_select.hide()
-			_chest_skip_btn.hide()
-			_offer_ids.clear()
-			player.lab.growth.defer_silver()
 		return
 	passive_select.visible = false
 	if _chest_skip_btn:
@@ -2178,8 +2173,8 @@ func _on_passive_choice_offered(options: Array, title: String = "") -> void:
 		else:
 			card.visible = false
 	_chest_pick_mode = chest
-	_chest_skip_btn.text = "버리기" if chest else "10초 뒤에 선택"
-	_chest_skip_btn.visible = chest or (player.get("lab") != null and player.lab.growth.can_defer())
+	_chest_skip_btn.text = "버리기"
+	_chest_skip_btn.visible = chest
 	_start_deal()
 	passive_select.visible = true
 
@@ -2194,8 +2189,6 @@ func _fill_card(index: int, id: String) -> void:
 	var tier := str(def.get("tier", ""))
 	if kind in ["weapon", "support"]:
 		tier = "silver"
-	elif kind == "lab_track":
-		tier = player.lab.Cards.BANDS[player.lab.growth.grade]
 	if not wid.is_empty():
 		if kind == "lab_stat":
 			tier = AugmentCatalog.BANDS[mini(2,floori(player.lab.growth.count_for(wid)/3.0))]
@@ -2238,8 +2231,6 @@ func _fill_card(index: int, id: String) -> void:
 				var count: int = player.lab.growth.count_for(wid)
 				var target := AugmentCatalog.band_short(tier)
 				header = "%s  ·  %s 강화 %d / 3" % [header,target,count % 3 + 1]
-		elif kind == "lab_track":
-			header = AugmentCatalog.band_short(tier) + " 우선 강화"
 		elif kind == "weapon":
 			header = "무기 %d" % (player.weapons_picked_count + 1)
 			if not player._touch_controls():

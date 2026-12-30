@@ -202,7 +202,10 @@ func check_gem_summary():
 	await process_frame
 	assert(p.weapon_id == "pierce_pistol" and not root.get_node("EffectTips")._panel.visible)
 	for i in 3: await process_frame
-	assert(p.choosing_passive and p._active_offer_kind=="lab")
+	assert(not p.choosing_passive)
+	p.add_xp(p.xp_to_next)
+	for i in 4: await process_frame
+	assert(p.choosing_passive and p._active_offer_kind=="level")
 	var gems = hud._card_roots[0].find_child("GemRow",true,false)
 	assert(gems.visible and gems.get_child_count() == 4)
 	hud._select_card(0)

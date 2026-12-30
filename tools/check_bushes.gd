@@ -22,8 +22,7 @@ func start(stage: String, scale: float):
 	await process_frame
 	current_scene.hud._select_card(0)
 	await process_frame
-	assert(current_scene.player._active_offer_kind == "lab")
-	current_scene.hud._select_card(0)
+	assert(not current_scene.player.choosing_passive)
 	assert(game.running)
 	game.running = false
 

@@ -27,10 +27,9 @@ func finish_upgrades():
 	for i in 10:
 		p.lab.growth.schedule()
 		p._offer_passive_choice_if_needed()
-		if not p.choosing_passive or p._active_offer_kind not in ["lab","reserve","solo_support"]:
+		if not p.choosing_passive or p._active_offer_kind != "solo_support":
 			return
-		var slot = p.peek_offer_options().find(AugmentCatalog.heal_choice_id()) if p._active_offer_kind == "reserve" else 0
-		current_scene.hud._select_card(slot)
+		current_scene.hud._select_card(0)
 
 
 func show_screen(id):

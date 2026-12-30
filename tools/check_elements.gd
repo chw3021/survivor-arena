@@ -72,23 +72,30 @@ func _run() -> void:
 	assert(p.choosing_passive)
 	p.apply_passive("weapon:assault_rifle")
 	for i in 3: await process_frame
-	assert(p.choosing_passive and p.lab.growth.grade == 0)
-	p.apply_passive("lab:assault_rifle:wire")
+	assert(not p.choosing_passive)
+	p._grant_offer_card("lab:assault_rifle:wire")
 	game.elapsed = 55.1
 	for i in 4: await process_frame
-	assert(p._active_offer_kind == "reserve")
-	p.apply_passive("weapon:emp_launcher")
+	assert(not p.choosing_passive)
+	p._grant_offer_card("weapon:emp_launcher")
 	for i in 3: await process_frame
-	assert(p.lab.growth.target == "emp_launcher")
-	p.apply_passive("lab:emp_launcher:wheel")
+	assert(not p.choosing_passive)
+	p._grant_offer_card("lab:emp_launcher:wheel")
 	for k in [1,2]:
 		for n in 3:
 			p._grant_offer_card("lab:assault_rifle:power")
 			p.lab.growth.schedule()
-			assert(p._pending_passive_picks == int(n==2))
+			assert(p._pending_passive_picks == 0)
 		for i in 3: await process_frame
-		assert(p.choosing_passive and p.lab.growth.grade == k)
-		p.apply_passive("lab:assault_rifle:coat" if k == 1 else "lab:assault_rifle:saw")
+		assert(not p.choosing_passive)
+		var next_id := "lab:assault_rifle:coat" if k == 1 else "lab:assault_rifle:saw"
+		var found := false
+		for attempt in 200:
+			if next_id in p._level_choices():
+				found = true
+				break
+		assert(found)
+		p._grant_offer_card("lab:assault_rifle:coat" if k == 1 else "lab:assault_rifle:saw")
 	assert(p.weapon_band_fills_for("assault_rifle") == [4,4,1])
 	for n in 3:
 		p._grant_offer_card("lab:assault_rifle:power")

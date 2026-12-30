@@ -5,10 +5,6 @@ var p
 var common := {"vitality":0}
 var ranks := {}
 var milestones := {}
-var target := ""
-var grade := 0
-var choosing_track := false
-var reserve_offered := false
 var timed := false
 
 
@@ -68,14 +64,13 @@ func can_upgrade(wid: String) -> bool:
 
 func snapshot() -> Dictionary:
 	return {"version":2,"common":common.duplicate(),"ranks":ranks.duplicate(true),"milestones":milestones.duplicate(true),
-		"reserve":reserve_offered,"cooldown":p.attack_cooldown_left,"energy":p.lab.charges.duplicate(),
+		"cooldown":p.attack_cooldown_left,"energy":p.lab.charges.duplicate(),
 		"delay":p.lab.waits.duplicate(),"support":p.lab.supports.cooldowns.duplicate()}
 
 
 func restore(saved: Dictionary) -> void:
 	var old: Dictionary = saved.common if saved.get("common") is Dictionary else {}
 	common.vitality = clampi(int(old.get("vitality",0)),0,10)
-	reserve_offered = saved.get("reserve") == true
 	p.attack_cooldown_left = clampf(float(saved.get("cooldown",0)),0,10)
 	var legacy: bool = saved.get("version",0) != 2
 	if not legacy:
@@ -170,7 +165,7 @@ func tiers(traits: Dictionary) -> Array:
 
 
 func schedule(_force := false) -> void:
-	if not timed or p.choosing_passive or not p.alive or Game.cleared or "lab" in p._offer_kinds:
+	if not timed or p.choosing_passive or not p.alive or Game.cleared:
 		return
 	var guns: Array = p.equipped_weapon_ids()
 	if guns.is_empty() or guns[0] not in Cards.WEAPONS:
@@ -180,39 +175,12 @@ func schedule(_force := false) -> void:
 			milestones[minute] = {"supports":p.passives.size()}
 			for wid in guns:
 				milestones[minute][wid] = count_for(wid)
-	for k in 3:
-		for wid in guns:
-			if count_for(wid) >= k*3 and not tiers(p.weapon_augments_for(wid))[k]:
-				grade = k
-				target = wid
-				p._offer_kinds.push_front("lab")
-				p._pending_passive_picks += 1
-				return
-	if not reserve_offered and Game.elapsed >= 55 and guns.size() == 1 and Loadout.trial != "solo":
-		reserve_offered = true
-		p._offer_kinds.push_front("reserve")
-		p._pending_passive_picks += 1
-
-
-func can_defer() -> bool:
-	return false
-
-
-func defer_silver() -> void:
-	pass
 
 
 func solo_offer() -> Array[String]:
 	var out := _draw(_support_choices(),2)
 	out.append(AugmentCatalog.heal_choice_id())
 	return out
-
-
-func title() -> String:
-	var band := AugmentCatalog.band_short(Cards.BANDS[grade])
-	if choosing_track:
-		return "%s  ·  먼저 강화할 무기" % band
-	return "%s  ·  %s %s" % [WeaponCatalog.get_by_id(target).name,band,["발사 방식","연계 기능","최종 개조"][grade]]
 
 
 func _draw(pool: Array[String], count: int, previous: Array = []) -> Array[String]:
@@ -232,14 +200,6 @@ func _draw(pool: Array[String], count: int, previous: Array = []) -> Array[Strin
 
 func _pool(wid: String, band: String) -> Array[String]:
 	return Cards.pool(wid, band, Loadout.trial, Callable() if Loadout.sandbox() else Loadout.has_reward)
-
-
-func alternatives() -> Array[String]:
-	return _pool(target, Cards.BANDS[grade])
-
-
-func timed_offer(previous: Array = []) -> Array[String]:
-	return _draw(alternatives(), 2 if Loadout.ascended(6) else 3, previous)
 
 
 func _weapons() -> Array[String]:
@@ -271,26 +231,40 @@ func _band(id: String) -> String:
 	return card.get("tier","silver")
 
 
-func _weighted(pool: Array[String], count: int, previous: Array, out: Array[String]) -> void:
+func _weighted(pool: Array[String], count: int, previous: Array, out: Array[String], mixed := false) -> void:
 	# 재추첨은 새 카드부터 뽑고 같은 무기의 후속 후보는 절반씩 감산한다.
 	var shown := {}
 	for id in out:
 		var owner: String = Cards.cards.get(id,{}).get("weapon","")
 		if owner != "":
 			shown[owner] = 1
+	var weapon_picked := false
+	var metas := {}
 	for repeated in [false,true]:
 		var weights := {}
 		for id in pool:
 			if (id in previous) != repeated:
 				continue
 			var owner: String = Cards.cards.get(id,{}).get("weapon","")
+			if mixed and ((weapon_picked and id.begins_with("weapon:")) or metas.has(owner)):
+				continue
 			weights[id] = AugmentCatalog.OFFER_WEIGHT[_band(id)] * pow(0.5,shown.get(owner,0))
 		while out.size() < count and not weights.is_empty():
 			var pick := AugmentCatalog._draw_equipment(weights)
 			out.append(pick)
 			weights.erase(pick)
 			var owner: String = Cards.cards.get(pick,{}).get("weapon","")
-			if owner != "":
+			if mixed and pick.begins_with("weapon:"):
+				weapon_picked = true
+				for id in weights.keys():
+					if id.begins_with("weapon:"):
+						weights.erase(id)
+			elif mixed and Cards.cards.get(pick,{}).get("kind") == "augment":
+				metas[owner] = true
+				for id in weights.keys():
+					if Cards.cards.get(id,{}).get("weapon","") == owner:
+						weights.erase(id)
+			elif owner != "":
 				shown[owner] = shown.get(owner,0)+1
 				for id in weights:
 					if Cards.cards.get(id,{}).get("weapon","") == owner:
@@ -309,8 +283,21 @@ func ordinary(count: int, chest := false, previous: Array = []) -> Array[String]
 				for other in _pool(wid,Cards.cards[id].tier):
 					if other not in owned:
 						pool.append(other)
-	elif not _weapons().is_empty():
-		out.append_array(_draw(_weapons(),1,previous))
+	elif not chest:
+		pool.append_array(_weapons())
+		if timed:
+			var silver: Array[String] = []
+			for wid in p.equipped_weapon_ids():
+				var k := floori(count_for(wid)/3.0)
+				if k >= 3 or tiers(p.weapon_augments_for(wid))[k]:
+					continue
+				var choices := _pool(wid,Cards.BANDS[k])
+				if k == 0:
+					silver.append_array(choices)
+				else:
+					pool.append_array(choices)
+			# 무기별 실버 후보 중 한 장만 일반 레벨업에 포함한다.
+			out = _draw(silver,1,previous)
 	if not chest or pool.is_empty():
 		var stats: Array[String] = []
 		for wid in p.equipped_weapon_ids():
@@ -318,21 +305,15 @@ func ordinary(count: int, chest := false, previous: Array = []) -> Array[String]
 				var id := "lab:%s:%s" % [wid,key]
 				if allowed(id):
 					stats.append(id)
-		if stats.any(func(id): return _band(id) == "silver"):
+		if out.is_empty() and stats.any(func(id): return _band(id) == "silver"):
 			_weighted(stats,out.size()+1,previous,out)
 			stats.erase(out.back())
 		if allowed("lab:vitality"):
 			pool.append("lab:vitality")
 		pool.append_array(stats)
-	_weighted(pool,count,previous,out)
+	_weighted(pool,count,previous,out,not chest)
 	if out.is_empty():
 		out.append(AugmentCatalog.heal_choice_id())
-	return out
-
-
-func reserve() -> Array[String]:
-	var out := _draw(_weapons(), 1 if Loadout.ascended(6) else 2)
-	out.append(AugmentCatalog.heal_choice_id())
 	return out
 
 

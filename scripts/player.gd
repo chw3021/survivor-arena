@@ -3585,15 +3585,9 @@ func _offer_passive_choice_if_needed() -> void:
 		options.shuffle()
 		options.resize(3)
 		title = "태양의 축복  ·  특성 선택"
-	elif _active_offer_kind == "lab":
-		options = lab.growth.timed_offer()
-		title = lab.growth.title()
 	elif _active_offer_kind == "solo_support":
 		options = lab.growth.solo_offer()
 		title = "외로운 총잡이  ·  지원 보상"
-	elif _active_offer_kind == "reserve":
-		options = lab.growth.reserve()
-		title = "두 번째 무기  ·  회복을 고르면 현재 무기를 유지합니다"
 	else:
 		options = _level_choices()
 		title = _offer_title_for(options)
@@ -3662,8 +3656,6 @@ func _filter_gainable_options(raw: Array) -> Array[String]:
 func can_reroll_offer() -> bool:
 	if not alive or Game.cleared or not choosing_passive or offer_rerolled or _pending_passive_picks <= 0:
 		return false
-	if _active_offer_kind == "lab":
-		return not lab.growth.choosing_track and lab.growth.alternatives().size() > _offer_options.size()
 	if _active_offer_kind != "level" and not (_active_offer_kind == "chest" and _chest_revealed):
 		return false
 	# 축복, 개봉 전 상자, 회복만 남은 선택에는 다시 뽑기를 제공하지 않는다.
@@ -3685,8 +3677,6 @@ func reroll_offer() -> bool:
 		_chest_ids = options.duplicate()
 		_chest_revealed = true
 		_offer_title = "보물 상자"
-	elif _active_offer_kind == "lab":
-		options = lab.growth.timed_offer(_offer_options)
 	else:
 		options = _level_choices()
 		_offer_title = _offer_title_for(options)

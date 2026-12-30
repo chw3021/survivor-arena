@@ -65,9 +65,7 @@ func _run() -> void:
 	await _frames(5)
 	current_scene.hud._select_card(0)
 	await _frames(5)
-	assert(p.choosing_passive and p.lab.growth.grade == 0)
-	current_scene.hud._select_card(0)
-	await _frames(5)
+	assert(not p.choosing_passive)
 	p.set_physics_process(false)
 	p.god_mode = false
 	assert(game.running)

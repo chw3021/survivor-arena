@@ -49,13 +49,32 @@ func run() -> void:
 			assert(id.begins_with("weapon:") and id.trim_prefix("weapon:") not in settings.locked_weapons())
 	p.apply_passive("weapon:" + PP)
 	for i in 3: await process_frame
-	assert(p.choosing_passive and p.lab.growth.target == PP and not p.lab.growth.can_defer())
+	assert(not p.choosing_passive and p.weapon_band_fills_for(PP) == [0,0,0])
+	var weapon_seen := false
+	var skipped := false
+	for i in 100:
+		var options = p._level_choices()
+		assert(options.size() == 3 and options[0] in Cards.pool(PP,"silver",""))
+		var weapons := 0
+		for id in options.slice(1):
+			assert(not id.begins_with("lab:"+PP+":"))
+			weapons += int(id.begins_with("weapon:"))
+		assert(weapons <= 1)
+		weapon_seen = weapon_seen or weapons == 1
+		skipped = skipped or weapons == 0
+	assert(weapon_seen and skipped)
+	p.add_xp(p.xp_to_next)
+	p._offer_passive_choice_if_needed()
+	assert(p.choosing_passive and p._active_offer_kind == "level")
+	var old = p.peek_offer_options()[0]
+	assert(p.reroll_offer() and p.peek_offer_options()[0] != old)
+	p.apply_passive(p.peek_offer_options()[0])
 	assert(not p._can_gain_new_slot_item("lab:pierce_pistol:tracer"))
-	p.apply_passive("lab:pierce_pistol:bore")
+	p._grant_offer_card("lab:pierce_pistol:bore")
 	p._grant_offer_card("weapon:" + SG)
 	for i in 3: await process_frame
-	assert(p.choosing_passive and p.lab.growth.target == SG)
-	p.apply_passive("lab:shotgun:swing")
+	assert(not p.choosing_passive and p._level_choices()[0] in Cards.pool(SG,"silver",""))
+	p._grant_offer_card("lab:shotgun:swing")
 	assert(p.weapon_band_fills_for(PP) == [1,0,0] and p.weapon_band_fills_for(SG) == [1,0,0])
 	check_offers()
 	check_grade_weights()
@@ -128,8 +147,8 @@ func check_stats() -> void:
 	assert(p.lab.profile(SG,{}) == other)
 	p.lab.growth.schedule()
 	p._offer_passive_choice_if_needed()
-	assert(p.choosing_passive and p.lab.growth.grade == 1)
-	p.apply_passive("lab:pierce_pistol:oil")
+	assert(not p.choosing_passive)
+	p._grant_offer_card("lab:pierce_pistol:oil")
 	assert(p.weapon_band_fills_for(PP) == [4,1,0])
 	p._grant_offer_card("lab:pierce_pistol:reload")
 	assert(p.lab.profile(PP,{}).recovery > before.recovery)
