@@ -226,6 +226,9 @@ func test():
 		if gem.stack == 2:
 			stacked = true
 	assert(stacked)
+	# 무작위 실버에 모아치기가 있더라도 이 검사는 즉발 강타와 회복을 측정한다.
+	p.lab.growth.install("lab:shotgun:swing")
+	assert(p.augments.has("lab:shotgun:swing"))
 	var count = p.attack_count
 	p._attack(Vector2.RIGHT)
 	assert(p.attack_count == count + 1 and p.lab.energy("shotgun") < 100)
