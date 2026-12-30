@@ -24,7 +24,15 @@ const BGM_ARENA_ROTATION: PackedStringArray = ["arena_a", "arena_b"]
 const BGM_MIDBOSSES: PackedStringArray = ["rite_of_red_sand_1", "rite_of_red_sand_2"]
 const BGM_FINAL := "apostle_of_the_sun"
 
-const BLASTS := ["explosion", "support_bomb", "support_mine", "emp_blast"]
+const BLASTS := ["explosion", "support_bomb", "support_mine", "emp_blast", "element_blast"]
+# [음량 dB, 같은 효과의 최소 간격 ms]. 폭발에는 공통 감쇄가 추가된다.
+const ELEMENTAL := {
+	"pistol": [-10, 43], "hammer": [-8, 105], "harpoon": [-10, 115],
+	"frost": [-15, 65], "laser": [-17, 65], "crossbow": [-10, 62],
+	"disc": [-10, 95], "bomb": [-9, 95],
+	"prism": [-15, 380], "ignite": [-12, 240], "shatter": [-11, 135],
+	"shock": [-14, 185], "blast": [-5, 120],
+}
 const SHOT_TRIM_DB := {
 	"gunshot": 7, "shot_pistol": 7, "pistol_fire": 7, "shot_shotgun": 7, "shot_assault": 7,
 	"shot_sniper": 7, "shot_mg": 7, "shot_flame": 8, "shot_taser": 8,
@@ -44,8 +52,8 @@ const SFX_IDS := [
 ]
 
 const CHANNELS := {
-	"shots":["발사","pistol_fire",-9], "reloads":["재장전","reload_rifle",-2],
-	"blasts":["폭발","support_bomb",-14], "impact":["피격 및 처치","hit",-5],
+	"shots":["발사","element_pistol",-10], "reloads":["무기 교체","weapon_switch",-3],
+	"blasts":["폭발","element_blast",-14], "impact":["피격 및 처치","hit",-5],
 	"items":["획득 및 보상","xp",-4], "ui":["메뉴","ui_click",-14],
 }
 var mix := {"shots":1.0,"reloads":1.0,"blasts":1.0,"impact":1.0,"items":1.0,"ui":1.0}
@@ -68,6 +76,7 @@ var _xp_step := 0
 var _cursor := 0
 var _cue_cursor := 0
 var _last_ms: Dictionary = {}
+var _pitch_rng := RandomNumberGenerator.new()
 var _web_unlocked: bool = false
 var _bgm: AudioStreamPlayer
 var _bgm_id: String = ""
@@ -234,6 +243,15 @@ func finish_reload(weapon: String) -> void:
 func play_switch(wid: String) -> void:
 	var id := "switch_" + wid
 	play(id if _streams.has(id) else "weapon_switch", 1.0, -3.0, 0)
+
+
+func elemental(id: String) -> void:
+	if not ELEMENTAL.has(id):
+		return
+	var profile: Array = ELEMENTAL[id]
+	# 연속 광선은 음높이를 고정하고, 단발음의 변주는 전투 난수와 분리한다.
+	var pitch := 1.0 if id == "laser" else _pitch_rng.randf_range(0.963, 1.037)
+	play("element_" + id, pitch, profile[0], profile[1])
 
 
 func play(key: String, pitch_scale: float = 1.0, volume_db: float = 0.0, gap_ms: int = 35) -> void:
@@ -471,6 +489,8 @@ func _finish_web_unlock() -> void:
 
 func _load_streams() -> void:
 	var ids := SFX_IDS.duplicate()
+	for id in ELEMENTAL:
+		ids.append("element_" + id)
 	for wid in WeaponCatalog.pickable_ids():
 		ids.append("switch_" + wid)
 	for number in range(1,37):

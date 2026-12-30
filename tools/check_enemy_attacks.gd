@@ -45,6 +45,7 @@ func _reset() -> void:
 
 
 func _run() -> void:
+	root.size = Vector2i(1280, 720)
 	game = root.get_node("Game")
 	var loadout = root.get_node("Loadout")
 	loadout.options.guide = false
@@ -81,6 +82,12 @@ func _run() -> void:
 	await _test_explosion()
 	await _test_restore()
 	await _test_density()
+	current_scene.field.set_process(false)
+	battle.set_process(false)
+	await _test_gunners()
+	await _test_rest()
+	game.elapsed = 0.0
+	battle.set_process(true)
 	await _test_boss()
 	print("ENEMY ATTACKS PASS")
 	change_scene_to_file("res://scenes/main_menu.tscn")
@@ -278,9 +285,9 @@ func _test_density() -> void:
 			queued.append(gun)
 			queued.append(mortar)
 	await _frames(7)
-	assert(get_node_count_in_group("enemy_cast_shot") == 5 and get_node_count_in_group("enemy_cast_shell") == 3)
+	assert(get_node_count_in_group("enemy_aiming") == 2)
 	var next_wave := false
-	for frame in 115:
+	for frame in 240:
 		await physics_frame
 		var active := {"shot":0,"shell":0}
 		for unit in get_nodes_in_group("enemies"):
@@ -288,13 +295,107 @@ func _test_density() -> void:
 				active[unit._attack.kind] += 1
 				if unit in queued:
 					next_wave = true
+		assert(active.shot + active.shell == get_node_count_in_group("enemy_aiming"))
+		assert(active.shot + active.shell <= 2)
 		for flight in get_nodes_in_group("enemy_flights"):
 			active[flight.kind] += 1
 		assert(active.shot <= 5 and active.shell <= 3)
 		assert(active.shot == get_node_count_in_group("enemy_cast_shot"))
 		assert(active.shell == get_node_count_in_group("enemy_cast_shell"))
 	assert(next_wave)
-	print("PASS 24 ranged enemies, active casts plus projectiles capped at 5 shots and 3 mortars, waiting enemies retry")
+	print("PASS 24 ranged enemies, two early aim slots, active casts plus flights capped separately")
+
+
+func _test_gunners() -> void:
+	await _reset()
+	for minute in [1, 3, 7]:
+		game.elapsed = minute * 60.0
+		var kinds := {}
+		for i in 150:
+			kinds[spawner._pick_ranged()] = true
+		assert(kinds.size() == {1:1, 3:3, 7:5}[minute])
+		for i in 9:
+			_spawn("shooter", Vector2(-240,i*12))
+		await _frames(3)
+		assert(get_node_count_in_group("enemy_aiming") == {1:2, 3:3, 7:4}[minute])
+		await _reset()
+	p.god_mode = false
+	var e = _spawn("sniper", Vector2(-300, 0))
+	await _frames(25)
+	assert(e.is_preparing_shot() and e._attack.windup == 1.35)
+	e.elemental_frozen = 1.0
+	await _frames(7)
+	assert(not e.is_preparing_shot() and e.position == Vector2(-300,0))
+	assert(get_node_count_in_group("enemy_aiming") == 0)
+	e.elemental_frozen = 0.0
+	e._fire_cd = 0.0
+	await _frames(122)
+	assert(p.hp == 80)
+	await _reset()
+	e = _spawn("skirmisher", Vector2(-120,0))
+	e._fire_cd = 10.0
+	await _frames(20)
+	assert(e.position.y != 0 and e.position.x < -120 and e._retreat_left < 110)
+	e._fire_cd = 0.0
+	await _frames(10)
+	assert(e.is_preparing_shot() and e.velocity == Vector2.ZERO)
+	await _reset()
+	e = _spawn("suppressor", Vector2(-220,0))
+	await _frames(65)
+	var fan = get_first_node_in_group("enemy_flights")
+	assert(fan and fan._shot_count() == 4)
+	await _frames(70)
+	assert(p.hp == 100)
+	await _reset()
+	e = _spawn("suppressor", Vector2(-220,0))
+	await _frames(65)
+	fan = get_first_node_in_group("enemy_flights")
+	p.position = fan.global_position + fan._route(1) * 0.4
+	await _frames(65)
+	assert(p.hp == 94 and fan.spent == 2)
+	await _reset()
+	current_scene.camera.reset_smoothing()
+	e = _spawn("sniper", Vector2(0,440))
+	await _frames(5)
+	assert(not root.get_visible_rect().has_point(e.get_global_transform_with_canvas().origin))
+	assert(not e.is_preparing_shot() and e.velocity.y < 0)
+	print("PASS ranged mix, freeze interruption, lateral movement, sniper and fan accuracy, off-screen lock")
+
+
+func _test_rest() -> void:
+	await _reset()
+	p.god_mode = true
+	for minute in [2, 5, 8]:
+		game.elapsed = minute * 60.0
+		var boss = spawner.spawn_boss_at(Vector2(250,0))
+		var e = _spawn("shooter", Vector2(-200,0))
+		await _frames(5)
+		assert(e.is_preparing_shot())
+		game.elapsed += 49.0 if minute == 8 else 3.0
+		boss.take_damage(99999)
+		var expected := minf(game.elapsed+20, (minute+1)*60-2)
+		assert(is_equal_approx(spawner._rest_end, expected))
+		spawner._process(1.0 / 60.0)
+		await _frames(6)
+		assert(not e.is_preparing_shot() and get_node_count_in_group("rest_mob") == 12)
+		for weak in get_nodes_in_group("rest_mob"):
+			assert(weak.hp == 18 and weak.touch_damage == 2 and weak.move_speed == 55)
+		var state = current_scene.field.snapshot().rest
+		spawner.restore_rest({})
+		assert(not spawner.fire_suspended())
+		spawner.restore_rest(state)
+		assert(spawner.fire_suspended() and spawner._rest_batch == 1)
+		game.elapsed = expected - 2.0
+		spawner._process(1.0 / 60.0)
+		assert(get_node_count_in_group("rest_mob") == 12)
+		game.elapsed = expected + 0.5
+		assert(spawner.fire_suspended())
+		spawner._spawn_batch(3)
+		assert(get_nodes_in_group("enemies").filter(func(u):return u.archetype == "walker").size() == 3)
+		game.elapsed = expected + 2.0
+		assert(not spawner.fire_suspended())
+		await _reset()
+	print("PASS post-boss rest waves, fixed weak mob stats, save, reduced duration and melee re-entry")
 
 
 func _test_boss() -> void:

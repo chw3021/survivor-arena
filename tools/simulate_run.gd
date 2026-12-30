@@ -2,20 +2,18 @@ extends SceneTree
 ## Actual combat, one run per isolated profile. No injected cards, stats or heals.
 ## Usage and argument selection in simulate_runs.py.
 const FPS := 60
-const Catalog := preload("res://scripts/synergy_catalog.gd")
-# Target every role in the first eight runs. The desired family still has to be offered.
 const PARTNERS := {
-	"pierce_pistol": "냉정", "flamethrower": "광폭", "shotgun": "폭발", "assault_rifle": "냉정",
-	"sniper": "폭발", "taser": "광폭", "emp_launcher": "폭발", "grenade_launcher": "광폭"
+	"pierce_pistol":"grenade_launcher","flamethrower":"taser","shotgun":"flamethrower","assault_rifle":"emp_launcher",
+	"sniper":"emp_launcher","taser":"flamethrower","emp_launcher":"assault_rifle","grenade_launcher":"pierce_pistol"
 }
 var dual := false
 var next_switch := 0.0
 const BLESSINGS := ["sun_quick", "sun_flare", "sun_scope", "sun_reload", "sun_heart"]
 const PRIORITIES := {
-	"area": ["tesla_coil", "bomb_support", "mortar_support", "auto_mine"],
-	"focus": ["auto_turret", "sniper_support", "combat_drone", "orbit_laser"],
-	"trigger": ["explosive_rounds", "emp_shockwave", "combat_drone", "auto_turret"],
-	"mixed": ["auto_mine", "tesla_coil", "sniper_support", "bomb_support"],
+	"area":["water_drone","mine_drone","oil_tank","shield"],
+	"focus":["rod","frost_moon","water_drone","ember"],
+	"trigger":["ember","spore_pack","shield","rod"],
+	"mixed":["frost_moon","shield","rod","mine_drone"],
 }
 var game
 var p
@@ -49,14 +47,16 @@ func score(id: String) -> int:
 			return 120 - order if order >= 0 else 70
 		"weapon":
 			if p.weapons_picked_count:
-				if dual and Catalog.FAMILIES[info.weapon_id] == PARTNERS[p.weapon_slot_id(0)]:
+				if dual and info.weapon_id == PARTNERS[p.weapon_slot_id(0)]:
 					return 115
-				return 62 if dual else -20
+				return 85 if dual else -20
 			return 110 if info.weapon_id == preferred else 65
 		"support":
 			var slot: int = PRIORITIES[strategy].find(id)
 			return 90 - slot if slot >= 0 else 55
 		"augment":
+			if info.mod in ["coat","oil","spore","lens"]:
+				return 110
 			return 95 if info.weapon == p.weapon_id or (dual and info.weapon in p.weapon_slots) else -10
 		"passive_augment":
 			var pos: int = PRIORITIES[strategy].find(info.support)
@@ -66,7 +66,7 @@ func score(id: String) -> int:
 		"lab_stat":
 			if id == "lab:vitality" and p.hp < p.max_hp * 0.55:
 				return 92
-			return 71 if id in ["lab:power","lab:speed","lab:reload"] else 48
+			return 71 if info.stat_key in ["power","speed","reload"] else 48
 		"lab_track":
 			return 100 if info.weapon == preferred else 50
 		"stat":
@@ -170,17 +170,10 @@ func run():
 	var shots := [0,0]
 	var fired := 0
 	for frame in (FPS * 780):
-		shots[int(p.lab.moving)] += p.attack_count - fired
+		shots[p.active_weapon_slot] += p.attack_count - fired
 		fired = p.attack_count
 		if game.cleared or not p.alive:
 			break
-		if dual and p.weapons_picked_count >= 2:
-			if next_switch == 0:
-				next_switch = game.elapsed + 4
-			elif game.elapsed >= next_switch:
-				p._try_switch_weapon()
-				next_switch = game.elapsed + 4
-
 		var t: float = game.elapsed
 		stalled = stalled + 1 if t == progress else 0
 		assert(stalled < FPS * 3, "stuck in a choice")
@@ -200,7 +193,7 @@ func run():
 		drive(frame, t, enemies)
 		await physics_frame
 	var result := {
-		"restShots": shots[0], "moveShots": shots[1], "ranks": p.lab.growth.common,
+		"leftShots": shots[0], "rightShots": shots[1], "ranks": p.lab.growth.ranks,"milestones":p.lab.growth.milestones,
 		"second": p.weapon_slot_id(1), "role": p.synergy.key(), "activations": p.synergy.activations,
 		"seed": trial_seed, "preferred": preferred, "strategy": strategy, "style": style,
 		"fresh": loadout.completed.is_empty(), "weapon": p.weapon_slot_id(0), "supports": p.passives.keys(),
@@ -218,12 +211,12 @@ func run():
 
 func drive(frame: int, t: float, enemies: Array) -> void:
 	if frame % 6 == 0:
-		reach = p._attack_shape(p._current_weapon()).reach
-		if p.weapon_id in ["sniper", "taser"]:
-			reach += 50.0
+		reach = p._current_weapon().range
+		if dual and p.weapons_picked_count == 2:
+			reach = maxf(reach,p.lab.profile(p.weapon_slot_id(1-p.active_weapon_slot),{},false).range)
 	var nearest := INF
 	var best := INF
-	var was_aiming: bool = stick.aim_held
+	var target = null
 	stick.aim_held = false
 	for e in enemies:
 		if e.hp <= 0 or e.is_queued_for_deletion():
@@ -236,17 +229,29 @@ func drive(frame: int, t: float, enemies: Array) -> void:
 		var cost := distance * (0.45 if e.rank == "boss" or e.is_in_group("shrine_guard") else 1.0)
 		if cost < best:
 			best = cost
+			target = e
 			stick.aim_held = true
 			stick.aim_vector = delta.normalized()
-	if was_aiming != stick.aim_held:
-		# Some idle-ammo traits read the physical button instead of the virtual stick.
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = stick.aim_held
-		Input.parse_input_event(event)
+	stick._order.clear()
+	if stick.aim_held:
+		var slot: int = p.active_weapon_slot
+		if dual and p.weapons_picked_count == 2:
+			var other := 1-slot
+			var alt: String = p.weapon_slot_id(other)
+			var choice: String = p.weapon_id
+			if target.elemental_frozen > 0 and alt in ["taser","shotgun","pierce_pistol"]:
+				choice = alt
+			elif not p.lab.combat.bombs.is_empty() and alt == "pierce_pistol":
+				choice = alt
+			elif not p.lab.combat.wire.is_empty() and p.weapon_id == "assault_rifle":
+				choice = alt
+			elif t >= next_switch or p.lab.energy(p.weapon_id) < 14 or p.global_position.distance_to(target.global_position) > p._current_weapon().range:
+				choice = alt
+			if choice == alt and p.lab.energy(alt) >= p.lab.profile(alt,p.weapon_augments_for(alt)).cost:
+				slot = other
+				next_switch = t+1.45
+		stick._order.append(slot)
 	if frame % 6 == 0:
-		if not stick.aim_held and nearest > reach + 100 and p.ammo_left < int(p._current_weapon().ammo) / 2:
-			p._try_manual_reload()
 		var center: Vector2 = current_scene._arena_center if game.boss_phase else Vector2.ZERO
 		var move: Vector2 = p.position.direction_to(center + Vector2.from_angle(t * 0.84) * 185.0)
 		var reward := 360.0

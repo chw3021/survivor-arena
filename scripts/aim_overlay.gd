@@ -25,18 +25,15 @@ func _draw() -> void:
 		return
 
 	if player.get("lab"):
-		player.lab.hits.draw_status(self)
-		player.lab.grenades.draw_marks(self)
-		player.lab.rockets.draw_marks(self)
-		player.lab.sniper.draw_watch(self)
-		player.lab.laser.draw_lines(self)
+		preload("res://scripts/arsenal/pixels.gd").draw_combat(self,player.lab.combat)
+	if player.lab and player.lab.charge >= 0:
+		Ink.arc(self,Vector2.ZERO,32,Color("372035"),5)
+		Ink.arc(self,Vector2.ZERO,32,Color("ffe877"),4,-PI/2,TAU*player.lab.charge)
 	_draw_reload_ring()
 	_draw_aim_preview()
 	if Game.running and Loadout.options.cursor and player._touch_controls() == null and player.stick_aim() == Vector2.ZERO:
 		var at := get_local_mouse_position().round()
 		var color := Color("85fff8") if Loadout.options.contrast else Color("ffe694")
-		if player.get("lab") and player.weapon_id == "pierce_pistol" and player.lab.ready_crit():
-			draw_circle(at,3,Color.WHITE)
 		for dir in [Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT]:
 			Ink.line(self,at+dir*6,at+dir*15,Color("251422"),5)
 			Ink.line(self,at+dir*7,at+dir*14,color,2)
@@ -97,17 +94,19 @@ func _draw_aim_preview() -> void:
 	if self_aoe > 1.0:
 		Ink.arc(self,Vector2.ZERO,self_aoe,Color(tip.r,tip.g,tip.b,0.45),3,0,TAU,true)
 
-	if player.get("lab"):
-		if wid == "assault_rifle":
-			player.lab.rifle.draw_marks(self,dir)
-		elif wid == "taser":
-			player.lab.laser.draw_aim(self,weapon,dir)
-			return
-		elif wid == "sniper":
-			player.lab.sniper.draw_aim(self,weapon,dir)
-			_draw_arrow(origin,dir,reach,tip)
-			draw_circle(dir*reach*player.sniper_charge,4,tip)
-			return
+	if player.get("lab") and wid in player.lab.Cards.WEAPONS:
+		var range_px: float = weapon.range
+		var tint: Color = player.lab.combat.COLORS.get({"hammer":"physical","laser":"light","frost":"ice","harpoon":"shock","crossbow":"poison","disc":"fire","bomb":"bomb"}.get(weapon.element_id,"physical"),tip)
+		tint.a = 0.5
+		if weapon.spread > 0:
+			_draw_cone(origin,dir,range_px,PI if weapon.mods.has("quake") else weapon.spread,Color(tint,0.26),tint)
+		elif weapon.element_id in ["bomb","harpoon"]:
+			var point: Vector2 = player.lab.combat.destination(dir,range_px)-player.global_position
+			Ink.arc(self,point,weapon.aoe if weapon.element_id == "bomb" else 12,tint,3,0,TAU,true)
+			_draw_arrow(origin,dir,point.length(),tint)
+		else:
+			_draw_arrow(origin,dir,range_px,tint)
+		return
 	if wid == "sniper":
 		_draw_arrow(origin, dir, reach, tip)
 		_draw_cone(origin, dir, reach, spread, Color(col.r, col.g, col.b, 0.3), Color(tip.r, tip.g, tip.b, 0.55))

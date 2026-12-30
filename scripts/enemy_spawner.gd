@@ -20,6 +20,12 @@ const Pace := preload("res://scripts/battle_pace.gd")
 const PATTERN_INTERVAL := 90.0
 const CROWD_START := Game.MID_BOSS_INTERVAL * (Game.LONG_RUN_SEC / Game.BOSS_TIME_SEC)
 var _pattern_timer: float = PATTERN_INTERVAL
+const REST_MINUTES := [2, 5, 8]
+const REJOIN_SECONDS := 2.0
+var _rest_end := -REJOIN_SECONDS
+var _rest_next := 0.0
+var _rest_batch := 0
+var _rest_dir := Vector2.RIGHT
 
 
 func setup(p: Node2D) -> void:
@@ -32,6 +38,9 @@ func setup(p: Node2D) -> void:
 	_spawn_timer = 0.35
 	_spawn_count = 0
 	_pattern_timer = PATTERN_INTERVAL
+	restore_rest({})
+	if not Game.slain.is_connected(_on_slain):
+		Game.slain.connect(_on_slain)
 	Game.set_wave(_wave)
 
 
@@ -53,7 +62,10 @@ func _process(delta: float) -> void:
 		_advance_wave()
 
 	if Loadout.is_normal_run():
-		_timed_arrivals(delta)
+		if Game.elapsed < _rest_end:
+			_rest_arrivals()
+		else:
+			_timed_arrivals(delta)
 		return
 
 	_pattern_timer -= delta
@@ -69,15 +81,65 @@ func _process(delta: float) -> void:
 	_spawn_batch(_batch_size())
 
 
+func restore_rest(saved: Dictionary) -> void:
+	_rest_end = saved.get("_rest_end", -REJOIN_SECONDS)
+	_rest_next = saved.get("_rest_next", 0.0)
+	_rest_batch = saved.get("_rest_batch", 0)
+	_rest_dir = saved.get("_rest_dir", Vector2.RIGHT)
+
+
+func fire_suspended() -> bool:
+	return Game.elapsed < _rest_end + REJOIN_SECONDS
+
+
+func _on_slain(enemy: Node2D) -> void:
+	if not enemy.is_in_group("boss") or Game.boss_phase or not Loadout.is_normal_run():
+		return
+	if enemy.spawn_minute not in REST_MINUTES:
+		return
+	# 보스가 겹쳐도 실제 등장 시각을 기준으로 다음 보스 직전까지만 쉰다.
+	var next_boss := Game.next_boss_time(enemy.spawn_minute)
+	var end := minf(Game.elapsed + 20.0, next_boss - REJOIN_SECONDS)
+	if end <= Game.elapsed + 3.0:
+		return
+	_rest_end = end
+	_rest_batch = 0
+	_rest_next = Game.elapsed
+	_rest_dir = _sweep_dir()
+	Game.notice.emit("휴식 웨이브  ·  %d초 동안 원거리 사격 중단" % ceili(end - Game.elapsed))
+
+
+func _rest_arrivals() -> void:
+	if Game.elapsed < _rest_next or Game.elapsed >= _rest_end - 3.0:
+		return
+	if get_tree().get_node_count_in_group("rest_mob") >= 18:
+		_rest_next = Game.elapsed + 0.5
+		return
+	# 첫 무리는 매번 같은 6열 두 줄. 이후에는 반대쪽에서도 조금씩 넓게 들어온다.
+	var cols := mini(10, 6 + _rest_batch)
+	var dir := _rest_dir if _rest_batch % 2 == 0 else -_rest_dir
+	var center := player.global_position + dir * 285.0
+	if _clamp_pattern_pos(center).distance_to(center) > 70:
+		dir = -dir
+	for i in cols * 2:
+		var along := 285.0 if i < cols else 311.0
+		var across := (i % cols - (cols - 1) * 0.5) * 24.0
+		var pos := player.global_position + dir * along + dir.orthogonal() * across
+		_spawn_formed(_clamp_pattern_pos(pos), "straggler")
+	_rest_batch += 1
+	_rest_next = Game.elapsed + 3.0
+
+
 func _timed_arrivals(delta: float) -> void:
 	# 경과 시간으로부터 복원하므로 일시정지·이어하기 후에도 밀린 수량을 쏟지 않는다.
 	var now := Game.elapsed
 	var previous := maxf(0.0, now - delta)
 	if floori((now + 0.000001) / PATTERN_INTERVAL) > floori((previous + 0.000001) / PATTERN_INTERVAL):
 		# 심연 엘리트는 매 특수 웨이브에 한 마리씩, 일반 적 상한과 무관하게 등장한다.
-		if Loadout.ascended(1):
+		if Loadout.ascended(1) and not fire_suspended():
 			_spawn_one("elite")
-		_try_spawn_pattern()
+		if not fire_suspended():
+			_try_spawn_pattern()
 	for slot in range(Pace.slots_due(previous), Pace.slots_due(now)):
 		var n := Pace.batch(slot, Loadout.spawn_mul)
 		if n > 0:
@@ -154,24 +216,64 @@ func _spawn_batch(count: int) -> void:
 	var room := _spawn_room()
 	if room <= 0:
 		return
+	count = mini(count, room)
 	var t := Game.progression_time()
 	var elite_every := 18 if t < 480.0 else 12
-	# 늘어난 물량은 추격병으로 채워서 폭격과 견인까지 같은 비율로 늘어나지 않게 한다.
 	var mixed := 1 if WorldWrap.pressure_at(t) < 0.7 else mini(4, 1 + int(t / 220.0))
 	var mixed_count := maxi(1, roundi(mixed * Loadout.spawn_mul))
-	for i in mini(count, room):
-		if i >= mixed_count:
-			_spawn_formed(_spawn_pos_outside_view(), "walker")
-			continue
-		_spawn_count += 1
+	var normal := Loadout.is_normal_run()
+	var ranged := _ranged_budget(count) if normal and not fire_suspended() else 0
+	for i in count:
 		var rank := "normal"
-		if t >= 90.0 and _spawn_count % elite_every == 0:
-			rank = "elite"
-		_spawn_one(rank)
+		if i < mixed_count:
+			_spawn_count += 1
+			if t >= 90.0 and _spawn_count % elite_every == 0:
+				rank = "elite"
+		if fire_suspended():
+			_spawn_formed(_spawn_pos_outside_view(), "walker")
+		elif rank == "elite":
+			_spawn_one(rank)
+		elif ranged > 0:
+			_spawn_formed(_spawn_pos_outside_view(), _pick_ranged())
+			ranged -= 1
+		elif i >= mixed_count:
+			_spawn_formed(_spawn_pos_outside_view(), "walker")
+		elif normal:
+			var kind := _pick_archetype(rank)
+			if kind in ["shooter", "bomber"]:
+				kind = "walker"
+			_spawn_formed(_spawn_pos_outside_view(), kind)
+		else:
+			_spawn_one(rank)
+
+
+func _ranged_budget(arriving: int) -> int:
+	# 전장에 남아 있는 사수가 많을수록 충원을 줄인다. 화면 밖의 접근병도
+	# 일부 포함해 느린 사수가 발사 거리로 들어오기 전에 중복 충원되는 것을 막는다.
+	var total := 0.0
+	var ranged := 0.0
+	var rect := get_viewport_rect()
+	for unit in get_tree().get_nodes_in_group("enemies"):
+		if unit.rank != "normal" or unit.hp <= 0 or unit.is_queued_for_deletion():
+			continue
+		var weight := 1.0 if rect.has_point(unit.get_global_transform_with_canvas().origin) else 0.5
+		total += weight
+		if unit.is_ranged():
+			ranged += weight
+	var ratio := 0.175 if Game.elapsed < 120.0 else (0.3 if Game.elapsed < 360.0 else 0.4)
+	return clampi(roundi((total + arriving) * ratio - ranged), 0, arriving)
+
+
+func _pick_ranged() -> String:
+	if Game.elapsed < 120.0:
+		return "shooter"
+	if Game.elapsed < 360.0:
+		return ["shooter", "shooter", "bomber", "skirmisher"].pick_random()
+	return ["shooter", "bomber", "skirmisher", "sniper", "suppressor"].pick_random()
 
 
 func spawn_chest_wave(count: int, wave: int) -> void:
-	if Game.boss_phase or Game.series == "rush" or not player.alive:
+	if Game.boss_phase or Game.series == "rush" or not player.alive or fire_suspended():
 		return
 	var n := mini(count, _spawn_room())
 	for i in n:
@@ -344,8 +446,9 @@ func _spawn_formed(pos: Vector2, archetype: String, rank: String = "normal") -> 
 	enemy.set("y_sort_origin", 12.0)
 	if enemy.has_method("setup"):
 		var difficulty := _difficulty()
+		enemy.spawner = self
 		enemy.setup(player, difficulty, rank, archetype)
-		if Loadout.is_normal_run():
+		if Loadout.is_normal_run() and archetype != "straggler":
 			enemy.max_hp *= _health_scale() / difficulty
 			enemy.hp = enemy.max_hp
 	return enemy

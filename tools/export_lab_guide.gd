@@ -1,5 +1,6 @@
 extends SceneTree
-## 웹 가이드가 게임의 장비 선택 화면 및 직업 도감과 같은 데이터를 사용한다.
+## 웹 가이드가 게임의 장비 선택 화면과 속성 반응 도감을 그대로 읽는다.
+const Pace := preload("res://scripts/battle_pace.gd")
 
 
 func _initialize() -> void:
@@ -8,8 +9,7 @@ func _initialize() -> void:
 
 func _export_guide() -> void:
 	var lab = load("res://scripts/arsenal/catalog.gd")
-	var selector = load("res://scripts/arsenal/selector.gd")
-	var synergy = load("res://scripts/synergy_catalog.gd")
+	var synergy = load("res://scripts/synergy_guide.gd")
 	var trials: Dictionary = root.get_node("Loadout").TRIALS
 	var weapons := {}
 	var cards := {}
@@ -22,29 +22,23 @@ func _export_guide() -> void:
 			ids.append(id)
 			var unlock: String = trials[card.unlock].title if card.has("unlock") else ""
 			cards[id] = {"name":card.name, "tier":card.tier, "desc":card.desc, "unlock":unlock}
-		weapons[wid] = {"name":lab.cards["lab:choose_"+wid].name, "innate":lab.INNATE[wid],
-			"rest":lab.STANCE[wid][0], "move":lab.STANCE[wid][1],
-			"defaults":selector.DEFAULTS[wid], "cards":ids}
+		var defaults := []
+		for tier in lab.BANDS:
+			defaults.append(lab.pool(wid,tier,"").front())
+		weapons[wid] = {"name":WeaponCatalog.get_by_id(wid).name, "innate":lab.INNATE[wid],
+			"element":lab.STANCE[wid][0], "reaction":lab.STANCE[wid][1],
+			"defaults":defaults, "cards":ids}
 	var supports := []
 	for item in PassiveCatalog.PASSIVES:
-		var bands := {}
-		for tier in lab.BANDS:
-			var choices := []
-			for id in AugmentCatalog._filter_passive_augments_for(item.id,tier,{}):
-				var card := AugmentCatalog.get_by_id(id)
-				choices.append({"name":card.name,"desc":card.desc})
-			bands[tier] = choices
-		supports.append({"id":item.id,"kind":"support","name":item.name,"bands":bands,
-			"icon":"icons/augments/"+str(item.id)+".png"})
-	var classes := {}
-	for id in synergy.data.combos:
-		var effects := []
-		for grade in synergy.TIERS.size():
-			effects.append(synergy.description(id, grade))
-		classes[id] = effects
+		var support: Dictionary = item.duplicate()
+		support.icon = "icons/elemental/" + str(item.id) + ".png"
+		supports.append(support)
+	var pace := {"SECONDS": Pace.SECONDS, "BASE_SPAWN": Pace.BASE_SPAWN,
+		"ARRIVALS": Pace.ARRIVALS, "HEALTH": Pace.HEALTH, "MID_HP": Pace.MID_HP,
+		"GUARDIAN_HP": Pace.GUARDIAN_HP, "FINAL_HP": Pace.FINAL_HP}
 	var output := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
-	output.store_string(JSON.stringify({"weapons":weapons, "cards":cards, "classes":classes,
-		"tiers":synergy.TIERS,"supports":supports,"common":lab.COMMON}, "", false))
+	output.store_string(JSON.stringify({"weapons":weapons, "cards":cards, "pairs":synergy.PAIRS,
+		"pace":pace,"supports":supports,"common":lab.COMMON}, "", false))
 	output.close()
-	print("GUIDE EXPORTED ", weapons.size(), " weapons, ", cards.size(), " cards, ", classes.size(), " classes")
+	print("GUIDE EXPORTED ", weapons.size(), " weapons, ", cards.size(), " cards, ", supports.size(), " supports")
 	quit()

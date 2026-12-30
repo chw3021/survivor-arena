@@ -1,19 +1,16 @@
 class_name PassiveCatalog
 extends Object
 
-## 공통 지원 패시브. 비-5배수 레벨 선택 풀에 섞여 등장.
-
+## 정규전과 연습에서 사용하는 지원 장비.
 const PASSIVES := [
-	{"id": "bomb_support", "name": "폭격 지원", "desc": "조준 방향에 시차를 두고 폭탄을 떨어뜨려 넓은 범위를 공격합니다."},
-	{"id": "auto_mine", "name": "자동 지뢰", "desc": "발밑에 지뢰를 자동으로 설치합니다. 적이 접근하면 주변을 폭파합니다."},
-	{"id": "explosive_rounds", "name": "폭발탄약 보급", "desc": "주무기를 일정 발수만큼 쏘면 명중 지점에서 추가 폭발이 일어납니다."},
-	{"id": "sniper_support", "name": "저격 지원", "desc": "주기적으로 가까운 적을 저격합니다. 특성을 얻을 때마다 저격 대상이 늘어납니다."},
-	{"id": "auto_turret", "name": "자동포탑", "desc": "주변의 적을 자동으로 조준하고 사격하는 포탑을 설치합니다."},
-	{"id": "orbit_laser", "name": "궤도 레이저", "desc": "하늘에서 내려오는 레이저로 직선 경로 위의 적을 공격합니다."},
-	{"id": "combat_drone", "name": "전투드론", "desc": "플레이어를 따라다니며 주변의 적에게 자동으로 사격합니다."},
-	{"id": "tesla_coil", "name": "테슬라코일", "desc": "조준 방향에 코일을 설치하고 주변의 적에게 전격을 가합니다."},
-	{"id": "emp_shockwave", "name": "EMP충격파", "desc": "주무기를 일정 발수만큼 쏘면 주변의 적에게 EMP 충격파를 방출합니다."},
-	{"id": "mortar_support", "name": "박격포 지원", "desc": "가까운 적을 향한 첫 포탄에 이어 주변에 포탄을 흩뿌립니다."},
+	{"id": "oil_tank", "kind": "support", "tier": "support", "name": "누유 탱크", "period": 1.1, "desc": "기름 · 이동 중 1.1초마다 발밑에 기름막을 남깁니다.", "upgrade": "대형 유조", "effect_text": "정지 중에도 넓은 기름막을 만듭니다."},
+	{"id": "water_drone", "kind": "support", "tier": "support", "name": "응축 드론", "period": 2.7, "desc": "물 · 2.7초마다 조준 지점에 물을 뿌립니다.", "upgrade": "냉각 모듈", "effect_text": "웅덩이 가장자리의 적에게 냉기를 더합니다."},
+	{"id": "frost_moon", "kind": "support", "tier": "support", "name": "서리 위성", "period": 0.38, "desc": "얼음 · 0.38초마다 가장 가까운 적에게 냉기를 쌓습니다.", "upgrade": "차단 궤도", "effect_text": "돌진형 적을 우선 냉각합니다."},
+	{"id": "spore_pack", "kind": "support", "tier": "support", "name": "포자 배낭", "period": 0, "desc": "독 · 대시를 시작한 자리에 독구름을 남깁니다.", "upgrade": "이중 포자", "effect_text": "대시가 끝난 곳에도 작은 독구름을 남깁니다."},
+	{"id": "rod", "kind": "support", "tier": "support", "name": "피뢰침", "period": 1.8, "desc": "전기 · 1.8초마다 사격을 준비 중인 가장 먼 적을 감전시킵니다.", "upgrade": "전격 증폭", "effect_text": "전격 전이 거리 82 → 135px."},
+	{"id": "mine_drone", "kind": "support", "tier": "support", "name": "매설 드론", "period": 3.2, "desc": "화약 · 3.2초마다 조준 방향에 지연 폭약을 놓습니다.", "upgrade": "독성 매설", "effect_text": "폭발한 자리에 독구름을 남깁니다."},
+	{"id": "shield", "kind": "support", "tier": "support", "name": "충격 방패", "period": 2.1, "desc": "물리 · 2.1초마다 가까운 적을 밀치고 빙결을 깨뜨립니다.", "upgrade": "파편 방패", "effect_text": "파쇄 시 주변 적에게 냉기 파편이 튑니다."},
+	{"id": "ember", "kind": "support", "tier": "support", "name": "불씨 저장기", "period": 2.2, "desc": "불 · 2.2초마다 무기 1에 불씨를 더해 빙결을 녹이고 기름과 독구름을 점화합니다.", "upgrade": "불똥", "effect_text": "명중 지점 주변 64px까지 불이 번집니다."},
 ]
 
 

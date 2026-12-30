@@ -53,22 +53,31 @@ func check_card(card, acquisition: bool):
 	assert(not card.find_child("RankLabel",true,false))
 	assert(not card.find_child("TypeBadge",true,false))
 	for label in card.find_children("*","Label",true,false):
-		assert(not label.text.contains("→"),label.text)
+		assert(not label.text.contains("재장전") and not label.text.contains("이동 사격"),label.text)
 		if acquisition and card.find_child("Changes",true,false).is_ancestor_of(label):
 			continue
 		if label == name_label:
 			continue
-		for word in ["신규","보유","실버","골드","프리즘","피해 +","피해 -"]:
+		for word in ["신규","보유","실버","골드","프리즘"]:
 			assert(not label.text.contains(word),label.text)
 		if card.find_child("Changes",true,false).is_ancestor_of(label):
 			assert(not label.text.contains("피해"),label.text)
 
 
 func press_swap():
-	Input.action_press("weapon_next")
+	var p = current_scene.player
+	var slot := 1 - int(p.active_weapon_slot)
+	var event := InputEventMouseButton.new()
+	event.position = Vector2(600,360)
+	event.button_index = MOUSE_BUTTON_RIGHT if slot == 1 else MOUSE_BUTTON_LEFT
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 	await physics_frame
 	await physics_frame
-	Input.action_release("weapon_next")
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 	await process_frame
 
 
@@ -148,7 +157,9 @@ func test():
 			desk.call(view)
 			await check_bounds(lang+"/"+view)
 		current_scene._open_synergies()
-		await check_bounds(lang+"/synergies")
+		await check_bounds(lang+"/elements")
+		current_scene._open_training()
+		await check_bounds(lang+"/training")
 		for mode in ["normal","armory","challenge"]:
 			current_scene._open_selection(mode)
 			if mode=="normal":
@@ -205,32 +216,35 @@ func test():
 	for label in [hud._top_timer,hud._top_kills]:
 		assert(label.get_theme_stylebox("normal") is StyleBoxEmpty)
 	await check_weapon_swap(hud, p)
-	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_damage","auto_mine","sun_flare"])
+	hud._on_passive_choice_offered(["lab:"+p.weapon_id+":power","oil_tank","sun_flare"])
 	await screen("mixed")
 	var cards = hud._card_roots
 	check_card(cards[0],false)
 	check_card(cards[1],true)
 	check_card(cards[2],false)
 	assert(not cards[0].find_child("Changes",true,false).visible)
-	assert(cards[0].find_child("TitleLabel",true,false).text == "화력 증가")
+	assert(cards[0].find_child("TitleLabel",true,false).text == "화력")
 	assert(cards[2].find_child("DescLabel",true,false).text.find("12%") == -1)
-	p.passives["auto_mine"] = 1
-	hud._on_passive_choice_offered(["am_decoy","pstat:auto_mine:dmg","pstat:auto_mine:cd"])
+	p.passives["oil_tank"] = 1
+	hud._on_passive_choice_offered(["tune_oil_tank","lab:vitality","lab:"+p.weapon_id+":reload"])
 	await screen("owned")
 	for card in cards:
 		check_card(card,false)
-	assert(not cards[1].find_child("Changes",true,false).visible)
-	assert(cards[2].find_child("Changes",true,false).get_child_count()==1)
-	p.passives.erase("auto_mine")
-	hud._on_passive_choice_offered(["lab:sg_explosive","lab:sg_recoil","lab:sg_slug"])
+	assert(cards[0].find_child("TitleLabel",true,false).text == "대형 유조")
+	assert(cards[1].find_child("MetaLabel",true,false).text.contains("생존"))
+	assert(cards[2].find_child("DescLabel",true,false).text.contains("회복"))
+	p.passives.erase("oil_tank")
+	hud._on_passive_choice_offered(["lab:shotgun:coil","lab:shotgun:quake","lab:shotgun:swing"])
 	await screen("tiers")
 	check_card(cards[0],false)
 	check_card(cards[1],false)
 	assert(cards[0].find_child("Aura",true,false).kind == "gold")
 	assert(cards[1].find_child("Aura",true,false).kind == "prism")
-	hud._on_passive_choice_offered(["wstat:"+p.weapon_id+":stat_ammo","sg_sun","sg_heavy"])
+	hud._on_passive_choice_offered(["lab:"+p.weapon_id+":reach","lab:"+p.weapon_id+":speed","lab:"+p.weapon_id+":power"])
 	await screen("stats")
-	assert(hud._card_roots[0].find_child("Changes",true,false).get_child_count()==1)
+	for card in cards:
+		assert(card.find_child("MetaLabel",true,false).text.contains("1 / 4"))
+		assert(not card.find_child("DescLabel",true,false).text.is_empty())
 	hud.passive_select.hide()
 	p.take_damage(90000,true,"견인 사제")
 	await screen("loss")

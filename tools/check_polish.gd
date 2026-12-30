@@ -149,21 +149,34 @@ func check_range():
 	assert(loadout.practice.is_empty())
 
 
-func check_energy_audio(audio):
-	var loop = audio._streams["charge_laser"]
-	assert(audio._charge.stream == loop and loop.loop_mode == AudioStreamWAV.LOOP_FORWARD)
-	assert(loop.loop_begin == 0 and loop.loop_end > 0)
-	# 웹에서 기본 충전 중 샘플을 다시 시작하지 않도록 길이를 확인한다.
-	assert(loop.get_length() >= WeaponCatalog.get_by_id("taser").charge_time)
-	for key in ["shot_taser","emp_shot","emp_blast"]:
+func check_element_assets(audio):
+	var cues := ["prism","ignite","shatter","shock","blast"]
+	for wid in WeaponCatalog.pickable_ids():
+		var w = WeaponCatalog.get_by_id(wid)
+		assert(w.element_id not in cues and WeaponCatalog.shot_sfx(w) == "element_" + w.element_id)
+		cues.append(w.element_id)
+		check_sprite(wid,32)
+	for sid in ["oil_tank","water_drone","frost_moon","spore_pack","rod","mine_drone","shield","ember"]:
+		check_sprite(sid,20)
+	assert(cues.size() == 13)
+	for id in cues:
+		var key = "element_" + id
+		assert(audio.ELEMENTAL.has(id))
 		var clip = audio._streams[key]
-		assert(clip.loop_mode == AudioStreamWAV.LOOP_DISABLED and clip.get_length() > 0.0)
-		assert(audio._channel(key) == ("blasts" if key == "emp_blast" else "shots"))
-	for prefix in ["","aw_"]:
-		for id in ["taser","emp_launcher"]:
-			var weapon = WeaponCatalog.get_by_id(prefix+id)
-			assert(WeaponCatalog.shot_sfx(weapon) == ("shot_taser" if id == "taser" else "emp_shot"))
-	print("PASS energy audio")
+		assert(clip.loop_mode == AudioStreamWAV.LOOP_DISABLED and clip.get_length() > 0.10)
+		assert(clip.get_length() < (0.25 if id in ["laser","frost"] else 0.75))
+		assert(audio._channel(key) == ("blasts" if id == "blast" else "shots"))
+	for channel in audio.CHANNELS:
+		var key = audio.CHANNELS[channel][1]
+		assert(audio._streams.has(key) and audio._channel(key) == channel)
+	print("PASS elemental sprites, weapon audio, reactions and mixer routing")
+
+
+func check_sprite(id, width):
+	var tex = load("res://assets/icons/elemental/%s.png" % id)
+	assert(tex is Texture2D and tex.get_size() == Vector2(width,20))
+	var img = tex.get_image()
+	assert(not img.has_mipmaps() and img.get_pixel(0,0).a == 0 and img.get_used_rect().size.y >= 15)
 
 
 func test():
@@ -176,7 +189,7 @@ func test():
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await scene_changed
 	var audio = root.get_node("Sfx")
-	check_energy_audio(audio)
+	check_element_assets(audio)
 	current_scene._open_settings()
 	var modal = current_scene.settings_modal
 	await process_frame
@@ -202,8 +215,7 @@ func test():
 	modal.hide()
 	var pistol_clip = audio.CHANNELS.shots[1]
 	assert(audio._streams.has(pistol_clip))
-	for id in ["pistol","pierce_pistol","aw_pierce_pistol"]:
-		assert(WeaponCatalog.shot_sfx(WeaponCatalog.get_by_id(id)) == pistol_clip)
+	assert(WeaponCatalog.shot_sfx(WeaponCatalog.get_by_id("pierce_pistol")) == pistol_clip)
 	await check_range()
 	loadout.developer = true
 	var records = game.book.history.size()

@@ -284,7 +284,7 @@ const BLESSINGS := {
 	"sun_flare": {"name":"태양의 불꽃", "desc":"모든 주무기 피해 +12%", "icon":"stat_damage"},
 	"sun_quick": {"name":"바람의 문장", "desc":"이동 속도 +8%", "icon":"stat_aspeed"},
 	"sun_heart": {"name":"황금 심장", "desc":"최대 체력 +15, 체력 15 회복", "icon":"heal_pack"},
-	"sun_reload": {"name":"모래시계", "desc":"재장전 시간 10% 단축", "icon":"stat_reload"},
+	"sun_reload": {"name":"모래시계", "desc":"탄약 회복 속도 +10%", "icon":"stat_reload"},
 	"sun_scope": {"name":"새벽의 눈", "desc":"주무기 사거리와 범위 +12%", "icon":"stat_range"},
 }
 
@@ -363,6 +363,11 @@ const LabCards := preload("res://scripts/arsenal/catalog.gd")
 
 
 static func get_by_id(id: String) -> Dictionary:
+	for gear in PassiveCatalog.PASSIVES:
+		if id == gear.id:
+			return gear
+		if id == "tune_"+gear.id:
+			return {"id":id,"name":gear.upgrade,"desc":gear.effect_text,"kind":"passive_augment","tier":"silver","support":gear.id}
 	if id.begins_with("lab:"):
 		return LabCards.cards.get(id, {})
 	if BLESSINGS.has(id):
@@ -559,6 +564,9 @@ static func _card_weapon_id(id: String) -> String:
 
 
 static func icon_path(id: String) -> String:
+	var pixel := "res://assets/icons/elemental/%s.png" % id.trim_prefix("weapon:").trim_prefix("tune_")
+	if ResourceLoader.exists(pixel):
+		return pixel
 	if id.begins_with("lab:"):
 		var base := id.trim_prefix("lab:")
 		var ref: String = LabCards.cards.get(id, {}).get("icon", LabCards.ICON_ALIAS.get(base, base))

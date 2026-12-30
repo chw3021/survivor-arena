@@ -30,6 +30,8 @@ func _init(player) -> void:
 
 
 func key() -> String:
+	if p.lab:
+		return ""
 	var a: String = p.weapon_slot_id(0)
 	var b: String = p.weapon_slot_id(1)
 	if a != _first or b != _second:

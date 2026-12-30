@@ -42,6 +42,10 @@ func run():
 	var s = current_scene.spawner
 	var p = current_scene.player
 	current_scene.hud._select_card(0)
+	await process_frame
+	assert(p._active_offer_kind == "lab")
+	current_scene.hud._select_card(0)
+	assert(game.running)
 	current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 	p.god_mode = true
 	p.set_physics_process(false)

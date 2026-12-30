@@ -50,6 +50,9 @@ func read_rules(world, costs: Array, drops: Array) -> void:
 			else:
 				assert(is_equal_approx(actor.max_hp, unit_hp[key] * scale))
 			actor.free()
+	# 세 사수 변형은 사격 신도의 체력 계수를 공유한다.
+	for variant in ["sniper", "skirmisher", "suppressor"]:
+		unit_hp[variant] = unit_hp.shooter
 	Game.elapsed = 0.0
 	var enemy := EnemyProbe.new()
 	enemy.target = world.player

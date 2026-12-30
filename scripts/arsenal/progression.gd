@@ -1,18 +1,15 @@
 extends RefCounted
-## 전투 시각에 따라 등급 기회를 한 번씩 열고, 일반 레벨 보상과 같은 대기열을 쓴다.
+## 정규전과 연습에서 같은 카드·장비·강화 규칙을 공유한다.
 const Cards := preload("res://scripts/arsenal/catalog.gd")
-const AT := [90.0, 150.0, 240.0, 330.0]
 var p
-var common := {"power":0,"speed":0,"reload":0,"reach":0,"vitality":0}
+var common := {"vitality":0}
+var ranks := {}
+var milestones := {}
 var target := ""
 var grade := 0
 var choosing_track := false
 var reserve_offered := false
 var timed := false
-var _last_upgrade := -100.0
-var _deferred_until := {}
-var _solo_bonuses := 0
-var _track_choices: Array[String] = []
 
 
 func _init(player) -> void:
@@ -35,99 +32,72 @@ func start() -> void:
 		for id in Loadout.lab_config.build.get(wid, []):
 			if not str(id).is_empty():
 				install(id)
-		# 자유 조합과 사격장은 골드의 탄창 변경까지 반영한 상태로 시작한다.
-		if not timed:
-			p.ammo_left = p._current_weapon().ammo
-			p._save_active_weapon_bag()
-	p.lab.activate(false)
+	p.lab.select_slot(0,false)
 	schedule()
 	p.stats_changed.emit()
 
 
+func rank_of(wid: String, key: String) -> int:
+	if key == "vitality":
+		return common.vitality
+	return ranks.get(wid,{}).get(key,0)
+
+
+func count_for(wid: String) -> int:
+	var total := 0
+	for n in ranks.get(wid,{}).values():
+		total += n
+	return total
+
+
 func snapshot() -> Dictionary:
-	return {"common":common.duplicate(), "rest":p.lab.rest_slot, "moving":p.lab.moving,
-		"cooldown":p.attack_cooldown_left, "reserve":reserve_offered, "solo":_solo_bonuses,
-		"deferred":_deferred_until.duplicate(), "last":_last_upgrade,
-		"spent":p.lab._spent.duplicate(), "loaded":p.lab._loaded_crit, "last_round":p.lab._last_round_used}
+	return {"version":2,"common":common.duplicate(),"ranks":ranks.duplicate(true),"milestones":milestones.duplicate(true),
+		"reserve":reserve_offered,"cooldown":p.attack_cooldown_left,"energy":p.lab.charges.duplicate(),
+		"delay":p.lab.waits.duplicate(),"support":p.lab.supports.cooldowns.duplicate()}
 
 
 func restore(saved: Dictionary) -> void:
-	var ranks = saved.get("common",{})
-	for key in common:
-		if ranks is Dictionary and ranks.get(key) is int:
-			common[key] = clampi(ranks[key],0,10)
-	p.lab.rest_slot = int(saved.get("rest",p.active_weapon_slot) == 1 and p.weapons_picked_count == 2)
-	p.lab.moving = saved.get("moving") == true
+	var old: Dictionary = saved.common if saved.get("common") is Dictionary else {}
+	common.vitality = clampi(int(old.get("vitality",0)),0,10)
 	reserve_offered = saved.get("reserve") == true
-	_solo_bonuses = clampi(saved.get("solo",0),0,2) if saved.get("solo") is int else 0
-	if saved.get("last") is float:
-		_last_upgrade = minf(Game.elapsed,saved.last)
-	if saved.get("cooldown") is float:
-		p.attack_cooldown_left = clampf(saved.cooldown,0.0,10.0)
-	p.lab._loaded_crit = saved.get("loaded") == true
-	p.lab._last_round_used = saved.get("last_round") == true
+	p.attack_cooldown_left = clampf(float(saved.get("cooldown",0)),0,10)
+	var legacy: bool = saved.get("version",0) != 2
+	if not legacy:
+		milestones = saved.get("milestones",{})
+		p.lab.supports.cooldowns = saved.get("support",{})
+	else:
+		p.lab.supports.migrate()
 	for wid in p.equipped_weapon_ids():
 		if wid not in Cards.WEAPONS:
 			continue
-		if saved.get("deferred") is Dictionary and saved.deferred.get(wid) is float:
-			_deferred_until[wid] = minf(Game.elapsed+10.0,saved.deferred[wid])
-		if saved.get("spent") is Dictionary and saved.spent.get(wid) is int:
-			p.lab._spent[wid] = maxi(0,saved.spent[wid])
 		var bag: Dictionary = p.weapon_bags[wid]
-		if saved.is_empty() or bag.augments.keys().any(func(id): return not Cards.cards.has(id)):
-			_migrate(wid,bag)
-		var cap: int = p.lab.profile(wid,bag.augments,false).ammo
-		bag.capacity = cap
-		bag.ammo_left = mini(cap,bag.ammo_left)
-	for id in p.passive_meta:
-		var st: Dictionary = p.passive_meta[id]
-		if st.get("trait_taken",false):
-			p._advance_support_band_if_ready(id)
-
-
-func _migrate(wid: String, bag: Dictionary) -> void:
-	# 이전 특성은 같은 이름의 효과를 우선하고 사라진 특성은 같은 등급에서 대체한다.
-	var owned := {}
-	var selected := {}
-	for raw in bag.augments:
-		var id := str(raw)
-		var replacement := id if Cards.cards.has(id) else "lab:"+id
-		var old := AugmentCatalog.get_by_id(id)
-		var band: String = old.get("tier","")
-		if band not in Cards.BANDS:
-			continue
-		var next: String = Cards.cards.get(replacement,{}).get("tier",band)
-		if not selected.has(next) and replacement in _pool(wid,next):
-			owned[replacement] = 1
-			selected[next] = true
-			continue
-		for fallback in [band]+Cards.BANDS:
-			if selected.has(fallback):
-				continue
-			var options := _pool(wid,fallback)
-			if not options.is_empty():
-				owned[options[0]] = 1
-				selected[fallback] = true
-				break
-	bag.augments = owned
-	bag.meta_completed = 2 if selected.has("prism") else (1 if selected.has("gold") else 0)
-	bag.trait_taken = not owned.is_empty()
-	var mapping := {"stat_aspeed":"speed","stat_reload":"reload","stat_ammo":"reload","stat_range":"reach"}
-	for stat in bag.get("stats_ranks",{}):
-		var key: String = mapping.get(stat,"power")
-		common[key] = clampi(common[key]+int(bag.stats_ranks[stat]),0,10)
-	bag.stats_ranks = {}
-	bag.stat_bonus_pct = {}
-	bag.stat_ids = []
+		ranks[wid] = {}
+		var values: Dictionary = old if legacy else saved.get("ranks",{}).get(wid,{})
+		for key in ["power","speed","reach","reload"]:
+			ranks[wid][key] = clampi(int(values.get(key,0)),0,8-count_for(wid))
+		if legacy:
+			var replacements := {}
+			for id in bag.augments:
+				var k: int = Cards.OLD_GRADE.get(id,Cards.BANDS.find(AugmentCatalog.get_by_id(id).get("tier","")))
+				if k >= 0:
+					replacements[_pool(wid,Cards.BANDS[k])[0]] = 1
+					ranks[wid].power += maxi(0,4*k-count_for(wid))
+			bag.augments = replacements
+			bag.stats_ranks = {}
+			bag.stat_bonus_pct = {}
+		bag.capacity = 100
+		bag.reload_left = 0.0
+		bag.reload_total = 0.0
+		p.lab.charges[wid] = clampf(float(saved.get("energy",{}).get(wid,100)),0,100)
+		p.lab.waits[wid] = clampf(float(saved.get("delay",{}).get(wid,0)),0,1)
+		bag.ammo_left = floori(p.lab.charges[wid])
 
 
 func add_second(wid: String) -> void:
 	p.weapon_bags[p.weapon_id].cooldown = p.attack_cooldown_left
 	p._equip_run_weapon(wid)
 	p.attack_cooldown_left = 0.0
-	# 이미 사용 중인 자세는 첫 번째 총을 계속 사용한다.
-	p.lab.rest_slot = 1 if p.lab.moving else 0
-	p.lab.activate(false)
+	p.lab.select_slot(0,false)
 
 
 func allowed(id: String) -> bool:
@@ -142,9 +112,9 @@ func allowed(id: String) -> bool:
 	var d: Dictionary = Cards.cards[id]
 	match d.kind:
 		"lab_track":
-			return choosing_track and id in _track_choices
+			return false
 		"lab_stat":
-			return common[id.trim_prefix("lab:")] < 10
+			return common.vitality < 10 if d.weapon == "" else p._owns_weapon(d.weapon) and count_for(d.weapon) < 8
 		"augment":
 			return p._owns_weapon(d.weapon) and id in _pool(d.weapon, d.tier)
 	return false
@@ -167,18 +137,9 @@ func install(id: String) -> void:
 	var fills := tiers(traits)
 	bag.meta_completed = 2 if fills[2] else (1 if fills[1] else 0)
 	bag.trait_taken = true
-	var cap: int = p.lab.profile(wid,traits,false).ammo
-	# 실버 선택 시에만 새 탄창을 지급한다.
-	bag.capacity = cap
-	if card.tier == "silver":
-		bag.ammo_left = cap
-		bag.reload_left = 0.0
-		bag.reload_total = 0.0
-		bag.magazine_shots = 0
-	else:
-		bag.ammo_left = mini(cap, bag.ammo_left)
 	if wid == p.weapon_id:
 		p._load_weapon_bag(wid)
+	p.lab._rates.erase(wid)
 	p.stats_changed.emit()
 
 
@@ -192,64 +153,37 @@ func tiers(traits: Dictionary) -> Array:
 	return out
 
 
-func _queue() -> void:
-	p._offer_kinds.append("lab")
-	p._pending_passive_picks += 1
-
-
-func schedule(force := false) -> void:
-	if not timed or p.choosing_passive or p._pending_passive_picks > 0 or not p.alive or Game.cleared:
+func schedule(_force := false) -> void:
+	if not timed or p.choosing_passive or not p.alive or Game.cleared or "lab" in p._offer_kinds:
 		return
 	var guns: Array = p.equipped_weapon_ids()
 	if guns.is_empty() or guns[0] not in Cards.WEAPONS:
 		return
-	var now := Game.elapsed * (2.0 if Loadout.trial in Loadout.CHALLENGES else 1.0)
-	if Loadout.trial == "solo" and _solo_bonuses < 2 and now >= AT[2*_solo_bonuses+1] and Game.elapsed-_last_upgrade >= 10.0:
-		_solo_bonuses += 1
-		_last_upgrade = Game.elapsed
-		p._offer_kinds.append("solo_support")
-		p._pending_passive_picks += 1
-		return
+	for minute in [3,6,9]:
+		if Game.elapsed >= minute*60 and not milestones.has(minute):
+			milestones[minute] = {"supports":p.passives.size()}
+			for wid in guns:
+				milestones[minute][wid] = count_for(wid)
 	for k in 3:
-		var eligible: Array[String] = []
-		var waiting := false
 		for wid in guns:
-			if not force and k == 0 and _deferred_until.get(wid,0.0) > Game.elapsed:
-				waiting = true
-				continue
-			if not tiers(p.weapon_augments_for(wid))[k]:
-				eligible.append(wid)
-		if eligible.is_empty():
-			if waiting:
+			if count_for(wid) >= k*4 and not tiers(p.weapon_augments_for(wid))[k]:
+				grade = k
+				target = wid
+				p._offer_kinds.push_front("lab")
+				p._pending_passive_picks += 1
 				return
-			continue
-		if k > 0:
-			var i := (k-1) * 2 + guns.size() - eligible.size()
-			if not force and (now < AT[i] or Game.elapsed - _last_upgrade < 10.0):
-				break
-		grade = k
-		target = eligible[0]
-		choosing_track = k > 0 and eligible.size() > 1
-		_track_choices.clear()
-		if choosing_track:
-			for wid in eligible:
-				_track_choices.append("lab:choose_" + wid)
-		_queue()
-		return
-	if not reserve_offered and now >= 60 and guns.size() == 1 and Loadout.trial != "solo":
+	if not reserve_offered and Game.elapsed >= 55 and guns.size() == 1 and Loadout.trial != "solo":
 		reserve_offered = true
-		p._offer_kinds.append("reserve")
+		p._offer_kinds.push_front("reserve")
 		p._pending_passive_picks += 1
 
 
 func can_defer() -> bool:
-	return p._active_offer_kind == "lab" and grade == 0 and not _deferred_until.has(target)
+	return false
 
 
 func defer_silver() -> void:
-	if can_defer() and p.choosing_passive:
-		_deferred_until[target] = Game.elapsed + 10.0
-		p._close_offer()
+	pass
 
 
 func solo_offer() -> Array[String]:
@@ -289,8 +223,6 @@ func alternatives() -> Array[String]:
 
 
 func timed_offer(previous: Array = []) -> Array[String]:
-	if choosing_track:
-		return _track_choices.duplicate()
 	return _draw(alternatives(), 2 if Loadout.ascended(6) else 3, previous)
 
 
@@ -308,39 +240,41 @@ func _support_choices(upgrades_only := false) -> Array[String]:
 		return out
 	if not upgrades_only and not p._passive_slot_full():
 		out.append_array(AugmentCatalog.support_acquisitions(p.passives))
+		if Loadout.trial == "grounded":
+			out.erase("spore_pack")
 	for id in p.passives:
-		var completed: int = p._ensure_support_meta(id).completed
-		if completed < 3:
-			out.append_array(AugmentCatalog._filter_passive_augments_for(id,Cards.BANDS[completed],p.passive_augments))
+		if not p.passive_augments.has("tune_"+id):
+			out.append("tune_"+id)
 	return out
 
 
 func ordinary(count: int, chest := false, previous: Array = []) -> Array[String]:
-	if not chest and p.weapons_picked_count == 0:
+	if p.weapons_picked_count == 0:
 		return _draw(_weapons(),count,previous)
 	var pool := _support_choices(chest)
 	var out: Array[String] = []
 	if chest and timed:
-		# 상자에서는 이미 고른 등급의 특성만 바꿀 수 있다.
 		for wid in p.equipped_weapon_ids():
 			var owned: Dictionary = p.weapon_augments_for(wid)
 			for id in owned:
-				for other in _pool(wid, Cards.cards[id].tier):
+				for other in _pool(wid,Cards.cards[id].tier):
 					if other not in owned:
 						pool.append(other)
 	elif not _weapons().is_empty():
 		out.append_array(_draw(_weapons(),1,previous))
-	if chest and pool.is_empty():
-		pool = _support_choices()
 	if not chest or pool.is_empty():
 		var stats: Array[String] = []
-		for key in Cards.COMMON:
-			if allowed("lab:" + key):
-				stats.append("lab:" + key)
-		if out.size() < count and stats.size() > 0:
-			var selected := _draw(stats,1,previous)[0]
-			out.append(selected)
-			stats.erase(selected)
+		for wid in p.equipped_weapon_ids():
+			for key in ["power","speed","reach","reload"]:
+				var id := "lab:%s:%s" % [wid,key]
+				if allowed(id):
+					stats.append(id)
+		if not stats.is_empty():
+			var first := _draw(stats,1,previous)[0]
+			out.append(first)
+			stats.erase(first)
+		if allowed("lab:vitality"):
+			pool.append("lab:vitality")
 		pool.append_array(stats)
 	out.append_array(_draw(pool,count-out.size(),previous))
 	if out.is_empty():
@@ -356,18 +290,16 @@ func reserve() -> Array[String]:
 
 func grant(id: String) -> void:
 	var d: Dictionary = Cards.cards[id]
-	match d.kind:
-		"lab_track":
-			target = d.weapon
-			choosing_track = false
-			_queue()
-		"lab_stat":
-			var key := id.trim_prefix("lab:")
-			common[key] += 1
-			if key == "vitality":
-				p.max_hp += 8
-				p.heal(8)
-		"augment":
-			install(id)
-			if p._active_offer_kind == "lab":
-				_last_upgrade = Game.elapsed
+	if not allowed(id):
+		return
+	if d.kind == "augment":
+		install(id)
+	elif d.stat_key == "vitality":
+		common.vitality += 1
+		p.max_hp += 8
+		p.heal(8)
+	else:
+		if not ranks.has(d.weapon):
+			ranks[d.weapon] = {}
+		ranks[d.weapon][d.stat_key] = rank_of(d.weapon,d.stat_key)+1
+		p.lab._rates.erase(d.weapon)

@@ -63,30 +63,29 @@ static func modal(root, title: String, width: int, close: Callable) -> VBoxConta
 
 
 static func armory_profiles() -> Dictionary:
-	# 무기고도 플레이어와 같은 정지 사격 프로필을 읽는다.
+	# 무기고도 플레이어와 같은 사격 프로필을 읽는다.
 	var sample = load("res://scripts/player.gd").new()
 	sample.enable_arsenal()
 	var result := {}
 	for id in AugmentCatalog.LabCards.WEAPONS:
 		sample.weapon_id = id
 		result[id] = sample.lab.profile(id,{},false)
-		result[id].reload = sample.lab.reload_duration(result[id].reload)
 	sample.free()
 	return result
 
 
 static func weapon_summary(wid: String) -> String:
 	var note := str(AugmentCatalog.LabCards.INNATE.get(wid,WeaponCatalog.get_by_id(wid).get("note","")))
-	if wid in Catalog.FAMILIES:
-		return "%s 계열  ·  %s" % [Catalog.FAMILIES[wid],TranslationServer.translate(note)]
+	if wid in AugmentCatalog.LabCards.STANCE:
+		return "%s  ·  %s" % [AugmentCatalog.LabCards.STANCE[wid][0],TranslationServer.translate(note)]
 	return note
 
 
 static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) -> void:
 	var cards := AugmentCatalog.LabCards
 	label(body,weapon_summary(wid),17,UiTheme.C_TEXT,true,0)
-	label(body,"정지  ·  %s      이동  ·  %s" % cards.STANCE[wid],16,UiTheme.C_TEXT,true)
-	label(body,"등급마다 증강 한 장을 고릅니다. 상자에서 같은 등급의 증강을 교체할 수 있습니다." if not choose.is_valid() else "사격장에서는 등급마다 증강 한 장을 자유롭게 선택하고 교체할 수 있습니다.",15,UiTheme.C_ACCENT,true)
+	label(body,"속성 반응    %s" % cards.STANCE[wid][1],16,UiTheme.C_TEXT,true)
+	label(body,"실버는 즉시, 골드와 프리즘은 이 무기의 능력치 강화 4회와 8회에 열립니다." if not choose.is_valid() else "사격장에서는 등급마다 증강 한 장을 자유롭게 선택하고 교체할 수 있습니다.",15,UiTheme.C_ACCENT,true)
 	var path := Control.new()
 	path.custom_minimum_size.y = 24
 	body.add_child(path)

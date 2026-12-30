@@ -55,10 +55,11 @@ func test() -> void:
 			var id: String = guide.data.units[i].id if tab == 0 else "boss_%d" % (i+1)
 			var button: Button = guide.index_list.get_child(i)
 			assert(button.icon != null and not portraits.has(id))
+			guide.index_scroll.ensure_control_visible(button)
 			assert(button.get_global_rect().end.y <= root.get_visible_rect().size.y)
 			portraits[id] = button.icon
 			assert(button.icon.get_size() == Vector2(64,64))
-	assert(portraits.size() == 16)
+	assert(portraits.size() == 20)
 	current_scene._codex_overlay.hide()
 	current_scene._start_run()
 	await scene_changed
@@ -66,7 +67,7 @@ func test() -> void:
 	var field = current_scene.field
 	var battle = field.battle
 	var poses := {"shooter":"shot","runner":"dash","puller":"pull","bomber":"shell","kamikaze":"explode"}
-	for id in ["walker","shooter","bomber","kamikaze","runner","puller","elite","bruiser"]:
+	for id in ["walker","shooter","skirmisher","sniper","suppressor","straggler","bomber","kamikaze","runner","puller","elite","bruiser"]:
 		var enemy = field.spawner._spawn_formed(Vector2(230,0),id,"elite" if id == "elite" else "normal")
 		_matches(enemy,id)
 		if id in poses:
@@ -80,5 +81,5 @@ func test() -> void:
 		if i == 3:
 			fight.pattern("altar")
 			_matches(fight.altar,"altar")
-	print("PASS guide and live textures match for 10 units and 6 bosses, pose reset and collision radii")
+	print("PASS guide and live textures match for 14 units and 6 bosses, pose reset and collision radii")
 	quit()

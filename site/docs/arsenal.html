@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10121a">
 <title>무기·증강 도감 | Survivor Arena</title>
-<meta name="description" content="무기 8종의 정지·이동 사격과 고유 능력을 비교하고, 등급별 증강 97장의 효과와 해금 조건, 추천 조합을 찾아보세요.">
+<meta name="description" content="무기 8종의 공격 속성과 반응을 비교하고, 등급별 증강 효과와 해금 조건을 찾아보세요.">
 <style>
 main{--violet:#c6adff;--silver:#c9d9ef}
 h2{font-size:1.32rem}
@@ -123,17 +123,17 @@ select,input{width:100%;padding-inline:10px;color:var(--ink);font-size:1rem}
 <!--arena-header-->
 <main class="wrap">
  <header class="lead">
-  <div><h1>무기·증강 도감</h1><p>멈추면 주무기, 움직이면 보조무기로 사격합니다. Q 또는 역할 교체 버튼으로 두 무기의 역할을 바꿀 수 있습니다.</p></div>
-  <nav class="links" aria-label="측정 기록"><a href="./arsenal-waves.html">실전 웨이브 ↗</a><a href="./arsenal-balance.html">고정 표적 기록 ↗</a></nav>
+  <div><h1>무기·증강 도감</h1><p>왼쪽 버튼으로 무기 1을, 오른쪽 버튼으로 무기 2를 발사합니다. 쉬는 무기는 탄약을 자동으로 회복합니다.</p></div>
+  <nav class="links" aria-label="관련 정보"><a href="./synergies.html">속성 반응 ↗</a><a href="./meta-progress-flow.html">장비 성장 ↗</a></nav>
  </header>
  <details>
   <summary>본게임과 성장 연습 · 자유 조합 · 사격장 이용 방법</summary>
   <div class="modes">
-   <div><h3>본게임과 성장 연습</h3><p>실버는 무기 획득 직후 고르거나 10초 미룰 수 있습니다. 두 자루 기준 골드는 1분 30초와 2분 30초, 프리즘은 4분과 5분 30초부터 무기별로 선택합니다. 5분 도전에서는 골드와 프리즘이 두 배 빠르게 열립니다.</p></div>
-   <div><h3>자유 조합</h3><p>97개 증강 중에서 원하는 카드를 등급별로 한 장씩 골라 실제 웨이브에서 시험합니다. 비워 둔 등급은 해당 전투 내내 적용되지 않습니다.</p></div>
+   <div><h3>본게임과 성장 연습</h3><p>무기별로 획득 직후 실버를, 능력치 강화 4회 후 골드를, 총 8회 후 프리즘을 고릅니다.</p></div>
+   <div><h3>자유 조합</h3><p>원하는 증강을 등급별로 한 장씩 골라 실제 웨이브에서 시험합니다. 비워 둔 등급은 해당 전투 내내 적용되지 않습니다.</p></div>
    <div><h3>사격장</h3><p>쓰러지지 않는 표적 네 개로 사거리와 화력을 비교합니다. 사격 중에도 ‘조합 변경’으로 무기와 증강을 다시 고를 수 있습니다.</p></div>
   </div>
-  <p class="hint">한 자루로 두 사격을 할 때는 탄창을 공유합니다. 해금 조건은 본게임에 적용됩니다. 무기 실험실에서는 같은 무기 8종과 증강 97개, 직업 효과를 모두 시험할 수 있으며 진행 기록은 저장되지 않습니다.</p>
+  <p class="hint">해금 조건은 본게임에 적용됩니다. 무기 실험실에서는 모든 무기와 증강을 시험할 수 있으며 진행 기록은 저장되지 않습니다.</p>
  </details>
  <p id="error" role="status">무기와 증강을 불러오는 중입니다.</p>
  <div id="lab" hidden>
@@ -162,7 +162,7 @@ const $=id=>document.getElementById(id)
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const levels={silver:'실버',gold:'골드',prism:'프리즘'}
 const titles={silver:'발사 방식',gold:'연계 기능',prism:'최종 개조'}
-const icon=id=>`<img alt="" src="./icons/held/${encodeURIComponent(id)}.png">`
+const icon=id=>`<img alt="" src="./icons/elemental/${encodeURIComponent(id)}.png">`
 function init({weapons,cards}){
  const ids=Object.keys(weapons)
  const synergy=new URL(document.querySelector('.arena-links a[href*="docs/synergies.html"]').href)
@@ -178,15 +178,14 @@ function init({weapons,cards}){
    else link.removeAttribute('aria-current')
   }
   const w=weapons[id]
-  synergy.searchParams.set('rest',id)
-  const [name,...description]=w.innate.split('·')
+  synergy.searchParams.set('weapon',id)
   $('scope').options[0].textContent=w.name
   $('weapon').innerHTML=`<div class="profile">
    <div class="plate">${icon(id)}</div>
    <div class="brief">
     <div class="row"><h2>${esc(w.name)}</h2><a href="${esc(synergy.href)}">무기 시너지 →</a></div>
-    <p><strong>고유 · ${esc(name.trim())}</strong>${esc(description.join('·').trim())}</p>
-    <div class="pair"><div><b>정지 사격</b>${esc(w.rest)}</div><div><b>이동 사격</b>${esc(w.move)}</div></div>
+    <p><strong>${esc(w.innate)}</strong></p>
+    <div class="pair"><div><b>공격 속성</b>${esc(w.element)}</div><div><b>주요 반응</b>${esc(w.reaction)}</div></div>
    </div>
   </div>
   <div class="recommend">

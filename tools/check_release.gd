@@ -59,7 +59,7 @@ func test():
 	current_scene._open_codex()
 	var guide = current_scene._codex_overlay.find_child("MonsterGuide", true, false)
 	var battle = load("res://scripts/sun_battle.gd")
-	assert(guide.data.units.size() == 10 and guide.data.bosses.size() == battle.NAMES.size())
+	assert(guide.data.units.size() == 14 and guide.data.bosses.size() == battle.NAMES.size())
 	assert(guide.data.abyss.size() == 10)
 	for tab in guide.TABS.size():
 		guide._open_tab(tab)
@@ -208,11 +208,11 @@ func test():
 	if p.weapon_id != "shotgun":
 		p._grant_offer_card("weapon:shotgun")
 		await choose()
-		p._try_switch_weapon()
+		p.lab.select_slot(p.weapon_slots.find("shotgun"))
 	assert(p.weapon_id == "shotgun")
 	var before = p.sheet()
-	var preview = p.lab.profile("shotgun",{"lab:sg_double":true},false)
-	assert(preview.ammo == 2 and preview != p.lab.profile("shotgun",{},false))
+	var preview = p.lab.profile("shotgun",{"lab:shotgun:swing":true},false)
+	assert(preview.spread > p.lab.profile("shotgun",{},false).spread)
 	assert(before == p.sheet())
 	var pack = load("res://scenes/xp_gem.tscn")
 	for i in 2:
@@ -226,11 +226,14 @@ func test():
 		if gem.stack == 2:
 			stacked = true
 	assert(stacked)
+	var count = p.attack_count
 	p._attack(Vector2.RIGHT)
+	assert(p.attack_count == count + 1 and p.lab.energy("shotgun") < 100)
 	for i in 140:
 		await physics_frame
-	assert(p._bolts.size()>0)
+	assert(p.lab.energy("shotgun") == 100)
 	p._attack(Vector2.UP)
+	assert(p.attack_count == count + 2)
 	for i in 10:
 		await physics_frame
 	for i in 150:

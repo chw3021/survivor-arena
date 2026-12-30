@@ -103,6 +103,11 @@ func finish(p, won: bool) -> Dictionary:
 		var traits := []
 		for a in p.weapon_augments_for(w):
 			traits.append(AugmentCatalog.get_by_id(a).name)
+		if p.lab:
+			for stat in p.lab.growth.ranks.get(w,{}):
+				var n: int = p.lab.growth.rank_of(w,stat)
+				if n > 0:
+					traits.append("%s × %d" % [AugmentCatalog.LabCards.COMMON[stat][0],n])
 		for a in p.weapon_stats_for(w).ranks:
 			traits.append("%s +%d%s" % [AugmentCatalog.get_by_id(a).name, roundi(p.weapon_stat_total_pct(w, a)*100),"발" if a == "stat_ammo" else "%"])
 		build.append(WeaponCatalog.get_by_id(w).name + "   /   " + " · ".join(traits))

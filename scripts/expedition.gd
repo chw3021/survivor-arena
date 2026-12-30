@@ -476,6 +476,8 @@ func pick_trait(id: String) -> void:
 
 func snapshot() -> Dictionary:
 	var data := {"next":battle.next_index, "sites":[], "cooldowns":[], "guards":guards,"progress":progress}
+	if spawner.fire_suspended():
+		data.rest = Game.book.fields(spawner, ["_rest_end","_rest_next","_rest_batch","_rest_dir"])
 	if get_parent()._prop_field:
 		data.bushes = get_parent()._prop_field.snapshot()
 	for s in sites:
@@ -497,6 +499,7 @@ func snapshot() -> Dictionary:
 			"_march_exit","_march_dir","_march_origin","_march_gone","_march_weave","_march_freq",
 			"_march_phase","_march_speed","_spiral_r","_spiral_ang","_spiral_spin","_hold_left",
 			"_fire_cd","_dash_cd","_dash_left","_dash_velocity","_pull_cd",
+			"_retreat_left","_strafe",
 			"_bomb_interval","_bomb_radius","_bomb_damage","stun_left","slow_left","slow_mul"
 		]))
 		if e._attack:
@@ -512,11 +515,11 @@ func snapshot() -> Dictionary:
 			data.loot.append(Game.book.fields(item, ["global_position","kind","amount","xp_tier","stack"]))
 	if is_instance_valid(battle.boss):
 		data.step = battle.step
-		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position"])
+		data.boss = Game.book.fields(battle.boss, ["hp","max_hp","global_position","spawn_minute"])
 		data.index = battle.index
 	data.other_bosses = []
 	for encounter in battle.concurrent:
-		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position"])
+		var record: Dictionary = Game.book.fields(encounter.boss, ["hp", "max_hp", "global_position","spawn_minute"])
 		record.index = encounter.index
 		record.step = encounter.step
 		data.other_bosses.append(record)
@@ -524,6 +527,7 @@ func snapshot() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	spawner.restore_rest(data.get("rest", {}))
 	p.synergy.restore(data.get("synergy",{}))
 	battle.next_index = data.next
 	if get_parent()._prop_field and data.get("bushes") is Dictionary:
@@ -581,6 +585,7 @@ func restore(data: Dictionary) -> void:
 		record.erase("synergy")
 		encounter.boss.max_hp = record.max_hp
 		encounter.boss.hp = record.hp
+		encounter.boss.spawn_minute = record.get("spawn_minute", encounter.boss.spawn_minute)
 		encounter.step = record.step
 
 var status: Label
@@ -616,7 +621,8 @@ func end_guide() -> void:
 func tick_status(delta: float) -> void:
 	if lessons:
 		lessons.visible = Game.running and not hud.weapon_swap.visible
-		var steps := ["이동  ·  WASD 또는 왼쪽 스틱으로 이동하세요","사격  ·  마우스 왼쪽 또는 오른쪽 스틱",tr("대시  ·  이동 중 %s 또는 LB") % Loadout.key_name("dash"),"성장  ·  경험치 보석을 모아 레벨을 올리세요"]
+		var shot := "사격  ·  숫자 스틱을 끌어 발사하세요" if p._touch_controls() else "사격  ·  좌클릭 1번 무기 / 우클릭 2번 무기"
+		var steps := ["이동  ·  WASD 또는 왼쪽 스틱으로 이동하세요",shot,tr("대시  ·  이동 중 %s 또는 LB") % Loadout.key_name("dash"),"성장  ·  경험치 보석을 모아 레벨을 올리세요"]
 		instructions.text = steps[lesson_index]
 		if [p.velocity.length_squared()>1,p.attack_count>0,p.dash_left>0,p.level>1][lesson_index]:
 			lesson_index += 1

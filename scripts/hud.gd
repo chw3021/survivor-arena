@@ -75,10 +75,7 @@ const GEM_DIR := "res://assets/ui/gems/"
 var _gem_tex_cache: Dictionary = {}
 
 
-const SynergyCatalog := preload("res://scripts/synergy_catalog.gd")
-var _link_label: Label
-var _synergy_meter := ProgressBar.new()
-var _link_refresh := 0.0
+var _swap_slots: Button
 
 
 func setup(p: Node) -> void:
@@ -87,8 +84,7 @@ func setup(p: Node) -> void:
 		var bar := preload("res://scripts/arsenal/bar.gd").new()
 		root.add_child(bar)
 		bar.setup(player)
-		_link_label.offset_top = -83
-		_link_label.offset_bottom = -54
+		weapon_swap.bottom_margin = 90.0
 	if player.has_signal("stats_changed"):
 		player.stats_changed.connect(_refresh_all)
 	player.weapon_switched.connect(_show_swap)
@@ -125,39 +121,6 @@ func _ready() -> void:
 	_build_choice_layout()
 	_build_chest_layer()
 	_build_boss_bar()
-	_link_label = UI.label(root,"",16,Art.GOLD)
-	_link_label.name = "SynergyStatus"
-	# 화면 하단의 시설 표식과 겹쳐도 발동 조건을 읽을 수 있도록 배경을 둔다.
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("21172ce0")
-	plate.set_corner_radius_all(4)
-	plate.expand_margin_top = 3
-	plate.expand_margin_bottom = 5
-	_link_label.add_theme_stylebox_override("normal",plate)
-	_link_label.add_theme_constant_override("outline_size",3)
-	_link_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_link_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_link_label.offset_left = -172
-	_link_label.offset_right = 172
-	_link_label.offset_top = -58
-	_link_label.offset_bottom = -29
-	_link_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_link_label.add_child(_synergy_meter)
-	_synergy_meter.name = "SynergyMeter"
-	_synergy_meter.max_value = 1.0
-	_synergy_meter.step = 0.001
-	_synergy_meter.show_percentage = false
-	_synergy_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_synergy_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_synergy_meter.offset_left = -115
-	_synergy_meter.offset_right = 115
-	_synergy_meter.offset_top = -3
-	_synergy_meter.offset_bottom = 2
-	for style in ["background","fill"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("21172ce6") if style == "background" else Art.GOLD
-		_synergy_meter.add_theme_stylebox_override(style,box)
-	_link_label.hide()
 	if Loadout.test_controls():
 		_build_admin_boss_btn()
 		if Loadout.developer:
@@ -187,29 +150,9 @@ var _admin_god_btn: Button = null
 var _admin_btn_vis: bool = true
 
 
-func _refresh_synergy() -> void:
-	var synergy = player.synergy
-	_link_label.visible = Game.running and not player.choosing_passive and synergy.equipped()
-	weapon_swap.bottom_margin = 60.0 if _link_label.visible else 0.0
-	if not _link_label.visible:
-		return
-	var key: String = synergy.key()
-	var combo: Dictionary = SynergyCatalog.data.combos[key]
-	var status: String = synergy.status_text()
-	var caption := "%s   ·   %s" % [combo.name,combo.skill]
-	_link_label.text = caption if status.is_empty() else caption+"    "+status
-	_synergy_meter.visible = key not in ["executioner","bulldozer"]
-	if _synergy_meter.visible:
-		_synergy_meter.value = synergy.progress()
-
-
 func _process(delta: float) -> void:
 	_tick_hurt_vignette(delta)
 	_recover_pending_offer()
-	_link_refresh -= delta
-	if _link_label != null and is_instance_valid(player) and _link_refresh <= 0:
-		_link_refresh = 0.1
-		_refresh_synergy()
 	if _gem_balloon.visible:
 		_place_gem_balloon()
 	_advance_deal(delta)
@@ -1072,7 +1015,7 @@ func _wrap_card_text(label: Label, text: String, width := CARD_WIDTH - 2 * CARD_
 			shortest = longest
 			best = left + "\n" + right
 	if best == text:
-		# 세 줄 이상인 시너지 설명은 숫자와 어절을 보존해 나눈다.
+		# 세 줄 이상인 효과 설명은 숫자와 어절을 보존해 나눈다.
 		var lines := PackedStringArray()
 		var line := ""
 		for word in text.split(" "):
@@ -1303,11 +1246,13 @@ func _build_pause_modal() -> void:
 	_pause_passive_row.add_theme_constant_override("h_separation", 10)
 	_pause_passive_row.add_theme_constant_override("v_separation", 10)
 	for slots in [_pause_weapon_row, _pause_passive_row]:
-		var label := Label.new()
-		label.text = "장착 무기" if slots == _pause_weapon_row else "지원 장비"
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UiTheme.apply_font(label, 17, UiTheme.C_ACCENT, "semibold")
-		right_col.add_child(label)
+		var head := UI.row(right_col)
+		head.alignment = BoxContainer.ALIGNMENT_CENTER
+		UI.label(head,"장착 무기" if slots == _pause_weapon_row else "지원 장비",17,UiTheme.C_ACCENT)
+		if slots == _pause_weapon_row:
+			_swap_slots = UI.button(head,"슬롯 순서 교체",_swap_weapon_order)
+			_swap_slots.name = "SwapSlots"
+			_swap_slots.custom_minimum_size = Vector2(130,30)
 		slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		right_col.add_child(slots)
 
@@ -1521,10 +1466,15 @@ func _build_settings_modal() -> void:
 	preload("res://scripts/audio_settings.gd").build(_settings_layer)
 
 
+func _swap_weapon_order() -> void:
+	if _pause_open and player.lab and player.weapons_picked_count == 2:
+		player.lab.swap_slots()
+
+
 func _pause_shortcuts() -> String:
-	return "Esc  계속하기   %s  무기 전환   %s  상호작용   ·   보석에 마우스를 올려 증강 확인" % [
-		Loadout.key_name("weapon_next"), Loadout.key_name("active_item")
-	]
+	if player != null and player._touch_controls():
+		return "오른쪽 1·2 스틱을 끌어 발사  ·  사용하지 않는 무기는 탄약이 회복됩니다."
+	return "좌클릭  무기 1     우클릭  무기 2     %s  상호작용     Esc  계속하기" % Loadout.key_name("active_item")
 
 
 func _sync_keys() -> void:
@@ -1533,7 +1483,7 @@ func _sync_keys() -> void:
 		move += Loadout.key_name(action)
 	var dash := "대시 사용 불가" if Loadout.trial == "grounded" else Loadout.key_name("dash")+" 대시"
 	help_label.hide()
-	help_label.text = "%s 이동  |  마우스 조준/공격  |  %s 재장전  |  %s  |  Esc 일시정지" % [move,Loadout.key_name("reload"),dash]
+	help_label.text = "%s 이동  |  좌클릭  무기 1  |  우클릭  무기 2  |  %s  |  Esc 일시정지" % [move,dash]
 	if _pause_help != null:
 		_pause_help.text = _pause_shortcuts()
 
@@ -1551,10 +1501,9 @@ func _refresh_pause_modal() -> void:
 	_hide_gem_balloon()
 	var t: int = int(Game.elapsed)
 	_pause_help.text = _pause_shortcuts()
-	if player.synergy.equipped():
-		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
-		EffectTips.watch(_pause_help,player.synergy.grade())
-		_pause_help.text = "%s 시너지    %s  ·  %s    /    무기 상세에서 효과 확인" % [SynergyCatalog.TIERS[player.synergy.grade()],combo.name,combo.skill]
+	_swap_slots.disabled = not player.lab or player.weapons_picked_count < 2
+	if player.passives.has("ember"):
+		_pause_help.text = "불씨 저장기는 무기 1에 적용됩니다. 슬롯 순서를 바꾸면 대상도 바뀝니다."
 	var band: String = "silver"
 	if player.has_method("current_meta_band"):
 		band = str(player.call("current_meta_band"))
@@ -1614,7 +1563,7 @@ func _refresh_pause_modal() -> void:
 				wfills = player.call("weapon_band_fills_for", wid) as Array
 			elif player.has_method("weapon_band_fills") and slot_i == active_slot:
 				wfills = player.call("weapon_band_fills") as Array
-			var wtitle := _weapon_meta_title_for(wid, wband)
+			var wtitle := "%d  %s" % [slot_i + 1,_weapon_meta_title_for(wid, wband)]
 			var slot := _make_bundle_slot(
 				"weapon:%s" % _weapon_icon_id(wid),
 				wband,
@@ -1702,19 +1651,14 @@ func _weapon_meta_title(band: String) -> String:
 
 
 func _weapon_icon_id(wid: String) -> String:
-	if wid == "assault_rifle" and player.weapon_augments_for(wid).has("lab:mg_gatling"):
-		return "machine_gun"
 	return wid
 
 
 func _show_swap(previous: String,current: String) -> void:
-	# 이동에 따른 자동 전환은 신호를 보내지 않으며 수동 역할 교체만 표시한다.
-	weapon_swap.play(_weapon_icon_id(previous),_weapon_icon_id(current))
+	weapon_swap.play(previous,current)
 
 
 func _weapon_meta_title_for(wid: String, _band: String) -> String:
-	if _weapon_icon_id(wid) == "machine_gun":
-		return AugmentCatalog.get_by_id("mg_gatling").name
 	var wdef: Dictionary = WeaponCatalog.get_by_id(wid)
 	return str(wdef.get("name", wid))
 
@@ -1744,7 +1688,7 @@ func _stat_label_for(stat_id: String, support_id: String = "") -> String:
 		"stat_ammo":
 			return "장탄수"
 		"stat_reload":
-			return "재장전 시간"
+			return "탄약 회복량"
 		"stat_range":
 			return "사거리·범위"
 		"area":
@@ -1817,6 +1761,14 @@ func _gem_rows_for(owner: Dictionary) -> Array:
 			"tier": entry.tier, "desc": entry.desc,
 			"text": "%s  ·  %s" % [tr(AugmentCatalog.band_short(entry.tier)), tr(entry.name)],
 		})
+	if weapon and player.lab:
+		for key in player.lab.Cards.COMMON:
+			if key == "vitality":
+				continue
+			var count: int = player.lab.growth.rank_of(id,key)
+			if count:
+				rows.append({"label":player.lab.Cards.COMMON[key][0],"value":"%d회" % count})
+		return rows
 	# The current tier's gem slots reset on promotion. These totals retain all
 	# earlier picks, including multiple rolls of the same stat in one tier.
 	var bonuses: Dictionary = player.weapon_stats_for(id).bonus if weapon else player.support_stat_bonus.get(id, {})
@@ -1922,7 +1874,9 @@ func _make_bundle_slot(
 	var bi := AugmentCatalog.BANDS.find(band)
 	var n := int(fills[bi]) if bi >= 0 and bi < fills.size() else 0
 	var gems := _make_band_gem_row(n, band, gem_owner)
-	if player.get("lab"):
+	if player.get("lab") and gem_owner.get("kind") == "support":
+		_set_gem_icon(gems.get_child(0),player.passive_augments.has("tune_" + gem_owner.id),"silver",false)
+	elif player.get("lab"):
 		_set_gem_icon(gems.get_child(0),fills[0] > 0,"silver",false)
 		for i in [1,2]:
 			var gem := _make_gem_icon(26.0)
@@ -2000,15 +1954,14 @@ func _show_weapon_detail(wid: String) -> void:
 		augs = player.call("weapon_augments_for", wid) as Dictionary
 	var in_lab: bool = player.get("lab") and wid in player.lab.Cards.WEAPONS
 	if in_lab:
-		note = "%s 계열  ·  %s" % [SynergyCatalog.FAMILIES[wid],player.lab.Cards.innate(wid,augs.keys())]
+		note = player.lab.Cards.innate(wid,augs.keys())
 	if note != "":
-		var grade: int = player.synergy.grade() if player.synergy.equipped() else 0
-		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % _weapon_icon_id(wid), "grade": grade})
+		entries.append({"title": "기본", "desc": note, "tier": "weapon", "icon": "weapon:%s" % _weapon_icon_id(wid), "grade": 0})
 	var band := "silver"
 	if player.has_method("weapon_meta_band_for"):
 		band = str(player.call("weapon_meta_band_for", wid))
 	entries.append({
-		"title": "정지 / 이동" if player.get("lab") else "현재 티어 - %s" % AugmentCatalog.band_short(band),
+		"title": "속성 반응  ·  능력치 강화 %d / 8" % player.lab.growth.count_for(wid) if in_lab else "현재 티어 - %s" % AugmentCatalog.band_short(band),
 		"desc": "  /  ".join(player.lab.Cards.stances(wid,augs.keys())) if in_lab else "이 슬롯의 메타 진행 상태입니다.",
 		"tier": band,
 		"icon": "weapon:%s" % _weapon_icon_id(wid),
@@ -2048,15 +2001,6 @@ func _show_support_detail(sid: String) -> void:
 	var base_desc := str(sdef.get("desc", ""))
 	if base_desc != "":
 		entries.append({"title": "기본", "desc": base_desc, "tier": "support", "icon": sid})
-	var band := "silver"
-	if player.has_method("_support_band_for"):
-		band = str(player.call("_support_band_for", sid))
-	entries.append({
-		"title": "현재 티어 - %s" % AugmentCatalog.band_short(band),
-		"desc": "지원 장비 메타 진행 상태입니다.",
-		"tier": band,
-		"icon": sid,
-	})
 	var paugs: Dictionary = player.get("passive_augments") if player.get("passive_augments") != null else {}
 	var owned: Array = []
 	for aid in paugs.keys():
@@ -2093,7 +2037,7 @@ func _show_support_detail(sid: String) -> void:
 		entries.append({
 			"title": "능력치 - %s %s" % [label, value_text],
 			"desc": "",
-			"tier": band,
+			"tier": "silver",
 			"icon": icon_key,
 		})
 	_show_pause_tip(title, entries)
@@ -2283,11 +2227,18 @@ func _fill_card(index: int, id: String) -> void:
 		header = "× %d" % player.blessings[id]
 	if player.get("lab"):
 		if kind == "lab_stat":
-			header = "공통 능력치  ·  %d / 10" % player.lab.growth.common[id.trim_prefix("lab:")]
+			if wid.is_empty():
+				header = "생존  ·  %d / 10" % player.lab.growth.common.vitality
+			else:
+				var count: int = player.lab.growth.count_for(wid)
+				var target := "골드" if count < 4 else "프리즘"
+				header = "%s  ·  %s 강화 %d / 4" % [header,target,count % 4 + 1]
 		elif kind == "lab_track":
 			header = AugmentCatalog.band_short(tier) + " 우선 강화"
 		elif kind == "weapon":
-			header = "정지 · 이동 사격" if player.weapons_picked_count == 0 else ("정지 사격" if player.lab.moving else "이동 사격")
+			header = "무기 %d" % (player.weapons_picked_count + 1)
+			if not player._touch_controls():
+				header += "  ·  좌클릭" if player.weapons_picked_count == 0 else "  ·  우클릭"
 		elif kind in ["augment","passive_augment"]:
 			header = header + "  ·  " + AugmentCatalog.band_short(tier)
 	meta.text = header
@@ -2297,6 +2248,8 @@ func _fill_card(index: int, id: String) -> void:
 
 	var title: Label = card.find_child("TitleLabel", true, false)
 	title.text = str(def.get("name", id))
+	if kind == "lab_stat" and not wid.is_empty():
+		title.text = player.lab.Cards.COMMON[def.stat_key][0]
 	var desc: Label = card.find_child("DescLabel", true, false)
 	EffectTips.watch(desc,0 if kind == "weapon" else -1)
 	desc.text = AugmentCatalog.card_description(def)
@@ -2352,20 +2305,15 @@ func _fill_card(index: int, id: String) -> void:
 func _weapon_acquisition(card: Control, wid: String, desc: Label) -> void:
 	desc.visible = true
 	desc.text = _wrap_card_text(desc,UI.weapon_summary(wid))
-	if player.weapons_picked_count != 1:
-		return
-	var source: String = player.weapon_slot_id(0)
-	var combo := SynergyCatalog.pair(source,wid)
-	if combo.is_empty():
-		return
 	var box: VBoxContainer = card.find_child("Changes",true,false)
 	box.show()
 	box.add_child(HSeparator.new())
-	var role := _weapon_card_line(box,"%s  ·  %s" % [combo.name,combo.skill],17,Art.GOOD)
-	EffectTips.watch(role,0)
-	var skill := SynergyCatalog.description(combo.key,0)
-
-	_weapon_card_line(box,skill,16,UiTheme.C_TEXT)
+	var pair := preload("res://scripts/synergy_guide.gd").pair(player.weapon_slot_id(0),wid)
+	if pair.is_empty():
+		_weapon_card_line(box,AugmentCatalog.LabCards.STANCE[wid][1],16,Art.GOOD)
+	else:
+		_weapon_card_line(box,pair[2],17,Art.GOOD)
+		_weapon_card_line(box,pair[3],16,UiTheme.C_TEXT)
 
 
 func _weapon_card_line(box: VBoxContainer, caption: String, size: int, color: Color) -> Label:
@@ -2634,46 +2582,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _weapon_sheet() -> void:
 	_free_children(_record_layer)
-	var content := UI.modal(_record_layer,_weapon_meta_title_for(player.weapon_id,""),680,_record_layer.hide)
+	var content := UI.modal(_record_layer,"장착 무기 상세",720,_record_layer.hide)
 	var body := UI.scroll(content,455)
-	if player.get("lab"):
-		var wid: String = player.weapon_id
-		var selected: Array = player.augments.keys()
-		var stance: Array = player.lab.Cards.stances(wid,selected)
-		UI.label(body,player.lab.Cards.innate(wid,selected),17,UiTheme.C_TEXT,true,0)
-		for i in 2:
-			var gun: Dictionary = player.lab.profile(wid,player.augments,i == 1)
-			var line := UI.row(body)
-			var color := Art.GOLD if player.lab.moving == (i == 1) else UiTheme.C_MUTED
-			UI.label(line,"%s  ·  %s" % [["정지","이동"][i],stance[i]],16,color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var aim := "조준 %.2f초    " % gun.aim_time if gun.get("aim_time",0.0) > 0.0 else ""
-			if wid == "emp_launcher":
-				aim = "반경 %dpx    " % roundi(gun.aoe)
-			UI.label(line,aim+"%.1f × %d   /   %.2f초" % [gun.damage,gun.pellets,gun.cooldown],16,color)
-		UI.label(body,"발사 전 기본 피해 × 탄 수와 발사 간격입니다. 아래 표는 현재 자세의 수치입니다.",14,UiTheme.C_MUTED,true)
-		for id in player.augments:
+	for slot in 2:
+		var wid: String = player.weapon_slot_id(slot)
+		if wid.is_empty() or wid not in player.lab.Cards.WEAPONS:
+			continue
+		var traits: Dictionary = player.weapon_augments_for(wid)
+		var gun: Dictionary = player.lab.profile(wid,traits,false)
+		var head := UI.row(body)
+		UI.label(head,"%d   %s" % [slot+1,gun.name],19,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UI.label(head,"강화 %d / 8" % player.lab.growth.count_for(wid),16,Art.GOLD)
+		UI.label(body,UI.weapon_summary(wid),16,UiTheme.C_TEXT,true)
+		UI.label(body,"피해 %.1f × %d     발사 간격 %.2f초     사거리 %dpx" % [gun.damage,gun.pellets,gun.cooldown,roundi(gun.range)],16)
+		UI.label(body,"탄약 %.1f / 100    소모 %.1f    %.2f초 후 초당 %.1f 회복" % [player.lab.energy(wid),gun.cost,gun.delay,gun.recovery],16,Art.GOOD)
+		for id in _sort_ids_by_band(traits.keys(), "augment"):
 			var card: Dictionary = AugmentCatalog.get_by_id(id)
 			UI.label(body,"%s   ·   %s" % [card.name,card.desc],16,AugmentCatalog.band_star_color(card.tier),true)
 		body.add_child(HSeparator.new())
-	else:
-		UI.label(body,UI.weapon_summary(player.weapon_id),17,UiTheme.C_TEXT,true,0)
-	if player.synergy.equipped():
-		var grade: int = player.synergy.grade()
-		var combo: Dictionary = SynergyCatalog.data.combos[player.synergy.key()]
-		UI.label(body,"%s 시너지   ·   %s   /   %s" % [SynergyCatalog.TIERS[grade],combo.name,combo.skill],18,Art.GOLD,true,grade)
-		var effect := SynergyCatalog.description(combo.key,grade)
-
-		UI.label(body,effect,16,UiTheme.C_TEXT,true,grade)
-		UI.label(body,SynergyCatalog.HOW_TO,15,UiTheme.C_MUTED,true)
-		body.add_child(HSeparator.new())
-	var info: Dictionary = player.sheet()
-	for key in info:
-		var line := UI.row(body)
-		UI.label(line,key,17).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var value := str(snappedf(info[key],0.001))+(" s" if key in ["재장전","발사 간격"] else "")
-		if player.get("lab") and key == "관통" and player.has_aug("lab:sn_pierce_all"):
-			value = "사거리 내 무제한"
-		UI.label(line,value,17,UiTheme.C_ACCENT)
+	UI.label(body,"슬롯마다 능력치 4회 강화 시 골드, 8회 강화 시 프리즘이 열립니다.",15,UiTheme.C_MUTED,true)
 	_record_layer.show()
 
 

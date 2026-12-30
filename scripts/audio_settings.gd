@@ -116,6 +116,8 @@ static func build(layer: ColorRect) -> void:
 	options.add_child(shake)
 	UI.button(options,"기본 키 복원",func():
 		InputMap.load_from_project_settings()
+		for key in Loadout.KEYS:
+			Loadout.add_pad(key)
 		Loadout.bindings.clear()
 		if layer.is_inside_tree():
 			layer.get_tree().call_group("key_pickers","refresh")
@@ -135,6 +137,7 @@ static func build(layer: ColorRect) -> void:
 		grid.add_child(picker)
 		picker.refresh()
 		layer.visibility_changed.connect(picker.refresh)
+	UI.label(controls,"좌클릭  무기 1     /     우클릭  무기 2     /     일시정지 화면에서 슬롯 순서 변경",15,UiTheme.C_ACCENT,true)
 	for key in ["shake_power","number_scale"]:
 		var row := UI.row(controls)
 		UI.label(row,"흔들림 강도" if key=="shake_power" else "피해 숫자 크기").custom_minimum_size.x = 150

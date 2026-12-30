@@ -17,42 +17,21 @@ function inlineModule(html) {
   return source;
 }
 
-test('class guide covers the complete 3×3 matrix and 28 unordered weapon pairs', () => {
-  const {families, combos} = JSON.parse(readFileSync(new URL('../data/classes.json', import.meta.url)));
+test('element guide displays the ordered examples shared with the game', () => {
   const html = readFileSync(new URL('../build/web/docs/synergies.html', import.meta.url), 'utf8');
   inlineModule(html);
-  const mains = weapons.filter(w => w.kind === 'main');
-  assert.deepEqual(mains.map(w => w.id).sort(), Object.keys(families).sort());
-  assert.equal(mains.length, 8);
-  assert.equal(Object.keys(combos).length, 6);
-  assert.doesNotMatch(html, /합동 공격|machine_gun|<!--(?:matrix|options|cards|families)-->/);
-  for (const {id, name} of mains) {
-    assert.equal(html.split(`<option value="${id}">${name} · ${families[id]}</option>`).length, 3);
-  }
+  const {weapons,pairs} = JSON.parse(html.match(/id="lab-data">([^<]+)<\/script>/)[1]);
+  assert.equal(pairs.length,10);
+  assert.ok(pairs.some(([a,b,name])=>a==='flamethrower'&&b==='taser'&&name==='분광'));
+  assert.ok(pairs.some(([a,b,name])=>a==='assault_rifle'&&b==='emp_launcher'&&name==='줄 점화'));
   const seen = new Set();
-  for (const [key, combo] of Object.entries(combos)) {
-    const article = html.split(`<article id="${key}">`)[1].split('</article>')[0];
-    for (const field of ['name', 'skill', 'effect']) assert.ok(article.includes(combo[field]), key);
-    const pairs = [...article.matchAll(/data-a="([^"]+)" data-b="([^"]+)"/g)];
-    assert.ok(pairs.length);
-    for (const [, a, b] of pairs) {
-      assert.notEqual(a, b);
-      assert.deepEqual([families[a], families[b]].sort(), [...combo.families].sort());
-      const pair = [a, b].sort().join('+');
-      assert.ok(!seen.has(pair), pair);
-      seen.add(pair);
-    }
+  for (const [a,b,name,condition] of pairs) {
+    assert.ok(weapons[a] && weapons[b] && a!==b);
+    const card=html.split(`<article data-first="${a}" data-next="${b}">`)[1].split('</article>')[0];
+    for(const text of [name,condition,weapons[a].name,weapons[b].name]) assert.ok(card.includes(text));
+    seen.add([a,b].sort().join('+'));
   }
-  assert.equal(seen.size, 28);
-  const axes = [...new Set(Object.values(families))];
-  const cells = [...html.matchAll(/<td><a href="#([^"]+)">([^<]+)<small>([^<]+)<\/small>/g)];
-  assert.equal(cells.length, 9);
-  for (const [i, [, key, name, skill]] of cells.entries()) {
-    const row = axes[Math.floor(i/3)], col = axes[i%3], entry = combos[key];
-    assert.deepEqual([row, col].sort(), [...entry.families].sort());
-    assert.equal(name, entry.name);
-    assert.equal(skill, entry.skill);
-  }
+  assert.equal(seen.size,pairs.length);
 });
 
 test('joint combat report uses paired single, growth and joint trials for both target sets', () => {
@@ -209,7 +188,7 @@ test('damage limited XP cannot exceed full clear XP, zero pickup stays at level 
   }
 });
 
-test('live weapon guide and synergy picker share the exported arsenal and class grades', () => {
+test('live weapon guide and elemental reactions share the exported loadout and upgrades', () => {
   const read = name => readFileSync(new URL('../build/web/docs/'+name+'.html',import.meta.url),'utf8');
   const payload = html => JSON.parse(html.match(/id="lab-data">([^<]+)<\/script>/)[1]);
   const arsenal = read('arsenal'), picker = read('synergies');
@@ -217,15 +196,15 @@ test('live weapon guide and synergy picker share the exported arsenal and class 
   const lab = payload(arsenal), pair = payload(picker);
   const grades = ['silver','gold','prism'];
   assert.deepEqual(pair.weapons,lab.weapons);
-  assert.deepEqual(pair.classes,lab.classes);
-  assert.deepEqual(lab.tiers,['실버','골드','프리즘']);
-  assert.deepEqual(Object.keys(lab.weapons).sort(),Object.keys(pair.families).sort());
-  assert.deepEqual(Object.keys(lab.classes).sort(),Object.keys(pair.combos).sort());
+  assert.deepEqual(pair.pairs,lab.pairs);
+  assert.equal(Object.keys(lab.weapons).length,8);
+  const roster=JSON.parse(readFileSync(new URL('../data/weapons.json',import.meta.url)));
+  for(const [id,w] of Object.entries(lab.weapons))assert.equal(w.name,roster.find(row=>row.id===id).name);
   const ids = Object.values(lab.weapons).flatMap(w=>w.cards);
-  assert.equal(ids.length,97);
+  assert.equal(new Set(ids).size,ids.length);
   const tree = JSON.parse(readFileSync(new URL('../build/web/docs/meta-progress-data.json', import.meta.url),'utf8'));
   assert.equal(tree.weapons.length,8);
-  assert.equal(tree.supports.length,10);
+  assert.equal(tree.supports.length,8);
   assert.equal(Object.keys(tree.common).length,5);
   for (const w of tree.weapons) {
     const gun = lab.weapons[w.id];
@@ -233,11 +212,14 @@ test('live weapon guide and synergy picker share the exported arsenal and class 
     assert.equal(w.innate,gun.innate);
   }
   assert.deepEqual(tree.supports,lab.supports);
-  assert.ok(tree.supports.every(s=>grades.every(t=>s.bands[t].length)));
+  for(const item of [...tree.supports,...tree.weapons]){
+    assert.ok(readFileSync(new URL('../build/web/docs/'+item.icon,import.meta.url)).length>0);
+    if(item.kind==='support') assert.ok(item.desc && item.upgrade && item.effect_text);
+  }
   assert.deepEqual(ids.sort(),Object.keys(lab.cards).sort());
-  assert.deepEqual(grades.map(g=>ids.filter(id=>lab.cards[id].tier===g).length),[33,32,32]);
   for (const w of Object.values(lab.weapons)) {
-    assert.ok(w.name && w.innate && w.rest && w.move);
+    assert.ok(w.name && w.innate && w.element && w.reaction);
+    for(const tier of grades)assert.ok(w.cards.filter(id=>lab.cards[id].tier===tier).length>=3);
     assert.deepEqual(w.defaults.map(id=>lab.cards[id].tier),grades);
     assert.ok(w.defaults.every(id=>w.cards.includes(id)));
     for (const id of w.cards) {
@@ -245,22 +227,21 @@ test('live weapon guide and synergy picker share the exported arsenal and class 
       assert.ok(card.name && card.desc && typeof card.unlock==='string',id);
     }
   }
-  for (const [key,effects] of Object.entries(pair.classes)) {
-    const article = picker.split(`<article id="${key}">`)[1].split('</article>')[0];
-    assert.equal(effects.length,3);
-    effects.forEach((effect,i)=>assert.ok(article.includes(`<dt>${lab.tiers[i]}</dt><dd>${effect}</dd>`),key));
-  }
-  assert.ok(picker.includes('직전 무기로 명중한 뒤 2초'));
-  assert.ok(!picker.includes('<!--grades-->'));
+  assert.doesNotMatch(arsenal,/정지 사격|이동 사격|역할 교체|증강 97개/);
+  const growth=read('meta-progress-flow');
+  const script=growth.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(()=>new Function(script));
+  assert.ok(growth.includes('강화 누적 8회'));
 });
 
 test('shared navigation, correct active category and versioned styles on every guide', () => {
   const root = new URL('../build/web/', import.meta.url);
   const buildId = readFileSync(new URL('BUILD_ID.txt',root),'utf8').match(/cache-bust=([^\s]+)/)[1];
-  const guide = ['docs/index.html','docs/arsenal.html','docs/synergies.html','docs/arsenal-waves.html',
-    'docs/arsenal-balance.html','docs/monsters.html','docs/meta-progress-flow.html','balance/index.html','docs/elemental-combat-plan.html','docs/synergy-balance.html'];
-  const labels = ['게임 가이드','무기·증강 도감','무기 시너지','실전 자동전투','고정 표적 DPS','몬스터 도감','장비 성장','일반 전투 분석','전투 개편안','이전 실험'];
-  const reports = ['balance/battles.html','docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
+  const guide = ['docs/index.html','docs/arsenal.html','docs/synergies.html','docs/monsters.html',
+    'docs/meta-progress-flow.html','docs/elemental-combat-plan.html','docs/arsenal-waves.html'];
+  const labels = ['게임 가이드','무기·증강 도감','무기 시너지','몬스터 도감','장비 성장','전투 개편안','이전 실험'];
+  const reports = ['balance/battles.html','balance/index.html','docs/arsenal-balance.html','docs/synergy-balance.html',
+    'docs/synergy-balance-archive.html','docs/joint-report.html','docs/synergy-growth.html','docs/synergy-report.html'];
   const all = [...guide,...reports];
   for (const page of ['index.html',...all]) {
     const file = new URL(page,root);
@@ -278,6 +259,7 @@ test('shared navigation, correct active category and versioned styles on every g
       assert.match(html, /휴식 웨이브/);
       for (const [,id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(html.includes('id="'+id+'"'),id);
     }
+    assert.equal(html.includes('속성 전투 개편 전 기록'),reports.includes(page)||page===guide.at(-1));
     const active = links.filter(m=>m[2].includes('aria-current="page"'));
     const index = reports.includes(page) ? guide.length-1 : guide.indexOf(page);
     assert.deepEqual(active,index===-1 ? [] : [links[index]],page);
@@ -285,7 +267,7 @@ test('shared navigation, correct active category and versioned styles on every g
     assert.ok(!html.includes('<!--arena-'),page);
     assert.doesNotMatch(html,/href="\.\.?\/[\w./-]+\.html["#]/,page);
     if (page!=='index.html') assert.ok(html.includes('class="arena-footer"'),page);
-    if ((reports.includes(page) && page.startsWith('docs/')) || ['docs/arsenal-waves.html','docs/arsenal-balance.html'].includes(page)) {
+    if ((reports.includes(page) && page.startsWith('docs/')) || page==='docs/arsenal-waves.html') {
       assert.ok(html.includes('report.css?v='+buildId),page);
     }
   }

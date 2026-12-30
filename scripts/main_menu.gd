@@ -136,13 +136,6 @@ func _build_hero() -> void:
 	UiTheme.style_cta_button(start)
 	UiTheme.apply_font(start,24,Art.LIGHT,"semibold")
 	start.custom_minimum_size = Vector2(230,62)
-	var lab := UI.button(_actions, "무기 실험실", _open_lab)
-	lab.name = "WeaponLab"
-	lab.custom_minimum_size = Vector2(196, 62)
-	lab.icon = Art.icon("bolt")
-	lab.add_theme_constant_override("icon_max_width", 28)
-	lab.add_theme_constant_override("h_separation", 9)
-	UiTheme.apply_font(lab, 21, Art.LIGHT, "semibold")
 	_continue_button = null
 	if desk.has_save():
 		var caption := tr("이어하기")
@@ -164,7 +157,7 @@ func _build_hero() -> void:
 	_menu_row.add_theme_constant_override("separation",12)
 	_armory_button = _menu_button("", _open_selection.bind("armory"))
 	_menu_row.add_child(_armory_button)
-	_menu_row.add_child(_menu_button("시너지 도감", _open_synergies))
+	_menu_row.add_child(_menu_button("속성 도감", _open_synergies))
 	_menu_row.add_child(_menu_button("몬스터 도감", _open_codex))
 	_menu_row.add_child(_menu_button("전투 기록",_history))
 	_menu_row.add_child(_menu_button("설정", desk.settings))
@@ -213,15 +206,15 @@ func _set_admin(enabled: bool) -> void:
 		_continue_button.tooltip_text = "관리자 모드를 끄면 이어할 수 있습니다." if enabled else ""
 
 
-func _open_lab() -> void:
-	_reset_panel()
-	var body := UI.modal(_selection, "무기 실험실", 1080, _close_selection)
+func _open_training() -> void:
+	_reset_panel(_open_selection.bind("normal"))
+	var body := UI.modal(_selection, "일반 전투  /  연습 · 자유 조합", 1080, _close_selection)
 	var selector := preload("res://scripts/arsenal/selector.gd").new()
 	body.add_child(selector)
-	selector.setup(_launch_lab)
+	selector.setup(_launch_training, {}, _normal_trial)
 
 
-func _launch_lab(config: Dictionary, trial: String) -> void:
+func _launch_training(config: Dictionary, trial: String) -> void:
 	Loadout.lab_config = config
 	if config.mode == "range":
 		Loadout.practice = config.weapons[0]
@@ -580,7 +573,7 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 	var other: Dictionary = profiles.get(_pin,{}) if _pin!=wid else {}
 	if not other.is_empty():
 		UI.label(detail,tr(w.name)+"    /    "+tr(other.name),16,Art.GOLD)
-	for stat in [["정지 피해 × 탄수","damage"],["발사 간격","cooldown"],["사거리","range"],["장탄","ammo"],["재장전","reload"]]:
+	for stat in [["피해 × 탄수","damage"],["발사 간격","cooldown"],["사거리","range"],["탄약 소모","cost"],["초당 회복","recovery"]]:
 		var key: String = stat[1]
 		var h := UI.row(detail)
 		UI.label(h,stat[0],16).custom_minimum_size.x = 108
@@ -600,7 +593,7 @@ func _inspect_weapon(wid,detail,grid,trials,seen,clicked: bool) -> void:
 		h.add_child(bar)
 		var color := Art.LIGHT
 		if not other.is_empty():
-			var diff := (_metric(w,key)-_metric(other,key))*(-1 if key in ["reload","cooldown"] else 1)
+			var diff := (_metric(w,key)-_metric(other,key))*(-1 if key in ["cost","cooldown"] else 1)
 			color = Art.LIGHT if is_zero_approx(diff) else (Art.GOOD if diff>0 else Art.BAD)
 		UI.label(h,_metric_text(w,key),16,color).custom_minimum_size.x = 92
 		if not other.is_empty():
@@ -628,7 +621,7 @@ func _metric(w: Dictionary,key: String) -> float:
 func _metric_text(w: Dictionary,key: String) -> String:
 	if key=="damage":
 		return "%s × %d" % [snappedf(w.damage,0.01),w.pellets]
-	return "%.3fs"%_metric(w,key) if key in ["cooldown","reload"] else str(w[key])
+	return "%.3fs"%_metric(w,key) if key == "cooldown" else str(snappedf(w[key],0.01))
 
 
 func _close_selection() -> void:
@@ -707,7 +700,16 @@ func _build_normal_options(stack: VBoxContainer) -> void:
 	_normal_start.name = "StartNormal"
 	UiTheme.style_cta_button(_normal_start)
 	_normal_start.pressed.connect(_start_normal)
-	stack.add_child(_normal_start)
+	var actions := UI.row(stack)
+	_normal_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_normal_start)
+	var training := UI.button(actions,"연습 · 자유 조합",_open_training)
+	training.name = "Training"
+	training.custom_minimum_size = Vector2(270,54)
+	training.icon = Art.icon("bolt")
+	training.add_theme_constant_override("icon_max_width",25)
+	training.add_theme_constant_override("h_separation",10)
+	training.tooltip_text = "모든 무기와 특성을 사용해 볼 수 있습니다. 기록과 해금은 남지 않습니다."
 	_trial_info(detail,list,"")
 
 
@@ -810,7 +812,7 @@ func _set_stage(id: String) -> void:
 
 func _open_synergies() -> void:
 	_reset_panel()
-	var body := UI.modal(_selection,"시너지 도감     %d / %d" % [Game.book.synergies.size(),UI.Catalog.data.combos.size()],1090,_close_selection)
+	var body := UI.modal(_selection,"속성 도감",1090,_close_selection)
 	body.add_child(preload("res://scripts/synergy_guide.gd").new())
 
 
@@ -901,7 +903,7 @@ func _build_play_page() -> void:
 	v.add_theme_constant_override("separation", 14)
 	panel.add_child(v)
 	v.add_child(_section_title("성소 선택"))
-	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n첫 무기를 고른 뒤 멈추면 정지 사격, 움직이면 이동 사격을 합니다."))
+	v.add_child(_muted_label("사이비 광신도들이 납치한 고양이를 구출하러 성소를 떠납니다.\n좌클릭은 무기 1, 우클릭은 무기 2입니다. 쉬는 무기는 탄약이 회복됩니다."))
 
 	for id in Loadout.STAGE_ORDER:
 		var card := PanelContainer.new()
@@ -1015,6 +1017,7 @@ func _refresh_equip_page() -> void:
 
 func _icon_for(weapon_id: String) -> Texture2D:
 	var candidates := [
+		ICON_DIR + "elemental/" + weapon_id + ".png",
 		ICON_DIR + "held/" + weapon_id + ".png",
 		ICON_DIR + weapon_id + ".png",
 		ICON_DIR + weapon_id + ".svg",
@@ -1102,9 +1105,9 @@ func _slot_card(title: String, weapon_id: String, _slot_key: String) -> PanelCon
 	UiTheme.apply_font(name_l, 20, UiTheme.C_TEXT, "semibold")
 	v.add_child(name_l)
 	var meta := Label.new()
-	meta.text = "피해 %.0f / 탄창 %d" % [
+	meta.text = "피해 %.0f / 소모 %.1f" % [
 		float(w.get("damage", 0.0)),
-		int(w.get("ammo", 0)),
+		float(w.get("cost", 0)),
 	]
 	UiTheme.apply_font(meta, 13, UiTheme.readable_color(Color(0.55, 0.48, 0.28)), "regular")
 	v.add_child(meta)
@@ -1171,7 +1174,7 @@ func _open_detail(id: String) -> void:
 		"피해: %.1f" % float(w["damage"]),
 		"공격 간격: %.2fs" % float(w["cooldown"]),
 		"사거리: %.0f" % float(w["range"]),
-		"탄창: %d / 장전: %.2fs" % [int(w["ammo"]), float(w["reload"])],
+		"탄약 소모 %.1f" % float(w.get("cost",0)),
 		"종류: %s" % str(w["kind"]),
 	]
 	if int(w.get("pierce", 0)) > 0:

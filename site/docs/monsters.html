@@ -202,6 +202,7 @@ function diagram(id){
 function render([guide,profiles,pace]){
   const {units,bosses,moves,rules}=guide
   const hp=(unit,i)=>{
+    if(unit.fixed) return unit.fixed.hp
     const health=30*profiles[unit.profile||unit.id].hp*pace.HEALTH[i]*(unit.hpMul||1)
     return (Math.round(health*100+1e-8)/100).toFixed(2)
   }
@@ -218,10 +219,10 @@ function render([guide,profiles,pace]){
     $('block').textContent=`구간 체력 ${pace.HEALTH[i]}배 · 기본 목표 ${fmt(pace.ARRIVALS[i])}명`
     units.forEach(unit=>{
       const profile=profiles[unit.profile||unit.id]
-      const speed=profile.speed+profile.speed_growth*d
+      const speed=unit.fixed?.speed??(profile.speed+profile.speed_growth*d)
       const extra=unit.id==='bomber'?`<span>폭격 피해 <b>${(14+3.5*d).toFixed(2)}</b> · 반경 <b>${(50+2*d).toFixed(1)}</b> · 재사용 <b>${Math.max(2.4,3.8-.08*d).toFixed(2)}초</b></span>`:''
       const movement=unit.id==='altar'?'<span>고정 표적</span>':`<span>속도 <b>${speed.toFixed(1)}</b></span>`
-      const contact=['altar','kamikaze'].includes(unit.id)?'접촉 피해 없음':'접촉 <b>초당 96</b>'
+      const contact=['altar','kamikaze'].includes(unit.id)?'접촉 피해 없음':`접촉 <b>초당 ${unit.fixed?.contact??96}</b>`
       $(`stats-${unit.id}`).innerHTML=`<span>체력 <b>${hp(unit,i)}</b></span>${movement}<span>${contact}</span>${extra}`
     })
   }

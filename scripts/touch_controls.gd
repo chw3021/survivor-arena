@@ -12,13 +12,13 @@ var _player: Node
 var _hud: Node
 var _root: Control
 var _move_stick: Control
-var _aim_stick: Control
-var _swap_button: Button
+var _fire_sticks: Array[Stick] = []
+var _fire_indices := [-1, -1]
+var _fire_origins := [Vector2.ZERO, Vector2.ZERO]
+var _order: Array[int] = []
 var _hint: Label
 var _move_index: int = -1
-var _aim_index: int = -1
 var _move_origin: Vector2 = Vector2.ZERO
-var _aim_origin: Vector2 = Vector2.ZERO
 
 const STICK_RADIUS := 58.0
 const KNOB_LIMIT := 42.0
@@ -28,6 +28,7 @@ const DEADZONE := 12.0
 func _ready() -> void:
 	add_to_group("touch_controls")
 	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	enabled = _should_enable()
 	if not enabled:
 		return
@@ -41,7 +42,7 @@ func bind_game(player: Node, hud: Node) -> void:
 		return
 	var help: Label = _hud.get("help_label") as Label
 	if help != null:
-		help.text = "왼쪽 스틱 이동 | 오른쪽 스틱 조준/공격 | 대시 | 일시정지"
+		help.text = "왼쪽 스틱 이동 | 오른쪽 1·2를 끌어 조준 및 발사 | 대시 | 일시정지"
 		if Loadout.trial == "grounded":
 			help.text = help.text.replace("대시", "대시 사용 불가")
 
@@ -100,15 +101,18 @@ func _build() -> void:
 	_move_stick.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_move_stick)
 
-	_aim_stick = Stick.new()
-	_aim_stick.custom_minimum_size = Vector2(150, 150)
-	_aim_stick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_aim_stick.offset_left = -178
-	_aim_stick.offset_top = -188
-	_aim_stick.offset_right = -28
-	_aim_stick.offset_bottom = -38
-	_aim_stick.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(_aim_stick)
+	for i in 2:
+		var stick := Stick.new()
+		stick.index = i + 1
+		stick.name = "FireStick%d" % (i + 1)
+		stick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		stick.offset_left = -178
+		stick.offset_top = -188
+		stick.offset_right = -28
+		stick.offset_bottom = -38
+		stick.mouse_filter = Control.MOUSE_FILTER_STOP
+		_fire_sticks.append(stick)
+		_root.add_child(stick)
 
 	var dash := Button.new()
 	dash.text = "대시"
@@ -124,44 +128,32 @@ func _build() -> void:
 	dash.pressed.connect(_on_dash)
 	_root.add_child(dash)
 	pause.position = Vector2(164,34) if Loadout.test_controls() else Vector2(10,110)
-	for item in [[_move_stick,false],[_aim_stick,true],[dash,true]]:
+	for item in [[_move_stick,false],[_fire_sticks[0],true],[_fire_sticks[1],true],[dash,true]]:
 		var control: Control = item[0]
 		control.pivot_offset = Vector2(control.size.x if item[1] else 0,control.size.y)
 		control.scale = Vector2.ONE * float(Loadout.options.touch)
 		control.position.x += (-1 if item[1] else 1) * Loadout.options.inset
 		control.position.y -= Loadout.options.inset
+	# 두 조준판을 위아래로 배치해 크기와 안전 여백을 바꿔도 대시와 겹치지 않는다.
+	_fire_sticks[1].position.y -= 154 * Loadout.options.touch
 	dash.position.x -= maxf(0,150*(Loadout.options.touch-1))
-	for i in 2:
-		var btn := Button.new()
-		btn.text = ["역할 교체","재장전"][i]
-		_root.add_child(btn)
-		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		btn.size = Vector2(108,52)
-		btn.position = dash.position + Vector2(-116*i,-64-maxf(0,52*(Loadout.options.touch-1)))
-		UiTheme.style_button(btn)
-		UiTheme.apply_font(btn,16,UiTheme.C_TEXT,"semibold")
-		btn.pressed.connect(_tap.bind(["weapon_next","reload"][i]))
-		if i == 0:
-			_swap_button = btn
 
 
-func _tap(action: String) -> void:
-	Input.action_press(action)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	Input.action_release(action)
+func fire_slot() -> int:
+	return -1 if _order.is_empty() else _order.back()
 
 
 func _process(_delta: float) -> void:
 	if not enabled or _root == null:
 		return
-	var blocked := _ui_blocking()
+	var blocked := get_tree().paused or _ui_blocking()
 	if blocked:
 		_release_move()
-		_release_aim()
+		_release_fire(0)
+		_release_fire(1)
 	_root.visible = not blocked
-	if _swap_button and is_instance_valid(_player):
-		_swap_button.disabled = _player.weapons_picked_count < 2
+	if is_instance_valid(_player):
+		_fire_sticks[1].modulate.a = 1.0 if _player.weapons_picked_count > 1 else 0.58
 	if _hint != null:
 		var vp := get_viewport().get_visible_rect().size
 		_hint.visible = vp.y > vp.x + 40.0
@@ -188,7 +180,7 @@ func _ui_blocking() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if not enabled or _root == null or not _root.visible:
+	if not enabled or _root == null or not _root.visible or get_tree().paused or _ui_blocking():
 		return
 	if event is InputEventScreenTouch:
 		_on_screen_touch(event as InputEventScreenTouch)
@@ -197,8 +189,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_screen_touch(event: InputEventScreenTouch) -> void:
-	if event.pressed:
-		if _move_stick.get_global_rect().has_point(event.position):
+	if event.pressed and not event.canceled:
+		if _move_index < 0 and _move_stick.get_global_rect().has_point(event.position):
 			_move_index = event.index
 			_move_origin = event.position
 			move_held = true
@@ -206,48 +198,48 @@ func _on_screen_touch(event: InputEventScreenTouch) -> void:
 			(_move_stick as Stick).knob = Vector2.ZERO
 			_move_stick.queue_redraw()
 			get_viewport().set_input_as_handled()
-		elif _aim_stick.get_global_rect().has_point(event.position):
-			_aim_index = event.index
-			_aim_origin = event.position
-			aim_held = true
-			aim_vector = Vector2.ZERO
-			(_aim_stick as Stick).knob = Vector2.ZERO
-			_aim_stick.queue_redraw()
+			return
+		for slot in 2:
+			var stick := _fire_sticks[slot]
+			if _fire_indices[slot] >= 0 or not stick.get_global_rect().has_point(event.position):
+				continue
+			_fire_indices[slot] = event.index
+			_fire_origins[slot] = event.position
+			_order.append(slot)
+			_sync_aim()
 			get_viewport().set_input_as_handled()
+			return
 		return
 	if event.index == _move_index:
 		_release_move()
 		get_viewport().set_input_as_handled()
-	elif event.index == _aim_index:
-		_release_aim()
+	elif event.index in _fire_indices:
+		_release_fire(_fire_indices.find(event.index))
 		get_viewport().set_input_as_handled()
 
 
 func _on_screen_drag(event: InputEventScreenDrag) -> void:
 	if event.index == _move_index:
-		_apply_drag(event.position - _move_origin, true)
+		var delta := event.position - _move_origin
+		(_move_stick as Stick).knob = delta.limit_length(KNOB_LIMIT)
+		_move_stick.queue_redraw()
+		move_vector = delta.normalized() if delta.length() >= DEADZONE else Vector2.ZERO
 		get_viewport().set_input_as_handled()
-	elif event.index == _aim_index:
-		_apply_drag(event.position - _aim_origin, false)
+	elif event.index in _fire_indices:
+		var slot := _fire_indices.find(event.index)
+		_fire_sticks[slot].knob = (event.position - _fire_origins[slot]).limit_length(KNOB_LIMIT)
+		_sync_aim()
 		get_viewport().set_input_as_handled()
 
 
-func _apply_drag(delta: Vector2, is_move: bool) -> void:
-	var stick: Stick = (_move_stick if is_move else _aim_stick) as Stick
-	var knob := delta.limit_length(KNOB_LIMIT)
-	stick.knob = knob
-	stick.queue_redraw()
-	if delta.length() < DEADZONE:
-		if is_move:
-			move_vector = Vector2.ZERO
-		else:
-			aim_vector = Vector2.ZERO
-		return
-	var dir := delta.normalized()
-	if is_move:
-		move_vector = dir
-	else:
-		aim_vector = dir
+func _sync_aim() -> void:
+	var slot := fire_slot()
+	aim_held = slot >= 0
+	var knob := _fire_sticks[slot].knob if aim_held else Vector2.ZERO
+	aim_vector = knob.normalized() if knob.length() >= DEADZONE else Vector2.ZERO
+	for i in 2:
+		_fire_sticks[i].active = slot == i
+		_fire_sticks[i].queue_redraw()
 
 
 func _release_move() -> void:
@@ -259,13 +251,20 @@ func _release_move() -> void:
 		_move_stick.queue_redraw()
 
 
-func _release_aim() -> void:
-	_aim_index = -1
-	aim_held = false
-	aim_vector = Vector2.ZERO
-	if _aim_stick is Stick:
-		(_aim_stick as Stick).knob = Vector2.ZERO
-		_aim_stick.queue_redraw()
+func _release_fire(slot: int) -> void:
+	if _fire_indices[slot] < 0:
+		return
+	_fire_indices[slot] = -1
+	_fire_sticks[slot].knob = Vector2.ZERO
+	_order.erase(slot)
+	_sync_aim()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and enabled:
+		_release_move()
+		_release_fire(0)
+		_release_fire(1)
 
 
 func _on_dash() -> void:
@@ -282,9 +281,13 @@ func _on_pause() -> void:
 
 class Stick extends Control:
 	var knob: Vector2 = Vector2.ZERO
+	var index := 0
+	var active := false
 
 	func _draw() -> void:
 		var center := size * 0.5
 		draw_circle(center, 58.0, Color(0.05, 0.03, 0.04, 0.45))
-		draw_arc(center, 58.0, 0.0, TAU, 28, Color(0.95, 0.82, 0.72, 0.85), 3.0, true)
+		draw_arc(center, 58.0, 0.0, TAU, 28, Color("ffbd63") if active else Color("f2d1b8d9"), 5.0 if active else 3.0, true)
 		draw_circle(center + knob, 22.0, Color(0.95, 0.9, 0.84, 0.92))
+		if index:
+			draw_string(UiTheme.semibold_font(), center + knob + Vector2(-21, 8), str(index), HORIZONTAL_ALIGNMENT_CENTER, 42, 24, Color("291a30"))

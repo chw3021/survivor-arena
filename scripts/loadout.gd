@@ -45,7 +45,7 @@ var indoor_structures: bool = true
 const ASCENSIONS := ["rise_1", "rise_2", "rise_3", "rise_4", "rise_5", "rise_6", "rise_7", "rise_8", "rise_9", "rise_10"]
 const CHALLENGES := ["grounded", "fragile", "last", "solo", "silent", "blood", "march", "fortune"]
 const TRIALS := {
-	"rise_1": {"title": "심연 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "reward": "자동화기 특성 · 예광탄", "effect": "4발마다 확정 치명타"},
+	"rise_1": {"title": "심연 1", "rule": "90초마다 특수 웨이브에 엘리트 1마리가 합류합니다.", "reward": "관통 권총 특성 · 예광탄", "effect": "4발마다 피해 2배"},
 	"rise_2": {"title": "심연 2", "rule": "보물상자 방어 중 매 웨이브마다 발밑에 함정이 생깁니다.", "weapon": "sniper"},
 	"rise_3": {"title": "심연 3", "rule": "모래폭풍 중 5초마다 회오리 3개가 내 위치를 가로지릅니다.", "weapon": "taser"},
 	"grounded": {"title": "모래 족쇄", "rule": "대시 사용 불가", "weapon": "grenade_launcher"},
@@ -54,10 +54,10 @@ const TRIALS := {
 	"rise_5": {"title": "심연 5", "rule": "저주받은 제단에 최대 체력의 30%를 바칩니다.", "reward": "칭호 · 추적자", "effect": ""},
 	"rise_6": {"title": "심연 6", "rule": "레벨업 선택지가 1개 줄어듭니다.", "reward": "시작 특성 · 쾌속", "effect": "이동 속도 +10%"},
 	"rise_7": {"title": "심연 7", "rule": "보스의 공격 간격이 짧아지고 발밑에 태양 낙인이 생깁니다.", "reward": "외형 · 서리불", "effect": ""},
-	"rise_8": {"title": "심연 8", "rule": "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.", "reward": "무기 특성 · 속전속결", "effect": "재장전 시간 -10%"},
+	"rise_8": {"title": "심연 8", "rule": "대시가 끝난 자리에 낙인이 생겨 1.2초 뒤 폭발합니다.", "reward": "무기 특성 · 속전속결", "effect": "탄약 회복 대기 시간 -10%"},
 	"rise_9": {"title": "심연 9", "rule": "적 처치 시 12% 확률로 잔불이 남아 뒤늦게 폭발합니다.", "reward": "외형 · 잿빛 태양", "effect": ""},
 	"rise_10": {"title": "심연 10", "rule": "최종전은 타락한 수호자와 태양의 사도(최종 각성) 연전입니다.", "reward": "칭호 · 태양을 삼킨 자", "effect": ""},
-	"last": {"title": "마지막 한 발", "rule": "탄창 1발 고정, 무기 피해 5배", "reward": "무기 특성 · 정밀 사격", "effect": "무기 피해 +10%"},
+	"last": {"title": "마지막 한 발", "rule": "공격마다 탄약 전량 소모, 무기 피해 5배", "reward": "무기 특성 · 정밀 사격", "effect": "무기 피해 +10%"},
 	"solo": {"title": "외로운 총잡이", "rule": "주무기 한 자루만 사용 가능", "reward": "칭호 · 독행자", "effect": ""},
 	"silent": {"title": "침묵의 성소", "rule": "지원 장비와 액티브 스킬 금지", "reward": "시작 특성 · 후원", "effect": "시작 경험치 +7"},
 	"blood": {"title": "피의 계약", "rule": "발사 시 체력 0.8 소모, 처치 시 2 회복", "reward": "외형 · 진홍", "effect": ""},
@@ -82,7 +82,7 @@ var options := {"number_scale":1.0, "shake_power":1.0, "mute_unfocused":false, "
 var numbers := 2
 var shake := true
 var bindings := {}
-const KEYS := {"move_up": "위", "move_left": "왼쪽", "move_down": "아래", "move_right": "오른쪽", "dash": "대시", "weapon_next": "무기 교체", "reload": "재장전", "active_item": "상호작용"}
+const KEYS := {"move_up": "위", "move_left": "왼쪽", "move_down": "아래", "move_right": "오른쪽", "dash": "대시", "active_item": "상호작용"}
 
 
 func is_normal_run() -> bool:
@@ -201,8 +201,7 @@ const STAGE_NAMES := {
 	"open": "사방 무한",
 }
 
-const PAD := {"dash":JOY_BUTTON_LEFT_SHOULDER, "weapon_next":JOY_BUTTON_RIGHT_SHOULDER,
-	"reload":JOY_BUTTON_X, "active_item":JOY_BUTTON_Y}
+const PAD := {"dash":JOY_BUTTON_LEFT_SHOULDER, "active_item":JOY_BUTTON_Y}
 
 
 func add_pad(action: String) -> void:

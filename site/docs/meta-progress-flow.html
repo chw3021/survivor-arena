@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>장비 성장 · Survivor Arena</title>
-  <meta name="description" content="무기 8종의 증강 97개와 지원무기 10종의 실버·골드·프리즘 특성, 공통 능력치의 효과와 획득 시점을 확인하세요.">
+  <meta name="description" content="무기 8종의 실버·골드·프리즘 증강과 지원 장비 8종의 개조 효과을 확인하세요.">
   <style>
     .lead{color:var(--muted);margin-bottom:20px}
     .lead a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
@@ -60,15 +60,15 @@
   <!--arena-header-->
   <main class="wrap">
     <h1>장비 성장</h1>
-    <p class="lead">무기마다 실버, 골드, 프리즘 증강을 한 장씩 고릅니다. 먼저 고른 증강은 유지됩니다. 본게임과 실험실에서 같은 효과가 적용됩니다. <a href="./arsenal.html">전용 증강 97개 검색 →</a></p>
-    <p class="lead">두 자루 중 먼저 강화할 무기를 고르세요. 늦게 무기를 얻으면 골드·프리즘 선택에 최소 10초 간격이 생깁니다. 5분 도전에서는 등급이 두 배 빠르게 열립니다.</p>
+    <p class="lead">무기마다 실버, 골드, 프리즘 증강을 한 장씩 고릅니다. 먼저 고른 증강은 유지됩니다. 본게임과 실험실에서 같은 효과가 적용됩니다. <a href="./arsenal.html">증강 검색 →</a></p>
+    <p class="lead">화력·속사·사거리·재생은 선택한 무기에만 적용됩니다. 무기마다 총 8번 강화하면 마지막 등급이 열립니다.</p>
     <div class="tabs" role="group" aria-label="장비 종류">
-      <button class="tab active" type="button" data-tab="weapons" id="tab-weapons" aria-pressed="true" disabled>주무기</button>
-      <button class="tab" type="button" data-tab="supports" id="tab-supports" aria-pressed="false" disabled>지원무기</button>
+      <button class="tab active" type="button" data-tab="weapons" id="tab-weapons" aria-pressed="true" disabled>주 무기</button>
+      <button class="tab" type="button" data-tab="supports" id="tab-supports" aria-pressed="false" disabled>지원 장비</button>
     </div>
     <div class="layout">
       <aside class="picker">
-        <h2 class="picker-title" id="picker-title">주무기 선택</h2>
+        <h2 class="picker-title" id="picker-title">주 무기 선택</h2>
         <div class="grid" id="equip-grid"><p class="loading">불러오는 중...</p></div>
       </aside>
       <section class="detail" id="detail" aria-label="선택한 장비의 증강 정보">
@@ -106,7 +106,7 @@
 
     function renderGrid() {
       const list = listForTab();
-      pickerTitle.textContent = currentTab === "weapons" ? "주무기 선택" : "지원무기 선택";
+      pickerTitle.textContent = currentTab === "weapons" ? "주 무기 선택" : "지원 장비 선택";
       grid.innerHTML = list.map((item) => {
         const key = `${item.kind}:${item.id}`;
         const active = selectedKey === key ? " active" : "";
@@ -132,7 +132,7 @@
     }
 
     function renderBand(item, band) {
-      const timing = {silver:"무기 획득 직후 · 10초 미루기 가능", gold:"첫 무기 1분 30초 · 나머지 무기 2분 30초", prism:"첫 무기 4분 · 나머지 무기 5분 30초"};
+      const timing = {silver:"무기 획득 직후", gold:"해당 무기의 능력치 강화 4회", prism:"해당 무기의 능력치 강화 누적 8회"};
       const opts = (item.bands[band] || []).map((o) => {
         return `<div class="opt">
           ${iconTag(o.icon || item.icon, "", 40)}
@@ -142,7 +142,7 @@
           </div>
         </div>`;
       }).join("");
-      const note = item.kind === "weapon" ? timing[band] : "지원무기 획득 후 레벨 상승이나 상자에서 순서대로 선택";
+      const note = timing[band];
       return `<div class="band">
         <h3 class="band-title ${esc(band)}">${bandLabel(band)} · 1장 선택</h3>
         <p class="band-note">${note}</p>
@@ -168,21 +168,21 @@
           ${iconTag(item.icon, "", 64)}
           <div>
             <h2>${esc(item.name)}</h2>
-            <p>${item.kind === "weapon" ? "주무기" : "지원무기"} · 실버 → 골드 → 프리즘</p>
+            <p>${item.kind === "weapon" ? "주 무기 · 실버 → 골드 → 프리즘" : "지원 장비 · 자동 발동"}</p>
           </div>
         </div>
         <div class="stats-box">
           ${kind === "weapon"
-            ? `<strong>${esc(item.innate)}</strong><br>정지 · ${esc(item.rest)}<br>이동 · ${esc(item.move)}`
-            : "지원무기는 역할을 바꿔도 계속 작동합니다. 최대 네 종류를 장착할 수 있습니다."}
+            ? `<strong>${esc(item.innate)}</strong><br>속성 · ${esc(item.element)}<br>반응 · ${esc(item.reaction)}`
+            : esc(item.desc)}
         </div>
-        <details class="rules">
-          <summary>공통 능력치 5종 · 각각 최대 10회</summary>
+        ${kind === "weapon" ? `<details class="rules">
+          <summary>무기별 능력치 4종 · 생존 훈련은 별도</summary>
           <ul>${stats}</ul>
         </details>
         ${renderBand(item, "silver")}
         ${renderBand(item, "gold")}
-        ${renderBand(item, "prism")}
+        ${renderBand(item, "prism")}` : `<div class="band"><h3 class="band-title gold">개조 · ${esc(item.upgrade)}</h3><p>${esc(item.effect_text)}</p></div>`}
       `;
     }
 

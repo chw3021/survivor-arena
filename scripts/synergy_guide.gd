@@ -1,128 +1,52 @@
 extends VBoxContainer
-
+## 무기 선택 카드와 도감에 같은 속성 조합을 보여 준다.
 const UI := preload("res://scripts/ledger_ui.gd")
-const Catalog := preload("res://scripts/synergy_catalog.gd")
 const Art := preload("res://scripts/sun_art.gd")
-const COLORS := {"냉정":Color("86c9ff"),"광폭":Color("ff827c"),"폭발":Color("ffb553")}
-var detail: VBoxContainer
-var equip_button: Button
-var buttons: Array[Button] = []
+# 준비 무기, 후속 무기, 반응, 발동 조건
+const PAIRS := [
+	["flamethrower","taser","분광","빙결된 적이나 빙판에 광선을 쏘면 세 갈래로 퍼집니다. 얼음은 남습니다."],
+	["assault_rifle","emp_launcher","줄 점화","기름 코팅을 고른 뒤 원반으로 줄에 불을 붙입니다. 이동하며 줄로 적을 쓸어 보세요."],
+	["flamethrower","shotgun","파쇄","얼린 적을 망치로 깨면 추가 피해를 줍니다. 관통 권총으로도 깨뜨릴 수 있습니다."],
+	["flamethrower","emp_launcher","해빙","빙결된 적이나 빙판에 불을 붙이면 물웅덩이가 남습니다."],
+	["flamethrower","assault_rifle","전도","해빙 밸브로 만든 웅덩이에 전류가 흐르는 작살 줄이 닿으면 물이 감전됩니다."],
+	["pierce_pistol","emp_launcher","점화","유막탄으로 만든 기름막에 불이 닿으면 불길이 퍼집니다."],
+	["sniper","pierce_pistol","상태 전달","중독된 적을 관통해 다음 적에게 중독 한 겹을 옮깁니다. 연소·감전도 옮길 수 있습니다."],
+	["sniper","emp_launcher","독 폭발","포자낭으로 남긴 독구름을 점화하면 구름이 즉시 폭발합니다."],
+	["grenade_launcher","pierce_pistol","기폭","붙인 폭약을 쏘면 즉시 터집니다. 주변 폭약에도 폭발이 이어집니다."],
+	["grenade_launcher","flamethrower","냉동 폭약","폭약을 얼리면 남은 시간이 멈춥니다. 물리 공격으로 터뜨리면 냉기 파편이 퍼집니다."],
+]
+
+
+static func pair(a: String, b: String) -> Array:
+	for item in PAIRS:
+		if a in [item[0],item[1]] and b in [item[0],item[1]] and a != b:
+			return item
+	return []
 
 
 func _ready() -> void:
-	name = "SynergyGuide"
-	add_theme_constant_override("separation",12)
-	UI.label(self,Catalog.HOW_TO,16,UiTheme.C_TEXT,true)
-	var body := UI.row(self)
-	body.add_theme_constant_override("separation",24)
-	var left := UI.column(body,12)
-	left.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_matrix(left)
-	left.add_child(HSeparator.new())
-	for family in COLORS:
-		var line := UI.row(left)
-		UI.label(line,family,17,COLORS[family]).custom_minimum_size.x = 52
-		var names := PackedStringArray()
-		for id in Catalog.FAMILIES:
-			if Catalog.FAMILIES[id] == family:
-				names.append(tr(WeaponCatalog.get_by_id(id).name))
-		UI.label(line,"  ·  ".join(names),15)
-	body.add_child(VSeparator.new())
-	detail = UI.scroll(body,387)
-	detail.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("separation",12)
-	var complete: bool = Loadout.admin or Game.book.synergies.size() == Catalog.data.combos.size()
-	var line := UI.row(self)
-	var caption := "모든 직업 발견 완료   ·   %s" % Catalog.TITLE if complete else "모든 직업을 발견하면 칭호 ‘%s’을 획득합니다." % Catalog.TITLE
-	if Loadout.admin:
-		caption = "관리자 체험   ·   " + Catalog.TITLE
-	UI.label(line,caption,16,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if complete:
-		equip_button = UI.button(line,"칭호 장착",_equip)
-		if Loadout.epithet == "synergy_master":
-			equip_button.text = "장착 중"
-			equip_button.disabled = true
-	UI.label(line,"테스트 전투와 사격장은 기록에서 제외됩니다.",14,UiTheme.C_MUTED)
-	_select(buttons[0].get_meta("key"))
+	name = "ElementGuide"
+	UI.label(self,"먼저 왼쪽 무기로 준비한 뒤 오른쪽 무기로 반응을 일으키세요. 지원 장비도 같은 규칙으로 반응합니다.",16,UiTheme.C_ACCENT,true)
+	var body := UI.scroll(self,440)
+	for pair_info in PAIRS:
+		var panel := PanelContainer.new()
+		UiTheme.apply_slot(panel)
+		body.add_child(panel)
+		var line := UI.row(panel)
+		_weapon(line,pair_info[0])
+		UI.label(line,"→",20,Art.GOLD)
+		_weapon(line,pair_info[1])
+		line.add_child(VSeparator.new())
+		UI.label(line,pair_info[2],18,Art.GOLD).custom_minimum_size.x = 90
+		UI.label(line,pair_info[3],16,UiTheme.C_TEXT,true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
-func _equip() -> void:
-	Loadout.epithet = "synergy_master"
-	Loadout.save_settings()
-	equip_button.text = "장착 완료"
-	equip_button.disabled = true
-
-
-func _matrix(parent: VBoxContainer) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation",6)
-	grid.add_theme_constant_override("v_separation",6)
-	parent.add_child(grid)
-	UI.label(grid,"×",18,UiTheme.C_MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for family in COLORS:
-		UI.label(grid,family,18,COLORS[family]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for row in COLORS:
-		var heading := UI.label(grid,row,18,COLORS[row])
-		heading.custom_minimum_size.x = 48
-		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		for col in COLORS:
-			for combo in Catalog.data.combos.values():
-				if not (combo.families == [row,col] or combo.families == [col,row]):
-					continue
-				var found: bool = Game.book.synergies.has(combo.key)
-				var button := UI.button(grid,"%s\n%s" % [combo.name,"발견" if found else "미발견"],_select.bind(combo.key))
-				button.set_meta("key",combo.key)
-				button.custom_minimum_size = Vector2(122,64)
-				buttons.append(button)
-				break
-
-
-func _select(key: String) -> void:
-	for button in buttons:
-		var id: String = button.get_meta("key")
-		UiTheme.style_button(button,id == key)
-		if id != key and not Game.book.synergies.has(id):
-			button.add_theme_color_override("font_color",UiTheme.C_MUTED)
-	for child in detail.get_children():
-		detail.remove_child(child)
-		child.queue_free()
-	detail.get_parent().scroll_vertical = 0
-	var combo: Dictionary = Catalog.data.combos[key]
-	var header := UI.row(detail)
-	UI.label(header,combo.families[0],18,COLORS[combo.families[0]])
-	UI.label(header,"×",18,UiTheme.C_MUTED)
-	UI.label(header,combo.families[1],18,COLORS[combo.families[1]])
-	UI.label(detail,"%s  ·  %s" % [combo.name,combo.skill],24,Art.GOLD,true,0)
-	detail.add_child(HSeparator.new())
-	for grade in Catalog.TIERS.size():
-		var row := UI.row(detail)
-		var color := AugmentCatalog.band_star_color(AugmentCatalog.BANDS[grade])
-		UI.label(row,Catalog.TIERS[grade],16,color).custom_minimum_size.x = 68
-		var effect := UI.label(row,Catalog.description(key,grade),16,UiTheme.C_TEXT,true,grade)
-		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_child(HSeparator.new())
-	var record: Dictionary = Game.book.synergies.get(key,{})
-	var progress := "이 조합으로 서로 다른 주무기 두 개를 얻으면 기록됩니다."
-	if not record.is_empty():
-		progress = "최고 %s   ·   승리 %d회" % [Catalog.TIERS[int(record.grade)],record.wins]
-	UI.label(detail,progress,15,UiTheme.C_MUTED,true)
-
-
-# 합동 공격 재활성화 시 사용할 기존 미리보기.
-# func _joint_info(spec: Dictionary, found: bool) -> void:
-# 	var seen := "발견" if found else "미발견"
-# 	UI.label(detail,"%s  ·  %s" % [spec.name,seen],17,Art.GOLD,true)
-# 	var preview := TextureRect.new()
-# 	var shot := AtlasTexture.new()
-# 	var index := int(spec.pair)-1
-# 	shot.atlas = load("res://assets/vfx/joint_guide.png")
-# 	shot.region = Rect2((index%6)*256,(index/6)*144,256,144)
-# 	preview.texture = shot
-# 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-# 	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-# 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-# 	detail.add_child(preview)
-# 	UI.label(detail,spec.effect,16,UiTheme.C_TEXT,true)
-# 	UI.label(detail,"%s   ·   %s" % [spec.role,spec.use],15,UiTheme.C_ACCENT,true)
-# 	detail.add_child(HSeparator.new())
+func _weapon(line: Control, id: String) -> void:
+	var icon := TextureRect.new()
+	icon.texture = AugmentCatalog.icon_texture("weapon:" + id)
+	icon.custom_minimum_size = Vector2(44,40)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = TEXTURE_FILTER_NEAREST
+	line.add_child(icon)
+	UI.label(line,WeaponCatalog.get_by_id(id).name,16).custom_minimum_size.x = 84

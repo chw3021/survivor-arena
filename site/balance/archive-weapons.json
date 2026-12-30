@@ -1,0 +1,456 @@
+{
+  "seconds": 30,
+  "fps": 60,
+  "weapons": [
+    {
+      "base": {
+        "multi": 114.5,
+        "single": 56.7
+      },
+      "icon": "held/pierce_pistol.png",
+      "id": "pierce_pistol",
+      "kind": "main",
+      "multi": [
+        140.6,
+        157.1,
+        157.1
+      ],
+      "name": "권총",
+      "picks": [
+        "쌍권총",
+        "작열 탄환",
+        "회피 사격"
+      ],
+      "single": [
+        64.8,
+        69.0,
+        69.0
+      ]
+    },
+    {
+      "base": {
+        "multi": 268.2,
+        "single": 62.0
+      },
+      "icon": "held/flamethrower.png",
+      "id": "flamethrower",
+      "kind": "main",
+      "multi": [
+        310.9,
+        310.9,
+        310.9
+      ],
+      "name": "화염방사기",
+      "picks": [
+        "잔불 분사기",
+        "압축공기분사",
+        "연쇄 연소"
+      ],
+      "single": [
+        72.0,
+        72.0,
+        72.0
+      ]
+    },
+    {
+      "base": {
+        "multi": 96.4,
+        "single": 67.6
+      },
+      "icon": "held/shotgun.png",
+      "id": "shotgun",
+      "kind": "main",
+      "multi": [
+        110.4,
+        110.4,
+        134.0
+      ],
+      "name": "샷건",
+      "picks": [
+        "자동 샷건",
+        "습관성 장전",
+        "용의 숨결"
+      ],
+      "single": [
+        76.9,
+        76.9,
+        82.8
+      ]
+    },
+    {
+      "base": {
+        "multi": 130.7,
+        "single": 65.5
+      },
+      "icon": "held/assault_rifle.png",
+      "id": "assault_rifle",
+      "kind": "main",
+      "multi": [
+        207.2,
+        209.7,
+        209.7
+      ],
+      "name": "자동화기",
+      "picks": [
+        "AK 모잠비크 드릴",
+        "기선제압",
+        "불릿타임"
+      ],
+      "single": [
+        83.9,
+        85.2,
+        85.2
+      ]
+    },
+    {
+      "base": {
+        "multi": 134.8,
+        "single": 53.9
+      },
+      "icon": "held/sniper.png",
+      "id": "sniper",
+      "kind": "main",
+      "multi": [
+        177.7,
+        177.7,
+        230.3
+      ],
+      "name": "저격총",
+      "picks": [
+        "대물 저격",
+        "철갑탄",
+        "처형 조준"
+      ],
+      "single": [
+        69.9,
+        69.9,
+        90.1
+      ]
+    },
+    {
+      "base": {
+        "multi": 92.2,
+        "single": 43.8
+      },
+      "icon": "held/taser.png",
+      "id": "taser",
+      "kind": "main",
+      "multi": [
+        115.3,
+        115.3,
+        163.1
+      ],
+      "name": "레이저 소총",
+      "picks": [
+        "집광 렌즈",
+        "중력 광선",
+        "이온 잔류"
+      ],
+      "single": [
+        54.7,
+        54.7,
+        78.7
+      ]
+    },
+    {
+      "base": {
+        "multi": 183.0,
+        "single": 61.4
+      },
+      "icon": "held/emp_launcher.png",
+      "id": "emp_launcher",
+      "kind": "main",
+      "multi": [
+        196.9,
+        242.4,
+        277.8
+      ],
+      "name": "바주카",
+      "picks": [
+        "연쇄 EMP",
+        "여분 전지",
+        "블랙아웃"
+      ],
+      "single": [
+        60.8,
+        74.1,
+        83.0
+      ]
+    },
+    {
+      "base": {
+        "multi": 188.9,
+        "single": 64.1
+      },
+      "icon": "held/grenade_launcher.png",
+      "id": "grenade_launcher",
+      "kind": "main",
+      "multi": [
+        209.1,
+        219.7,
+        281.6
+      ],
+      "name": "유탄발사기",
+      "picks": [
+        "고밀도 소형탄",
+        "예비 탄띠",
+        "융단 폭격 프로토콜"
+      ],
+      "single": [
+        70.7,
+        74.3,
+        89.7
+      ]
+    },
+    {
+      "base": {
+        "multi": 114.0,
+        "single": 30.4
+      },
+      "icon": "augments/bomb_support.png",
+      "id": "bomb_support",
+      "kind": "support",
+      "multi": [
+        126.8,
+        262.2,
+        534.7
+      ],
+      "name": "폭격 지원",
+      "picks": [
+        "쌍투하",
+        "융단 투하",
+        "종말 투하"
+      ],
+      "single": [
+        30.4,
+        52.6,
+        151.7
+      ]
+    },
+    {
+      "base": {
+        "multi": 76.3,
+        "single": 23.5
+      },
+      "icon": "augments/auto_mine.png",
+      "id": "auto_mine",
+      "kind": "support",
+      "multi": [
+        76.3,
+        104.3,
+        187.2
+      ],
+      "name": "자동 지뢰",
+      "picks": [
+        "연쇄 기폭",
+        "집속 지뢰",
+        "섬광 지뢰"
+      ],
+      "single": [
+        23.5,
+        43.4,
+        68.6
+      ]
+    },
+    {
+      "base": {
+        "multi": 79.0,
+        "single": 21.7
+      },
+      "icon": "augments/explosive_rounds.png",
+      "id": "explosive_rounds",
+      "kind": "support",
+      "multi": [
+        92.0,
+        141.1,
+        320.5
+      ],
+      "name": "폭발탄약 보급",
+      "picks": [
+        "연속 뇌관",
+        "연발 뇌관",
+        "대격변 탄"
+      ],
+      "single": [
+        21.7,
+        43.5,
+        82.5
+      ]
+    },
+    {
+      "base": {
+        "multi": 25.4,
+        "single": 23.9
+      },
+      "icon": "augments/sniper_support.png",
+      "id": "sniper_support",
+      "kind": "support",
+      "multi": [
+        25.4,
+        35.2,
+        76.6
+      ],
+      "name": "저격 지원",
+      "picks": [
+        "예광 조준",
+        "처형 조준",
+        "유령 탄도"
+      ],
+      "single": [
+        23.9,
+        37.1,
+        79.7
+      ]
+    },
+    {
+      "base": {
+        "multi": 21.8,
+        "single": 21.5
+      },
+      "icon": "augments/auto_turret.png",
+      "id": "auto_turret",
+      "kind": "support",
+      "multi": [
+        21.8,
+        43.8,
+        98.5
+      ],
+      "name": "자동포탑",
+      "picks": [
+        "제압 사격",
+        "개틀링",
+        "요새 포탑"
+      ],
+      "single": [
+        21.5,
+        45.2,
+        98.0
+      ]
+    },
+    {
+      "base": {
+        "multi": 74.2,
+        "single": 42.3
+      },
+      "icon": "augments/orbit_laser.png",
+      "id": "orbit_laser",
+      "kind": "support",
+      "multi": [
+        74.2,
+        125.6,
+        244.6
+      ],
+      "name": "궤도 레이저",
+      "picks": [
+        "역궤도",
+        "작열 궤도",
+        "헤일로"
+      ],
+      "single": [
+        42.3,
+        63.7,
+        99.7
+      ]
+    },
+    {
+      "base": {
+        "multi": 31.8,
+        "single": 31.4
+      },
+      "icon": "augments/combat_drone.png",
+      "id": "combat_drone",
+      "kind": "support",
+      "multi": [
+        86.7,
+        261.6,
+        593.4
+      ],
+      "name": "전투드론",
+      "picks": [
+        "표식 사격",
+        "관통 드론",
+        "오버클럭"
+      ],
+      "single": [
+        46.2,
+        63.8,
+        150.6
+      ]
+    },
+    {
+      "base": {
+        "multi": 70.3,
+        "single": 17.6
+      },
+      "icon": "augments/tesla_coil.png",
+      "id": "tesla_coil",
+      "kind": "support",
+      "multi": [
+        70.3,
+        105.2,
+        178.0
+      ],
+      "name": "테슬라코일",
+      "picks": [
+        "감전 둔화",
+        "섬광 과전압",
+        "이중 아크"
+      ],
+      "single": [
+        17.6,
+        25.2,
+        47.4
+      ]
+    },
+    {
+      "base": {
+        "multi": 75.0,
+        "single": 23.9
+      },
+      "icon": "augments/emp_shockwave.png",
+      "id": "emp_shockwave",
+      "kind": "support",
+      "multi": [
+        84.4,
+        99.2,
+        191.6
+      ],
+      "name": "EMP충격파",
+      "picks": [
+        "연쇄 EMP",
+        "잔류 방전",
+        "블랙아웃"
+      ],
+      "single": [
+        23.9,
+        29.0,
+        96.2
+      ]
+    },
+    {
+      "base": {
+        "multi": 68.3,
+        "single": 14.6
+      },
+      "icon": "augments/mortar_support.png",
+      "id": "mortar_support",
+      "kind": "support",
+      "multi": [
+        88.1,
+        147.4,
+        422.0
+      ],
+      "name": "박격포 지원",
+      "picks": [
+        "공중폭발",
+        "집속 포탄",
+        "정점 포탄"
+      ],
+      "single": [
+        15.4,
+        29.2,
+        63.7
+      ]
+    }
+  ]
+}

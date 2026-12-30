@@ -37,6 +37,10 @@ func run():
 		p = current_scene.player
 		assert(current_scene.hud._offer_ids.size() == (2 if level >= 6 else 3))
 		current_scene.hud._select_card(0)
+		await process_frame
+		assert(p._active_offer_kind == "lab")
+		assert(current_scene.hud._offer_ids.size() == (2 if level >= 6 else 3))
+		current_scene.hud._select_card(0)
 		assert(game.running and p.weapon_picked)
 		check_chest(level >= 2)
 		check_storm(level >= 3)
@@ -92,6 +96,10 @@ func check_recovery(active: bool):
 	assert(p.get_pause_combat_stats().recovery == p.hp - 10.0)
 	p._offer_passive_choice_if_needed()
 	current_scene.hud._select_card(0)
+	if p.weapons_picked_count == 2:
+		p._offer_passive_choice_if_needed()
+		assert(p.choosing_passive and p._active_offer_kind == "lab" and p.lab.growth.grade == 0)
+		current_scene.hud._select_card(0)
 	assert(game.running)
 
 

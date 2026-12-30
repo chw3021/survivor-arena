@@ -62,6 +62,12 @@ static func frames(key: String) -> SpriteFrames:
 
 static func bind(actor: Node2D, key: String) -> void:
 	var sheet := frames(key)
+	var fallback_player := key == "player" and sheet == null
+	if fallback_player:
+		var hero_key: String = "player:" + Loadout.costume
+		if not cache.has(hero_key):
+			cache[hero_key] = preload("res://scripts/pixel_survivor.gd").frames(Loadout.costume)
+		sheet = cache[hero_key]
 	var portrait: bool = sheet == null and Art.monster_data.palettes.has(key)
 	if portrait:
 		var cache_key := "guide:" + key
@@ -97,6 +103,12 @@ static func bind(actor: Node2D, key: String) -> void:
 		sprite.scale = Vector2.ONE*clampf(spec.get("scale",1),0.01,20)
 		sprite.position = vec(spec.get("offset"))
 		sprite.play("idle")
+	if fallback_player:
+		sprite.scale = Vector2(2,2)
+		sprite.z_index = 4
+		sprite.set_meta("hero",true)
+		# 게임 시계가 멈춘 동안에도 AnimatedSprite2D가 재생되지 않도록 직접 진행한다.
+		sprite.pause()
 	actor.get_node("BodyVisual").hide()
 	for child in actor.get_children():
 		if child.has_meta("rank_art"):
@@ -131,6 +143,20 @@ static func move(actor: Node2D, facing: Vector2) -> void:
 	if absf(facing.x)>0.01:
 		sprite.flip_h = facing.x < 0
 	if portrait:
+		return
+	if sprite.has_meta("hero"):
+		var run: bool = actor.velocity.length_squared() > 1 and Loadout.options.motion
+		sprite.animation = "walk" if run else "idle"
+		var sheet := sprite.sprite_frames
+		sprite.frame = int(actor.lab.now * sheet.get_animation_speed(sprite.animation)) % sheet.get_frame_count(sprite.animation) if actor.lab and Loadout.options.motion else 0
+		var glow := Color.WHITE
+		if actor.dash_left > 0 or actor.shield_left > 0:
+			glow = Color(0.8,1.5,1.8)
+		elif actor.invincible_left > 0:
+			glow = Color(1.7,0.64,0.64)
+		elif actor.awaken_left > 0:
+			glow = Color(1.6,1.3,0.8)
+		sprite.modulate = glow
 		return
 	if sprite.is_playing() and sprite.animation not in ["idle","walk"]:
 		return
@@ -206,3 +232,21 @@ static func held(sprite: Sprite2D, key: String) -> Vector2:
 	sprite.scale = Vector2.ONE*clampf(spec.get("scale",1),0.01,20)
 	sprite.offset = tex.get_size()*0.5-vec(spec.get("pivot"),tex.get_size()*0.5)
 	return vec(spec.get("offset"))
+
+
+
+static func afterimage(actor: Node2D) -> Node2D:
+	var tint := Color(0.5,0.95,1.0,0.55*Loadout.options.opacity)
+	if not actor.has_meta("art"):
+		var body := Polygon2D.new()
+		body.polygon = actor.get_node("BodyVisual").polygon
+		body.color = tint
+		return body
+	var sprite: AnimatedSprite2D = actor.get_meta("art")
+	var ghost := Sprite2D.new()
+	ghost.texture = sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame)
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.flip_h = sprite.flip_h
+	ghost.scale = sprite.scale
+	ghost.modulate = tint
+	return ghost

@@ -1,6 +1,5 @@
 """Build the same versioned web site locally and on GitHub Pages."""
 from html import escape
-from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -17,22 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 ASSETS = ROOT / "assets"
 OUT = ROOT / "build" / "web"
-
-
-def measure_balance(engine):
-    home = ROOT / ".godot" / "ui-preview" / "balance-waves"
-    home.mkdir(exist_ok=True, parents=True)
-    output = ROOT / ".godot" / "balance-waves.json"
-    output.unlink(missing_ok=True)
-    run = subprocess.run(
-        [engine, "--headless", "--fixed-fps", "60", "--quit-after", "120", "--path", ".", "-s",
-         "res://tools/balance_waves.gd"], cwd=ROOT, timeout=240,
-        env=dict(os.environ, APPDATA=str(home), XDG_DATA_HOME=str(home)),
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8", errors="replace",
-    )
-    if run.returncode or "ERROR:" in run.stdout or not output.is_file():
-        raise RuntimeError("Wave analysis failed\n" + run.stdout[-3000:])
-    subprocess.run([sys.executable, "tools/measure_balance.py"], cwd=ROOT, check=True)
 
 
 def export_lab_guide():
@@ -59,63 +42,18 @@ def embed_lab(html, lab):
     return html.replace(marker, f'id="lab-data">{payload}</script>')
 
 
-def publish_synergies(docs, lab, build):
-    # Keep the matrix, effects and all 28 pairs available without JavaScript.
-    catalog = battle_report.read_json(ROOT / "data/classes.json")
-    by_weapon, combos = catalog["families"], catalog["combos"]
-    families = list(dict.fromkeys(by_weapon.values()))
-    weapons = {w["id"]: w["name"] for w in battle_report.read_json(ROOT / "data/weapons.json")
-               if not w.get("starter") and not w["id"].startswith("aw_")}
-    if set(lab["weapons"]) != set(weapons) or set(lab["classes"]) != set(combos):
-        raise ValueError("The lab and class rosters must agree")
-    if set(by_weapon) != set(weapons) or len(weapons) != 8 or len(families) != 3:
-        raise ValueError("Weapon families do not match the current roster")
-    index = {tuple(sorted(row["families"])): row for row in combos.values()}
-    expected = {tuple(sorted((a, b))) for a in families for b in families}
-    if set(index) != expected or len(combos) != 6:
-        raise ValueError("Expected one class for each family combination")
-    headings = "".join(f'<th scope="col" data-family="{escape(f)}">{escape(f)}</th>' for f in families)
-    matrix = [f'<thead><tr><td></td>{headings}</tr></thead><tbody>']
-    groups = []
-    for f in families:
-        cells = []
-        for other in families:
-            combo = index[tuple(sorted((f, other)))]
-            cells.append(f'<td><a href="#{escape(combo["key"])}">{escape(combo["name"])}'
-                         f'<small>{escape(combo["skill"])}</small></a></td>')
-        matrix.append(f'<tr><th scope="row" data-family="{escape(f)}">{escape(f)}</th>{"".join(cells)}</tr>')
-        items = "".join(f'<li><img alt="" src="icons/held/{escape(w)}.png">{escape(weapons[w])}</li>'
-                        for w in by_weapon if by_weapon[w] == f)
-        groups.append(f'<div><h3 data-family="{escape(f)}">{escape(f)}</h3><ul>{items}</ul></div>')
-    matrix.append("</tbody>")
-    options = "".join(f'<option value="{escape(w)}">{escape(weapons[w])} · {escape(by_weapon[w])}</option>'
-                      for w in by_weapon)
-    cards = []
-    for key, c in combos.items():
-        pairs = []
-        for a, b in combinations(by_weapon, 2):
-            if sorted((by_weapon[a], by_weapon[b])) == sorted(c["families"]):
-                pairs.append(f'<li data-a="{escape(a)}" data-b="{escape(b)}">'
-                             f'<a href="?v={build}&amp;rest={a}&amp;move={b}#picker">{escape(weapons[a])} + {escape(weapons[b])}</a></li>')
-        if not pairs or key != c["key"]:
-            raise ValueError(f"Invalid class {key}")
-        grades = "".join(
-            f'<div><dt>{escape(tier)}</dt><dd>{escape(effect)}</dd></div>'
-            for tier, effect in zip(lab["tiers"], lab["classes"][key], strict=True))
-
-        cards.append(
-            f'<article id="{escape(key)}"><small>{escape(" × ".join(c["families"]))}</small>'
-            f'<h3>{escape(c["name"])} <b>{escape(c["skill"])}</b></h3><p>{escape(c["effect"])}</p>'
-            f'<dl>{grades}</dl>'
-            f'<details><summary>무기 조합 {len(pairs)}종</summary><ul>{"".join(pairs)}</ul></details></article>')
-    grade_options = "".join(f'<option value="{i}">{escape(tier)}</option>' for i, tier in enumerate(lab["tiers"]))
-    picker = {**catalog, **{key: lab[key] for key in ("weapons", "classes", "tiers")}}
-    html = embed_lab((docs / "synergies.html").read_text(encoding="utf-8"), picker)
-    for marker, fragment in {"families": "".join(groups), "matrix": "".join(matrix),
-                             "options": options, "grades": grade_options, "cards": "".join(cards)}.items():
-        html = html.replace(f"<!--{marker}-->", fragment)
-    (docs / "synergies.html").write_text(html, encoding="utf-8")
-
+def publish_synergies(docs, lab):
+    weapons = lab["weapons"]
+    items = []
+    for first, next_id, label, condition in lab["pairs"]:
+        steps = []
+        for wid in (first, next_id):
+            steps.append(f'<a href="./arsenal.html#{escape(wid)}"><img alt="" src="icons/elemental/{escape(wid)}.png">{escape(weapons[wid]["name"])}</a>')
+        items.append(f'<article data-first="{first}" data-next="{next_id}"><h2>{escape(label)}</h2>'
+                     f'<div class="steps">{steps[0]}<span>→</span>{steps[1]}</div><p>{escape(condition)}</p></article>')
+    path = docs / "synergies.html"
+    page = path.read_text(encoding="utf-8").replace("<!--pairs-->", "".join(items))
+    path.write_text(embed_lab(page, {"weapons": weapons, "pairs": lab["pairs"]}), encoding="utf-8")
 
 
 def publish_balance(out, build):
@@ -126,7 +64,7 @@ def publish_balance(out, build):
             source = file.read_text(encoding="utf-8")
             (target / file.name).write_text(source.replace("__BUILD__", build), encoding="utf-8")
     for name in ("weapons", "waves"):
-        shutil.copy2(ROOT / ".godot" / f"balance-{name}.json", target / f"{name}.json")
+        shutil.copy2(SITE / "balance" / f"archive-{name}.json", target / f"{name}.json")
     # Publish the measured sessions as a snapshot, without rerunning combat in CI.
     sessions = battle_report.read_json(battle_report.SNAPSHOT)
     (target / "battles.html").write_text(battle_report.render(sessions), encoding="utf-8")
@@ -148,8 +86,8 @@ def progress_data(lab):
     for wid, weapon in lab["weapons"].items():
         cards = [lab["cards"][cid] for cid in weapon["cards"]]
         bands = {tier: [c for c in cards if c["tier"] == tier] for tier in ("silver", "gold", "prism")}
-        weapons.append(dict(id=wid, name=weapon["name"], kind="weapon", icon=f"icons/held/{wid}.png",
-                            bands=bands, innate=weapon["innate"], move=weapon["move"], rest=weapon["rest"]))
+        weapons.append(dict(id=wid, name=weapon["name"], kind="weapon", icon=f"icons/elemental/{wid}.png",
+                            bands=bands, innate=weapon["innate"], element=weapon["element"], reaction=weapon["reaction"]))
     return dict(weapons=weapons, supports=lab["supports"], common=lab["common"])
 
 
@@ -170,7 +108,7 @@ def publish_info(out, build):
     lab = export_lab_guide()
     arsenal = docs / "arsenal.html"
     arsenal.write_text(embed_lab(arsenal.read_text(encoding="utf-8"), lab), encoding="utf-8")
-    publish_synergies(docs, lab, build)
+    publish_synergies(docs, lab)
     for basename in ("synergy-balance", "synergy-balance-archive", "arsenal-balance", "arsenal-waves"):
         report = docs / f"{basename}.html"
         results = docs / f"{basename}.json"
@@ -184,14 +122,14 @@ def publish_info(out, build):
         results.unlink()
     for name in ("monster_guide.json", "enemies.json"):
         shutil.copy2(ROOT / "data" / name, docs / name)
-    pace = battle_report.read_json(ROOT / ".godot/balance-waves.json")["pace"]
+    pace = lab["pace"]
     (docs / "pace.json").write_text(json.dumps(pace), encoding="utf-8")
     (docs / "meta-progress-data.json").write_text(
         json.dumps(progress_data(lab), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tree = docs / "meta-progress-flow.html"
     tree.write_text(tree.read_text(encoding="utf-8").replace("__BUILD__", build), encoding="utf-8")
     icons = ASSETS / "icons"
-    for name in ("held", "augments"):
+    for name in ("held", "augments", "elemental"):
         shutil.copytree(icons / name, docs / "icons" / name, dirs_exist_ok=True)
     for file in icons.iterdir():
         if file.suffix in (".png", ".svg"):
@@ -236,7 +174,6 @@ def main():
     engine = shutil.which("godot")
     if not engine:
         raise SystemExit("Godot not found on PATH")
-    measure_balance(engine)
     # Let Godot name the engine, resource pack, worklets and splash consistently.
     subprocess.run([engine, "--headless", "--path", ".", "--export-release", "Web",
                     str(OUT / f"index-{build}.html")], cwd=ROOT, check=True)

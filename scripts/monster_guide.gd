@@ -10,6 +10,7 @@ const TABS := ["신도와 소환물", "보스 패턴", "진형과 사건", "심�
 const HEIGHT := 423
 var data: Dictionary = Art.monster_data
 var tabs: HBoxContainer
+var index_scroll: ScrollContainer
 var index_list: VBoxContainer
 var details: VBoxContainer
 var scroll: ScrollContainer
@@ -25,7 +26,11 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var split := UI.row(self)
 	split.add_theme_constant_override("separation", 19)
-	index_list = UI.column(split, 4)
+	index_scroll = ScrollContainer.new()
+	index_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	index_scroll.custom_minimum_size = Vector2(215, HEIGHT)
+	split.add_child(index_scroll)
+	index_list = UI.column(index_scroll, 4)
 	index_list.custom_minimum_size.x = 193
 	index_list.size_flags_horizontal = Control.SIZE_FILL
 	scroll = ScrollContainer.new()
@@ -57,7 +62,8 @@ func _open_tab(index: int) -> void:
 	_clear(index_list)
 	_clear(details)
 	scroll.scroll_vertical = 0
-	index_list.visible = index < 2
+	index_scroll.visible = index < 2
+	index_scroll.scroll_vertical = 0
 	match index:
 		0, 1:
 			var entries: Array = data.units if index == 0 else data.bosses
@@ -134,6 +140,9 @@ func _update_stats(value: float, unit: Dictionary, clock: Label, stats: Label) -
 	current_block = int(value)
 	var t := current_block * Pace.SECONDS
 	clock.text = _time(t) + " 기준"
+	if unit.has("fixed"):
+		stats.text = "체력 %d  ·  속도 %d  ·  접촉 피해 초당 %d" % [unit.fixed.hp, unit.fixed.speed, unit.fixed.contact]
+		return
 	var profile: Dictionary = Enemy.profiles[unit.get("profile", unit.id)]
 	var hp: float = 30.0 * profile.hp * Pace.HEALTH[current_block] * unit.get("hpMul", 1.0)
 	var progress: float = t * Game.LONG_RUN_SEC / Game.BOSS_TIME_SEC

@@ -52,6 +52,9 @@ func run():
 			for i in 4:
 				await process_frame
 			current_scene.hud._select_card(0)
+			await process_frame
+			assert(current_scene.player._active_offer_kind == "lab")
+			current_scene.hud._select_card(0)
 			assert(game.running and current_scene.player.weapon_picked)
 			seed(450)
 			check_map(stage, scale)
@@ -119,15 +122,16 @@ func check_resume_and_boss():
 	assert(loadout.enemy_speed_mul == 1.0 and loadout.player_speed_mul == 1.0)
 	assert(current_scene.player.move_speed == current_scene.player._base_move_speed)
 	assert(get_node_count_in_group("lane_barriers") > 0)
-	# 최종전으로 건너뛸 때 중간의 시간제 증강 선택을 먼저 처리한다.
+	# 첫 1분의 보조 무기 선택만 보장하고, 시간이 지나도 특성을 중복 지급하지 않는다.
 	var p = current_scene.player
-	for t in [0,60,90,240]:
+	for t in [0,55,90,240]:
 		game.elapsed = t
 		p.lab.growth.schedule()
 		p._offer_passive_choice_if_needed()
-		if p.choosing_passive:
-			var chosen = AugmentCatalog.heal_choice_id() if p._active_offer_kind == "reserve" else p.peek_offer_options()[0]
-			current_scene.hud._select_card(p.peek_offer_options().find(chosen))
+		assert(p.choosing_passive == (t == 55))
+		if t == 55:
+			assert(p._active_offer_kind == "reserve")
+			current_scene.hud._select_card(p.peek_offer_options().find(AugmentCatalog.heal_choice_id()))
 	current_scene.field.battle.next_index = game.MID_BOSS_COUNT
 	game.elapsed = game.final_time()
 	for i in 4:

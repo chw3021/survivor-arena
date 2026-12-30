@@ -3,22 +3,12 @@ extends VBoxContainer
 const Cards := preload("res://scripts/arsenal/catalog.gd")
 const UI := preload("res://scripts/ledger_ui.gd")
 const MODES := ["growth", "custom", "range"]
-const HEADINGS := ["정지  ·  주무기", "이동  ·  보조무기"]
-const DEFAULTS := {
-	"assault_rifle":["lab:ar_mp5","lab:ar_opening","lab:mg_storm"],
-	"sniper":["lab:sn_antimater","lab:sn_ap","lab:sn_pierce_all"],
-	"taser":["lab:lz_repeater","lab:lz_homing","lab:lz_split"],
-	"emp_launcher":["lab:emp_focus","lab:emp_pulse","lab:emp_recover"],
-	"pierce_pistol":["lab:pp_magnum","lab:pp_ricochet","lab:pp_last_round"],
-	"shotgun":["lab:sg_double","lab:sg_explosive","lab:sg_dragon"],
-	"flamethrower":["lab:ft_embers","lab:ft_blast","lab:ft_protocol"],
-	"grenade_launcher":["lab:gl_delay","lab:gl_belt","lab:gl_spread"],
-}
+const HEADINGS := ["무기 1  ·  좌클릭", "무기 2  ·  우클릭"]
 var _launch: Callable
 var _mode := "growth"
 var _trial := ""
-var _weapons := ["shotgun","flamethrower"]
-var _chosen := DEFAULTS.duplicate(true)
+var _weapons := ["flamethrower","taser"]
+var _chosen := {}
 var _columns: HBoxContainer
 var _description: Label
 var _difficulty: OptionButton
@@ -26,8 +16,13 @@ var _mode_buttons := []
 var _start: Button
 
 
-func setup(launch: Callable, active: Dictionary = {}) -> void:
+func setup(launch: Callable, active: Dictionary = {}, trial := "") -> void:
 	name = "LabSelector"
+	for wid in Cards.WEAPONS:
+		_chosen[wid] = []
+		for tier in Cards.BANDS:
+			var choices := Cards.pool(wid,tier,"")
+			_chosen[wid].append("" if choices.is_empty() else choices.front())
 	_launch = launch
 	add_theme_constant_override("separation", 12)
 	var line := UI.row(self)
@@ -44,14 +39,19 @@ func setup(launch: Callable, active: Dictionary = {}) -> void:
 	for id in [""] + Loadout.ASCENSIONS + Loadout.CHALLENGES:
 		_add(_difficulty, "기본" if id == "" else Loadout.TRIALS[id].title, id)
 	_difficulty.item_selected.connect(_select_trial)
+	for i in _difficulty.item_count:
+		if _difficulty.get_item_metadata(i) == trial:
+			_difficulty.select(i)
+			_trial = trial
+			break
 	_description = UI.label(self, "", 16, UiTheme.C_ACCENT, true)
 	_description.custom_minimum_size.y = 28
 	_columns = UI.row(self)
 	_columns.add_theme_constant_override("separation", 16)
 	var bottom := UI.row(self)
 	var tips := UI.column(bottom, 4)
-	UI.label(tips, "사격을 유지하며 이동하거나 멈추세요.   %s / RB   두 무기의 역할 교체" % Loadout.key_name("weapon_next"), 16)
-	UI.label(tips, "본게임과 같은 무기 8종과 증강 97개를 자유롭게 시험합니다. 기록과 해금은 남지 않습니다.", 14, UiTheme.C_MUTED)
+	UI.label(tips, "좌클릭과 우클릭 중 나중에 누른 쪽이 발사됩니다. 쉬는 무기는 탄약이 회복됩니다.", 16)
+	UI.label(tips, "본게임과 같은 무기 8종과 속성 반응을 시험합니다. 기록과 해금은 남지 않습니다.", 14, UiTheme.C_MUTED)
 	_start = UI.button(bottom, "", _start_run)
 	_start.name = "StartLab"
 	_start.custom_minimum_size = Vector2(215, 50)
@@ -104,14 +104,14 @@ func _refresh() -> void:
 	for child in _columns.get_children():
 		_columns.remove_child(child)
 		child.queue_free()
-	_start.text = "사격장 입장" if _mode == "range" else "실험 전투 시작"
+	_start.text = "사격장 입장" if _mode == "range" else "연습 시작"
 	_description.text = {
-		"growth":"실버는 시작할 때 또는 10초 뒤 선택합니다. 골드는 1:30 · 2:30, 프리즘은 4:00 · 5:30에 열립니다.",
+		"growth":"무기마다 획득 즉시 실버를 고르고, 능력치를 4회 강화하면 골드, 8회 강화하면 프리즘이 열립니다.",
 		"custom":"조합을 직접 골라 실전에서 시험하세요. 장착한 증강은 전투 중 유지됩니다.",
 		"range":"불사 표적 4개로 거리와 화력을 비교하세요. 사격 중에도 ‘조합 변경’으로 다시 고를 수 있습니다.",
 	}[_mode]
 	if _trial in Loadout.CHALLENGES:
-		_description.text = Loadout.TRIALS[_trial].rule + ("   ·   5분 전투에 맞춰 강화 시각이 절반으로 줄어듭니다." if _mode == "growth" else "")
+		_description.text = Loadout.TRIALS[_trial].rule + ("   ·   능력치 강화 횟수는 무기마다 따로 쌓입니다." if _mode == "growth" else "")
 	for slot in 2:
 		_column(slot)
 
@@ -139,9 +139,9 @@ func _column(slot: int) -> void:
 		box.disabled = _trial == "solo"
 	box.item_selected.connect(_change_weapon.bind(slot,box))
 	if wid.is_empty():
-		UI.label(col, "첫 무기의 이동 사격을 사용합니다. 탄창은 정지 사격과 공유합니다.", 17, UiTheme.C_TEXT, true)
+		UI.label(col, "첫 무기만 사용합니다. 잠시 사격을 멈추면 탄약이 회복됩니다.", 17, UiTheme.C_TEXT, true)
 		if _mode == "growth" and _trial != "solo":
-			UI.label(col, "레벨업 때 두 번째 총을 고를 수 있습니다.", 16, UiTheme.C_ACCENT)
+			UI.label(col, "첫 1분 안에 두 번째 무기를 선택할 수 있습니다.", 16, UiTheme.C_ACCENT)
 		return
 	var summary := UI.row(col)
 	var icon := TextureRect.new()
@@ -157,7 +157,7 @@ func _column(slot: int) -> void:
 	if _mode == "growth":
 		for side in 2:
 			var row := UI.row(col)
-			UI.label(row, ["정지","이동"][side], 16, UiTheme.C_ACCENT if slot == side else UiTheme.C_MUTED)
+			UI.label(row, ["속성","반응"][side], 16, UiTheme.C_ACCENT)
 			UI.label(row, Cards.STANCE[wid][side], 16)
 		UI.label(col, "실버  ·  발사 방식", 16, AugmentCatalog.band_star_color("silver"))
 		var names := []

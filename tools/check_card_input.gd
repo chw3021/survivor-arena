@@ -4,6 +4,7 @@ func _initialize():
 	if not OS.get_user_data_dir().simplify_path().begins_with(ProjectSettings.globalize_path("res://.godot/ui-preview/")):
 		quit(2)
 		return
+	create_timer(60.0,true,false,true).timeout.connect(func(): quit(1))
 	call_deferred("run")
 
 
@@ -135,31 +136,24 @@ func check_pause_menu():
 		await process_frame
 	assert(current_scene.scene_file_path == "res://scenes/main_menu.tscn")
 	current_scene._open_synergies()
-	var guide = current_scene.find_child("SynergyGuide",true,false)
-	assert(guide.buttons.size() == 9)
-	var seen := {}
-	for choice in guide.buttons:
-		choice.pressed.emit()
-		for i in 4: await process_frame
-		var key: String = choice.get_meta("key")
-		seen[key] = true
-		var combo: Dictionary = guide.Catalog.data.combos[key]
-		assert(root.get_visible_rect().encloses(guide.get_global_rect()))
-		var found := false
-		for label in guide.detail.find_children("*","Label",true,false):
-			assert(not label.text.contains("합동 공격"))
-			if label.text.contains(combo.name) and label.text.contains(combo.skill):
-				await hover_word(label,combo.skill)
-				assert(root.get_node("EffectTips")._foot.text.contains("실버"))
-				found = true
-		assert(found)
-	assert(seen.size() == 6)
+	var guide = current_scene.find_child("ElementGuide",true,false)
+	for i in 4: await process_frame
+	assert(root.get_visible_rect().encloses(guide.get_global_rect()))
+	var captions := []
+	for label in guide.find_children("*","Label",true,false):
+		captions.append(label.text)
+		if label.text == "분광":
+			await hover_word(label,"분광")
+			assert(root.get_node("EffectTips")._body.text.contains("세 갈래"))
+	for pair in guide.PAIRS:
+		assert(pair[2] in captions and pair[3] in captions)
+		assert(guide.pair(pair[1],pair[0]) == pair)
 
 
-func hover_gems(row: Control) -> String:
+func hover_gems(row: Control, count := 3) -> String:
 	var tip = current_scene.hud._gem_balloon
 	var first := ""
-	assert(row.get_child_count() == 3)
+	assert(row.get_child_count() == count)
 	for gem in row.get_children():
 		var event := InputEventMouseMotion.new()
 		event.position = root.get_final_transform() * gem.get_global_rect().get_center()
@@ -202,7 +196,7 @@ func check_gem_summary():
 	assert(hud._card_buttons[0].disabled)
 	for i in 16: await process_frame
 	assert(not hud._card_buttons[0].disabled)
-	var word := await hover_word(hud._card_roots[0].find_child("DescLabel",true,false),"냉정 계열")
+	var word := await hover_word(hud._card_roots[0].find_child("DescLabel",true,false),"감전")
 	mouse(word,true)
 	mouse(word,false)
 	await process_frame
@@ -211,9 +205,9 @@ func check_gem_summary():
 	assert(p.choosing_passive and p._active_offer_kind=="lab")
 	assert(not hud._card_roots[0].find_child("GemRow",true,false).visible)
 	hud._select_card(0)
-	for item in ["lab:pp_dual","lab:pp_ricochet","lab:pp_last_round","auto_mine","am_chain","am_cluster","am_nuke","weapon:shotgun","lab:sg_double"]:
+	for item in ["lab:pierce_pistol:bore","lab:pierce_pistol:oil","lab:pierce_pistol:fan","lab:pierce_pistol:power","oil_tank","tune_oil_tank","weapon:shotgun","lab:shotgun:swing"]:
 		p._grant_offer_card(item)
-	assert(p.augments.size()==3 and p.passive_augments.size()==3)
+	assert(p.augments.size()==3 and p.passive_augments.size()==1)
 	assert(game.book.suspend(current_scene))
 	assert(game.book.prepare())
 	change_scene_to_file("res://scenes/main.tscn")
@@ -228,29 +222,26 @@ func check_gem_summary():
 	mouse(center,false)
 	for i in 6: await process_frame
 	assert(hud._pause_tip_layer.visible)
-	assert(hud._pause_help.text.contains("처형인") and hud._pause_help.text.contains("사형 선고"))
+	assert(hud._pause_help.text.contains("좌클릭") and hud._pause_help.text.contains("우클릭"))
 	assert(not hud.root.has_node("JointStatus"))
 	var seen := false
 	for label in hud._pause_tip_list.find_children("*","Label",true,false):
-		if label.text.contains("냉정"):
-			await hover_word(label,"냉정 계열")
+		if label.text.contains("감전"):
+			await hover_word(label,"감전")
 			seen = true
 	assert(seen)
 	hud._hide_pause_tip()
 	var summary := await hover_gems(hud._pause_weapon_row.get_child(0).find_child("GemRow", true, false))
-	for part in ["도비탄","쌍권총","비장의 한 발"]:
+	for part in ["철갑탄","유막탄","삼중 사격","화력"]:
 		assert(summary.count(part)==1, summary)
-	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow",true,false))
-	for part in ["연쇄 기폭", "집속 지뢰", "전술핵 지뢰"]:
-		assert(summary.count(part)==1, summary)
+	summary = await hover_gems(hud._pause_passive_row.get_child(0).find_child("GemRow",true,false),1)
+	assert(summary.count("대형 유조")==1,summary)
 	hud._toggle_pause_modal()
 	assert(not hud._gem_balloon.visible)
 	var restored = current_scene.player
-	restored.support_stat_bonus.auto_mine = {"cd":0.60}
-	hud._fill_card(0,"pstat:auto_mine:cd")
-	var preview: Label = hud._card_roots[0].find_child("DescLabel",true,false)
-	assert(preview.text.contains("-65%") and preview.text.contains("10%"),preview.text)
-	restored.support_stat_bonus.auto_mine.cd = 0.75
-	var capped := str(hud._stat_value("cd","auto_mine",0.75))
-	assert(capped.contains("-65%") and capped.contains("10%"),capped)
+	assert(restored.lab.growth.rank_of("pierce_pistol","power")==1)
+	hud._fill_card(0,"lab:pierce_pistol:power")
+	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("2 / 4"))
+	hud._fill_card(0,"lab:shotgun:power")
+	assert(hud._card_roots[0].find_child("MetaLabel",true,false).text.contains("1 / 4"))
 	print("Gem hover and save/restore passed")

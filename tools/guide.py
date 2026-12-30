@@ -4,6 +4,8 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[1] / "site"
 REPORTS = {
+    "docs/arsenal-waves.html": "이전 실전 자동전투",
+    "balance/index.html": "이전 전투 분석",
     "docs/synergy-balance.html": "이전 합동 공격 밸런스",
     "balance/battles.html": "이전 자동전투",
     "docs/arsenal-balance.html": "고정 표적",
@@ -17,11 +19,8 @@ CATEGORIES = {
     "docs/index.html": "게임 가이드",
     "docs/arsenal.html": "무기·증강 도감",
     "docs/synergies.html": "무기 시너지",
-    "docs/arsenal-waves.html": "실전 자동전투",
-    "docs/arsenal-balance.html": "고정 표적 DPS",
     "docs/monsters.html": "몬스터 도감",
     "docs/meta-progress-flow.html": "장비 성장",
-    "balance/index.html": "일반 전투 분석",
     "docs/elemental-combat-plan.html": "전투 개편안",
     ARCHIVE: "이전 실험",
 }
@@ -57,6 +56,7 @@ def navigation(page, base, build):
  </div>
 </header>"""
     if page in REPORTS:
+        header += f'<aside class="wrap" style="padding:14px 16px;color:#ffe4a1;background:#392d2a;border-left:4px solid #f6bf68"><strong>속성 전투 개편 전 기록</strong> · 이 페이지의 무기, 조작 방식과 측정값은 이전 버전 기준입니다. <a href="{base}docs/arsenal.html?v={build}" style="text-decoration:underline">현재 무기 도감</a></aside>'
         header += f'\n<nav class="wrap arena-reports" aria-label="실험 기록">{menu(REPORTS, page, base, build)}</nav>'
     return header
 

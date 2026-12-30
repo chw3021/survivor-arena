@@ -15,6 +15,13 @@ var target: Node2D
 var rank: String = "normal" # normal | elite | boss
 ## 일반 몬스터는 archetype, 보스와 정예는 rank로 전투 방식을 결정한다.
 var archetype: String = "walker"
+var life_id := 0
+var spawn_minute := 0
+var elemental_frozen: float = 0.0
+var elemental_slick: bool = false
+var spawner: Node
+var _retreat_left := 110.0
+var _strafe := 1.0
 var stun_left: float = 0.0
 var vuln_left: float = 0.0
 var slow_left: float = 0.0
@@ -68,6 +75,9 @@ func setup(
 	enemy_rank: String = "normal",
 	enemy_archetype: String = ""
 ) -> void:
+	life_id += 1
+	elemental_frozen = 0.0
+	elemental_slick = false
 	target = player
 	rank = enemy_rank
 	archetype = enemy_archetype if enemy_archetype != "" else "walker"
@@ -78,6 +88,7 @@ func setup(
 			cultist_title = "엘리트 신도"
 			archetype = "bruiser"
 		"boss":
+			spawn_minute = floori((Game.elapsed + 0.000001) / 60.0)
 			_apply_profile("boss", difficulty)
 			cultist_title = "보스"
 			archetype = "bruiser"
@@ -104,9 +115,25 @@ func _apply_normal_archetype(difficulty: float) -> void:
 		"bruiser":
 			_apply_profile("bruiser", difficulty)
 			cultist_title = "중장 신도"
-		"shooter":
+		"shooter", "skirmisher", "sniper", "suppressor":
 			_apply_profile("shooter", difficulty)
-			cultist_title = "사격 신도"
+			cultist_title = EnemyAttack.GUNNERS[archetype]
+			match archetype:
+				"skirmisher":
+					_strafe = -1.0 if randf() < 0.5 else 1.0
+					_retreat_range = 170.0
+				"sniper":
+					_retreat_range = 200.0
+					_approach_range = 410.0
+					_fire_range = 510.0
+				"suppressor":
+					_fire_range = 380.0
+		"straggler":
+			max_hp = 18.0
+			move_speed = 55.0
+			touch_damage = 2.0
+			cultist_title = "낙오 신도"
+			add_to_group("rest_mob")
 		"kamikaze":
 			_apply_profile("kamikaze", difficulty)
 			cultist_title = "자폭 신도"
@@ -136,7 +163,7 @@ func _apply_rank_visual() -> void:
 	var scale_mul := 1.0
 	var radius := 11.0
 	match archetype:
-		"walker":
+		"walker", "straggler":
 			base_color = Color(0.62, 0.24, 0.28)
 			scale_mul = 0.9
 			radius = 10.0
@@ -148,7 +175,7 @@ func _apply_rank_visual() -> void:
 			base_color = Color(0.42, 0.18, 0.22)
 			scale_mul = 1.35
 			radius = 14.0
-		"shooter":
+		"shooter", "skirmisher", "sniper", "suppressor":
 			base_color = Color("5199aa")
 		"kamikaze":
 			base_color = Color("fa6b37")
@@ -338,6 +365,12 @@ func _physics_process(delta: float) -> void:
 	vuln_left = maxf(0.0, vuln_left - delta)
 	slow_left = maxf(0.0, slow_left - delta)
 	_tick_mark(delta)
+	if elemental_frozen > 0.0 and rank != "boss":
+		_cancel_attack()
+		velocity = Vector2.ZERO
+		return
+	if is_preparing_shot() and _fire_suspended():
+		_cancel_attack()
 	if dummy or commanding or stun_left > 0.0:
 		velocity = Vector2.ZERO
 		return
@@ -354,7 +387,7 @@ func _physics_process(delta: float) -> void:
 		_tick_spiral(delta)
 	elif _attack:
 		_tick_attack(delta)
-	elif rank == "normal" and archetype in ["bomber", "shooter"]:
+	elif is_ranged():
 		_tick_ranged(delta)
 	elif archetype == "kamikaze" and global_position.distance_to(target.global_position) <= 68.0:
 		_prepare("explode", Vector2.ZERO, 0.9, 88.0, 18.0)
@@ -364,9 +397,7 @@ func _physics_process(delta: float) -> void:
 		_tick_charger(delta)
 	else:
 		var dir := (target.global_position - global_position).normalized()
-		var spd := _step_speed()
-		velocity = dir * spd
-		move_and_slide()
+		_move_on_ground(dir * _step_speed(), delta)
 	if _march_exit:
 		if WorldWrap.layout == "oval":
 			var inside := (global_position / WorldWrap.ROOM).length_squared() <= 1.0
@@ -438,10 +469,17 @@ func _step_speed() -> float:
 	return move_speed * Loadout.enemy_speed_mul * slow
 
 
+func _move_on_ground(desired: Vector2, delta: float) -> void:
+	# 빙판과 기름 위에서는 진행 방향을 바꾸거나 멈출 때 관성이 남는다.
+	velocity = velocity.move_toward(desired, _step_speed() * 2.25 * delta) if elemental_slick else desired
+	move_and_slide()
+
+
 func _prepare(kind: String, route: Vector2, seconds: float, radius := 0.0, damage := 0.0) -> void:
 	velocity = Vector2.ZERO
 	_attack = EnemyAttack.new()
 	_attack.prepare(kind, route, seconds, radius, damage)
+	_attack.style = archetype
 	add_child(_attack)
 	if kind == "shell":
 		_impact = global_position + route
@@ -521,7 +559,8 @@ func _tick_charger(delta: float) -> void:
 		_prepare("dash", to_player.normalized() * spd * 2.5 * DASH_TIME, 0.48, 16)
 		return
 	else:
-		velocity = to_player.normalized() * spd
+		_move_on_ground(to_player.normalized() * spd, delta)
+		return
 	move_and_slide()
 
 
@@ -532,36 +571,61 @@ func _tick_puller(delta: float) -> void:
 	if _pull_cd <= 0.0 and dist < 360.0 and dist > 36.0:
 		_prepare("pull", Vector2.ZERO, 0.55, 108.0, 12.0)
 		return
-	velocity = to_player.normalized() * _step_speed() if dist > 24.0 else Vector2.ZERO
-	move_and_slide()
+	_move_on_ground(to_player.normalized() * _step_speed() if dist > 24.0 else Vector2.ZERO, delta)
+
+
+func is_ranged() -> bool:
+	return rank == "normal" and (archetype == "bomber" or archetype in EnemyAttack.GUNNERS)
+
+
+func is_preparing_shot() -> bool:
+	return _attack != null and _attack.kind in ["shot", "shell"]
+
+
+func _fire_suspended() -> bool:
+	return is_instance_valid(spawner) and spawner.fire_suspended()
 
 
 func _tick_ranged(delta: float) -> void:
 	var to_player := target.global_position - global_position
 	var dist := to_player.length()
 	var dir := to_player.normalized() if dist > 0 else Vector2.RIGHT
-	if dist <= _fire_range:
+	var on_screen := get_viewport_rect().has_point(get_global_transform_with_canvas().origin)
+	if on_screen and dist <= _fire_range and not _fire_suspended():
 		_fire_cd = maxf(0.0, _fire_cd - delta)
 		if _fire_cd <= 0.0:
-			var kind := "shot" if archetype == "shooter" else "shell"
+			var kind := "shell" if archetype == "bomber" else "shot"
 			if EnemyAttack.at_limit(get_tree(), kind):
-				_fire_cd = 0.2
-			elif archetype == "shooter":
-				_prepare("shot", dir * 480.0, 0.65, EnemyAttack.SHOT_RADIUS, 8.0)
-				_fire_cd = 2.8
-				return
-			else:
-				var scatter := Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0))
-				_prepare("shell", to_player + scatter, 0.55, _bomb_radius, _bomb_damage)
+				_fire_cd = randf_range(0.15, 0.35)
+			elif archetype == "bomber":
+				_prepare("shell", to_player, 0.55, _bomb_radius, _bomb_damage)
 				_fire_cd = _bomb_interval
 				return
-	if dist > _approach_range:
-		velocity = dir * _step_speed()
+			else:
+				match archetype:
+					"sniper":
+						_prepare("shot", dir * 675.0, 1.35, 8.0, 20.0)
+						_fire_cd = 4.4
+					"suppressor":
+						_prepare("shot", dir * 500.0, 0.95, 5.0, 6.0)
+						_fire_cd = 4.0
+					_:
+						_prepare("shot", dir * 480.0, 0.65, EnemyAttack.SHOT_RADIUS, 8.0)
+						_fire_cd = 2.8
+				return
+	var walk := Vector2.ZERO
+	if not on_screen or dist > _approach_range:
+		walk = dir * _step_speed()
+		_retreat_left = 110.0
+	elif archetype == "skirmisher":
+		walk = dir.orthogonal() * _strafe * _step_speed() * 0.65
+		if dist < _retreat_range and _retreat_left > 0.0:
+			var retreat := minf(_retreat_left, _step_speed() * 0.7 * delta)
+			walk -= dir * (retreat / delta)
+			_retreat_left -= retreat
 	elif dist < _retreat_range:
-		velocity = -dir * (_step_speed() * 0.7)
-	else:
-		velocity = Vector2.ZERO
-	move_and_slide()
+		walk = -dir * (_step_speed() * 0.7)
+	_move_on_ground(walk, delta)
 
 
 func _clamp_boss_arena() -> void:
@@ -754,6 +818,10 @@ func take_damage(
 func _drop_loot() -> void:
 	var parent := get_parent()
 	if parent == null:
+		return
+	if archetype == "straggler":
+		if randf() < 0.5:
+			_spawn_pickup(parent, "xp", 1)
 		return
 	var lv := 1
 	if target != null and is_instance_valid(target) and "level" in target:

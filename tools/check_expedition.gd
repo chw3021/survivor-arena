@@ -279,8 +279,8 @@ func test():
 	await show_screen("training")
 	assert(current_scene.find_child("LabSelector",true,false))
 	field.close()
-	player._grant_offer_card("lab:sg_double")
-	assert(player.has_aug("lab:sg_double"))
+	player._grant_offer_card("lab:shotgun:swing")
+	assert(player.has_aug("lab:shotgun:swing"))
 	player._deal_to(field.targets[1][0], 100.0, 1, false, 0.0)
 	assert(game.book.stats.damage.shotgun>0)
 	await show_screen("range")
@@ -523,13 +523,15 @@ func test():
 			hud._select_card(0)
 		finish_upgrades()
 		if id=="last":
-			assert(player._current_weapon().ammo == 1)
+			assert(player._current_weapon().cost == 100.0)
+			player._attack(Vector2.RIGHT)
+			assert(player.lab.energy(player.weapon_id) == 0.0)
 		if id=="solo":
 			if not player.weapon_picked:
 				player._grant_offer_card("weapon:pierce_pistol")
 			assert(not player._can_gain_new_slot_item("weapon:shotgun"))
 		if id=="silent":
-			assert(not player._can_gain_new_slot_item("auto_turret"))
+			assert(not player._can_gain_new_slot_item("water_drone"))
 		if id=="blood":
 			var before = player.hp
 			player._attack(Vector2.RIGHT)
@@ -627,7 +629,7 @@ func test():
 			assert(d.id not in AugmentCatalog.LabCards.pool(d.weapon,d.tier,"",func(_id): return false))
 			assert(d.id in AugmentCatalog.LabCards.pool(d.weapon,d.tier,"",loadout.has_reward))
 			unlocked.append(d.weapon)
-	assert(unlocked.size() == 10 and unlocked.count("assault_rifle") == 3)
+	assert(unlocked == ["pierce_pistol"])
 	current_scene._open_selection("normal")
 	await process_frame
 	var replay = await select_difficulty("rise_10")
@@ -640,6 +642,8 @@ func test():
 	await process_frame
 	await process_frame
 	current_scene.hud._select_card(0)
+	finish_upgrades()
+	assert(game.running)
 	for d in AugmentCatalog.LabCards.cards.values():
 		if d.has("unlock"):
 			current_scene.player._equip_run_weapon(d.weapon)
