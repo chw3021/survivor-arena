@@ -112,8 +112,7 @@ func check_pause_menu():
 	var hud = current_scene.hud
 	hud._select_card(0)
 	for i in 4: await process_frame
-	assert(current_scene.player.choosing_passive)
-	hud._select_card(0)
+	assert(not current_scene.player.choosing_passive and current_scene.player.weapon_picked)
 	current_scene.player.blessings = {"sun_flare":1}
 	# A later field control can intercept GUI input despite a lower drawing order.
 	var field_control := Control.new()
