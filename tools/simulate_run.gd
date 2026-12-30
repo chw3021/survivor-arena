@@ -1,11 +1,12 @@
 extends SceneTree
-## Actual combat, one run per isolated profile. No injected cards, stats or heals.
+## Actual combat. Optional pair argument fixes only the weapon picks at their normal opportunities.
 ## Usage and argument selection in simulate_runs.py.
 const FPS := 60
 const PARTNERS := {
 	"pierce_pistol":"grenade_launcher","flamethrower":"taser","shotgun":"flamethrower","assault_rifle":"emp_launcher",
 	"sniper":"emp_launcher","taser":"flamethrower","emp_launcher":"assault_rifle","grenade_launcher":"pierce_pistol"
 }
+var fixed_second := ""
 var dual := false
 var next_switch := 0.0
 const BLESSINGS := ["sun_quick", "sun_flare", "sun_scope", "sun_reload", "sun_heart"]
@@ -55,6 +56,10 @@ func score(id: String) -> int:
 			var slot: int = PRIORITIES[strategy].find(id)
 			return 90 - slot if slot >= 0 else 55
 		"augment":
+			if info.mod == "charge":
+				return -1
+			if info.mod == "coat" and "emp_launcher" not in [preferred,fixed_second]:
+				return -1
 			if info.mod in ["coat","oil","spore","lens"]:
 				return 110
 			return 95 if info.weapon == p.weapon_id or (dual and info.weapon in p.weapon_slots) else -10
@@ -96,6 +101,11 @@ func choose(cards: Array, _title: String) -> void:
 			assert(rolled)
 			return
 	assert(pick in cards)
+	if fixed_second != "":
+		if p.weapons_picked_count == 0:
+			pick = "weapon:"+preferred
+		elif p.weapons_picked_count == 1 and cards.any(func(id): return id.begins_with("weapon:")):
+			pick = "weapon:"+fixed_second
 	picks.append([snappedf(game.elapsed, 0.01), p.level, p._active_offer_kind, cards.duplicate(), pick])
 	if p._active_offer_kind == "chest":
 		p.take_chest_card(pick)
@@ -113,6 +123,8 @@ func run():
 	preferred = args[1]
 	strategy = args[2]
 	style = args[3]
+	if args.size() > 6:
+		fixed_second = args[6]
 	dual = args.size() > 5 and args[5] == "dual"
 	assert(strategy in PRIORITIES and style in ["careful", "basic", "random", "precise", "scout"])
 	if style == "random":
@@ -193,7 +205,7 @@ func run():
 		drive(frame, t, enemies)
 		await physics_frame
 	var result := {
-		"leftShots": shots[0], "rightShots": shots[1], "ranks": p.lab.growth.ranks,"milestones":p.lab.growth.milestones,
+		"hp":p.hp,"max_hp":p.max_hp,"leftShots": shots[0], "rightShots": shots[1], "ranks": p.lab.growth.ranks,"milestones":p.lab.growth.milestones,
 		"second": p.weapon_slot_id(1), "role": p.synergy.key(), "activations": p.synergy.activations,
 		"seed": trial_seed, "preferred": preferred, "strategy": strategy, "style": style,
 		"fresh": loadout.completed.is_empty(), "weapon": p.weapon_slot_id(0), "supports": p.passives.keys(),
@@ -245,6 +257,8 @@ func drive(frame: int, t: float, enemies: Array) -> void:
 				choice = alt
 			elif not p.lab.combat.wire.is_empty() and p.weapon_id == "assault_rifle":
 				choice = alt
+			elif target.elemental_frozen > 0 and p.weapon_id == "taser" and p.lab.energy("taser") > 8:
+				choice = "taser"
 			elif t >= next_switch or p.lab.energy(p.weapon_id) < 14 or p.global_position.distance_to(target.global_position) > p._current_weapon().range:
 				choice = alt
 			if choice == alt and p.lab.energy(alt) >= p.lab.profile(alt,p.weapon_augments_for(alt)).cost:

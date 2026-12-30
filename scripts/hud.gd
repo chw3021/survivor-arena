@@ -1877,11 +1877,14 @@ func _make_bundle_slot(
 	if player.get("lab") and gem_owner.get("kind") == "support":
 		_set_gem_icon(gems.get_child(0),player.passive_augments.has("tune_" + gem_owner.id),"silver",false)
 	elif player.get("lab"):
-		_set_gem_icon(gems.get_child(0),fills[0] > 0,"silver",false)
-		for i in [1,2]:
-			var gem := _make_gem_icon(26.0)
-			_set_gem_icon(gem,fills[i]>0,AugmentCatalog.BANDS[i],false)
-			gems.add_child(gem)
+		gems.add_theme_constant_override("separation",1)
+		for k in 3:
+			for i in 4:
+				var gem: TextureRect = gems.get_child(0) if i+k == 0 else _make_gem_icon(10.0)
+				gem.custom_minimum_size = Vector2(11,15)
+				_set_gem_icon(gem,i < fills[k],AugmentCatalog.BANDS[k],false)
+				if i+k != 0:
+					gems.add_child(gem)
 	col.add_child(gems)
 	if on_click.is_valid():
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1961,7 +1964,7 @@ func _show_weapon_detail(wid: String) -> void:
 	if player.has_method("weapon_meta_band_for"):
 		band = str(player.call("weapon_meta_band_for", wid))
 	entries.append({
-		"title": "속성 반응  ·  능력치 강화 %d / 8" % player.lab.growth.count_for(wid) if in_lab else "현재 티어 - %s" % AugmentCatalog.band_short(band),
+		"title": "속성 반응  ·  능력치 강화 %d / 9" % player.lab.growth.count_for(wid) if in_lab else "현재 티어 - %s" % AugmentCatalog.band_short(band),
 		"desc": "  /  ".join(player.lab.Cards.stances(wid,augs.keys())) if in_lab else "이 슬롯의 메타 진행 상태입니다.",
 		"tier": band,
 		"icon": "weapon:%s" % _weapon_icon_id(wid),
@@ -2194,7 +2197,9 @@ func _fill_card(index: int, id: String) -> void:
 	elif kind == "lab_track":
 		tier = player.lab.Cards.BANDS[player.lab.growth.grade]
 	if not wid.is_empty():
-		if kind == "stat":
+		if kind == "lab_stat":
+			tier = AugmentCatalog.BANDS[mini(2,floori(player.lab.growth.count_for(wid)/3.0))]
+		elif kind == "stat":
 			tier = player.weapon_meta_band_for(wid)
 	elif not support_id.is_empty():
 		if kind == "pstat":
@@ -2231,8 +2236,8 @@ func _fill_card(index: int, id: String) -> void:
 				header = "생존  ·  %d / 10" % player.lab.growth.common.vitality
 			else:
 				var count: int = player.lab.growth.count_for(wid)
-				var target := "골드" if count < 4 else "프리즘"
-				header = "%s  ·  %s 강화 %d / 4" % [header,target,count % 4 + 1]
+				var target := AugmentCatalog.band_short(tier)
+				header = "%s  ·  %s 강화 %d / 3" % [header,target,count % 3 + 1]
 		elif kind == "lab_track":
 			header = AugmentCatalog.band_short(tier) + " 우선 강화"
 		elif kind == "weapon":
@@ -2292,12 +2297,12 @@ func _fill_card(index: int, id: String) -> void:
 		_weapon_acquisition(card,wid,desc)
 	var gems: HBoxContainer = card.find_child("GemRow", true, false)
 	var band_index := AugmentCatalog.BANDS.find(tier)
-	gems.visible = not player.get("lab") and not is_acquire and band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
+	gems.visible = (not player.get("lab") or kind in ["lab_stat","augment"]) and not is_acquire and band_index >= 0 and (not support_id.is_empty() or not wid.is_empty())
 	if gems.visible:
 		gems.set_meta("gem_owner", {"kind": "weapon", "id": wid} if support_id.is_empty() else {"kind": "support", "id": support_id})
 		var fills: Array = player.support_band_fills(support_id) if not support_id.is_empty() else player.weapon_band_fills_for(wid)
 		var filled := int(fills[band_index])
-		if kind == "augment" or (kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def)):
+		if (kind == "augment" and not player.get("lab")) or (kind == "passive_augment" and not AugmentCatalog.is_percent_passive(def)):
 			filled = maxi(filled, 1)
 		_fill_gems(gems, filled, tier)
 
@@ -2592,7 +2597,7 @@ func _weapon_sheet() -> void:
 		var gun: Dictionary = player.lab.profile(wid,traits,false)
 		var head := UI.row(body)
 		UI.label(head,"%d   %s" % [slot+1,gun.name],19,Art.GOLD).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UI.label(head,"강화 %d / 8" % player.lab.growth.count_for(wid),16,Art.GOLD)
+		UI.label(head,"강화 %d / 9" % player.lab.growth.count_for(wid),16,Art.GOLD)
 		UI.label(body,UI.weapon_summary(wid),16,UiTheme.C_TEXT,true)
 		UI.label(body,"피해 %.1f × %d     발사 간격 %.2f초     사거리 %dpx" % [gun.damage,gun.pellets,gun.cooldown,roundi(gun.range)],16)
 		UI.label(body,"탄약 %.1f / 100    소모 %.1f    %.2f초 후 초당 %.1f 회복" % [player.lab.energy(wid),gun.cost,gun.delay,gun.recovery],16,Art.GOOD)
@@ -2600,7 +2605,7 @@ func _weapon_sheet() -> void:
 			var card: Dictionary = AugmentCatalog.get_by_id(id)
 			UI.label(body,"%s   ·   %s" % [card.name,card.desc],16,AugmentCatalog.band_star_color(card.tier),true)
 		body.add_child(HSeparator.new())
-	UI.label(body,"슬롯마다 능력치 4회 강화 시 골드, 8회 강화 시 프리즘이 열립니다.",15,UiTheme.C_MUTED,true)
+	UI.label(body,"무기마다 실버 → 골드 → 프리즘 순으로 메타 1칸과 능력치 3칸씩 채웁니다.",15,UiTheme.C_MUTED,true)
 	_record_layer.show()
 
 

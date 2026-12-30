@@ -85,7 +85,7 @@ static func tree(body, wid: String, choose: Callable = Callable(), owned := {}) 
 	var cards := AugmentCatalog.LabCards
 	label(body,weapon_summary(wid),17,UiTheme.C_TEXT,true,0)
 	label(body,"속성 반응    %s" % cards.STANCE[wid][1],16,UiTheme.C_TEXT,true)
-	label(body,"실버는 즉시, 골드와 프리즘은 이 무기의 능력치 강화 4회와 8회에 열립니다." if not choose.is_valid() else "사격장에서는 등급마다 증강 한 장을 자유롭게 선택하고 교체할 수 있습니다.",15,UiTheme.C_ACCENT,true)
+	label(body,"무기마다 실버 → 골드 → 프리즘 순으로 메타 1칸과 능력치 3칸씩 채웁니다." if not choose.is_valid() else "사격장에서는 등급마다 증강 한 장을 자유롭게 선택하고 교체할 수 있습니다.",15,UiTheme.C_ACCENT,true)
 	var path := Control.new()
 	path.custom_minimum_size.y = 24
 	body.add_child(path)

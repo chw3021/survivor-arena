@@ -50,6 +50,22 @@ func count_for(wid: String) -> int:
 	return total
 
 
+func fills_for(wid: String) -> Array:
+	var result := tiers(p.weapon_augments_for(wid))
+	var count := count_for(wid)
+	for k in 3:
+		if result[k]:
+			result[k] += clampi(count-3*k,0,3)
+	return result
+
+
+func can_upgrade(wid: String) -> bool:
+	var count := count_for(wid)
+	if not p._owns_weapon(wid) or count >= 9:
+		return false
+	return not timed or fills_for(wid)[floori(count/3.0)] > 0
+
+
 func snapshot() -> Dictionary:
 	return {"version":2,"common":common.duplicate(),"ranks":ranks.duplicate(true),"milestones":milestones.duplicate(true),
 		"reserve":reserve_offered,"cooldown":p.attack_cooldown_left,"energy":p.lab.charges.duplicate(),
@@ -74,14 +90,14 @@ func restore(saved: Dictionary) -> void:
 		ranks[wid] = {}
 		var values: Dictionary = old if legacy else saved.get("ranks",{}).get(wid,{})
 		for key in ["power","speed","reach","reload"]:
-			ranks[wid][key] = clampi(int(values.get(key,0)),0,8-count_for(wid))
+			ranks[wid][key] = clampi(int(values.get(key,0)),0,9-count_for(wid))
 		if legacy:
 			var replacements := {}
 			for id in bag.augments:
 				var k: int = Cards.OLD_GRADE.get(id,Cards.BANDS.find(AugmentCatalog.get_by_id(id).get("tier","")))
 				if k >= 0:
 					replacements[_pool(wid,Cards.BANDS[k])[0]] = 1
-					ranks[wid].power += maxi(0,4*k-count_for(wid))
+					ranks[wid].power += maxi(0,3*k-count_for(wid))
 			bag.augments = replacements
 			bag.stats_ranks = {}
 			bag.stat_bonus_pct = {}
@@ -114,7 +130,7 @@ func allowed(id: String) -> bool:
 		"lab_track":
 			return false
 		"lab_stat":
-			return common.vitality < 10 if d.weapon == "" else p._owns_weapon(d.weapon) and count_for(d.weapon) < 8
+			return common.vitality < 10 if d.weapon == "" else can_upgrade(d.weapon)
 		"augment":
 			return p._owns_weapon(d.weapon) and id in _pool(d.weapon, d.tier)
 	return false
@@ -166,7 +182,7 @@ func schedule(_force := false) -> void:
 				milestones[minute][wid] = count_for(wid)
 	for k in 3:
 		for wid in guns:
-			if count_for(wid) >= k*4 and not tiers(p.weapon_augments_for(wid))[k]:
+			if count_for(wid) >= k*3 and not tiers(p.weapon_augments_for(wid))[k]:
 				grade = k
 				target = wid
 				p._offer_kinds.push_front("lab")
@@ -248,6 +264,39 @@ func _support_choices(upgrades_only := false) -> Array[String]:
 	return out
 
 
+func _band(id: String) -> String:
+	var card: Dictionary = Cards.cards.get(id,{})
+	if card.get("kind") == "lab_stat" and card.weapon != "":
+		return Cards.BANDS[mini(2,floori(count_for(card.weapon)/3.0))]
+	return card.get("tier","silver")
+
+
+func _weighted(pool: Array[String], count: int, previous: Array, out: Array[String]) -> void:
+	# 재추첨은 새 카드부터 뽑고 같은 무기의 후속 후보는 절반씩 감산한다.
+	var shown := {}
+	for id in out:
+		var owner: String = Cards.cards.get(id,{}).get("weapon","")
+		if owner != "":
+			shown[owner] = 1
+	for repeated in [false,true]:
+		var weights := {}
+		for id in pool:
+			if (id in previous) != repeated:
+				continue
+			var owner: String = Cards.cards.get(id,{}).get("weapon","")
+			weights[id] = AugmentCatalog.OFFER_WEIGHT[_band(id)] * pow(0.5,shown.get(owner,0))
+		while out.size() < count and not weights.is_empty():
+			var pick := AugmentCatalog._draw_equipment(weights)
+			out.append(pick)
+			weights.erase(pick)
+			var owner: String = Cards.cards.get(pick,{}).get("weapon","")
+			if owner != "":
+				shown[owner] = shown.get(owner,0)+1
+				for id in weights:
+					if Cards.cards.get(id,{}).get("weapon","") == owner:
+						weights[id] *= 0.5
+
+
 func ordinary(count: int, chest := false, previous: Array = []) -> Array[String]:
 	if p.weapons_picked_count == 0:
 		return _draw(_weapons(),count,previous)
@@ -269,14 +318,13 @@ func ordinary(count: int, chest := false, previous: Array = []) -> Array[String]
 				var id := "lab:%s:%s" % [wid,key]
 				if allowed(id):
 					stats.append(id)
-		if not stats.is_empty():
-			var first := _draw(stats,1,previous)[0]
-			out.append(first)
-			stats.erase(first)
+		if stats.any(func(id): return _band(id) == "silver"):
+			_weighted(stats,out.size()+1,previous,out)
+			stats.erase(out.back())
 		if allowed("lab:vitality"):
 			pool.append("lab:vitality")
 		pool.append_array(stats)
-	out.append_array(_draw(pool,count-out.size(),previous))
+	_weighted(pool,count,previous,out)
 	if out.is_empty():
 		out.append(AugmentCatalog.heal_choice_id())
 	return out

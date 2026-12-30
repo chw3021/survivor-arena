@@ -58,6 +58,7 @@ func run() -> void:
 	p.apply_passive("lab:shotgun:swing")
 	assert(p.weapon_band_fills_for(PP) == [1,0,0] and p.weapon_band_fills_for(SG) == [1,0,0])
 	check_offers()
+	check_grade_weights()
 	check_stats()
 	await check_migration()
 	await check_practice()
@@ -92,6 +93,29 @@ func check_offers() -> void:
 	assert(p.lab.supports.tuned("shield") and "tune_shield" not in p._chest_offer_options(100))
 
 
+func check_grade_weights() -> void:
+	var g = p.lab.growth
+	var pool: Array[String] = ["lab:pierce_pistol:bore","lab:pierce_pistol:oil","lab:pierce_pistol:fan"]
+	var hits := [0,0,0]
+	for i in 20500:
+		var out: Array[String] = []
+		g._weighted(pool,1,[],out)
+		hits[pool.find(out[0])] += 1
+	print("GRADE DRAW ",hits)
+	for i in 3:
+		assert(abs(hits[i]-[10000,6500,4000][i]) < 400)
+	for wid in Cards.WEAPONS:
+		for key in ["power","speed","reload","reach"]:
+			assert(AugmentCatalog.icon_path("lab:"+wid+":"+key)==AugmentCatalog.icon_path("weapon:"+wid))
+	for gear in PassiveCatalog.PASSIVES:
+		assert(AugmentCatalog.icon_path("pstat:"+gear.id+":dmg")==AugmentCatalog.icon_path(gear.id))
+	g.ranks[PP] = {"power":3}
+	assert(g._band("lab:pierce_pistol:speed") == "gold")
+	g.ranks[PP].power = 6
+	assert(g._band("lab:pierce_pistol:speed") == "prism")
+	g.ranks.erase(PP)
+
+
 func check_stats() -> void:
 	var before = p.lab.profile(PP,{})
 	var other = p.lab.profile(SG,{})
@@ -99,13 +123,16 @@ func check_stats() -> void:
 		p._grant_offer_card("lab:%s:%s" % [PP,stat])
 	var after = p.lab.profile(PP,{})
 	assert(after.damage > before.damage and after.cooldown < before.cooldown)
-	assert(after.range > before.range and after.recovery > before.recovery)
+	assert(after.range > before.range and after.recovery == before.recovery)
+	assert(p.weapon_band_fills_for(PP) == [4,0,0])
 	assert(p.lab.profile(SG,{}) == other)
 	p.lab.growth.schedule()
 	p._offer_passive_choice_if_needed()
 	assert(p.choosing_passive and p.lab.growth.grade == 1)
 	p.apply_passive("lab:pierce_pistol:oil")
-	assert(p.weapon_band_fills_for(PP) == [1,1,0])
+	assert(p.weapon_band_fills_for(PP) == [4,1,0])
+	p._grant_offer_card("lab:pierce_pistol:reload")
+	assert(p.lab.profile(PP,{}).recovery > before.recovery)
 	p._grant_offer_card("lab:pierce_pistol:quick")
 	assert(p.weapon_augments_for(PP) == {"lab:pierce_pistol:quick":1,"lab:pierce_pistol:oil":1})
 
@@ -121,8 +148,8 @@ func check_migration() -> void:
 	assert(game.book.valid_slot(slot) and game.book.write_data(game.book.SLOT,slot))
 	assert(game.book.prepare())
 	await scene("main")
-	assert(p.weapon_band_fills_for(PP) == [1,1,0] and p.weapon_band_fills_for(SG) == [1,0,0])
-	assert(p.lab.growth.count_for(PP) == 4 and p.lab.growth.count_for(SG) == 1)
+	assert(p.weapon_band_fills_for(PP) == [4,1,0] and p.weapon_band_fills_for(SG) == [2,0,0])
+	assert(p.lab.growth.count_for(PP) == 3 and p.lab.growth.count_for(SG) == 1)
 	assert(p.lab.growth.common.vitality == 2 and p.lab.energy(PP) == 100)
 	assert(p.passives == {"oil_tank":1} and p.lab.supports.tuned("oil_tank"))
 

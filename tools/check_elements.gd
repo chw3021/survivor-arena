@@ -82,22 +82,26 @@ func _run() -> void:
 	assert(p.lab.growth.target == "emp_launcher")
 	p.apply_passive("lab:emp_launcher:wheel")
 	for k in [1,2]:
-		for n in 4:
+		for n in 3:
 			p._grant_offer_card("lab:assault_rifle:power")
 			p.lab.growth.schedule()
-			assert(p._pending_passive_picks == int(n==3))
+			assert(p._pending_passive_picks == int(n==2))
 		for i in 3: await process_frame
 		assert(p.choosing_passive and p.lab.growth.grade == k)
 		p.apply_passive("lab:assault_rifle:coat" if k == 1 else "lab:assault_rifle:saw")
+	assert(p.weapon_band_fills_for("assault_rifle") == [4,4,1])
+	for n in 3:
+		p._grant_offer_card("lab:assault_rifle:power")
+		assert(p.weapon_band_fills_for("assault_rifle") == [4,4,n+2])
 	assert(p.lab.growth.count_for("emp_launcher") == 0)
-	assert(p.lab.growth.count_for("assault_rifle") == 8)
+	assert(p.lab.growth.count_for("assault_rifle") == 9)
 	assert(not p.lab.growth.allowed("lab:assault_rifle:power"))
 	p.lab.charges.assault_rifle = 36.0
 	p.lab.waits.assault_rifle = 0.5
 	assert(game.book.suspend(current_scene))
 	assert(game.book.prepare())
 	await scene()
-	assert(p.lab.growth.count_for("assault_rifle") == 8 and p.lab.energy("assault_rifle") == 36)
+	assert(p.lab.growth.count_for("assault_rifle") == 9 and p.lab.energy("assault_rifle") == 36)
 	assert(p.augments.has("lab:assault_rifle:coat"))
 	p.weapon_bags.assault_rifle.augments = {"lab:ar_ak":1,"lab:mg_brace":1}
 	p.lab.growth.restore({"common":{"power":1}})
@@ -114,7 +118,7 @@ func _run() -> void:
 	p.lab.select_slot(1)
 	p.lab.trigger(0.01,true,Vector2.RIGHT)
 	for e in rear:
-		assert(is_equal_approx(e.hp,5000-17*0.8))
+		assert(is_equal_approx(e.hp,5000-p._current_weapon().damage*0.8))
 	assert(front.elemental_frozen > 0)
 	await capture("prism")
 	c.hit(front,"fire",2,"ember")

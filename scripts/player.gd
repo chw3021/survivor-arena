@@ -908,7 +908,7 @@ func weapon_meta_band_for(wid: String) -> String:
 
 func weapon_band_fills_for(wid: String) -> Array:
 	if lab:
-		return lab.growth.tiers(weapon_augments_for(wid))
+		return lab.growth.fills_for(wid)
 	if wid == "" or wid == weapon_id:
 		return weapon_band_fills()
 	var b: Dictionary = weapon_bags.get(wid, {})
@@ -1107,7 +1107,7 @@ func meta_filled_in_band() -> int:
 
 func weapon_band_fills() -> Array:
 	if lab:
-		return lab.growth.tiers(augments)
+		return lab.growth.fills_for(weapon_id)
 	# Untyped Array: safer across Node.call() on web than Array[int].
 	var fills: Array = AugmentCatalog.band_fills(meta_completed_bands, meta_band_trait_taken, meta_band_stat_ids.size())
 	return fills

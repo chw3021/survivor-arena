@@ -21,7 +21,7 @@
   {
     "id": "pierce_pistol",
     "name": "관통 권총",
-    "damage": 27,
+    "damage": 30,
     "cooldown": 0.21,
     "range": 445,
     "kind": "projectile",
@@ -67,7 +67,7 @@
   {
     "id": "shotgun",
     "name": "충격 망치",
-    "damage": 54,
+    "damage": 50,
     "cooldown": 0.52,
     "range": 157,
     "kind": "cone",
@@ -90,8 +90,8 @@
   {
     "id": "assault_rifle",
     "name": "강철 작살",
-    "damage": 48,
-    "cooldown": 0.83,
+    "damage": 63,
+    "cooldown": 0.61,
     "range": 365,
     "kind": "projectile",
     "fx_style": 3,
@@ -106,7 +106,7 @@
     "note": "첫 적이나 조준 지점에 줄을 겁니다. 이동하며 줄로 적을 쓸어 감전시킵니다.",
     "element": "전기",
     "element_id": "harpoon",
-    "cost": 22,
+    "cost": 17,
     "aoe": 0,
     "burst": 1
   },
@@ -136,7 +136,7 @@
   {
     "id": "taser",
     "name": "레이저",
-    "damage": 17,
+    "damage": 22,
     "cooldown": 0.1,
     "range": 530,
     "kind": "projectile",
@@ -160,7 +160,7 @@
   {
     "id": "emp_launcher",
     "name": "화염 원반",
-    "damage": 28,
+    "damage": 24,
     "cooldown": 0.51,
     "range": 307,
     "kind": "projectile",
@@ -184,7 +184,7 @@
   {
     "id": "grenade_launcher",
     "name": "점착 폭약",
-    "damage": 90,
+    "damage": 94,
     "cooldown": 0.64,
     "range": 384,
     "kind": "projectile",

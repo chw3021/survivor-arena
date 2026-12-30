@@ -128,12 +128,15 @@ func hit(e, kind: String, amount: float, source: String, mods := {}, knock := 0.
 			mark(e,"fire",now+duration,source)
 		"shock":
 			mark(e,"shock",now+1.5,source)
-			for other in near(at,135.0 if mods.has("fork") else 82.0):
+			var arcs := 3 if source == "assault_rifle" else 1
+			for other in near(at,135.0 if mods.has("fork") or arcs > 1 else 82.0):
 				if other != e:
 					mark(other,"shock",now+1.5,source)
 					trace(at,other.global_position,"shock")
-					damage(other,amount*0.55,source,"shock")
-					break
+					damage(other,amount*(0.85 if source == "assault_rifle" else 0.55),source,"shock")
+					arcs -= 1
+					if arcs == 0:
+						break
 		"poison":
 			s.spore = s.get("spore",false) or mods.has("spore")
 			mark(e,kind,now+3.0,source,2 if mods.has("venom") else 1,8 if mods.has("venom") else 5)

@@ -231,7 +231,7 @@ test('live weapon guide and elemental reactions share the exported loadout and u
   const growth=read('meta-progress-flow');
   const script=growth.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.doesNotThrow(()=>new Function(script));
-  assert.ok(growth.includes('강화 누적 8회'));
+  assert.ok(growth.includes('강화 누적 6회'));
 });
 
 test('shared navigation, correct active category and versioned styles on every guide', () => {

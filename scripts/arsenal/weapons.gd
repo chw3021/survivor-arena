@@ -70,9 +70,12 @@ func fire(w: Dictionary, dir: Vector2) -> void:
 					wire = {"at":point,"target":target,"end":now+(7.5 if w.mods.has("wire") else 5.0),
 						"length":w.range*(2.1 if w.mods.has("wire") else 1.4),"next":{},"power":w.damage,
 						"kind":"oil" if w.mods.has("coat") else "shock","period":0.18 if w.mods.has("saw") else 0.32}
-					if target:
-						hit(target,"physical",w.damage,w.id)
+					# 줄의 첫 접촉은 작살의 직접 피해로 표적이 사망하기 전에 판정한다.
 					_tick_wire()
+					if valid(target):
+						damage(target,w.damage,w.id)
+					if target and not valid(target):
+						wire.clear()
 		"disc":
 			for angle in ([-0.19,0.19] if w.mods.has("twin") else [0]):
 				discs.append({"at":at,"dir":dir.rotated(angle),"back":false,"left":w.range,
@@ -203,9 +206,9 @@ func _tick_wire() -> void:
 	for e in enemies():
 		if not valid(e) or wire.next.get(e.get_instance_id(),0.0) > now:
 			continue
-		if contact(a,wire.at,e.global_position,19.0):
+		if contact(a,wire.at,e.global_position,25.0):
 			wire.next[e.get_instance_id()] = now+wire.period
-			hit(e,wire.kind,wire.power*(0.22 if wire.kind == "oil" else 0.65),"assault_rifle")
+			hit(e,wire.kind,wire.power*(0.4 if wire.kind == "oil" else 0.85),"assault_rifle")
 	if wire.kind != "oil":
 		interact(a,wire.at,4,wire.kind,"assault_rifle")
 

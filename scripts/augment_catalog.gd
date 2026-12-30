@@ -564,7 +564,12 @@ static func _card_weapon_id(id: String) -> String:
 
 
 static func icon_path(id: String) -> String:
-	var pixel := "res://assets/icons/elemental/%s.png" % id.trim_prefix("weapon:").trim_prefix("tune_")
+	var owner := id.trim_prefix("weapon:").trim_prefix("tune_")
+	if id.begins_with("pstat:") or id.begins_with("wstat:"):
+		owner = id.get_slice(":",1)
+	elif id.begins_with("lab:") and LabCards.cards.get(id,{}).get("kind") == "lab_stat":
+		owner = LabCards.cards[id].weapon
+	var pixel := "res://assets/icons/elemental/%s.png" % owner
 	if ResourceLoader.exists(pixel):
 		return pixel
 	if id.begins_with("lab:"):

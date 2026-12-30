@@ -132,7 +132,7 @@
     }
 
     function renderBand(item, band) {
-      const timing = {silver:"무기 획득 직후", gold:"해당 무기의 능력치 강화 4회", prism:"해당 무기의 능력치 강화 누적 8회"};
+      const timing = {silver:"무기 획득 직후", gold:"해당 무기의 능력치 강화 3회", prism:"해당 무기의 능력치 강화 누적 6회 · 선택 후 능력치 3칸으로 완성"};
       const opts = (item.bands[band] || []).map((o) => {
         return `<div class="opt">
           ${iconTag(o.icon || item.icon, "", 40)}

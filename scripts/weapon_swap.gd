@@ -2,7 +2,7 @@ extends Control
 
 ## 왼쪽은 현재 무기, 오른쪽은 대기 무기. 실제 교체 판정은 플레이어가 즉시 처리한다.
 const Art = preload("res://scripts/sun_art.gd")
-const RADIUS := Vector2(78, 49)
+const RADIUS := Vector2(62, 38)
 const LAND := 0.44
 const FADE_OUT := 0.63
 const DURATION := 0.86
@@ -93,7 +93,7 @@ func _draw() -> void:
 	_weapon(outgoing, center, arc, zoom, tilt, 0.0)
 	_weapon(incoming, center, -arc, zoom, -tilt, pulse)
 	if pulse > 0.0:
-		draw_set_transform(center + Vector2(-119, -22) * zoom, 0, Vector2.ONE * zoom * pulse)
+		draw_set_transform(center + Vector2(-89, -15) * zoom, 0, Vector2.ONE * zoom * pulse)
 		draw_rect(Rect2(-2, -10, 4, 20), Art.GOLD)
 		draw_rect(Rect2(-8, -2, 16, 4), Art.GOLD)
 		draw_rect(Rect2(-2, -2, 4, 4), Art.LIGHT)
@@ -113,8 +113,9 @@ func _arrow(side: int, tint: Color) -> void:
 
 func _weapon(icon: Texture2D, center: Vector2, at: Vector2, zoom: float, tilt: float, pulse: float) -> void:
 	var active := (1.0 - at.x / RADIUS.x) * 0.5
-	var width := lerpf(82.0, 122.0, active) * (1.0 + pulse * 0.1)
-	var rect := Rect2(Vector2.ONE * -width * 0.5, Vector2.ONE * width)
+	var width := lerpf(48.0, 72.0, active) * (1.0 + pulse * 0.1)
+	var extent := icon.get_size() * (width / maxf(icon.get_width(),icon.get_height()))
+	var rect := Rect2(-extent * 0.5, extent)
 	draw_set_transform((center + at * zoom).round(), tilt, Vector2.ONE * zoom)
 	draw_texture_rect(icon, Rect2(rect.position + Vector2(1, 4), rect.size), false, Color(0, 0, 0, 0.45))
 	var tint := Color("c6c5dbb5").lerp(Color(1.26, 1.2, 1.1), active)
