@@ -87,7 +87,8 @@ func button(parent, caption):
 
 
 func check_assets():
-	var bank = preload("res://scripts/sprite_bank.gd")
+	# 캐릭터 시트는 자동 로드된 Loadout의 스킨과 모션 설정을 참조한다.
+	var bank = load("res://scripts/sprite_bank.gd")
 	var config = bank.config
 	bank.config = {"actors":{"sample":{"file":"res://assets/icons/held/shotgun.png","cell":[8,8],"clips":{"idle":[0,2,8],"walk":[1,3,10]}}},"weapons":{}}
 	var sheet = bank.frames("sample")
