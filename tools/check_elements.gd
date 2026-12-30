@@ -103,6 +103,9 @@ func _run() -> void:
 	assert(p.lab.growth.count_for("emp_launcher") == 0)
 	assert(p.lab.growth.count_for("assault_rifle") == 9)
 	assert(not p.lab.growth.allowed("lab:assault_rifle:power"))
+	p.lab.charges.assault_rifle = p._current_weapon().cost
+	p.lab.fire_slot(0,0.01,Vector2.RIGHT)
+	assert(p.lab.reloading("assault_rifle"))
 	p.lab.charges.assault_rifle = 36.0
 	p.lab.waits.assault_rifle = 0.5
 	assert(game.book.suspend(current_scene))
@@ -110,10 +113,35 @@ func _run() -> void:
 	await scene()
 	assert(p.lab.growth.count_for("assault_rifle") == 9 and p.lab.energy("assault_rifle") == 36)
 	assert(p.augments.has("lab:assault_rifle:coat"))
+	assert(p.lab.reloading("assault_rifle"))
+	p.attack_cooldown_left = 0
+	p.lab.fire_slot(0,0.01,Vector2.RIGHT)
+	assert(p.lab.energy("assault_rifle") == 36)
 	p.weapon_bags.assault_rifle.augments = {"lab:ar_ak":1,"lab:mg_brace":1}
 	p.lab.growth.restore({"common":{"power":1}})
 	assert(p.weapon_bags.assault_rifle.augments.has("lab:assault_rifle:coat"))
 	print("PASS progression, independent ranks, resume and legacy conversion")
+	await setup_pair("taser","flamethrower")
+	var shots: int = p.attack_count
+	for i in 27:
+		p.attack_cooldown_left = 0
+		p.lab.fire_slot(0,0.1,Vector2.RIGHT)
+	assert(p.attack_count == shots+27 and p.lab.reloading("taser"))
+	assert(p.lab.energy("taser") > 0 and p.lab.energy("taser") < p._current_weapon().cost)
+	p.lab.fire_slot(-1,0.01,Vector2.RIGHT)
+	p.lab.fire_slot(1,0.01,Vector2.RIGHT)
+	assert(p.attack_count == shots+28 and not p.lab.reloading("flamethrower"))
+	p.lab.tick(1.0)
+	p.lab.fire_slot(0,0.01,Vector2.RIGHT)
+	assert(p.attack_count == shots+28 and p.lab.energy("taser") > 10)
+	p.lab.charges.taser = 99.9
+	p.lab.fire_slot(0,0.01,Vector2.RIGHT)
+	assert(p.attack_count == shots+28)
+	p.lab.tick(0.01)
+	assert(p.lab.energy("taser") == 100)
+	p.lab.fire_slot(0,0.01,Vector2.RIGHT)
+	assert(p.attack_count == shots+29 and not p.lab.reloading("taser"))
+	print("PASS empty automatic weapon, swap, 99.9% lock and held restart")
 	await setup_pair("flamethrower","taser")
 	var front = mob(Vector2(114,0))
 	var rear := []
@@ -188,9 +216,11 @@ func _run() -> void:
 	p.lab.tick(0.5)
 	p.attack_cooldown_left = 0.0
 	p.lab.fire_slot(0,0.7,Vector2.RIGHT)
+	p.lab.charges.shotgun = p._current_weapon().cost
 	var target = mob(Vector2(80,0))
 	target.elemental_frozen = 1
 	p.lab.fire_slot(-1,0.1,Vector2.RIGHT)
+	assert(not p.lab.reloading("shotgun"))
 	assert(target.hp < 4900 and target.elemental_frozen == 0)
 	p.lab.fire_slot(1,0.1,Vector2.RIGHT)
 	assert(c.states[target].stacks == 1)

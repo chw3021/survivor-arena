@@ -14,6 +14,7 @@ var tag := ""
 var tag_until := 0.0
 var charges := {}
 var waits := {}
+var reload_locks := {}
 var _rates := {}
 var _down := [false,false]
 var _priority := 0
@@ -46,6 +47,14 @@ func energy(wid: String) -> float:
 
 func recovering(wid: String) -> bool:
 	return energy(wid) < 100.0 and waits.get(wid,0.0) <= 0
+
+
+func reloading(wid: String) -> bool:
+	return reload_locks.has(wid) and energy(wid) < 100.0
+
+
+func can_fire(w: Dictionary) -> bool:
+	return not reloading(w.id) and energy(w.id)+0.00001 >= w.cost
 
 
 func _interrupt() -> void:
@@ -93,6 +102,8 @@ func tick(delta: float) -> void:
 			if not _rates.has(wid):
 				_rates[wid] = profile(wid,p.weapon_augments_for(wid)).recovery
 			charges[wid] = minf(100.0,energy(wid)+_rates[wid]*(delta-delay))
+		if energy(wid) >= 100.0:
+			reload_locks.erase(wid)
 		bag.ammo_left = floori(energy(wid))
 		if wid == p.weapon_id:
 			p.ammo_left = bag.ammo_left
@@ -147,7 +158,7 @@ func trigger(delta: float, wants: bool, dir: Vector2) -> void:
 	if p.attack_cooldown_left > 0.00001:
 		return
 	var w: Dictionary = p._current_weapon()
-	if energy(w.id)+0.00001 < w.cost:
+	if not can_fire(w):
 		_interrupt()
 		return
 	if w.mods.has("charge"):
@@ -164,9 +175,12 @@ func trigger(delta: float, wants: bool, dir: Vector2) -> void:
 
 
 func shoot(w: Dictionary, dir: Vector2) -> void:
-	if energy(w.id)+0.00001 < w.cost or p.attack_cooldown_left > 0.00001:
+	if not can_fire(w) or p.attack_cooldown_left > 0.00001:
 		return
 	charges[w.id] = maxf(0,energy(w.id)-w.cost)
+	# 다음 발의 소모량보다 적게 남아도 연사 탄약은 소진된 것으로 본다.
+	if not w.mods.has("charge") and charges[w.id]+0.00001 < w.cost:
+		reload_locks[w.id] = true
 	waits[w.id] = w.delay
 	_rates[w.id] = w.recovery
 	p.ammo_left = floori(charges[w.id])

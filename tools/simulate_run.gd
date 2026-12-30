@@ -261,7 +261,9 @@ func drive(frame: int, t: float, enemies: Array) -> void:
 				choice = "taser"
 			elif t >= next_switch or p.lab.energy(p.weapon_id) < 14 or p.global_position.distance_to(target.global_position) > p._current_weapon().range:
 				choice = alt
-			if choice == alt and p.lab.energy(alt) >= p.lab.profile(alt,p.weapon_augments_for(alt)).cost:
+			if p.lab.reloading(p.weapon_id):
+				choice = alt
+			if choice == alt and p.lab.can_fire(p.lab.profile(alt,p.weapon_augments_for(alt))):
 				slot = other
 				next_switch = t+1.45
 		stick._order.append(slot)

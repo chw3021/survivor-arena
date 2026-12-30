@@ -65,6 +65,7 @@ func can_upgrade(wid: String) -> bool:
 func snapshot() -> Dictionary:
 	return {"version":2,"common":common.duplicate(),"ranks":ranks.duplicate(true),"milestones":milestones.duplicate(true),
 		"cooldown":p.attack_cooldown_left,"energy":p.lab.charges.duplicate(),
+		"reload_locks":p.lab.reload_locks.duplicate(),
 		"delay":p.lab.waits.duplicate(),"support":p.lab.supports.cooldowns.duplicate()}
 
 
@@ -78,6 +79,7 @@ func restore(saved: Dictionary) -> void:
 		p.lab.supports.cooldowns = saved.get("support",{})
 	else:
 		p.lab.supports.migrate()
+	p.lab.reload_locks.clear()
 	for wid in p.equipped_weapon_ids():
 		if wid not in Cards.WEAPONS:
 			continue
@@ -102,6 +104,8 @@ func restore(saved: Dictionary) -> void:
 		p.lab.charges[wid] = clampf(float(saved.get("energy",{}).get(wid,100)),0,100)
 		p.lab.waits[wid] = clampf(float(saved.get("delay",{}).get(wid,0)),0,1)
 		bag.ammo_left = floori(p.lab.charges[wid])
+		if p.lab.energy(wid) < 100 and saved.get("reload_locks",{}).get(wid,false):
+			p.lab.reload_locks[wid] = true
 
 
 func add_second(wid: String) -> void:

@@ -117,8 +117,11 @@ func _process(delta: float) -> void:
 		var amount: float = 0 if id.is_empty() else p.lab.energy(id)
 		var charging: bool = not id.is_empty() and p.lab.recovering(id)
 		var color := Color("75efc7") if charging else (Color("ff7862") if amount < 15 else Color("ffc57c"))
+		var locked: bool = p.lab.reloading(id)
+		if locked:
+			color = Color("ffad78")
 		part.gauge.value = amount
 		part.fill.bg_color = color
 		part.ammo.modulate = color
-		part.ammo.text = "—" if id.is_empty() else ("↑ " if charging else "") + "%d%%" % floori(amount)
+		part.ammo.text = "—" if id.is_empty() else ("장전 " if locked else ("↑ " if charging else "")) + "%d%%" % floori(amount)
 	_last = signature
